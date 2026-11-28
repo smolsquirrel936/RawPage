@@ -79,6 +79,7 @@
 #include "core/backend.h"
 #include "core/cmd/RecoveryJournal.h"
 #include "core/doc/LayerTree.h"
+#include "core/doc/TagTree.h"
 #include "core/doc/PageReconnect.h"
 #include "core/doc/Revision.h"
 #include "core/doc/SaveCoordinator.h"
@@ -99,6 +100,7 @@ class QAbstractButton;
 
 namespace rawpage::core {
 class CommandJournal;
+class PageWorkRunner;
 }
 
 namespace rawpage::ui {
@@ -262,6 +264,18 @@ public:
     // again (`layerViewChanged`). Refused, nothing changed, by the rule's key or the backend's.
     core::Status setLayerShown(const core::LayerId& id, bool shown);
 
+    // THE TAG TREE AND ITS ORDER OVERLAY -- Stage 7 T18, decisions D7-10 and D7-48. The tree: the model's where the tab has
+    // a journal, else the backend's reading. The overlay is VIEW STATE, as the layers' view is: off at open, turned on
+    // and off only by a person (`tag.orderOverlay`), never saved, dirtying nothing. While it is on, every page the tree
+    // names content on is measured ON THE RENDER THREAD (`IDocumentBackend::markedContentBoxes`, one engine task a page)
+    // and each element's numbered box handed to every pane of the split (`PageView::setOrderBoxes`); measured again after
+    // every command -- a move renumbers, a page command moves the pages -- and a run asked for while one is going waits
+    // for it, then runs once.
+    const core::TagTree* tagTree() const;
+    bool orderOverlay() const noexcept { return orderOverlay_; }
+    void setOrderOverlay(bool on);
+    const std::vector<core::TagOrderBox>& orderBoxes() const noexcept { return orderBoxes_; }
+
     // Whether this build may change the document: a sink, and permissions that allow editing pages.
     bool isEditable() const;
     bool isDirty() const;
@@ -424,6 +438,8 @@ signals:
     void activeViewChanged(PageView* view);
     // S7 T17: the layers the screen hides changed -- the thumbnails and the Layers pane follow.
     void layerViewChanged();
+    // S7 T18: the order overlay was turned on or off, or its boxes measured again.
+    void orderOverlayChanged();
 
     // A pane of this tab was scrolled by the person rather than by a mirror (S4 T11). Forwarded
     // from `SplitViewContainer::scrolled`; `ui/shell/WindowArranger` is the only consumer, and it
@@ -567,6 +583,13 @@ private:
     // `build()`, and `view()` is its active pane.
     SplitViewContainer* split_ = nullptr;
     std::optional<std::set<core::LayerId>> hiddenLayers_;   // S7 T17: none until a person shows or hides a layer
+    // S7 T18 (D7-48): the order overlay -- see `setOrderOverlay`.
+    void refreshOrderOverlay();
+    void applyOrderBoxes(std::vector<core::TagOrderBox> boxes);
+    bool orderOverlay_ = false;
+    bool orderStale_ = false;
+    std::vector<core::TagOrderBox> orderBoxes_;
+    std::unique_ptr<core::PageWorkRunner> orderRunner_;
 
     // S5 T5. A child, but deleted EXPLICITLY in the destructor -- after every pane has let go of it and
     // before the handle closes, because it holds text tickets on this document's handle.

@@ -334,6 +334,19 @@ TEST_CASE("Ctrl+Shift+L shows the Layers pane in every context but Write", "[key
     CHECK(at(KeyContext::Write) == ActionId::WriteBulletedList);
 }
 
+// Stage 7 guide A-113 (T18): `Ctrl+Shift+E` is the Tags pane in EVERY context -- §8 gives it no second meaning, Write mode's
+// table included -- the pane's command registered at T18 (`tests/ui/tst_tagspane.cpp`).
+TEST_CASE("Ctrl+Shift+E shows the Tags pane in every context", "[keybindings]")
+{
+    const KeyBindingStore store;
+    const auto at = [&](KeyContext context) { return store.lookup(*Chord::parse("Ctrl+Shift+E"), context); };
+    for (const KeyContext context : {KeyContext::Global, KeyContext::Common, KeyContext::Viewer, KeyContext::PageThumbnails,
+                                     KeyContext::Bookmarks, KeyContext::Comments, KeyContext::FindSearch, KeyContext::Write}) {
+        INFO(static_cast<int>(context));
+        CHECK(at(context) == ActionId::PaneTags);
+    }
+}
+
 TEST_CASE("the class-1 chords each mean the right thing in each context", "[keybindings]")
 {
     // The one thing the whole KeyContext model exists for.

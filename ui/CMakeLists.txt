@@ -38,6 +38,7 @@ add_library(rawpage_ui STATIC
     shell/MainWindowDecorate.cpp    # Stage 7 T14 -- headers, footers and Bates numbers (D7-7, D7-14, D7-44)
     shell/MainWindowImpose.cpp      # Stage 7 T16 -- imposition.booklet and imposition.nUp (D7-8, D7-46)
     shell/MainWindowLayers.cpp      # Stage 7 T17 -- the Layers pane's commands and its eye (D7-9)
+    shell/MainWindowTags.cpp        # Stage 7 T18 -- the Tags pane's commands, its order overlay and the export (D7-48)
     # S6 T14 (D6-18): the window's half of a sound comment -- the recorder and the WAV asked, a sound played.
     shell/MainWindowAudio.cpp
     shell/CommentMigration.h
@@ -282,6 +283,8 @@ add_library(rawpage_ui STATIC
     panes/DestinationsPane.cpp
     panes/LayersPane.h              # Stage 7 T17 (D7-9): the tree, each layer's eye and lock, its menu
     panes/LayersPane.cpp
+    panes/TagsPane.h                # Stage 7 T18 (D7-10, D7-48): the tag tree, the document's language, its menu
+    panes/TagsPane.cpp
     # S5 T9 (D5-13) -- Advanced Search, a dock of its own like the log pane: core/text/FolderSearch does the
     # work off the UI thread and core/text/SearchResults owns the list's rules. Holds the stage's one planned
     # filesystem-write waiver, the CSV export.
@@ -345,6 +348,8 @@ add_library(rawpage_ui STATIC
     dialogs/ImpositionDialog.cpp    #   the plan previewed side by side, and profiles
     dialogs/LayerDialogs.h          # Stage 7 T17 (D7-9): a new layer's name, the layer to merge into, a layer's properties
     dialogs/LayerDialogs.cpp
+    dialogs/TagDialogs.h            # Stage 7 T18 (D7-48): a type, a new place, a language, the export's file
+    dialogs/TagDialogs.cpp
     # S5 T13 -- the two documents and the comparison's options; refused where nobody can answer.
     dialogs/CompareDialog.h
     dialogs/CompareDialog.cpp

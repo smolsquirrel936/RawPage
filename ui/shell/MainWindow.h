@@ -99,6 +99,7 @@ class CommentMigration;
 class ComparisonView;
 class DestinationsPane;
 class LayersPane;
+class TagsPane;
 class LogPane;
 class MeasurementScaleDialog;
 class SearchPane;
@@ -249,6 +250,16 @@ public:
     core::Status runLayerCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
     // A layer shown or hidden on `document`'s screen -- VIEW STATE, no command -- and why not, on the status bar.
     core::Status setLayerShown(DocumentWindow* document, const core::LayerId& id, bool shown);
+
+    // ---------------------------------------------------------------------------------------
+    // TAGS -- Stage 7 T18 (`Stage7-Assembly-Plan.md` D7-10, D7-48). `ui/shell/MainWindowTags.cpp`.
+    // ---------------------------------------------------------------------------------------
+    // The Tags pane handed `document`'s tree.
+    void updateTagsPane(DocumentWindow* document);
+    // EVERY TAG COMMAND A SURFACE RUNS GOES THROUGH HERE: what it did or why not on the status bar.
+    core::Status runTagCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
+    // The tag tree of `document` written to `path` (D7-25), and what was written or why not on the status bar.
+    core::Status exportTags(DocumentWindow* document, const QString& path, core::TagExportFormat format);
     // EVERY LINK AND DESTINATION COMMAND A SURFACE RUNS GOES THROUGH HERE: what it did or why not on the status bar.
     core::Status runLinkCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
     // The Link tool's rectangle -- asked where it goes (`LinkPropertiesDialog`), then ONE `AddAnnotationCommand`.
@@ -520,6 +531,7 @@ public:
     BookmarksPane*      bookmarksPane() const { return bookmarks_; }
     DestinationsPane*   destinationsPane() const { return destinations_; }
     LayersPane*         layersPane() const { return layers_; }   // S7 T17
+    TagsPane*           tagsPane() const { return tags_; }       // S7 T18
     // S6 T9 (D6-12): the Comments pane, one per window like the others, over the store of the tab in front.
     CommentsPane*       commentsPane() const { return comments_; }
 
@@ -810,6 +822,7 @@ private:
     void registerDecorationActions();   // S7 T14 -- `ui/shell/MainWindowDecorate.cpp`
     void registerImpositionActions();   // S7 T16 -- `ui/shell/MainWindowImpose.cpp`
     void registerLayerActions();        // S7 T17 -- `ui/shell/MainWindowLayers.cpp`
+    void registerTagActions();          // S7 T18 -- `ui/shell/MainWindowTags.cpp`
     void finishMerge(core::Result<core::MergedDocument> merged, const std::vector<QString>& paths);
     void updatePageBadges();         // S7 T8 -- the thumbnails' badges from the document in front's store
 
@@ -891,6 +904,7 @@ private:
     BookmarkJump lastBookmarkJump_;
     DestinationsPane* destinations_ = nullptr;
     LayersPane* layers_ = nullptr;   // S7 T17 (D7-9)
+    TagsPane* tags_ = nullptr;       // S7 T18 (D7-48)
     CommentsPane*     comments_ = nullptr;
     AttachmentsPane*  attachments_ = nullptr;   // S6 T11
     // S6 T9: the overlay the pane's sequence numbers were last given -- cleared when the tab in front changes.

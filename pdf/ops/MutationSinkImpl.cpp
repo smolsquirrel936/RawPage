@@ -4,6 +4,7 @@
 
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/OutlineOps.h"
+#include "pdf/ops/StructureOps.h"
 
 #include "core/Measure.h"
 #include "core/doc/AnnotationGeometry.h"
@@ -578,6 +579,9 @@ core::Result<cos::ObjectDelta> MutationSinkImpl::delta()
     if (core::Status groups = composeWatermarkGroups(pageDictionaries); !groups) return groups.error();
     if (core::Status labels = composeLabels(pageDictionaries); !labels) return labels.error();
     if (core::Status repairs = composeRepairs(pageDictionaries); !repairs) return repairs.error();
+    // S7 T18 (D7-48): the tag tree's edits AFTER the repair -- which writes each key it changes from the DISK's value, so a
+    // `/K` the tags reordered would be lost under one it stripped -- building each list again on what the repair left.
+    if (core::Status tags = composeStructureEdits(pageDictionaries); !tags) return tags.error();
     // S7 T12: a link target a save could not write, its page now back -- onto the dictionary as the repair left it.
     if (core::Status parked = composeParkedLinks(pageDictionaries); !parked) return parked.error();
     // S7 T11 (D7-34): the outline AFTER the repair, which rewrites an item key by key over whatever is pending -- so a
@@ -1907,6 +1911,7 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     if (core::Status outline = reconcileOutline(table.value()); !outline) return outline;
     if (core::Status destinations = reconcileDestinations(table.value()); !destinations) return destinations;   // S7 T12
     if (core::Status layers = reconcileLayers(table.value()); !layers) return layers;   // S7 T17
+    if (core::Status tags = reconcileStructure(table.value()); !tags) return tags;      // S7 T18
 
     bytes_ = bytes;
     table_ = std::move(table).value();
@@ -2056,6 +2061,10 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     layersComposed_.clear();
     layerBaseline_ = layers_;
     layerReferences_.reset();
+    // S7 T18: the tree saved is the disk's as the model knows it -- a removed page's content, which the save stripped,
+    // is gone from the model too (`TagTree::applyPageMap`), and pages are never compared.
+    if (structure_) structureBaseline_ = structure_;
+    else structureBaseline_.reset();
     outlineComposed_.clear();
     outlineRootComposed_.reset();
     diskOutline_.reset();
@@ -5559,6 +5568,48 @@ core::Status MutationSinkImpl::reconcileLayers(cos::XrefTable& written) const
             return mismatch(QStringLiteral("merged:") + QString::number(*number));
     }
     return core::Status{};
+}
+
+// ==========================================================================================
+// The tag tree (Stage 7 T18, D7-10, D7-48) -- see the header
+// ==========================================================================================
+
+core::Status MutationSinkImpl::setStructure(const core::TagTree& tags)
+{
+    if (core::Status valid = tags.validate(); !valid) return valid;
+    // Every editable element must be one the disk holds: no command creates one, so an id the baseline does not know is
+    // a tree from somewhere else.
+    const core::TagTree& baseline = structureBaseline();
+    for (const core::TagElement& element : tags.elements()) {
+        if (element.isEditable() && baseline.find(element.id) == nullptr)
+            return sinkError(core::ErrorCode::InvalidArgument, "error.tag.notWritten", element.id);
+    }
+    structure_ = tags;
+    return core::Status{};
+}
+
+const core::TagTree& MutationSinkImpl::structureBaseline()
+{
+    if (!structureBaseline_) structureBaseline_ = StructureOps::read(table_);
+    return *structureBaseline_;
+}
+
+core::Status MutationSinkImpl::composeStructureEdits(std::map<long long, cos::CosObject>& pending)
+{
+    if (!structure_) return core::Status{};
+    const auto current = [&](long long number) -> std::optional<cos::CosObject> {
+        if (const auto held = pending.find(number); held != pending.end()) return held->second;
+        auto fetched = table_.fetch(number);
+        if (!fetched) return std::nullopt;
+        return withoutSpans(fetched.value().object);
+    };
+    return StructureOps::compose(table_, structureBaseline(), *structure_, current, gonePages(), pending);
+}
+
+core::Status MutationSinkImpl::reconcileStructure(cos::XrefTable& written) const
+{
+    if (!structure_) return core::Status{};
+    return StructureOps::reconcile(written, *structure_);
 }
 
 } // namespace rawpage::pdf::ops

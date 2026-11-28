@@ -121,6 +121,10 @@ struct TableOfContents;      // core/doc/TableOfContents.h -- Stage 7 T11 (D7-11
 enum class OutlineFormat : std::uint8_t;   // core/doc/OutlineExchange.h -- Stage 7 T11
 class LayerTree;             // core/doc/LayerTree.h       -- Stage 7 T17 (D7-9)
 struct LayerId;              // core/doc/LayerTree.h       -- Stage 7 T17
+class TagTree;               // core/doc/TagTree.h         -- Stage 7 T18 (D7-10, D7-48)
+struct TagHeading;           // core/doc/TagTree.h         -- Stage 7 T18
+struct MarkedContentBox;     // core/doc/TagTree.h         -- Stage 7 T18
+enum class TagExportFormat : std::uint8_t;   // core/doc/TagTree.h -- Stage 7 T18 (D7-25)
 
 namespace render {
 struct RenderRequest;        // core/render/RenderRequest.h -- Stage 2 T10
@@ -503,6 +507,17 @@ public:
     // naming it is repointed at the group it went into -- no content stream touched. The revert hands the tree before.
     // Refused, with nothing changed, for a tree past `core::LayerTree::validate`'s bounds.
     virtual Status setLayers(const LayerTree& layers) = 0;
+
+    // THE TAG TREE -- Stage 7 T18 (`Stage7-Assembly-Plan.md` D7-10, D7-48). The tree the document should have, WHOLE, as
+    // the model holds it after the command. Which objects that means is the sink's, comparing it with the tree the disk
+    // holds as the model last knew it in exactly what a structure command can change: an element whose type, language or
+    // parent changed is its dictionary again, every other key kept (`/P` naming its new parent, and the `/Pg` it
+    // inherited written onto it where its new place would give its content another page); an element or the root whose
+    // element kids changed has its `/K` again -- the kids as the disk writes them, the elements in the model's order;
+    // the catalog's `/Lang` the document's language. No content stream and no `/ParentTree` is touched: no MCID changes
+    // owner. The revert hands the tree before. Refused, with nothing changed, for a tree `core::TagTree::validate`
+    // refuses, or an element the disk does not hold.
+    virtual Status setStructure(const TagTree& tags) = 0;
 };
 
 // =======================================================================================
@@ -692,6 +707,12 @@ public:
     // read at all (an encrypted file), is READ-ONLY AND SAYS WHY (`status()`).
     virtual const LayerTree* layers(DocumentHandle document) const = 0;
 
+    // THE TAG TREE -- Stage 7 T18 (D7-10, D7-48), read ONCE, at open, first-party: the whole structure tree and the
+    // document's language. PDFium's structure API reads a page at a time and names no object, so it is the suite's
+    // oracle rather than a reading this one is held to. An untagged document's is an empty, editable one (its language
+    // can still be set). One read only up to a bound, or not read at all (an encrypted file), is READ-ONLY AND SAYS WHY.
+    virtual const TagTree* tags(DocumentHandle document) const = 0;
+
     // THE DOCUMENT'S PRESENTATION INSTRUCTIONS -- per-page `/Trans` and `/Dur`, and the catalog's
     // `/PageMode` -- added at Stage 4 T10 (D4-12), and read once at open like the three above.
     //
@@ -819,11 +840,22 @@ public:
 
     // THE BOOKMARKS' OWN READING AND WRITING -- Stage 7 T11 (`Stage7-Assembly-Plan.md` D7-10, D7-11).
     //
-    // `structureHeadings`: page `page`'s headings as the STRUCTURE TREE names them -- each `H`, `H1` ... `H6` element on
-    // the page, in the tree's order, its level (an `H` is 1), its text (the text its marked content draws) and the left
-    // and top of that text -- what the outline generator reads for a tagged document. ON THE ENGINE THREAD, as
-    // `searchUnits` is. Success and none for a page the tree names no heading on, an untagged document's every page.
-    virtual Status structureHeadings(DocumentHandle document, int page, std::vector<HeadingLine>& into) = 0;
+    // `structureHeadings`: the TEXT of page `page`'s headings -- what the outline generator reads for a tagged document.
+    // WHICH elements are headings, and their levels, is the tag tree's since Stage 7 T18 (`TagTree::headingsOn`, D7-10's
+    // source: the `/RoleMap` followed and an unsaved retype counted); the engine answers, for each in `headings`, in
+    // order, the text its marked content draws on the page and the left and top of that text. A heading whose content
+    // draws no text there is left out. ON THE ENGINE THREAD, as `searchUnits` is. Success and none for an empty list.
+    virtual Status structureHeadings(DocumentHandle document, int page, const std::vector<TagHeading>& headings,
+                                     std::vector<HeadingLine>& into) = 0;
+    // WHERE EACH MARKED-CONTENT SEQUENCE DRAWS -- Stage 7 T18 (D7-48, the order overlay). For page `page` as the engine
+    // draws it now, every MCID a page-level object is marked with and the union of those objects' bounds, in PDF points;
+    // content inside a form XObject is that stream's and is not measured. ON THE ENGINE THREAD. Success and none for an
+    // untagged page.
+    virtual Status markedContentBoxes(DocumentHandle document, int page, std::vector<MarkedContentBox>& into) = 0;
+    // THE TAG TREE'S EXPORT (D7-25): `core::exportTags` written to `path` through `pdf/ops`, so no layer-lint waiver --
+    // replaced only when `overwrite` (`error.tag.exportExists`); `error.tag.exportFailed` for a write that did not finish
+    // and left nothing.
+    virtual Status writeTagExport(const TagTree& tags, TagExportFormat format, const QString& path, bool overwrite) = 0;
     // A bookmark file read and written by the layer that owns the format's files (`pdf/ops/OutlineFiles`), so no
     // layer-lint waiver: `readOutlineExchange` -- every item new, ids `key`-0 ..., destinations checked against
     // `pageCount` -- and `writeOutlineExchange`, a file already at `path` replaced only when `overwrite`.

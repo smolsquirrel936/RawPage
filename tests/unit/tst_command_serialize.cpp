@@ -602,6 +602,30 @@ const std::map<std::string, std::function<std::vector<std::unique_ptr<Command>>(
              out.push_back(std::make_unique<core::SetLayerPropertiesCommand>(core::LayerId::ofObject(7), properties));
              return out;
          }},
+        // Stage 7 T18 (D7-48): a retype to a standard type and to one a role map names; a move to the root's front and
+        // under another element; a language on the document, cleared on an element, and a three-part one.
+        {"tag.retype",
+         [] {
+             std::vector<std::unique_ptr<Command>> out;
+             out.push_back(std::make_unique<core::RetagElementCommand>(12, QStringLiteral("H2")));
+             out.push_back(std::make_unique<core::RetagElementCommand>(7, QStringLiteral("Caption")));
+             return out;
+         }},
+        {"tag.move",
+         [] {
+             std::vector<std::unique_ptr<Command>> out;
+             out.push_back(std::make_unique<core::MoveStructureElementCommand>(9, core::kTagRoot, 0));
+             out.push_back(std::make_unique<core::MoveStructureElementCommand>(9, 11, 3));
+             return out;
+         }},
+        {"tag.setLanguage",
+         [] {
+             std::vector<std::unique_ptr<Command>> out;
+             out.push_back(std::make_unique<core::SetStructureLanguageCommand>(core::kTagRoot, QStringLiteral("en-GB")));
+             out.push_back(std::make_unique<core::SetStructureLanguageCommand>(5, QString()));
+             out.push_back(std::make_unique<core::SetStructureLanguageCommand>(7, QStringLiteral("zh-Hant-TW")));
+             return out;
+         }},
         // Stage 6 T13 (D6-20): an import that only adds -- an exchange's names, an Acrobat-shaped one among them --
         // one that only replaces, and one that does both.
         {"annot.import",
@@ -691,9 +715,9 @@ TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][s
     // commands, 1, 1 and 2. Stage 7 guide I-23: page.insert's two pastes back into their own document (+ 2). Stage 7 T14:
     // the header/footer apply 2 (added, updated), its remove 1, the Bates apply 1 and its remove 1. Stage 7 T15: the
     // watermark apply 3 (text, an image update, a kept page) and its remove 2 (one chosen, every one). Stage 7 T17: the
-    // layers' four -- create 2, delete 2, merge 1, properties 1.
+    // layers' four -- create 2, delete 2, merge 1, properties 1. Stage 7 T18: the tags' three -- retype 2, move 2, language 3.
     CHECK(roundTrips == 16 + 3 + 4 + 2 + 2 + 2 + 2 + 2 + 2 + 3 + 2 + 2 + 3 + 3 + 2 + 2 + 2 + 1 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 12 + 2
-                            + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3 + 2 + 2 + 2 + 1 + 1);
+                            + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3 + 2 + 2 + 2 + 1 + 1 + 2 + 2 + 3);
 }
 
 // Stage 6 T13 (D6-20): an import is a journal line carrying two sets -- what it adds must be what an add accepts,

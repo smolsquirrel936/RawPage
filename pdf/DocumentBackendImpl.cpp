@@ -17,6 +17,7 @@
 #include "pdf/ops/EmbeddedFileReader.h"
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/MutationSinkImpl.h"
+#include "pdf/ops/StructureOps.h"
 #include "pdf/ops/OutlineFiles.h"
 #include "pdf/ops/OutlineReader.h"
 #include "pdf/ops/PageOps.h"
@@ -301,6 +302,9 @@ struct DocumentBackendImpl::Open {
     // so a view can be drawn over it again: the base, the update, the gate its verify opens, and the numbers created
     // groups had in that update. Read and written on the UI thread only.
     core::LayerTree layers;
+    // S7 T18 (D7-10, D7-48): THE TAG TREE, read first-party at open -- the editing reading; refused, with the reason,
+    // where the walk read nothing.
+    core::TagTree tags;
     std::optional<std::vector<core::LayerId>> hiddenLayers;
     QByteArray shownBase;
     QByteArray shownUpdate;
@@ -680,6 +684,20 @@ core::Result<core::DocumentHandle> DocumentBackendImpl::assemble(Opening& openin
         }
     } else {
         entry->layers = core::LayerTree::refused(
+            core::Error{core::ErrorCode::PermissionDenied,
+                        reading == core::CosReading::Encrypted ? QLatin1String("error.edit.encrypted") : QLatin1String("error.edit.noPageMap"),
+                        QString()});
+    }
+    // S7 T18 (D7-10, D7-48): THE TAG TREE, first-party -- the whole tree; PDFium's page-by-page reading is the suite's.
+    if (sink) {
+        entry->tags = ops::StructureOps::read(sink.value()->table());
+        if (!entry->tags.status()) {
+            RAWPAGE_LOG_WARNING(core::LogSubsystem::Render)
+                << "backend: the tags of" << path << "are read-only --" << entry->tags.status().error().messageKey
+                << entry->tags.status().error().context;
+        }
+    } else {
+        entry->tags = core::TagTree::refused(
             core::Error{core::ErrorCode::PermissionDenied,
                         reading == core::CosReading::Encrypted ? QLatin1String("error.edit.encrypted") : QLatin1String("error.edit.noPageMap"),
                         QString()});
@@ -1556,7 +1574,8 @@ core::Status DocumentBackendImpl::searchUnits(core::DocumentHandle document, int
     return found->searchUnits(part, *descriptions, into, part == core::text::kOutlinePart ? &outline : nullptr);
 }
 
-core::Status DocumentBackendImpl::structureHeadings(core::DocumentHandle document, int page, std::vector<core::HeadingLine>& into)
+core::Status DocumentBackendImpl::structureHeadings(core::DocumentHandle document, int page,
+                                                    const std::vector<core::TagHeading>& headings, std::vector<core::HeadingLine>& into)
 {
     // Found under the lock, read without it -- `pageGeometry`'s arrangement: the engine lock is the document's.
     const render::PdfiumDocument* found = nullptr;
@@ -1568,7 +1587,35 @@ core::Status DocumentBackendImpl::structureHeadings(core::DocumentHandle documen
     if (found == nullptr)
         return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.backend.unknownDocument"),
                            QString::number(static_cast<qulonglong>(document.id))};
-    return found->structureHeadings(page, into);
+    return found->structureHeadings(page, headings, into);
+}
+
+const core::TagTree* DocumentBackendImpl::tags(core::DocumentHandle document) const
+{
+    const std::lock_guard<std::mutex> guard(mutex_);
+    const Open* entry = find(document);
+    return entry ? &entry->tags : nullptr;
+}
+
+core::Status DocumentBackendImpl::markedContentBoxes(core::DocumentHandle document, int page, std::vector<core::MarkedContentBox>& into)
+{
+    // `structureHeadings`' arrangement: found under the backend's lock, read under the engine's.
+    const render::PdfiumDocument* found = nullptr;
+    {
+        const std::lock_guard<std::mutex> guard(mutex_);
+        const Open* entry = find(document);
+        if (entry != nullptr) found = entry->document.get();
+    }
+    if (found == nullptr)
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.backend.unknownDocument"),
+                           QString::number(static_cast<qulonglong>(document.id))};
+    return found->markedContentBoxes(page, into);
+}
+
+core::Status DocumentBackendImpl::writeTagExport(const core::TagTree& tags, core::TagExportFormat format, const QString& path,
+                                                 bool overwrite)
+{
+    return ops::StructureOps::writeExport(tags, format, path, overwrite);
 }
 
 core::Result<std::vector<core::OutlineItem>> DocumentBackendImpl::readOutlineExchange(const QString& path, int pageCount,

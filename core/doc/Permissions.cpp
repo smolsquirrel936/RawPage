@@ -69,6 +69,7 @@ Status Permissions::may(Operation operation) const
     case Operation::Attach:
     case Operation::EditOutline:
     case Operation::EditLayers:
+    case Operation::EditTags:
         if (editable_)
             return Status{};
         return Error{ErrorCode::PermissionDenied, refusalKey_, refusalContext_};

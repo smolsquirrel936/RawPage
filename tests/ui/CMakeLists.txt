@@ -75,6 +75,9 @@ add_executable(rawpage_ui_tests
     # S7 T16 -- the imposition dialog, its preview, refusals and profiles, and *Booklet* and *N-up* from their actions
     # opening the imposed document untitled (S7 guide A-97's and A-102's surface halves).
     tst_impositiondialogs.cpp
+    # S7 T18 -- the Tags pane: the tree, every command from its menu with its intent, the export, and the order overlay a
+    # view painted on its content at 150 % (S7 guide A-112's surface half, A-113).
+    tst_tagspane.cpp
     # S7 T17 -- the Layers pane: the tree, its eye a view and never a command, rename in place, every command from its menu,
     # the properties dialog (S7 guide A-108, A-109's registration half).
     tst_layerspane.cpp

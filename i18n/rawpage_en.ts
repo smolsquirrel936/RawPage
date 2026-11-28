@@ -1156,6 +1156,10 @@
         <translation>Order Overlay</translation>
     </message>
     <message>
+        <source>action.tag.export</source>
+        <translation>Export Tag Tree…</translation>
+    </message>
+    <message>
         <source>action.layer.show</source>
         <translation>Show</translation>
     </message>
@@ -4018,6 +4022,82 @@
         <translation>The layer %1 already has these properties.</translation>
     </message>
     <message>
+        <source>error.tag.badId</source>
+        <translation>The tag %1 is not a structure element of this document.</translation>
+    </message>
+    <message>
+        <source>error.tag.tooMany</source>
+        <translation>The tag tree has more than %1 elements and is read-only.</translation>
+    </message>
+    <message>
+        <source>error.tag.notFound</source>
+        <translation>The tag %1 is no longer in the tag tree.</translation>
+    </message>
+    <message>
+        <source>error.tag.notEditable</source>
+        <translation>The tag %1 is written inside its parent and cannot be changed here.</translation>
+    </message>
+    <message>
+        <source>error.tag.unknownType</source>
+        <translation>%1 is not a standard structure type or one the document maps.</translation>
+    </message>
+    <message>
+        <source>error.tag.unchanged</source>
+        <translation>The tag already says %1.</translation>
+    </message>
+    <message>
+        <source>error.tag.intoItself</source>
+        <translation>A tag cannot be moved under itself.</translation>
+    </message>
+    <message>
+        <source>error.tag.badPosition</source>
+        <translation>There is no place %1 there.</translation>
+    </message>
+    <message>
+        <source>error.tag.badLanguage</source>
+        <translation>%1 is not a language tag such as en-GB or zh-TW.</translation>
+    </message>
+    <message>
+        <source>error.tag.tooDeep</source>
+        <translation>The tag tree is nested more than %1 levels deep and is read-only.</translation>
+    </message>
+    <message>
+        <source>error.tag.reachedTwice</source>
+        <translation>The tag tree reaches the element %1 twice and is read-only.</translation>
+    </message>
+    <message>
+        <source>error.tag.badParent</source>
+        <translation>The tag %1 is not under the element it names as its parent.</translation>
+    </message>
+    <message>
+        <source>error.tag.unreached</source>
+        <translation>%1 tag(s) are not reached from the document.</translation>
+    </message>
+    <message>
+        <source>error.tag.tooLong</source>
+        <translation>The title of the tag %1 is too long.</translation>
+    </message>
+    <message>
+        <source>error.tag.notWritten</source>
+        <translation>The tag %1 could not be written into the document.</translation>
+    </message>
+    <message>
+        <source>error.tag.rootNotObject</source>
+        <translation>This document's tag tree root is not an object of its own, so nothing can be moved to the top level.</translation>
+    </message>
+    <message>
+        <source>error.tag.exportExists</source>
+        <translation>%1 already exists.</translation>
+    </message>
+    <message>
+        <source>error.tag.exportFailed</source>
+        <translation>The tag tree could not be written to %1.</translation>
+    </message>
+    <message>
+        <source>error.tag.none</source>
+        <translation>This document has no tag tree.</translation>
+    </message>
+    <message>
         <source>error.layer.notWritten</source>
         <translation>A layer could not be written.</translation>
     </message>
@@ -5325,6 +5405,30 @@
     <message>
         <source>command.layer.properties</source>
         <translation>Set the properties of layer %1</translation>
+    </message>
+    <message>
+        <source>command.tag.retype</source>
+        <translation>Retype tag as %1</translation>
+    </message>
+    <message>
+        <source>command.tag.move</source>
+        <translation>Move tag %1</translation>
+    </message>
+    <message>
+        <source>command.tag.language</source>
+        <translation>Set tag language to %1</translation>
+    </message>
+    <message>
+        <source>command.tag.languageCleared</source>
+        <translation>Clear tag language</translation>
+    </message>
+    <message>
+        <source>command.tag.documentLanguage</source>
+        <translation>Set document language to %1</translation>
+    </message>
+    <message>
+        <source>command.tag.documentLanguageCleared</source>
+        <translation>Clear document language</translation>
     </message>
 </context>
 <context>
@@ -8287,6 +8391,133 @@
     <message>
         <source>layers.tooltip.needsTwo</source>
         <translation>Select a layer; the document needs another to merge it into.</translation>
+    </message>
+</context>
+<context>
+    <name>tags</name>
+    <message>
+        <source>tags.title</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <source>tags.column.type</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <source>tags.column.title</source>
+        <translation>Title</translation>
+    </message>
+    <message>
+        <source>tags.column.language</source>
+        <translation>Language</translation>
+    </message>
+    <message>
+        <source>tags.column.page</source>
+        <translation>Page</translation>
+    </message>
+    <message>
+        <source>tags.document</source>
+        <translation>Document</translation>
+    </message>
+    <message>
+        <source>tags.untagged</source>
+        <translation>This document has no tags.</translation>
+    </message>
+    <message>
+        <source>tags.mapped</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>tags.typeAndTitle</source>
+        <translation>%1 “%2”</translation>
+    </message>
+    <message>
+        <source>tags.notEditable</source>
+        <translation>Written inside its parent: shown, never changed here.</translation>
+    </message>
+    <message>
+        <source>tags.readOnly</source>
+        <translation>Read-only: %1</translation>
+    </message>
+    <message>
+        <source>tags.inheritedLanguage</source>
+        <translation>%1, from the element above</translation>
+    </message>
+    <message>
+        <source>tags.retypeTitle</source>
+        <translation>Retype Tag</translation>
+    </message>
+    <message>
+        <source>tags.retypeLabel</source>
+        <translation>New type for %1:</translation>
+    </message>
+    <message>
+        <source>tags.moveTitle</source>
+        <translation>Move Tag</translation>
+    </message>
+    <message>
+        <source>tags.moveLabel</source>
+        <translation>Move %1, with everything under it:</translation>
+    </message>
+    <message>
+        <source>tags.moveParent</source>
+        <translation>Under:</translation>
+    </message>
+    <message>
+        <source>tags.movePosition</source>
+        <translation>Place:</translation>
+    </message>
+    <message>
+        <source>tags.languageTitle</source>
+        <translation>Tag Language</translation>
+    </message>
+    <message>
+        <source>tags.documentLanguageTitle</source>
+        <translation>Document Language</translation>
+    </message>
+    <message>
+        <source>tags.languageLabel</source>
+        <translation>Language:</translation>
+    </message>
+    <message>
+        <source>tags.languageHint</source>
+        <translation>A language tag such as en-GB, fr or zh-TW. Leave it empty to clear the language.</translation>
+    </message>
+    <message>
+        <source>tags.exportTitle</source>
+        <translation>Export Tag Tree</translation>
+    </message>
+    <message>
+        <source>tags.fileFilter</source>
+        <translation>Text outline (*.txt);;XML (*.xml)</translation>
+    </message>
+    <message>
+        <source>tags.done</source>
+        <translation>%1.</translation>
+    </message>
+    <message>
+        <source>tags.refused</source>
+        <translation>%1 was not done: %2</translation>
+    </message>
+    <message>
+        <source>tags.exported</source>
+        <translation>%1 tag(s) exported to %2.</translation>
+    </message>
+    <message>
+        <source>tags.overlayShown</source>
+        <translation>Order overlay on: each tag's content is numbered in reading order.</translation>
+    </message>
+    <message>
+        <source>tags.overlayHidden</source>
+        <translation>Order overlay off.</translation>
+    </message>
+    <message>
+        <source>tags.tooltip.needsElement</source>
+        <translation>Select a tag in the Tags pane.</translation>
+    </message>
+    <message>
+        <source>tags.tooltip.needsTags</source>
+        <translation>This document has no tags.</translation>
     </message>
 </context>
 </TS>

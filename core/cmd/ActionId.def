@@ -489,6 +489,9 @@ RAWPAGE_ACTION(TagAutoTag,             "tag.autoTag",             Global, "actio
 RAWPAGE_ACTION(TagSetLanguage,         "tag.setLanguage",         Global, "action.tag.setLanguage")
 RAWPAGE_ACTION(TagMarkArtifact,        "tag.markArtifact",        Global, "action.tag.markArtifact")
 RAWPAGE_ACTION(TagOrderOverlay,        "tag.orderOverlay",        Global, "action.tag.orderOverlay")
+// Stage 7 T18: minted -- the surface *export the document's tag tree* (`Features.md` §2.5, brought into Stage 7 by D7-25)
+// needs and §8 does not name (plan §4).
+RAWPAGE_ACTION(TagExport,              "tag.export",              Global, "action.tag.export")
 
 RAWPAGE_ACTION(LayerShow,              "layer.show",              Global, "action.layer.show")
 RAWPAGE_ACTION(LayerHide,              "layer.hide",              Global, "action.layer.hide")

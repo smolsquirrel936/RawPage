@@ -337,6 +337,9 @@ core::Status verifyModel(cos::OpenedFile& opened, const MutationSinkImpl& sink)
     // And the layers (Stage 7 T17): every group of the desired tree listed under its name, none it merged away.
     if (core::Status layers = sink.reconcileLayers(opened.table); !layers)
         return layers;
+    // And the tag tree (Stage 7 T18): every editable element's type, language, parent and kids, and the document's language.
+    if (core::Status tags = sink.reconcileStructure(opened.table); !tags)
+        return tags;
     return core::Status{};
 }
 } // namespace

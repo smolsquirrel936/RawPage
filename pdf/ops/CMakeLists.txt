@@ -53,6 +53,10 @@ add_library(rawpage_ops STATIC
     # view-only section the screen's hidden groups are handed to the engine in.
     LayerOps.h
     LayerOps.cpp
+    # S7 T18 (D7-10, D7-48): the structure tree read first-party, composed from the model where a command changed it, and
+    # its export written.
+    StructureOps.h
+    StructureOps.cpp
 
     # S7 T6 (D7-20's reading, D7-25): how many signatures a document carries -- what Save As that rewrites asks about.
     SignatureFields.h

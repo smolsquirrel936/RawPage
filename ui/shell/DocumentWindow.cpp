@@ -7,6 +7,7 @@
 #include "core/doc/Attachments.h"
 #include "core/doc/Document.h"
 #include "core/doc/PageTree.h"
+#include "core/doc/PageWorkRunner.h"
 #include "core/settings/Settings.h"
 #include "core/render/RenderCache.h"
 #include "core/render/RenderScheduler.h"
@@ -33,9 +34,11 @@
 #include <QGridLayout>
 #include <QPainter>
 #include <QPaintEvent>
+#include <QPointer>
 #include <QStandardPaths>
 #include <QVBoxLayout>
 
+#include <mutex>
 #include <optional>
 
 namespace rawpage::ui {
@@ -697,6 +700,104 @@ core::Status DocumentWindow::setLayerShown(const core::LayerId& id, bool shown)
 }
 
 // ---------------------------------------------------------------------------------------------
+// The tag tree and its order overlay (S7 T18, D7-48) -- view state; see the header
+// ---------------------------------------------------------------------------------------------
+
+const core::TagTree* DocumentWindow::tagTree() const
+{
+    if (journal_) return &journal_->document().tags();
+    return services_.backend.tags(handle_);
+}
+
+void DocumentWindow::setOrderOverlay(bool on)
+{
+    if (orderOverlay_ == on) return;
+    orderOverlay_ = on;
+    if (!on) {
+        if (orderRunner_) orderRunner_->cancel();
+        orderStale_ = false;
+        applyOrderBoxes({});
+        return;
+    }
+    refreshOrderOverlay();
+    emit orderOverlayChanged();
+}
+
+void DocumentWindow::refreshOrderOverlay()
+{
+    if (!orderOverlay_) return;
+    const core::TagTree* tree = tagTree();
+    // THE PAGES TO MEASURE: each the tree names marked content on -- an untagged page is never asked about.
+    std::set<int> named;
+    if (tree != nullptr) {
+        for (const core::TagElement& element : tree->elements()) {
+            for (const core::TagKid& kid : element.kids) {
+                if (!kid.isElement && kid.content.kind == core::TagContent::Kind::MarkedContent && !kid.content.inStream
+                    && kid.content.page >= 0 && kid.content.page < pageCount())
+                    named.insert(kid.content.page);
+            }
+        }
+    }
+    if (named.empty()) {
+        applyOrderBoxes({});
+        return;
+    }
+    if (!orderRunner_) orderRunner_ = std::make_unique<core::PageWorkRunner>(services_.renderScheduler);
+    if (orderRunner_->isRunning()) {
+        orderStale_ = true;   // run once more when this one ends, over the tree as it is then
+        return;
+    }
+    struct Found {
+        std::mutex mutex;
+        std::map<int, std::vector<core::MarkedContentBox>> boxes;
+    };
+    auto found = std::make_shared<Found>();
+    core::IDocumentBackend* backend = &services_.backend;
+    const core::DocumentHandle handle = handle_;
+    const QPointer<DocumentWindow> self(this);
+    const core::Status started = orderRunner_->start(
+        handle, std::vector<int>(named.begin(), named.end()),
+        [backend, handle, found](int page) {
+            std::vector<core::MarkedContentBox> boxes;
+            (void)backend->markedContentBoxes(handle, page, boxes);
+            const std::lock_guard<std::mutex> guard(found->mutex);
+            found->boxes[page] = std::move(boxes);
+        },
+        [self, found](core::Status) {
+            if (!self || !self->orderOverlay_) return;
+            if (self->orderStale_) {
+                self->orderStale_ = false;
+                self->refreshOrderOverlay();
+                return;
+            }
+            // NUMBERED FROM THE TREE AS IT IS NOW: what the engine measured is where content draws, which no structure
+            // command changes; the order is the tree's.
+            const core::TagTree* now = self->tagTree();
+            std::vector<core::TagOrderBox> boxes;
+            if (now != nullptr) {
+                const std::lock_guard<std::mutex> guard(found->mutex);
+                for (const auto& [page, measured] : found->boxes) {
+                    for (core::TagOrderBox& box : core::orderBoxes(page, now->onPage(page), measured)) boxes.push_back(box);
+                }
+            }
+            self->applyOrderBoxes(std::move(boxes));
+        });
+    if (!started) {
+        RAWPAGE_LOG_WARNING(core::LogSubsystem::Ui) << "order overlay not measured --" << started.error().messageKey;
+        applyOrderBoxes({});
+    }
+}
+
+void DocumentWindow::applyOrderBoxes(std::vector<core::TagOrderBox> boxes)
+{
+    orderBoxes_ = std::move(boxes);
+    if (split_) {
+        for (PageView* pane : split_->views()) pane->setOrderBoxes(orderBoxes_);
+    }
+    emit orderOverlayChanged();
+}
+
+// ---------------------------------------------------------------------------------------------
 // Reflow view (S5 T11, D5-16)
 // ---------------------------------------------------------------------------------------------
 
@@ -839,6 +940,7 @@ void DocumentWindow::handDocumentTo(PageView* pane)
     // decides what the bar shows, so a pane arming one re-asks it (a member slot: `UniqueConnection` is safe).
     pane->setSelectionOverlay(selection_);
     pane->setAnnotationOverlay(annotations_);
+    pane->setOrderBoxes(orderBoxes_);   // S7 T18: a pane a split adds shows the overlay too
     pane->setSnapTargets(snapTargets_);
     connect(pane, &PageView::toolChanged, this, &DocumentWindow::refreshPropertiesBar, Qt::UniqueConnection);
     // S6 T12: every pane's measurement is this tab's -- recorded in the session's history, then forwarded; a
@@ -1124,6 +1226,8 @@ DocumentWindow::~DocumentWindow()
     // S7 T4: and the backend's call when a verify finishes, which posts to this object -- cleared under the backend's
     // own lock, so no verify thread is inside it once this returns.
     if (journal_ && handle_.isValid()) services_.backend.setEditsSettled(handle_, {});
+    // S7 T18: the order overlay's run reads this tab's handle on the render thread -- ended before the handle closes.
+    orderRunner_.reset();
 
     // EVERY SECOND VIEW OF THIS DOCUMENT IS CUT LOOSE FIRST (S4 T11). A companion lays out from
     // THIS tab's page tree, which `journal_` owns and which is destroyed at the end of this body --
@@ -1293,6 +1397,7 @@ void DocumentWindow::afterMutation()
     // S6 T5: an annotation the model no longer holds leaves the selection; the bar shows what it is now.
     if (annotations_ != nullptr) annotations_->modelChanged();
     refreshPropertiesBar();
+    if (orderOverlay_) refreshOrderOverlay();   // S7 T18: a move renumbers, a page command moves the pages
     if (recovery_ && !recovery_->isRecoverable() && !recoveryReported_) {
         recoveryReported_ = true;
         emit recoveryUnavailable(catalog::translateError(QString::fromLatin1(recovery_->unrecoverableKey()),

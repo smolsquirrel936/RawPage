@@ -26,6 +26,7 @@
 #include "core/doc/OutlineExchange.h"
 #include "core/doc/OutlineGenerator.h"
 #include "core/doc/TableOfContents.h"
+#include "core/doc/TagTree.h"
 #include "core/doc/CopiedPages.h"
 #include "core/doc/HeaderFooter.h"
 #include "core/backend.h"
@@ -345,6 +346,18 @@ public:
     }
     core::LayerTree layersSet;
     int layerCommands = 0;
+    // Stage 7 T18: the tag tree as last handed, and how many times; `refuseStructure` refuses as a sink would.
+    core::Status setStructure(const core::TagTree& tags) override
+    {
+        ++calls;
+        ++structureCommands;
+        if (refuseStructure) return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.tag.notWritten"), QString()};
+        structureSet = tags;
+        return {};
+    }
+    core::TagTree structureSet;
+    int structureCommands = 0;
+    bool refuseStructure = false;
     bool refuseLayers = false;
     std::map<int, core::PageBoxes> pageBoxes;
     std::map<QString, std::vector<std::pair<int, std::optional<core::PageBoxes>>>> boxStash;
@@ -850,11 +863,38 @@ public:
     std::vector<std::pair<QString, core::OutlineFormat>> outlineFilesWritten;
     std::vector<std::vector<core::OutlineItem>> outlineItemsWritten;
     std::vector<core::TableOfContents> contentsAskedFor;
-    core::Status structureHeadings(core::DocumentHandle, int page, std::vector<core::HeadingLine>& into) override
+    // Since Stage 7 T18 the window hands the tree's headings for the page; they are recorded, and the planted lines answer
+    // whatever was asked -- the engine's reading of their text is `tests/render/tst_outlinegenerate.cpp`'s.
+    core::Status structureHeadings(core::DocumentHandle, int page, const std::vector<core::TagHeading>& headings,
+                                   std::vector<core::HeadingLine>& into) override
     {
+        const std::lock_guard<std::mutex> guard(headingsMutex_);
+        headingsAskedFor[page] = headings;
         if (const auto found = structureHeadingsByPage.find(page); found != structureHeadingsByPage.end()) into = found->second;
         return {};
     }
+    std::map<int, std::vector<core::TagHeading>> headingsAskedFor;
+    // Stage 7 T18: the tag tree a case fills (`tags_`), each page's marked-content boxes, and every export asked for.
+    const core::TagTree* tags(core::DocumentHandle) const override { return &tags_; }
+    core::Status markedContentBoxes(core::DocumentHandle, int page, std::vector<core::MarkedContentBox>& into) override
+    {
+        const std::lock_guard<std::mutex> guard(headingsMutex_);
+        ++markedContentReads;
+        if (const auto found = markedContentByPage.find(page); found != markedContentByPage.end()) into = found->second;
+        return {};
+    }
+    core::Status writeTagExport(const core::TagTree& tree, core::TagExportFormat format, const QString& path, bool) override
+    {
+        tagExports.push_back({path, format});
+        tagExportBytes.push_back(core::exportTags(tree, format));
+        return {};
+    }
+    core::TagTree tags_;   // assessed, untagged and empty unless a case fills it
+    std::map<int, std::vector<core::MarkedContentBox>> markedContentByPage;
+    int markedContentReads = 0;
+    std::vector<std::pair<QString, core::TagExportFormat>> tagExports;
+    std::vector<QByteArray> tagExportBytes;
+    std::mutex headingsMutex_;   // the engine-thread readers above run on the render worker
     core::Result<std::vector<core::OutlineItem>> readOutlineExchange(const QString&, int, const QString&) override
     {
         if (outlineFileItems) return *outlineFileItems;

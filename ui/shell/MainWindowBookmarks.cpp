@@ -217,11 +217,24 @@ core::Status MainWindow::generateBookmarks(DocumentWindow* document, const core:
     const QPointer<DocumentWindow> target(document);
     std::vector<int> pages;
     for (int page = 0; page < document->pageCount(); ++page) pages.push_back(page);
+    // WHICH ELEMENTS ARE HEADINGS is the tag tree's (Stage 7 T18, D7-10's source): the role map followed and an unsaved
+    // retype counted -- taken here, on the UI thread, so the worker reads a copy and never the model.
+    auto headingsByPage = std::make_shared<const std::map<int, std::vector<core::TagHeading>>>([&] {
+        std::map<int, std::vector<core::TagHeading>> out;
+        if (options.mode != core::OutlineGeneratorOptions::Mode::Headings) return out;
+        const core::TagTree& tags = document->journal()->document().tags();
+        for (const int page : pages) out.emplace(page, tags.headingsOn(page));
+        return out;
+    }());
     const core::Status started = pageWork_->start(
         handle, pages,
-        [backend, handle, found, options](int page) {
+        [backend, handle, found, options, headingsByPage](int page) {
             std::vector<core::HeadingLine> structure;
-            if (options.mode == core::OutlineGeneratorOptions::Mode::Headings) (void)backend->structureHeadings(handle, page, structure);
+            if (options.mode == core::OutlineGeneratorOptions::Mode::Headings) {
+                const auto asked = headingsByPage->find(page);
+                (void)backend->structureHeadings(handle, page, asked != headingsByPage->end() ? asked->second : std::vector<core::TagHeading>{},
+                                                 structure);
+            }
             std::vector<core::HeadingLine> lines;
             if (core::ITextExtractor* extractor = backend->textExtractor(handle)) {
                 core::text::PageTextModel model;

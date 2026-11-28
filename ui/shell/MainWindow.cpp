@@ -30,6 +30,7 @@
 #include "ui/panes/CommentsPane.h"
 #include "ui/panes/DestinationsPane.h"
 #include "ui/panes/LayersPane.h"
+#include "ui/panes/TagsPane.h"
 #include "ui/panes/ThumbnailsPane.h"
 #include "ui/shell/ActionFactory.h"
 #include "ui/shell/Catalog.h"
@@ -380,6 +381,24 @@ MainWindow::MainWindow(const app::Services& services, QWidget* parent)
         return QString();
     });
     layers_->setCommandEnabled([this](core::ActionId id) { return services_.actions.isEnabled(id); });
+
+    // S7 T18 (D7-10, D7-48) -- THE TAGS PANE. It changes nothing itself: every row of its menu is a registered action,
+    // registered in `registerTagActions`; the order overlay's row says whether the overlay is on.
+    tags_ = new TagsPane(sidebar_);
+    sidebar_->addPane(core::ActionId::PaneTags, catalog::translate(catalog::key::TagsTitle), tags_);
+    connect(tags_, &TagsPane::actionRequested, this,
+            [this](core::ActionId id) { (void)services_.actions.dispatch(id, core::KeyContext::Global); });
+    tags_->setChordText([this](core::ActionId id) {
+        if (const std::optional<core::Chord> chord = services_.keyBindings.primaryChordFor(id, core::KeyContext::Global))
+            return QString::fromStdString(chord->toString());
+        return QString();
+    });
+    tags_->setCommandEnabled([this](core::ActionId id) { return services_.actions.isEnabled(id); });
+    tags_->setCommandChecked([this](core::ActionId id) -> std::optional<bool> {
+        if (id != core::ActionId::TagOrderOverlay) return std::nullopt;
+        const DocumentWindow* document = currentDocument();
+        return document != nullptr && document->orderOverlay();
+    });
 
     // ONE NAVIGATION, whichever pane asked. Both panes hand up a `core::Destination` and this is
     // the single place that turns one into a movement, so a bookmark and a named destination
@@ -936,6 +955,11 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
         updateLayersPane(document);
         if (actionFactory_) actionFactory_->refresh();
     });
+    // S7 T18 (D7-48): the order overlay turned on or off -- the chrome re-asks `tag.orderOverlay`'s state.
+    connect(document, &DocumentWindow::orderOverlayChanged, this, [this, document] {
+        if (document != currentDocument()) return;
+        if (actionFactory_) actionFactory_->refresh();
+    });
     connect(document, &DocumentWindow::mutated, this, [this, document] {
         updateDocumentTitles();
         // THE PANE IS TOLD THE NEW REVISION, not re-pointed at the document (Stage 4 T5). A
@@ -956,6 +980,8 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
         if (document == currentDocument()) updateDestinationsPane(document);
         // S7 T17: and the Layers pane the tree -- a layer command, its undo.
         if (document == currentDocument()) updateLayersPane(document);
+        // S7 T18: and the Tags pane the tree -- a tag command, its undo, a page command's remap.
+        if (document == currentDocument()) updateTagsPane(document);
         // S6 T9: the Comments pane re-asks its query, keeping the comment it had current.
         if (comments_ && document == currentDocument()) {
             if (const core::CommandJournal* journal = document->journal()) {
@@ -2828,6 +2854,7 @@ void MainWindow::updateDocumentPanes()
         if (bookmarks_) bookmarks_->setDocument({}, nullptr);
         if (destinations_) destinations_->setDocument({}, nullptr);
         if (layers_) layers_->setDocument({}, nullptr, {}, false);   // S7 T17
+        if (tags_) tags_->setDocument({}, nullptr, false);            // S7 T18
         if (comments_) comments_->setDocument(nullptr, {}, {}, {});
         if (attachments_) attachments_->setDocument(nullptr, nullptr, false);
         updateCommentNumbers();
@@ -2873,6 +2900,7 @@ void MainWindow::updateDocumentPanes()
     updateBookmarksPane(current);   // S7 T11 (D7-10): the model's outline, editable where it may be
     updateDestinationsPane(current);   // S7 T12 (D7-10): the model's table
     updateLayersPane(current);   // S7 T17 (D7-9): the tree, and what this tab's screen hides
+    updateTagsPane(current);     // S7 T18 (D7-48): the tag tree and the document's language
 
     // THE MODEL'S TREE FOR WHAT IS SHOWN, THE ENGINE'S FOR THE DELTA (D3-15) -- the same pair
     // `DocumentWindow` hands `PageView`, so an unsaved rotation is in the thumbnail and in the page
@@ -3442,6 +3470,7 @@ void MainWindow::registerActions()
     registerDecorationActions();   // S7 T14
     registerImpositionActions();   // S7 T16
     registerLayerActions();        // S7 T17
+    registerTagActions();          // S7 T18
 
     // --- Documents and windows (T12) --------------------------------------------------------
     // `file.open` raises a file dialog and hands what it collects to `openFiles`, which checks a

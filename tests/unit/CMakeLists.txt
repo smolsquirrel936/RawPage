@@ -174,6 +174,9 @@ add_executable(rawpage_tests
     tst_imposition.cpp            # Stage 7 T16 -- the imposition order and geometry, pure: every booklet at 1 ... 17 pages
                                   #   and every n-up against hand tables and a fold, duplex turns, creep, marks, the spec's
                                   #   bounds and JSON (S7 guide A-102)
+    tst_tags.cpp                  # Stage 7 T18 -- the tag tree read first-party against its label and generator, bounded;
+                                  #   the editing half, the overlay numbering, the three commands through the shipped sink,
+                                  #   saved and read back, reversible; the export (S7 guide A-110 ... A-112, A-127)
     tst_layers.cpp                # Stage 7 T17 -- the layers read first-party against their label, bounded; the model's
                                   #   editing half and the view's rule; the four commands through the shipped sink, saved and
                                   #   read back, reversible over the corpus; a view no edit (S7 guide A-105 ... A-107)

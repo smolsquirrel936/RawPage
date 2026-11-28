@@ -32,6 +32,8 @@
 #include <QStyleHints>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPen>
@@ -2017,6 +2019,35 @@ void PageView::paintContent(QPainter& painter, const QRect& area)
         painter.restore();
     }
 
+    // THE ORDER OVERLAY (S7 T18, D7-48), over the marks and under the selection: each element's outline drawn OUTSIDE its
+    // box -- a 2-pixel pen centred one pixel out, so its inner edge is the box's edge and the ink inside is never covered
+    // -- and its number in a tab above the box's top-left corner.
+    if (!orderBoxes_.empty()) {
+        painter.save();
+        const QColor colour = orderBoxColour();
+        QFont font = painter.font();
+        font.setPixelSize(11);
+        font.setBold(true);
+        painter.setFont(font);
+        const QFontMetricsF metrics(font);
+        for (const core::TagOrderBox& box : orderBoxes_) {
+            if (engine_.layout().slotForPage(box.page) == nullptr) continue;
+            const std::optional<QRectF> at = widgetRectOf(box.page, box.bounds);
+            if (!at) continue;
+            const QString number = QString::number(box.number);
+            const QRectF tab(at->left() - 2.0, at->top() - 2.0 - (metrics.height() + 2.0), metrics.horizontalAdvance(number) + 8.0,
+                             metrics.height() + 2.0);
+            if (!at->adjusted(-2.0, -2.0, 2.0, 2.0).united(tab).intersects(QRectF(area))) continue;
+            painter.setPen(QPen(colour, 2.0));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRect(at->adjusted(-1.0, -1.0, 1.0, 1.0));
+            painter.fillRect(tab, colour);
+            painter.setPen(Qt::white);
+            painter.drawText(tab, Qt::AlignCenter, number);
+        }
+        painter.restore();
+    }
+
     if (selection_ != nullptr) {
         selection_->paintSearchHits(painter, engine_.layout(), visible, dpr, searchHitColour(),
                                     currentSearchHitColour());
@@ -2089,6 +2120,17 @@ void PageView::setPageMarks(std::vector<PageMark> marks)
 {
     marks_ = std::move(marks);
     viewport()->update();
+}
+
+void PageView::setOrderBoxes(std::vector<core::TagOrderBox> boxes)
+{
+    orderBoxes_ = std::move(boxes);
+    viewport()->update();
+}
+
+QColor PageView::orderBoxColour()
+{
+    return QColor(0xc0, 0x00, 0x80);
 }
 
 std::optional<QRectF> PageView::widgetRectOf(int pageIndex, const core::PdfRect& rect) const

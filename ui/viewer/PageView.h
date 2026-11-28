@@ -42,6 +42,7 @@
 #include "core/backend.h"
 #include "core/doc/Destinations.h"
 #include "core/doc/Revision.h"
+#include "core/doc/TagTree.h"
 #include "core/render/PagePresentation.h"
 #include "core/render/RenderRequest.h"
 #include "ui/viewer/AnnotationOverlay.h"
@@ -388,6 +389,16 @@ public:
     // Where a page-space rectangle is drawn, in viewport (widget) pixels; empty for a page not laid out.
     // What the marks paint, and what a case compares with the ink.
     std::optional<QRectF> widgetRectOf(int pageIndex, const core::PdfRect& rect) const;
+
+    // ---- The order overlay (S7 T18, D7-48) -----------------------------------------------------
+    // Each element's numbered box -- 1 ... n per page in logical order (`core::orderBoxes`) -- painted, never rasterized,
+    // OVER the marks and under the selection: VIEW STATE the document window hands every pane of its split, never saved
+    // and dirtying nothing. Each box is outlined OUTSIDE its rectangle, so the ink it surrounds stays readable, and its
+    // number sits in a tab above its top-left corner. An empty list paints nothing.
+    void setOrderBoxes(std::vector<core::TagOrderBox> boxes);
+    const std::vector<core::TagOrderBox>& orderBoxes() const noexcept { return orderBoxes_; }
+    // The outline's and the tab's colour -- one colour on the page in both themes, because the page is the background.
+    static QColor orderBoxColour();
 
     // S5 T5's two page mappings for the Selection tool (`ToolHost`).
     PagePoint pagePointAt(QPoint pos) const override;
@@ -780,6 +791,7 @@ private:
 
     // S5 T13: a comparison's marks on this side (`setPageMarks`).
     std::vector<PageMark> marks_;
+    std::vector<core::TagOrderBox> orderBoxes_;   // S7 T18
     int               clicks_ = 0;
     qint64            lastPressMs_ = 0;
     QPoint            lastPressPos_;

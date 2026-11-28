@@ -54,6 +54,7 @@
 #include "core/doc/PageTree.h"
 #include "core/doc/Permissions.h"
 #include "core/doc/RepairReport.h"
+#include "core/doc/TagTree.h"
 #include "core/text/SearchUnit.h"
 
 #include <QByteArray>
@@ -244,8 +245,25 @@ public:
     // kept as anchors. Past `core::PageGeometry::kMaxSegments` the reading stops and the page is answered
     // `tooManySegments`. The whole page under the engine lock, as `searchUnits` reads a page.
     core::Status pageGeometry(int pageIndex, core::PageGeometry& into) const;
-    // S7 T11 (D7-10): the page's headings as its structure tree names them -- `IDocumentBackend::structureHeadings`.
-    core::Status structureHeadings(int pageIndex, std::vector<core::HeadingLine>& into) const;
+    // S7 T11 (D7-10): the TEXT of the page's headings -- `IDocumentBackend::structureHeadings`; since T18 which elements
+    // are headings is the tag tree's (`headings`), the engine reading only what their marked content draws.
+    core::Status structureHeadings(int pageIndex, const std::vector<core::TagHeading>& headings,
+                                   std::vector<core::HeadingLine>& into) const;
+    // S7 T18 (D7-48): where each MCID the page's own objects carry draws -- `IDocumentBackend::markedContentBoxes`.
+    core::Status markedContentBoxes(int pageIndex, std::vector<core::MarkedContentBox>& into) const;
+    // S7 T18: PDFIUM'S OWN READING of the page's structure tree (`fpdf_structtree.h`) -- each element's type as written,
+    // title, language and MCIDs (its own and its marked-content kids'), with its children -- what the suite holds the
+    // first-party reading to (Stage 7 guide A-110, A-111). Not a product path: nothing in the product reads it.
+    struct StructureNode {
+        QString type;
+        QString title;
+        QString language;
+        std::vector<int> mcids;
+        std::vector<StructureNode> children;
+    };
+    core::Result<std::vector<StructureNode>> structureOfPage(int pageIndex) const;
+    // S7 T18: PDFium's reading of the catalog's `/Lang` (`FPDFCatalog_GetLanguage`) -- the suite's oracle likewise.
+    QString catalogLanguage() const;
 
     // The bytes, for `pdf/cos/`. A view, not a copy: they live as long as this object, because
     // PDFium holds a pointer into them.

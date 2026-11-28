@@ -14,6 +14,7 @@
 // Stage 5 T8's search units add the annotations (fpdf_annot.h) and the attachments (fpdf_attachment.h).
 #include <fpdf_annot.h>
 #include <fpdf_attachment.h>
+#include <fpdf_catalog.h>
 #include <fpdf_doc.h>
 #include <fpdf_edit.h>
 #include <fpdf_formfill.h>
@@ -957,22 +958,14 @@ core::Status PdfiumDocument::pageGeometry(int pageIndex, core::PageGeometry& int
 }
 
 // =============================================================================================
-// THE STRUCTURE TREE'S HEADINGS -- Stage 7 T11 (D7-10): what the outline generator reads of a tagged page
+// THE STRUCTURE TREE ON THE ENGINE -- Stage 7 T11 (D7-10) and T18 (D7-48): the text of the tree's headings, where each
+// marked-content sequence draws, and PDFium's own reading of a page's tree (the suite's oracle)
 // =============================================================================================
 
 namespace {
 
 constexpr int kMaxStructureDepth = 64;
 constexpr int kMaxStructureElements = 20000;
-
-// An `H` is level 1, `H1` ... `H6` theirs; anything else 0.
-int headingLevel(const QString& type)
-{
-    if (type == QLatin1String("H")) return 1;
-    if (type.size() == 2 && type[0] == QLatin1Char('H') && type[1] >= QLatin1Char('1') && type[1] <= QLatin1Char('6'))
-        return type[1].unicode() - u'0';
-    return 0;
-}
 
 QString utf16le(const std::vector<unsigned short>& buffer)
 {
@@ -981,38 +974,42 @@ QString utf16le(const std::vector<unsigned short>& buffer)
     return QString::fromUtf16(reinterpret_cast<const char16_t*>(buffer.data()), static_cast<qsizetype>(length));
 }
 
-struct HeadingFound {
-    int level = 0;
-    std::vector<int> mcids;
-};
+// One of PDFium's structure-element string getters, read whole.
+template <typename Getter>
+QString structureString(FPDF_STRUCTELEMENT element, Getter getter)
+{
+    const unsigned long bytes = getter(element, nullptr, 0);
+    if (bytes == 0) return QString();
+    std::vector<unsigned short> buffer(bytes / 2 + 1, 0);
+    getter(element, buffer.data(), bytes);
+    return utf16le(buffer);
+}
 
-void walkStructure(FPDF_STRUCTELEMENT element, int depth, int& budget, std::vector<HeadingFound>& into)
+void readStructure(FPDF_STRUCTELEMENT element, int depth, int& budget, std::vector<PdfiumDocument::StructureNode>& into)
 {
     if (element == nullptr || depth > kMaxStructureDepth || budget-- <= 0) return;
-    const unsigned long bytes = FPDF_StructElement_GetType(element, nullptr, 0);
-    std::vector<unsigned short> type(bytes / 2 + 1, 0);
-    if (bytes > 0) FPDF_StructElement_GetType(element, type.data(), bytes);
-    const int level = headingLevel(utf16le(type));
+    PdfiumDocument::StructureNode node;
+    node.type = structureString(element, FPDF_StructElement_GetType);
+    node.title = structureString(element, FPDF_StructElement_GetTitle);
+    node.language = structureString(element, FPDF_StructElement_GetLang);
+    const int own = FPDF_StructElement_GetMarkedContentIdCount(element);
+    for (int i = 0; i < own; ++i) node.mcids.push_back(FPDF_StructElement_GetMarkedContentIdAtIndex(element, i));
     const int children = FPDF_StructElement_CountChildren(element);
-    if (level > 0) {
-        HeadingFound heading;
-        heading.level = level;
-        const int own = FPDF_StructElement_GetMarkedContentIdCount(element);
-        for (int i = 0; i < own; ++i) heading.mcids.push_back(FPDF_StructElement_GetMarkedContentIdAtIndex(element, i));
-        for (int i = 0; i < children; ++i) {
-            const int mcid = FPDF_StructElement_GetChildMarkedContentID(element, i);
-            if (mcid >= 0) heading.mcids.push_back(mcid);
-        }
-        into.push_back(std::move(heading));
+    for (int i = 0; i < children; ++i) {
+        const int mcid = FPDF_StructElement_GetChildMarkedContentID(element, i);
+        if (mcid >= 0 && std::find(node.mcids.begin(), node.mcids.end(), mcid) == node.mcids.end()) node.mcids.push_back(mcid);
+        readStructure(FPDF_StructElement_GetChildAtIndex(element, i), depth + 1, budget, node.children);
     }
-    for (int i = 0; i < children; ++i) walkStructure(FPDF_StructElement_GetChildAtIndex(element, i), depth + 1, budget, into);
+    into.push_back(std::move(node));
 }
 
 } // namespace
 
-core::Status PdfiumDocument::structureHeadings(int pageIndex, std::vector<core::HeadingLine>& into) const
+core::Status PdfiumDocument::structureHeadings(int pageIndex, const std::vector<core::TagHeading>& headings,
+                                              std::vector<core::HeadingLine>& into) const
 {
-    std::vector<core::HeadingLine> found;
+    if (headings.empty()) return {};
+    std::vector<core::HeadingLine> found(headings.size());
     {
         const std::lock_guard<EngineMutex> guard(engineLock());
         auto* document = static_cast<FPDF_DOCUMENT>(engineHandle());
@@ -1022,56 +1019,117 @@ core::Status PdfiumDocument::structureHeadings(int pageIndex, std::vector<core::
         FPDF_PAGE page = FPDF_LoadPage(document, pageIndex);
         if (page == nullptr)
             return core::Error{core::ErrorCode::ParseFailure, QLatin1String("error.render.noSuchPage"), QString::number(pageIndex)};
-        std::vector<HeadingFound> headings;
-        if (FPDF_STRUCTTREE tree = FPDF_StructTree_GetForPage(page)) {
-            int budget = kMaxStructureElements;
-            const int count = FPDF_StructTree_CountChildren(tree);
-            for (int i = 0; i < count; ++i) walkStructure(FPDF_StructTree_GetChildAtIndex(tree, i), 0, budget, headings);
-            FPDF_StructTree_Close(tree);
+        // THE TEXT EACH HEADING'S MARKED CONTENT DRAWS: every text object carrying one of its ids, in content order.
+        FPDF_TEXTPAGE text = FPDFText_LoadPage(page);
+        std::map<int, std::size_t> owner;
+        for (std::size_t h = 0; h < headings.size(); ++h) {
+            for (const int mcid : headings[h].mcids) owner.emplace(mcid, h);
         }
-        if (!headings.empty()) {
-            // THE TEXT EACH HEADING'S MARKED CONTENT DRAWS: every text object carrying one of its ids, in content order.
-            FPDF_TEXTPAGE text = FPDFText_LoadPage(page);
-            std::map<int, std::size_t> owner;
-            for (std::size_t h = 0; h < headings.size(); ++h) {
-                for (const int mcid : headings[h].mcids) owner.emplace(mcid, h);
-            }
-            found.resize(headings.size());
-            std::vector<bool> placed(headings.size(), false);
-            const int objects = FPDFPage_CountObjects(page);
-            for (int k = 0; k < objects; ++k) {
-                FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, k);
-                if (object == nullptr || FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_TEXT) continue;
-                const auto at = owner.find(FPDFPageObj_GetMarkedContentID(object));
-                if (at == owner.end()) continue;
-                const unsigned long bytes = FPDFTextObj_GetText(object, text, nullptr, 0);
-                std::vector<unsigned short> buffer(bytes / 2 + 1, 0);
-                if (bytes > 0) FPDFTextObj_GetText(object, text, buffer.data(), bytes);
-                core::HeadingLine& line = found[at->second];
-                const QString piece = utf16le(buffer);
-                if (!line.text.isEmpty() && !piece.isEmpty()) line.text += QLatin1Char(' ');
-                line.text += piece;
-                float left = 0, bottom = 0, right = 0, top = 0;
-                if (FPDFPageObj_GetBounds(object, &left, &bottom, &right, &top)) {
-                    line.left = placed[at->second] ? std::min(line.left, static_cast<double>(left)) : left;
-                    line.top = placed[at->second] ? std::max(line.top, static_cast<double>(top)) : top;
-                    placed[at->second] = true;
-                }
-            }
-            if (text != nullptr) FPDFText_ClosePage(text);
-            for (std::size_t h = 0; h < headings.size(); ++h) {
-                found[h].page = pageIndex;
-                found[h].level = headings[h].level;
-                found[h].text = found[h].text.simplified();
+        std::vector<bool> placed(headings.size(), false);
+        const int objects = FPDFPage_CountObjects(page);
+        for (int k = 0; k < objects; ++k) {
+            FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, k);
+            if (object == nullptr || FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_TEXT) continue;
+            const auto at = owner.find(FPDFPageObj_GetMarkedContentID(object));
+            if (at == owner.end()) continue;
+            const unsigned long bytes = FPDFTextObj_GetText(object, text, nullptr, 0);
+            std::vector<unsigned short> buffer(bytes / 2 + 1, 0);
+            if (bytes > 0) FPDFTextObj_GetText(object, text, buffer.data(), bytes);
+            core::HeadingLine& line = found[at->second];
+            const QString piece = utf16le(buffer);
+            if (!line.text.isEmpty() && !piece.isEmpty()) line.text += QLatin1Char(' ');
+            line.text += piece;
+            float left = 0, bottom = 0, right = 0, top = 0;
+            if (FPDFPageObj_GetBounds(object, &left, &bottom, &right, &top)) {
+                line.left = placed[at->second] ? std::min(line.left, static_cast<double>(left)) : left;
+                line.top = placed[at->second] ? std::max(line.top, static_cast<double>(top)) : top;
+                placed[at->second] = true;
             }
         }
+        if (text != nullptr) FPDFText_ClosePage(text);
         FPDF_ClosePage(page);
+    }
+    for (std::size_t h = 0; h < headings.size(); ++h) {
+        found[h].page = pageIndex;
+        found[h].level = headings[h].level;
+        found[h].text = found[h].text.simplified();
     }
     // A heading whose marked content draws no text on this page -- its content elsewhere -- is not one of this page's.
     for (core::HeadingLine& line : found) {
         if (!line.text.isEmpty()) into.push_back(std::move(line));
     }
     return {};
+}
+
+core::Status PdfiumDocument::markedContentBoxes(int pageIndex, std::vector<core::MarkedContentBox>& into) const
+{
+    std::map<int, core::PdfRect> boxes;
+    {
+        const std::lock_guard<EngineMutex> guard(engineLock());
+        auto* document = static_cast<FPDF_DOCUMENT>(engineHandle());
+        if (document == nullptr) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.render.documentClosed")};
+        if (pageIndex < 0 || pageIndex >= drawnPagesLocked().count() || drawnPagesLocked().at(pageIndex) == nullptr)
+            return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.render.noSuchPage"), QString::number(pageIndex)};
+        FPDF_PAGE page = FPDF_LoadPage(document, pageIndex);
+        if (page == nullptr)
+            return core::Error{core::ErrorCode::ParseFailure, QLatin1String("error.render.noSuchPage"), QString::number(pageIndex)};
+        // The PAGE'S OWN objects only: an MCID inside a form XObject is that stream's (`/StructParents` of the form), and
+        // a box drawn for it would be some other element's on the page.
+        const int objects = FPDFPage_CountObjects(page);
+        for (int k = 0; k < objects; ++k) {
+            FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, k);
+            if (object == nullptr) continue;
+            const int mcid = FPDFPageObj_GetMarkedContentID(object);
+            if (mcid < 0) continue;
+            float left = 0, bottom = 0, right = 0, top = 0;
+            if (!FPDFPageObj_GetBounds(object, &left, &bottom, &right, &top)) continue;
+            const core::PdfRect box{core::PdfPoint{left, bottom}, core::PdfSize{right - left, top - bottom}};
+            const auto [at, inserted] = boxes.emplace(mcid, box);
+            if (!inserted) {
+                const double l = std::min(at->second.left(), box.left());
+                const double b = std::min(at->second.bottom(), box.bottom());
+                const double r = std::max(at->second.right(), box.right());
+                const double t = std::max(at->second.top(), box.top());
+                at->second = core::PdfRect{core::PdfPoint{l, b}, core::PdfSize{r - l, t - b}};
+            }
+        }
+        FPDF_ClosePage(page);
+    }
+    for (const auto& [mcid, box] : boxes) into.push_back(core::MarkedContentBox{mcid, box});
+    return {};
+}
+
+core::Result<std::vector<PdfiumDocument::StructureNode>> PdfiumDocument::structureOfPage(int pageIndex) const
+{
+    std::vector<StructureNode> out;
+    const std::lock_guard<EngineMutex> guard(engineLock());
+    auto* document = static_cast<FPDF_DOCUMENT>(engineHandle());
+    if (document == nullptr) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.render.documentClosed")};
+    if (pageIndex < 0 || pageIndex >= drawnPagesLocked().count() || drawnPagesLocked().at(pageIndex) == nullptr)
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.render.noSuchPage"), QString::number(pageIndex)};
+    FPDF_PAGE page = FPDF_LoadPage(document, pageIndex);
+    if (page == nullptr)
+        return core::Error{core::ErrorCode::ParseFailure, QLatin1String("error.render.noSuchPage"), QString::number(pageIndex)};
+    if (FPDF_STRUCTTREE tree = FPDF_StructTree_GetForPage(page)) {
+        int budget = kMaxStructureElements;
+        const int count = FPDF_StructTree_CountChildren(tree);
+        for (int i = 0; i < count; ++i) readStructure(FPDF_StructTree_GetChildAtIndex(tree, i), 0, budget, out);
+        FPDF_StructTree_Close(tree);
+    }
+    FPDF_ClosePage(page);
+    return out;
+}
+
+QString PdfiumDocument::catalogLanguage() const
+{
+    const std::lock_guard<EngineMutex> guard(engineLock());
+    auto* document = static_cast<FPDF_DOCUMENT>(engineHandle());
+    if (document == nullptr) return QString();
+    const unsigned long bytes = FPDFCatalog_GetLanguage(document, nullptr, 0);
+    if (bytes <= 2) return QString();
+    std::vector<unsigned short> buffer(bytes / 2 + 1, 0);
+    FPDFCatalog_GetLanguage(document, buffer.data(), bytes);
+    return utf16le(buffer);
 }
 
 // =============================================================================================

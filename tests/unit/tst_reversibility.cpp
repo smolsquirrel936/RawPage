@@ -164,6 +164,18 @@ std::vector<core::LayerId> editableLayers(const core::Document& document)
     return out;
 }
 
+// Stage 7 T18: the elements a command may change, in logical order -- none where the tree is read-only.
+std::vector<core::TagElementId> editableTags(const core::Document& document)
+{
+    std::vector<core::TagElementId> out;
+    if (!document.tags().status()) return out;
+    for (const core::TagRow& row : document.tags().preorder()) {
+        const core::TagElement* element = document.tags().find(row.id);
+        if (element != nullptr && element->isEditable()) out.push_back(row.id);
+    }
+    return out;
+}
+
 // Stage 7 T15: watermarks on ONE page -- a print-only text one behind, and a tiled image one in front.
 core::WatermarkSpec reversibilityText(int page)
 {
@@ -585,6 +597,41 @@ const Generators& registeredGenerators()
              properties.exportUsage = core::LayerUsage::Off;
              if (shown.size() >= 2) properties.exclusiveWith = {shown[1]};
              out.push_back(std::make_unique<core::SetLayerPropertiesCommand>(shown.front(), properties));
+             return out;
+         }},
+        // Stage 7 T18 (D7-48): on a document whose tags may be edited -- a language on every one, tagged or not -- the
+        // first element retyped, the last element moved to the front of the top level, a language on the document and
+        // on the first element.
+        {"tag.retype",
+         [](const core::Document& document, int page) {
+             std::vector<std::unique_ptr<Command>> out;
+             const std::vector<core::TagElementId> tags = editableTags(document);
+             if (page != 0 || tags.empty()) return out;
+             const QString type = document.tags().find(tags.front())->type == QLatin1String("Div") ? QStringLiteral("Sect") : QStringLiteral("Div");
+             out.push_back(std::make_unique<core::RetagElementCommand>(tags.front(), type));
+             return out;
+         }},
+        {"tag.move",
+         [](const core::Document& document, int page) {
+             std::vector<std::unique_ptr<Command>> out;
+             const std::vector<core::TagElementId> tags = editableTags(document);
+             if (page != 0 || tags.size() < 2) return out;
+             const std::vector<core::TagElementId> top = document.tags().elementKids(core::kTagRoot);
+             if (!top.empty() && top.front() == tags.back()) return out;   // already where the move would put it
+             out.push_back(std::make_unique<core::MoveStructureElementCommand>(tags.back(), core::kTagRoot, 0));
+             return out;
+         }},
+        {"tag.setLanguage",
+         [](const core::Document& document, int page) {
+             std::vector<std::unique_ptr<Command>> out;
+             if (page != 0 || !document.tags().status()) return out;
+             const QString language = document.tags().language() == QLatin1String("fr-CA") ? QStringLiteral("de") : QStringLiteral("fr-CA");
+             out.push_back(std::make_unique<core::SetStructureLanguageCommand>(core::kTagRoot, language));
+             const std::vector<core::TagElementId> tags = editableTags(document);
+             if (!tags.empty()) {
+                 const QString own = document.tags().find(tags.front())->language == QLatin1String("ja") ? QString() : QStringLiteral("ja");
+                 out.push_back(std::make_unique<core::SetStructureLanguageCommand>(tags.front(), own));
+             }
              return out;
          }},
         {"bates.remove",
@@ -1293,7 +1340,8 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
                                                                           "headerFooter.apply", "headerFooter.remove",
                                                                           "bates.apply", "bates.remove", "watermark.apply",
                                                                           "watermark.remove", "layer.create", "layer.delete",
-                                                                          "layer.merge", "layer.setProperties"});
+                                                                          "layer.merge", "layer.setProperties", "tag.retype",
+                                                                          "tag.move", "tag.setLanguage"});
     }
 }
 
@@ -1301,7 +1349,7 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
 // A-43 -- reversibility over the corpus
 // ==========================================================================================
 
-TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand]")
+TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand]")
 {
     const std::vector<std::string> missing = missingGenerators(registeredGenerators());
     INFO("registered type ids with no generator: " << missing.size());

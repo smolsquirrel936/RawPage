@@ -89,7 +89,13 @@ public:
     // S4 T4 (D4-3, D4-4). Each forwards to what `PdfiumDocument` read once at open.
     const core::Outline* outline(core::DocumentHandle document) const override;
     // S7 T11 (D7-10, D7-11) -- see `core/backend.h`.
-    core::Status structureHeadings(core::DocumentHandle document, int page, std::vector<core::HeadingLine>& into) override;
+    core::Status structureHeadings(core::DocumentHandle document, int page, const std::vector<core::TagHeading>& headings,
+                                   std::vector<core::HeadingLine>& into) override;
+    // S7 T18 (D7-10, D7-48) -- see `core/backend.h`: the tag tree read first-party at open, where each MCID draws, and
+    // the tree's export.
+    const core::TagTree* tags(core::DocumentHandle document) const override;
+    core::Status markedContentBoxes(core::DocumentHandle document, int page, std::vector<core::MarkedContentBox>& into) override;
+    core::Status writeTagExport(const core::TagTree& tags, core::TagExportFormat format, const QString& path, bool overwrite) override;
     core::Result<std::vector<core::OutlineItem>> readOutlineExchange(const QString& path, int pageCount, const QString& key) override;
     core::Status writeOutlineExchange(const std::vector<core::OutlineItem>& items, core::OutlineFormat format, const QString& path,
                                       bool overwrite) override;

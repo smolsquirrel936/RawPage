@@ -37,6 +37,7 @@
 #include "core/doc/Page.h"
 #include "core/doc/PageMap.h"
 #include "core/doc/PageReconnect.h"
+#include "core/doc/TagTree.h"
 
 #include <QString>
 
@@ -198,6 +199,8 @@ private:
     // of the removed pages -- as they were before it.
     std::optional<Destinations> destinationsBefore_;
     std::vector<Annotation> linksBefore_;
+    // S7 T18: and the tag tree, whose content items on a removed page the removal drops (`TagTree::applyPageMap`).
+    std::optional<TagTree> tagsBefore_;
 };
 
 class DuplicatePagesCommand final : public Command {

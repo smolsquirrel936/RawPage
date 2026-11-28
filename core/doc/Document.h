@@ -29,6 +29,7 @@
 #include "core/doc/Outline.h"
 #include "core/doc/PageTree.h"
 #include "core/doc/Permissions.h"
+#include "core/doc/TagTree.h"
 #include "core/doc/RepairReport.h"
 #include "core/doc/Revision.h"
 
@@ -88,6 +89,13 @@ public:
     const LayerTree& layers() const noexcept { return layers_; }
     LayerTree& layers() noexcept { return layers_; }
 
+    // THE TAG TREE -- Stage 7 T18 (D7-10, D7-48): the structure tree and the document's language. Copied from the
+    // backend's first-party reading at hydration -- the editing reading; PDFium's page-by-page one is the suite's oracle
+    // -- and from then on changed ONLY by a structure command, and REMAPPED by every page command (D7-3). The order
+    // overlay is not a change to it. A backend that supplies none leaves it refused, which refuses every change.
+    const TagTree& tags() const noexcept { return tags_; }
+    TagTree& tags() noexcept { return tags_; }
+
     const RepairReport& repairReport() const noexcept { return repair_; }
     const Permissions& permissions() const noexcept { return permissions_; }
     // Stage 7 T2: a page command carries the per-page refusals with the pages it moves (D7-21).
@@ -101,7 +109,7 @@ public:
 
     // A SHA-256 over the MODEL -- every page's index, boxes, rotation and label, in order, and since
     // Stage 6 T3 every page's annotation LISTING, entry by entry, with each annotation's every
-    // modelled field, and since Stage 6 T11 every document-level attachment, every field, and since Stage 7 T11 the outline, every item and field, and since T12 the named destinations and T17 the layers -- and nothing else: not the revision, which only goes up, and not the handle or identity, which no
+    // modelled field, and since Stage 6 T11 every document-level attachment, every field, and since Stage 7 T11 the outline, every item and field, and since T12 the named destinations, T17 the layers and T18 the tag tree -- and nothing else: not the revision, which only goes up, and not the handle or identity, which no
     // command changes. Stage 3 T5. Two properties are measured with it: apply-then-revert restores it
     // exactly (guide case A-43), and a refused or failed command leaves it unchanged (A-40). Stage 6
     // and later extend it as the model grows; a model part a command can change and this hash cannot
@@ -117,6 +125,7 @@ private:
     Outline outline_ = Outline::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     Destinations destinations_ = Destinations::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     LayerTree layers_ = LayerTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
+    TagTree tags_ = TagTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     RepairReport repair_;
     Permissions permissions_;
     Revision revision_ = Revision::invalid();

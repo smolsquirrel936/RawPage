@@ -1,6 +1,8 @@
-// core/cmd/commands/StructureCommands -- the layers' four commands. Stage 7 T17, decision D7-9 (`Stage7-Assembly-Plan.md`
-// §3, §4): `CreateLayerCommand`, `DeleteLayerCommand`, `MergeLayersCommand` and `SetLayerPropertiesCommand`. The tag
-// tree's commands join them at T18; `FlattenLayers` and the commands that rewrite content are Stage 10's (Q2).
+// core/cmd/commands/StructureCommands -- the layers' four commands and the tag tree's three. Stage 7 T17, decision D7-9
+// (`Stage7-Assembly-Plan.md` §3, §4): `CreateLayerCommand`, `DeleteLayerCommand`, `MergeLayersCommand` and
+// `SetLayerPropertiesCommand`. Stage 7 T18, D7-10 and D7-48: `RetagElementCommand`, `MoveStructureElementCommand` and
+// `SetStructureLanguageCommand` (below the layers'). `FlattenLayers`, `AutoTag` and every command that rewrites content
+// -- adding or deleting a tag, marking an artifact, a language on a run -- are Stage 10's (Q2).
 //
 // ===========================================================================================
 // THE WHOLE TREE GOES TO THE SINK, SINK FIRST
@@ -28,6 +30,7 @@
 #include "core/cmd/Command.h"
 #include "core/doc/Document.h"
 #include "core/doc/LayerTree.h"
+#include "core/doc/TagTree.h"
 
 #include <memory>
 #include <optional>
@@ -147,6 +150,107 @@ private:
     LayerEditState state_;
     LayerId id_;
     LayerProperties properties_;
+};
+
+// =====================================================================================================================
+// THE TAG TREE'S THREE -- Stage 7 T18 (D7-10, D7-48)
+// =====================================================================================================================
+// The same shape as the layers': `apply()` computes the tree after it from the model's (`core::TagTree`'s editing half),
+// checks it, hands it WHOLE to `MutationSink::setStructure` -- which may refuse, by key -- and only then changes the
+// model; `revert()` hands the tree before. A command carries only its intent -- an element by its object number, a type,
+// a parent and a place, a language -- so a replay computes the same tree from the same document (D7-24). They draw
+// nothing on any page: the scope is `Scope::nothing()`, and the Tags pane is handed the model after each.
+
+// What a tag command keeps for its undo -- `LayerEditState`'s twin.
+struct TagEditState {
+    std::optional<TagTree> before;
+    std::optional<Error> refusal;
+
+    bool apply(Document& document, MutationSink& sink, Result<TagTree> after);
+    bool revert(Document& document, MutationSink& sink);
+};
+
+// The document's question and the tree's: its permissions, and whether its tags were read whole.
+Status tagCommandPermitted(const Document& document);
+
+// AN ELEMENT RETYPED: its `/S` to a standard type or one the role map names. The role map is not changed.
+class RetagElementCommand final : public Command {
+public:
+    static constexpr QLatin1String kTypeId{"tag.retype"};
+    RetagElementCommand(TagElementId id, QString type);
+    TagElementId id() const noexcept { return id_; }
+    const QString& type() const noexcept { return type_; }
+    QLatin1String typeId() const override { return kTypeId; }
+    CatalogText name() const override;   // command.tag.retype: %1 type
+    QJsonObject serialize() const override;   // {"type", "id", "as"}
+    static Result<std::unique_ptr<Command>> deserialize(const QJsonObject& json);
+
+    Scope scope() const override { return Scope::nothing(); }
+    Operation operation() const override { return Operation::EditTags; }
+    Status permitted(const Document& document) const override { return tagCommandPermitted(document); }
+    std::optional<Error> refusal() const override { return state_.refusal; }
+    bool apply(Document& document, MutationSink& sink) override;
+    bool revert(Document& document, MutationSink& sink) override { return state_.revert(document, sink); }
+
+private:
+    TagEditState state_;
+    TagElementId id_;
+    QString type_;
+};
+
+// AN ELEMENT MOVED with everything under it -- to `parent` (an element, or `kTagRoot`) before its `position`-th element
+// kid (`TagTree::move`).
+class MoveStructureElementCommand final : public Command {
+public:
+    static constexpr QLatin1String kTypeId{"tag.move"};
+    MoveStructureElementCommand(TagElementId id, TagElementId parent, int position);
+    TagElementId id() const noexcept { return id_; }
+    TagElementId parent() const noexcept { return parent_; }
+    int position() const noexcept { return position_; }
+    QLatin1String typeId() const override { return kTypeId; }
+    CatalogText name() const override;   // command.tag.move: %1 the element's type
+    QJsonObject serialize() const override;   // {"type", "id", "parent", "position"}
+    static Result<std::unique_ptr<Command>> deserialize(const QJsonObject& json);
+
+    Scope scope() const override { return Scope::nothing(); }
+    Operation operation() const override { return Operation::EditTags; }
+    Status permitted(const Document& document) const override { return tagCommandPermitted(document); }
+    std::optional<Error> refusal() const override { return state_.refusal; }
+    bool apply(Document& document, MutationSink& sink) override;
+    bool revert(Document& document, MutationSink& sink) override { return state_.revert(document, sink); }
+
+private:
+    TagEditState state_;
+    TagElementId id_;
+    TagElementId parent_;
+    int position_;
+    QString typeName_;   // what `name()` says, read at the last apply
+};
+
+// A LANGUAGE on an element, or on the document (`kTagRoot` -- the catalog's `/Lang`); empty clears it.
+class SetStructureLanguageCommand final : public Command {
+public:
+    static constexpr QLatin1String kTypeId{"tag.setLanguage"};
+    SetStructureLanguageCommand(TagElementId id, QString language);
+    TagElementId id() const noexcept { return id_; }
+    const QString& language() const noexcept { return language_; }
+    QLatin1String typeId() const override { return kTypeId; }
+    // command.tag.language: %1 language, command.tag.languageCleared; command.tag.documentLanguage(.Cleared) for the root
+    CatalogText name() const override;
+    QJsonObject serialize() const override;   // {"type", "id", "language"}
+    static Result<std::unique_ptr<Command>> deserialize(const QJsonObject& json);
+
+    Scope scope() const override { return Scope::nothing(); }
+    Operation operation() const override { return Operation::EditTags; }
+    Status permitted(const Document& document) const override { return tagCommandPermitted(document); }
+    std::optional<Error> refusal() const override { return state_.refusal; }
+    bool apply(Document& document, MutationSink& sink) override;
+    bool revert(Document& document, MutationSink& sink) override { return state_.revert(document, sink); }
+
+private:
+    TagEditState state_;
+    TagElementId id_;
+    QString language_;
 };
 
 } // namespace rawpage::core

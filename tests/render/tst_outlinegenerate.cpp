@@ -66,7 +66,10 @@ Read readPages(Opened& opened)
         const PageTextModel model = extract(opened, page);
         for (core::HeadingLine& line : core::OutlineGenerator::linesOf(page, model)) out.lines.push_back(std::move(line));
         std::vector<core::HeadingLine> headings;
-        REQUIRE(opened.backend.structureHeadings(opened.handle, page, headings));
+        // Stage 7 T18 (D7-10's source): WHICH elements are headings is the tag tree's, read first-party at open.
+        const core::TagTree* tags = opened.backend.tags(opened.handle);
+        REQUIRE(tags != nullptr);
+        REQUIRE(opened.backend.structureHeadings(opened.handle, page, tags->headingsOn(page), headings));
         out.structure.insert(out.structure.end(), headings.begin(), headings.end());
     }
     return out;

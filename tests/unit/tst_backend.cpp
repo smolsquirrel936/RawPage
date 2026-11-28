@@ -26,6 +26,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/doc/LayerTree.h"
+#include "core/doc/TagTree.h"
 #include "core/doc/Destinations.h"
 #include "core/doc/Fdf.h"
 #include "core/doc/Metadata.h"
@@ -91,6 +92,15 @@ public:
         return &destinations_;
     }
     const core::LayerTree* layers(core::DocumentHandle) const override { return &layers_; }   // S7 T17
+    const core::TagTree* tags(core::DocumentHandle) const override { return &tags_; }          // S7 T18
+    core::Status markedContentBoxes(core::DocumentHandle, int, std::vector<core::MarkedContentBox>&) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "markedContentBoxes");
+    }
+    core::Status writeTagExport(const core::TagTree&, core::TagExportFormat, const QString&, bool) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "writeTagExport");
+    }
     core::Status showLayers(core::DocumentHandle, const std::vector<core::LayerId>&) override
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "showLayers");
@@ -165,7 +175,7 @@ public:
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "mergeFiles");
     }
-    core::Status structureHeadings(core::DocumentHandle, int, std::vector<core::HeadingLine>&) override
+    core::Status structureHeadings(core::DocumentHandle, int, const std::vector<core::TagHeading>&, std::vector<core::HeadingLine>&) override
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "structureHeadings");
     }
@@ -215,6 +225,7 @@ public:
     core::Outline outline_;
     core::Destinations destinations_;
     core::LayerTree layers_;
+    core::TagTree tags_;
     core::Metadata metadata_;
     core::PageTransitions transitions_;
 

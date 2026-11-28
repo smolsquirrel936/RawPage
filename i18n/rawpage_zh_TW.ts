@@ -1156,6 +1156,10 @@
         <translation type="unfinished">顯示閱讀順序疊層</translation>
     </message>
     <message>
+        <source>action.tag.export</source>
+        <translation>匯出標籤樹…</translation>
+    </message>
+    <message>
         <source>action.layer.show</source>
         <translation>顯示圖層</translation>
     </message>
@@ -4018,6 +4022,82 @@
         <translation>圖層 %1 已具有這些內容。</translation>
     </message>
     <message>
+        <source>error.tag.badId</source>
+        <translation>標籤 %1 不是此文件的結構元素。</translation>
+    </message>
+    <message>
+        <source>error.tag.tooMany</source>
+        <translation>標籤樹的元素超過 %1 個，為唯讀。</translation>
+    </message>
+    <message>
+        <source>error.tag.notFound</source>
+        <translation>標籤 %1 已不在標籤樹中。</translation>
+    </message>
+    <message>
+        <source>error.tag.notEditable</source>
+        <translation>標籤 %1 直接寫在其上層元素中，無法在此變更。</translation>
+    </message>
+    <message>
+        <source>error.tag.unknownType</source>
+        <translation>%1 不是標準結構類型，也不是文件所對應的類型。</translation>
+    </message>
+    <message>
+        <source>error.tag.unchanged</source>
+        <translation>標籤已經是 %1。</translation>
+    </message>
+    <message>
+        <source>error.tag.intoItself</source>
+        <translation>標籤無法移到自身之下。</translation>
+    </message>
+    <message>
+        <source>error.tag.badPosition</source>
+        <translation>該處沒有第 %1 個位置。</translation>
+    </message>
+    <message>
+        <source>error.tag.badLanguage</source>
+        <translation>%1 不是語言標記（例如 en-GB 或 zh-TW）。</translation>
+    </message>
+    <message>
+        <source>error.tag.tooDeep</source>
+        <translation>標籤樹巢狀超過 %1 層，為唯讀。</translation>
+    </message>
+    <message>
+        <source>error.tag.reachedTwice</source>
+        <translation>標籤樹兩次到達元素 %1，為唯讀。</translation>
+    </message>
+    <message>
+        <source>error.tag.badParent</source>
+        <translation>標籤 %1 不在其所指定的上層元素之下。</translation>
+    </message>
+    <message>
+        <source>error.tag.unreached</source>
+        <translation>有 %1 個標籤無法從文件到達。</translation>
+    </message>
+    <message>
+        <source>error.tag.tooLong</source>
+        <translation>標籤 %1 的標題過長。</translation>
+    </message>
+    <message>
+        <source>error.tag.notWritten</source>
+        <translation>無法將標籤 %1 寫入文件。</translation>
+    </message>
+    <message>
+        <source>error.tag.rootNotObject</source>
+        <translation>此文件的標籤樹根不是獨立物件，因此無法將任何標籤移到最上層。</translation>
+    </message>
+    <message>
+        <source>error.tag.exportExists</source>
+        <translation>%1 已存在。</translation>
+    </message>
+    <message>
+        <source>error.tag.exportFailed</source>
+        <translation>無法將標籤樹寫入 %1。</translation>
+    </message>
+    <message>
+        <source>error.tag.none</source>
+        <translation>此文件沒有標籤樹。</translation>
+    </message>
+    <message>
         <source>error.layer.notWritten</source>
         <translation>無法寫入圖層。</translation>
     </message>
@@ -5325,6 +5405,30 @@
     <message>
         <source>command.layer.properties</source>
         <translation>設定圖層 %1 的內容</translation>
+    </message>
+    <message>
+        <source>command.tag.retype</source>
+        <translation>將標籤改為 %1</translation>
+    </message>
+    <message>
+        <source>command.tag.move</source>
+        <translation>移動標籤 %1</translation>
+    </message>
+    <message>
+        <source>command.tag.language</source>
+        <translation>將標籤語言設為 %1</translation>
+    </message>
+    <message>
+        <source>command.tag.languageCleared</source>
+        <translation>清除標籤語言</translation>
+    </message>
+    <message>
+        <source>command.tag.documentLanguage</source>
+        <translation>將文件語言設為 %1</translation>
+    </message>
+    <message>
+        <source>command.tag.documentLanguageCleared</source>
+        <translation>清除文件語言</translation>
     </message>
 </context>
 <context>
@@ -8287,6 +8391,133 @@
     <message>
         <source>layers.tooltip.needsTwo</source>
         <translation>請選取圖層；文件需要另一個圖層作為合併目標。</translation>
+    </message>
+</context>
+<context>
+    <name>tags</name>
+    <message>
+        <source>tags.title</source>
+        <translation>標籤</translation>
+    </message>
+    <message>
+        <source>tags.column.type</source>
+        <translation>標籤</translation>
+    </message>
+    <message>
+        <source>tags.column.title</source>
+        <translation>標題</translation>
+    </message>
+    <message>
+        <source>tags.column.language</source>
+        <translation>語言</translation>
+    </message>
+    <message>
+        <source>tags.column.page</source>
+        <translation>頁面</translation>
+    </message>
+    <message>
+        <source>tags.document</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>tags.untagged</source>
+        <translation>此文件沒有標籤。</translation>
+    </message>
+    <message>
+        <source>tags.mapped</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>tags.typeAndTitle</source>
+        <translation>%1「%2」</translation>
+    </message>
+    <message>
+        <source>tags.notEditable</source>
+        <translation>直接寫在其上層元素中：只顯示，不在此變更。</translation>
+    </message>
+    <message>
+        <source>tags.readOnly</source>
+        <translation>唯讀：%1</translation>
+    </message>
+    <message>
+        <source>tags.inheritedLanguage</source>
+        <translation>%1，承自上層元素</translation>
+    </message>
+    <message>
+        <source>tags.retypeTitle</source>
+        <translation>變更標籤類型</translation>
+    </message>
+    <message>
+        <source>tags.retypeLabel</source>
+        <translation>%1 的新類型：</translation>
+    </message>
+    <message>
+        <source>tags.moveTitle</source>
+        <translation>移動標籤</translation>
+    </message>
+    <message>
+        <source>tags.moveLabel</source>
+        <translation>移動 %1 及其下的所有內容：</translation>
+    </message>
+    <message>
+        <source>tags.moveParent</source>
+        <translation>移至：</translation>
+    </message>
+    <message>
+        <source>tags.movePosition</source>
+        <translation>位置：</translation>
+    </message>
+    <message>
+        <source>tags.languageTitle</source>
+        <translation>標籤語言</translation>
+    </message>
+    <message>
+        <source>tags.documentLanguageTitle</source>
+        <translation>文件語言</translation>
+    </message>
+    <message>
+        <source>tags.languageLabel</source>
+        <translation>語言：</translation>
+    </message>
+    <message>
+        <source>tags.languageHint</source>
+        <translation>語言標記，例如 en-GB、fr 或 zh-TW。留空即清除語言。</translation>
+    </message>
+    <message>
+        <source>tags.exportTitle</source>
+        <translation>匯出標籤樹</translation>
+    </message>
+    <message>
+        <source>tags.fileFilter</source>
+        <translation>文字大綱 (*.txt);;XML (*.xml)</translation>
+    </message>
+    <message>
+        <source>tags.done</source>
+        <translation>%1。</translation>
+    </message>
+    <message>
+        <source>tags.refused</source>
+        <translation>未執行%1：%2</translation>
+    </message>
+    <message>
+        <source>tags.exported</source>
+        <translation>已將 %1 個標籤匯出至 %2。</translation>
+    </message>
+    <message>
+        <source>tags.overlayShown</source>
+        <translation>已開啟順序覆疊：每個標籤的內容依閱讀順序編號。</translation>
+    </message>
+    <message>
+        <source>tags.overlayHidden</source>
+        <translation>已關閉順序覆疊。</translation>
+    </message>
+    <message>
+        <source>tags.tooltip.needsElement</source>
+        <translation>請在標籤窗格中選取標籤。</translation>
+    </message>
+    <message>
+        <source>tags.tooltip.needsTags</source>
+        <translation>此文件沒有標籤。</translation>
     </message>
 </context>
 </TS>

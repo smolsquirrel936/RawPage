@@ -258,4 +258,188 @@ Result<std::unique_ptr<Command>> SetLayerPropertiesCommand::deserialize(const QJ
     return std::unique_ptr<Command>(new SetLayerPropertiesCommand(*id, std::move(parsed).value()));
 }
 
+// =====================================================================================================================
+// The tag tree's three (Stage 7 T18) -- see the header
+// =====================================================================================================================
+
+namespace {
+
+// An element's id as a command carries it: a whole number 1 ... 2^31 -- or 0, the root, where `rootAllowed`.
+std::optional<TagElementId> elementFrom(const QJsonValue& value, bool rootAllowed)
+{
+    if (!value.isDouble()) return std::nullopt;
+    const double number = value.toDouble();
+    if (number != static_cast<double>(static_cast<long long>(number))) return std::nullopt;
+    const long long id = static_cast<long long>(number);
+    if (id < (rootAllowed ? 0 : 1) || id > 2147483647LL) return std::nullopt;
+    return id;
+}
+
+QString elementName(const Document& document, TagElementId id)
+{
+    const TagElement* element = document.tags().find(id);
+    return element != nullptr ? element->type : QString::number(id);
+}
+
+} // namespace
+
+Status tagCommandPermitted(const Document& document)
+{
+    if (Status status = document.permissions().may(Operation::EditTags); !status) return status;
+    return document.tags().status();
+}
+
+bool TagEditState::apply(Document& document, MutationSink& sink, Result<TagTree> after)
+{
+    refusal.reset();
+    if (!after) {
+        refusal = after.error();
+        return false;
+    }
+    TagTree next = std::move(after).value();
+    if (Status valid = next.validate(); !valid) {
+        refusal = valid.error();
+        return false;
+    }
+    if (Status written = sink.setStructure(next); !written) {
+        refusal = written.error();
+        return false;
+    }
+    before = document.tags();
+    next.setStatus(document.tags().status());
+    document.tags() = std::move(next);
+    return true;
+}
+
+bool TagEditState::revert(Document& document, MutationSink& sink)
+{
+    // The journal undoes in order, so the model is what this command made and `before` is exact.
+    if (!before) return false;
+    if (!sink.setStructure(*before)) return false;
+    document.tags() = *before;
+    return true;
+}
+
+// ---- RetagElementCommand ---------------------------------------------------------------------------------------------
+
+RetagElementCommand::RetagElementCommand(TagElementId id, QString type) : id_(id), type_(std::move(type)) {}
+
+CatalogText RetagElementCommand::name() const
+{
+    return CatalogText{QLatin1String("command.tag.retype"), {type_}};
+}
+
+bool RetagElementCommand::apply(Document& document, MutationSink& sink)
+{
+    Result<TagTree> after = [&]() -> Result<TagTree> {
+        TagTree out = document.tags();
+        if (Status retyped = out.retype(id_, type_); !retyped) return retyped.error();
+        return out;
+    }();
+    return state_.apply(document, sink, std::move(after));
+}
+
+QJsonObject RetagElementCommand::serialize() const
+{
+    return QJsonObject{{QStringLiteral("type"), QLatin1String(kTypeId)},
+                       {QStringLiteral("id"), static_cast<double>(id_)},
+                       {QStringLiteral("as"), type_}};
+}
+
+Result<std::unique_ptr<Command>> RetagElementCommand::deserialize(const QJsonObject& json)
+{
+    if (!typeIs(json, kTypeId)) return badLayerCommand(kTypeId, "type");
+    const std::optional<TagElementId> id = elementFrom(json.value(QStringLiteral("id")), false);
+    if (!id) return badLayerCommand(kTypeId, "id");
+    const QJsonValue as = json.value(QStringLiteral("as"));
+    if (!as.isString() || as.toString().isEmpty() || as.toString().size() > kMaxTagTypeLength) return badLayerCommand(kTypeId, "as");
+    return std::unique_ptr<Command>(new RetagElementCommand(*id, as.toString()));
+}
+
+// ---- MoveStructureElementCommand -------------------------------------------------------------------------------------
+
+MoveStructureElementCommand::MoveStructureElementCommand(TagElementId id, TagElementId parent, int position)
+    : id_(id), parent_(parent), position_(position)
+{
+}
+
+CatalogText MoveStructureElementCommand::name() const
+{
+    return CatalogText{QLatin1String("command.tag.move"), {typeName_.isEmpty() ? QString::number(id_) : typeName_}};
+}
+
+bool MoveStructureElementCommand::apply(Document& document, MutationSink& sink)
+{
+    typeName_ = elementName(document, id_);
+    Result<TagTree> after = [&]() -> Result<TagTree> {
+        TagTree out = document.tags();
+        if (Status moved = out.move(id_, parent_, position_); !moved) return moved.error();
+        return out;
+    }();
+    return state_.apply(document, sink, std::move(after));
+}
+
+QJsonObject MoveStructureElementCommand::serialize() const
+{
+    return QJsonObject{{QStringLiteral("type"), QLatin1String(kTypeId)},
+                       {QStringLiteral("id"), static_cast<double>(id_)},
+                       {QStringLiteral("parent"), static_cast<double>(parent_)},
+                       {QStringLiteral("position"), position_}};
+}
+
+Result<std::unique_ptr<Command>> MoveStructureElementCommand::deserialize(const QJsonObject& json)
+{
+    if (!typeIs(json, kTypeId)) return badLayerCommand(kTypeId, "type");
+    const std::optional<TagElementId> id = elementFrom(json.value(QStringLiteral("id")), false);
+    if (!id) return badLayerCommand(kTypeId, "id");
+    const std::optional<TagElementId> parent = elementFrom(json.value(QStringLiteral("parent")), true);
+    if (!parent) return badLayerCommand(kTypeId, "parent");
+    const QJsonValue position = json.value(QStringLiteral("position"));
+    if (!position.isDouble() || position.toDouble() != static_cast<double>(position.toInt()) || position.toInt() < 0
+        || static_cast<std::size_t>(position.toInt()) > kMaxTagElements)
+        return badLayerCommand(kTypeId, "position");
+    return std::unique_ptr<Command>(new MoveStructureElementCommand(*id, *parent, position.toInt()));
+}
+
+// ---- SetStructureLanguageCommand -------------------------------------------------------------------------------------
+
+SetStructureLanguageCommand::SetStructureLanguageCommand(TagElementId id, QString language) : id_(id), language_(std::move(language)) {}
+
+CatalogText SetStructureLanguageCommand::name() const
+{
+    if (id_ == kTagRoot) {
+        if (language_.isEmpty()) return CatalogText{QLatin1String("command.tag.documentLanguageCleared"), {}};
+        return CatalogText{QLatin1String("command.tag.documentLanguage"), {language_}};
+    }
+    if (language_.isEmpty()) return CatalogText{QLatin1String("command.tag.languageCleared"), {}};
+    return CatalogText{QLatin1String("command.tag.language"), {language_}};
+}
+
+bool SetStructureLanguageCommand::apply(Document& document, MutationSink& sink)
+{
+    Result<TagTree> after = [&]() -> Result<TagTree> {
+        TagTree out = document.tags();
+        if (Status set = out.setElementLanguage(id_, language_); !set) return set.error();
+        return out;
+    }();
+    return state_.apply(document, sink, std::move(after));
+}
+
+QJsonObject SetStructureLanguageCommand::serialize() const
+{
+    return QJsonObject{{QStringLiteral("type"), QLatin1String(kTypeId)},
+                       {QStringLiteral("id"), static_cast<double>(id_)},
+                       {QStringLiteral("language"), language_}};
+}
+
+Result<std::unique_ptr<Command>> SetStructureLanguageCommand::deserialize(const QJsonObject& json)
+{
+    if (!typeIs(json, kTypeId)) return badLayerCommand(kTypeId, "type");
+    const std::optional<TagElementId> id = elementFrom(json.value(QStringLiteral("id")), true);
+    if (!id) return badLayerCommand(kTypeId, "id");
+    const QJsonValue language = json.value(QStringLiteral("language"));
+    if (!language.isString() || !isWritableLanguage(language.toString())) return badLayerCommand(kTypeId, "language");
+    return std::unique_ptr<Command>(new SetStructureLanguageCommand(*id, language.toString()));
+}
+
 } // namespace rawpage::core

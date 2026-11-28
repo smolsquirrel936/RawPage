@@ -94,6 +94,7 @@ public:
     core::Status setOutline(const core::Outline&) override { return no(); }
     core::Status setDestinations(const core::Destinations&) override { return no(); }
     core::Status setLayers(const core::LayerTree&) override { return no(); }   // S7 T17
+    core::Status setStructure(const core::TagTree&) override { return no(); }  // S7 T18
 
 private:
     static core::Status no() { return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.test.unexpected"), QString()}; }

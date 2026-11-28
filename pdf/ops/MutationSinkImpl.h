@@ -173,6 +173,14 @@
 // model's lists and every group it does not know kept, and for each merge every object naming the merged group
 // repointed -- found by one walk of the file per revision (`LayerOps::referencing`), and no content stream touched.
 //
+// THE TAG TREE -- Stage 7 T18 (D7-10, D7-48): the tree a structure command hands over, WHOLE (`setStructure`), compared at
+// the compose with the tree the disk holds as the model last knew it (`structureBaseline_`) in what a command can change
+// -- type, language, parent, the order of each list's element kids -- and written only where they differ
+// (`composeStructureEdits`, `StructureOps::compose`): a changed element's dictionary, every other key kept; a changed
+// list's `/K`, its content items as the disk writes them; the catalog's `/Lang`. Composed AFTER the repair a page delete
+// makes -- which writes each key it changes from the disk's value -- so a list is built again on what the repair stripped,
+// and no `/Pg` this writes names a page the document no longer has.
+//
 // DECORATIONS -- Stage 7 T14 (D7-7, D7-44). The same rule as T9's wrappers, over the same list: per page OBJECT, the
 // decorations it should draw (`decorations_`) and the wrappers round its content (`wraps_`) -- each an id, and for one
 // not yet written what it draws -- read from the page's `/Contents` by mark the first time a command asks
@@ -198,6 +206,7 @@
 #include "core/doc/CopiedPages.h"
 #include "core/doc/LayerTree.h"
 #include "core/doc/Outline.h"
+#include "core/doc/TagTree.h"
 #include "pdf/cos/IncrementalWriter.h"
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
@@ -363,6 +372,13 @@ public:
     // THE CHECK `RevisionWriter::verify` AND `adopt()` SHARE: every group of the desired tree is listed in `written` under
     // its name, and none it removed is.
     core::Status reconcileLayers(cos::XrefTable& written) const;
+
+    // --- The tag tree (Stage 7 T18) -- see `setStructure` in `core/backend.h` and the header -------------------------
+    core::Status setStructure(const core::TagTree& tags) override;
+    bool hasStructureChanges() const noexcept { return structure_.has_value(); }
+    // THE CHECK `RevisionWriter::verify` AND `adopt()` SHARE (`StructureOps::reconcile`): what `written` holds of every
+    // editable element, as the desired tree says.
+    core::Status reconcileStructure(cos::XrefTable& written) const;
 
     // --- The outline (Stage 7 T11) -- see the header ----------------------------------------------------------
     core::Status setOutline(const core::Outline& outline) override;
@@ -966,6 +982,12 @@ private:
     std::map<QString, long long> layersComposed_;      // a created group -> the number the last compose gave it
     std::map<QString, long long> layersOnDisk_;        // a created group -> where a save put it
     std::optional<std::set<long long>> layerReferences_;   // objects naming a group, this revision (a merge's walk)
+
+    // --- The tag tree (Stage 7 T18) -- see the header ------------------------------------------------------------------
+    core::Status composeStructureEdits(std::map<long long, cos::CosObject>& pending);
+    const core::TagTree& structureBaseline();
+    std::optional<core::TagTree> structure_;            // desired, once a structure command ran
+    std::optional<core::TagTree> structureBaseline_;    // the disk's as the model knows it; read lazily, set by adopt
 };
 
 } // namespace rawpage::pdf::ops

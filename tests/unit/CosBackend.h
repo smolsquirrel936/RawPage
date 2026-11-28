@@ -43,6 +43,7 @@
 #include "pdf/ops/DocumentAssembler.h"
 #include "pdf/ops/DocumentMerger.h"
 #include "pdf/ops/LayerOps.h"
+#include "pdf/ops/StructureOps.h"
 #include "pdf/ops/RevisionWriter.h"
 #include "pdf/ops/SignatureFields.h"
 #include "pdf/cos/XrefRepair.h"
@@ -173,6 +174,8 @@ public:
             plantedDestinations_ = false;
             // S7 T17 (D7-9): the layers, first-party -- the only reading there is.
             entry->layers = pdf::ops::LayerOps::read(sink.value()->table());
+            // S7 T18 (D7-48): the tag tree, first-party -- the shipped backend's reading.
+            entry->tags = pdf::ops::StructureOps::read(sink.value()->table());
         }
         if (fromBytes)
             entry->permissions = core::Permissions::readOnly(origin == core::BytesOrigin::Assembly ? "error.edit.unsavedAssembly"
@@ -311,7 +314,7 @@ public:
     }
     // Stage 7 T11: no engine, so no structure tree is read here (that is `tests/render/tst_outlinegenerate.cpp`'s); the
     // bookmark files and the contents page are the shipped backend's own code.
-    core::Status structureHeadings(core::DocumentHandle, int, std::vector<core::HeadingLine>&) override
+    core::Status structureHeadings(core::DocumentHandle, int, const std::vector<core::TagHeading>&, std::vector<core::HeadingLine>&) override
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "structureHeadings");
     }
@@ -374,6 +377,21 @@ public:
     const core::Metadata* metadata(core::DocumentHandle) const override { return &metadata_; }
     // S7 T17: the layers as read at open; and a view composed as the shipped backend composes it -- over the newest
     // revision and the last update shown -- with no engine to hand it to. `shownView()` is that section.
+    // S7 T18: the tag tree as read at open; no engine, so no marked content is measured here (that is
+    // `tests/render/tst_tagsengine.cpp`'s); the export is the shipped backend's own code.
+    const core::TagTree* tags(core::DocumentHandle handle) const override
+    {
+        const auto* entry = find(handle);
+        return entry ? &entry->tags : nullptr;
+    }
+    core::Status markedContentBoxes(core::DocumentHandle, int, std::vector<core::MarkedContentBox>&) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "markedContentBoxes");
+    }
+    core::Status writeTagExport(const core::TagTree& tree, core::TagExportFormat format, const QString& path, bool overwrite) override
+    {
+        return pdf::ops::StructureOps::writeExport(tree, format, path, overwrite);
+    }
     const core::LayerTree* layers(core::DocumentHandle handle) const override
     {
         const auto* entry = find(handle);
@@ -592,6 +610,8 @@ private:
         core::Attachments attachments;         // S6 T11
         core::Outline outline;                 // S7 T11
         core::Destinations destinations;       // S7 T12
+        core::TagTree tags = core::TagTree::refused(
+            core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});   // S7 T18
         core::LayerTree layers = core::LayerTree::refused(
             core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});   // S7 T17
         QByteArray view;                       // S7 T17: the view section the last `showLayers` composed

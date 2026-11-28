@@ -4,8 +4,10 @@
 // -------------------------------------------------------------------------------------------
 // THREE WAYS TO FIND A HEADING, ONE WAY TO MAKE A TREE
 // -------------------------------------------------------------------------------------------
-//   * FROM HEADINGS: the structure tree's `H`, `H1` ... `H6` when the document is tagged -- read by the backend
-//     (`IDocumentBackend::structureHeadings`), each with its level, its text and where it stands -- and otherwise
+//   * FROM HEADINGS: the structure tree's `H`, `H1` ... `H6` when the document is tagged -- since Stage 7 T18 the TAG
+//     TREE says which elements they are and their levels (`core::TagTree::headingsOn`: the role map followed, an
+//     unsaved retype counted) and the backend reads the text each draws and where it stands
+//     (`IDocumentBackend::structureHeadings`) -- and otherwise
 //     the LAYOUT's: a line set larger than the body text (`LayoutAnalyzer`'s lines, each with its median size), its
 //     level the rank of its size among the heading sizes found, largest first.
 //   * BY FONT SIZE AND STYLE: a line at least `minimumSize` points (or larger than the body, when 0), bold when asked,

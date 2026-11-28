@@ -68,5 +68,8 @@ RAWPAGE_COMMAND(CreateLayerCommand, "layer.create", "core/cmd/commands/Structure
 RAWPAGE_COMMAND(DeleteLayerCommand, "layer.delete", "core/cmd/commands/StructureCommands.h")
 RAWPAGE_COMMAND(MergeLayersCommand, "layer.merge", "core/cmd/commands/StructureCommands.h")
 RAWPAGE_COMMAND(SetLayerPropertiesCommand, "layer.setProperties", "core/cmd/commands/StructureCommands.h")
+RAWPAGE_COMMAND(RetagElementCommand, "tag.retype", "core/cmd/commands/StructureCommands.h")
+RAWPAGE_COMMAND(MoveStructureElementCommand, "tag.move", "core/cmd/commands/StructureCommands.h")
+RAWPAGE_COMMAND(SetStructureLanguageCommand, "tag.setLanguage", "core/cmd/commands/StructureCommands.h")
 
 #undef RAWPAGE_COMMAND

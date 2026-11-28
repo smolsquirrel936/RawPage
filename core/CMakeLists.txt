@@ -85,7 +85,7 @@ add_library(rawpage_core STATIC
     cmd/commands/DestinationCommands.cpp
     cmd/commands/DecorationCommands.h      # Stage 7 T14 (D7-7, D7-14, D7-44)
     cmd/commands/DecorationCommands.cpp
-    cmd/commands/StructureCommands.h       # Stage 7 T17 (D7-9): the layers' four commands
+    cmd/commands/StructureCommands.h       # Stage 7 T17 (D7-9): the layers' four commands; T18 the tags' three
     cmd/commands/StructureCommands.cpp
 
     # Stage 3 T9 (D3-11): what the journal tells a durable recorder, and the recorder -- the recovery
@@ -253,6 +253,9 @@ add_library(rawpage_core STATIC
     # S7 T17 (D7-9): the layers -- read first-party, the only reading -- and what the screen draws of them.
     doc/LayerTree.h
     doc/LayerTree.cpp
+    # S7 T18 (D7-10, D7-48): the tag tree -- read first-party -- its three edits, the order overlay's boxes and the export.
+    doc/TagTree.h
+    doc/TagTree.cpp
     # S7 T12 (D7-12): what following a link does, what verifying finds, and which runs of text are web addresses.
     doc/LinkActions.h
     doc/LinkActions.cpp
