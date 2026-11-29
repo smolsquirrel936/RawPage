@@ -939,7 +939,7 @@ derived from structure.
 - Set a layer's default visibility on open.
 - Set a layer's visibility for printing and for export independently of screen.
 - Assign selected content to a layer.
-- Group layers into a nested layer tree.
+- Group layers into a nested layer tree; a layer nested under a hidden layer is hidden with it, as Acrobat does (`Stage7-Assembly-Plan.md` D7-47(m)).
 - Define a radio-button group of mutually exclusive layers.
 
 ### 5.7 Headers, footers, and Bates numbering

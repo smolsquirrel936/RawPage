@@ -7,6 +7,7 @@
 #include <QHeaderView>
 #include <QMenu>
 #include <QMetaObject>
+#include <QPalette>
 #include <QVariant>
 
 namespace rawpage::ui {
@@ -46,7 +47,9 @@ LayersPane::LayersPane(QWidget* parent) : QTreeWidget(parent)
         const core::Layer* layer = tree_->find(*id);
         if (layer == nullptr) return;
         const bool shown = item->checkState(0) == Qt::Checked;
-        const bool wasShown = hidden_.count(*id) == 0;
+        // A row a hidden parent hides shows its eye UNTICKED whatever its own state (D7-47(m)): counted here, or a
+        // rename of it -- the same signal -- would read as a request to hide it.
+        const bool wasShown = hidden_.count(*id) == 0 && hiddenByParent_.count(*id) == 0;
         if (shown != wasShown) {
             // Put back at once: the eye shows what the WINDOW decides -- `setDocument` ticks it again if it changed.
             filling_ = true;
@@ -81,15 +84,16 @@ void LayersPane::setDocument(core::DocumentHandle document, const core::LayerTre
     document_ = document;
     tree_ = tree;
     hidden_ = hidden;
+    hiddenByParent_.clear();
     editable_ = editable;
     clear();
-    if (tree != nullptr) addNodes(nullptr, tree->shownTree());
+    if (tree != nullptr) addNodes(nullptr, tree->shownTree(), nullptr);
     expandAll();
     filling_ = false;
     if (selected) selectLayer(*selected);
 }
 
-void LayersPane::addNodes(QTreeWidgetItem* parent, const std::vector<core::LayerNode>& nodes)
+void LayersPane::addNodes(QTreeWidgetItem* parent, const std::vector<core::LayerNode>& nodes, const core::Layer* hiddenAbove)
 {
     for (const core::LayerNode& node : nodes) {
         auto* row = parent != nullptr ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(this);
@@ -97,6 +101,8 @@ void LayersPane::addNodes(QTreeWidgetItem* parent, const std::vector<core::Layer
             // A COLLECTION groups and is no group: no eye, no lock, no rename -- its label as the file writes it.
             row->setText(0, node.label);
             row->setFlags(Qt::ItemIsEnabled);
+            addNodes(row, node.children, hiddenAbove);   // a collection is no group: it hides nothing (D7-47(j))
+            continue;
         } else {
             const core::Layer* layer = tree_->find(node.layer);
             if (layer == nullptr) {
@@ -105,17 +111,26 @@ void LayersPane::addNodes(QTreeWidgetItem* parent, const std::vector<core::Layer
             }
             row->setText(0, layer->name);
             row->setData(0, kIdRole, layer->id.toString());
+            // NESTED UNDER A HIDDEN GROUP (D7-47(m), Acrobat's rule): hidden whatever its own eye says, so its eye is
+            // shown UNTICKED and cannot be ticked, and the row says why. It stays selectable and editable: a rename, a
+            // merge or its properties are the document's, not the view's. Its own state is the window's to keep.
             Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
-            if (!layer->locked) flags |= Qt::ItemIsUserCheckable;
+            if (!layer->locked && hiddenAbove == nullptr) flags |= Qt::ItemIsUserCheckable;
             if (editable_) flags |= Qt::ItemIsEditable;
             row->setFlags(flags);
-            row->setCheckState(0, hidden_.count(layer->id) != 0 ? Qt::Unchecked : Qt::Checked);
+            const bool ownHidden = hidden_.count(layer->id) != 0;
+            row->setCheckState(0, ownHidden || hiddenAbove != nullptr ? Qt::Unchecked : Qt::Checked);
             if (layer->locked) {
                 row->setText(1, catalog::translate(catalog::key::LayersLocked));
                 row->setToolTip(0, catalog::translate(catalog::key::LayersLockedTip));
             }
+            if (hiddenAbove != nullptr) {
+                hiddenByParent_.insert(layer->id);
+                row->setForeground(0, palette().brush(QPalette::Disabled, QPalette::Text));
+                row->setToolTip(0, catalog::translate(catalog::key::LayersParentHiddenTip).arg(hiddenAbove->name));
+            }
+            addNodes(row, node.children, hiddenAbove != nullptr ? hiddenAbove : (ownHidden ? layer : nullptr));
         }
-        addNodes(row, node.children);
     }
 }
 
@@ -230,6 +245,13 @@ QStringList LayersPane::collectionLabels() const
         if (!idOf(*it)) out << (*it)->text(0);
     }
     return out;
+}
+
+bool LayersPane::hiddenByParent(const core::LayerId& id) const
+{
+    const QTreeWidgetItem* row = rowOf(id);
+    return row != nullptr && hiddenByParent_.count(id) != 0 && !(row->flags() & Qt::ItemIsUserCheckable)
+           && row->checkState(0) == Qt::Unchecked;
 }
 
 bool LayersPane::clickEye(const core::LayerId& id)

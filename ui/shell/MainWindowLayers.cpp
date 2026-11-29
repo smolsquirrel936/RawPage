@@ -148,14 +148,20 @@ void MainWindow::registerLayerActions()
 
     // --- layer.show / layer.hide -- VIEW STATE: no command (D7-9) ---------------------------------------------------
     const auto shownNow = [](const Chosen& c) { return c.document->hiddenLayers().count(c.id) == 0; };
+    // NESTED UNDER A HIDDEN GROUP (D7-47(m)): hidden whatever its own state, and neither shown nor hidden from here -- its
+    // eye cannot be ticked either; `LayerView::setShown` refuses it too.
+    const auto underHidden = [](const Chosen& c) {
+        const core::LayerTree* tree = c.document->layerTree();
+        return tree != nullptr && core::LayerView::hiddenAncestor(*tree, c.document->hiddenLayers(), c.id).has_value();
+    };
     registerOne(ActionId::LayerShow,
                 [chosen](KeyContext) {
                     const auto c = chosen();
                     if (MainWindow* window = activeShell(); window != nullptr && c) (void)window->setLayerShown(c->document, c->id, true);
                 },
-                [chosen, shownNow] {
+                [chosen, shownNow, underHidden] {
                     const auto c = chosen();
-                    return c && !c->layer->locked && !shownNow(*c);
+                    return c && !c->layer->locked && !underHidden(*c) && !shownNow(*c);
                 },
                 "layers.tooltip.needsHidden");
     registerOne(ActionId::LayerHide,
@@ -163,9 +169,9 @@ void MainWindow::registerLayerActions()
                     const auto c = chosen();
                     if (MainWindow* window = activeShell(); window != nullptr && c) (void)window->setLayerShown(c->document, c->id, false);
                 },
-                [chosen, shownNow] {
+                [chosen, shownNow, underHidden] {
                     const auto c = chosen();
-                    return c && !c->layer->locked && shownNow(*c);
+                    return c && !c->layer->locked && !underHidden(*c) && shownNow(*c);
                 },
                 "layers.tooltip.needsShown");
 

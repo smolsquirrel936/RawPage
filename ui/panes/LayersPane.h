@@ -61,6 +61,8 @@ public:
     QString nameOf(const core::LayerId& id) const;               // as the row reads; empty for no row
     std::optional<bool> eyeOf(const core::LayerId& id) const;    // the eye: shown; nullopt for no row
     bool lockedRow(const core::LayerId& id) const;               // the row says locked, and its eye cannot be ticked
+    // The row is nested under a hidden group (D7-47(m)): its eye unticked, not tickable, and the row says why.
+    bool hiddenByParent(const core::LayerId& id) const;
     // The depth of `id`'s row: 1 at the top level, more under a group or a collection; 0 for no row.
     int depthOf(const core::LayerId& id) const;
     QStringList collectionLabels() const;
@@ -77,11 +79,13 @@ protected:
 
 private:
     QTreeWidgetItem* rowOf(const core::LayerId& id) const;
-    void addNodes(QTreeWidgetItem* parent, const std::vector<core::LayerNode>& nodes);
+    // `hiddenAbove`: the nearest group above these nodes that is hidden, null for none (D7-47(m)).
+    void addNodes(QTreeWidgetItem* parent, const std::vector<core::LayerNode>& nodes, const core::Layer* hiddenAbove);
 
     core::DocumentHandle document_;
     const core::LayerTree* tree_ = nullptr;
     std::set<core::LayerId> hidden_;
+    std::set<core::LayerId> hiddenByParent_;   // rows a hidden group above hides (D7-47(m))
     bool editable_ = false;
     bool filling_ = false;
     std::function<QString(core::ActionId)> chordText_;

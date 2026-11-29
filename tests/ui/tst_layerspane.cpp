@@ -134,10 +134,10 @@ struct Opened {
     ui::DocumentWindow* document = nullptr;
     ui::LayersPane* pane = nullptr;
 
-    Opened()
+    explicit Opened(core::LayerTree tree = layersShape())
     {
         fixture.backend.editable = true;
-        fixture.backend.layers_ = layersShape();
+        fixture.backend.layers_ = std::move(tree);
         window = std::make_unique<ui::MainWindow>(fixture.services());
         window->resize(1100, 850);
         window->openFiles({fakePdf(fixture.directory, QStringLiteral("layers.pdf"))});
@@ -413,4 +413,144 @@ TEST_CASE("layerspane the properties dialog reads every field and offers only pa
     const std::vector<LayerId> choices = ui::LayerMergeDialog::choices(tree, id(kNotes));
     CHECK(choices.size() == 7);
     CHECK(std::find(choices.begin(), choices.end(), id(kNotes)) == choices.end());
+}
+
+// D7-47(m), the user's choice 2026-11-29 after M-10 found Acrobat 26.2 disabling a layer under a hidden parent: a group
+// nested under a hidden group is HIDDEN TOO. The engine is handed the own states with the nested groups added -- when a
+// person hides the parent, at open, and after a command -- the nested rows' eyes are unticked and cannot be ticked, and
+// each group's own state comes back when its parent is shown. Over the fake backend, which RECORDS each view: that the
+// engine then draws none of a nested group's content is `/OFF`'s, which `render.layers.view_state` holds (convention 19).
+TEST_CASE("layerspane a group nested under a hidden group is hidden too", "[layers][A-108][D7-47m]")
+{
+    Opened o;
+    const auto lastView = [&o] {
+        REQUIRE_FALSE(o.fixture.backend.layerViews.empty());
+        const auto& v = o.fixture.backend.layerViews.back().second;
+        return std::set<LayerId>(v.begin(), v.end());
+    };
+    // AT OPEN no group is under a hidden one, so nothing is handed: the engine draws by the file's own rule, as before.
+    CHECK(o.fixture.backend.layerViews.empty());
+    CHECK_FALSE(o.pane->hiddenByParent(id(kNotes)));
+
+    // MARKUP hidden by its own eye first, then ANNOTATIONS hidden: both children hidden, the view keyed by them.
+    REQUIRE(o.pane->clickEye(id(kMarkup)));
+    QCoreApplication::processEvents();
+    REQUIRE(o.pane->clickEye(id(kAnnotations)));
+    QCoreApplication::processEvents();
+    const std::set<LayerId> nested{id(kAnnotations), id(kNotes), id(kMarkup), id(kFr), id(kPrint)};
+    CHECK(lastView() == nested);
+    CHECK(o.fixture.renderScheduler.layerView(o.document->handle()) == core::LayerView::key(nested));
+    CHECK(o.document->drawnHiddenLayers() == nested);
+    CHECK(o.document->hiddenLayers() == std::set<LayerId>{id(kAnnotations), id(kMarkup), id(kFr), id(kPrint)});
+    CHECK_FALSE(o.document->isDirty());
+    // THE NESTED ROWS: unticked, not tickable, saying why; `layer.show` and `layer.hide` disabled on them.
+    CHECK(o.pane->hiddenByParent(id(kNotes)));
+    CHECK(o.pane->hiddenByParent(id(kMarkup)));
+    CHECK(o.pane->eyeOf(id(kNotes)) == std::optional<bool>(false));
+    CHECK_FALSE(o.pane->clickEye(id(kNotes)));
+    CHECK_FALSE(o.pane->hiddenByParent(id(kAnnotations)));
+    CHECK_FALSE(o.pane->hiddenByParent(id(kEn)));   // under a collection, which hides nothing
+    REQUIRE(o.pane->selectLayer(id(kNotes)));
+    CHECK_FALSE(o.fixture.actions.isEnabled(ActionId::LayerShow));
+    CHECK_FALSE(o.fixture.actions.isEnabled(ActionId::LayerHide));
+    // A RENAME of a nested row is a rename, never read as its eye: one command, the view not handed again.
+    // Counted at the PANE's signal too: a rename misread as the eye asks to hide it, which the window refuses (a nested
+    // group cannot be hidden), so no view would show it.
+    const std::size_t viewsBefore = o.fixture.backend.layerViews.size();
+    int eyeRequests = 0;
+    const QMetaObject::Connection counting =
+        QObject::connect(o.pane, &ui::LayersPane::visibilityRequested, o.pane, [&eyeRequests] { ++eyeRequests; });
+    QTreeWidgetItem* row = o.pane->currentItem();
+    REQUIRE(row != nullptr);
+    row->setText(0, QStringLiteral("Notes"));
+    QCoreApplication::processEvents();
+    QObject::disconnect(counting);
+    CHECK(eyeRequests == 0);
+    const core::Layer* renamed = o.sink().layersSet.find(id(kNotes));
+    REQUIRE(renamed != nullptr);   // no command reached the sink, which then holds no tree
+    CHECK(renamed->name == QStringLiteral("Notes"));
+    CHECK(o.fixture.backend.layerViews.size() == viewsBefore);
+    CHECK(o.document->hiddenLayers().count(id(kNotes)) == 0);
+
+    // ANNOTATIONS SHOWN AGAIN: each child as its own eye left it -- Notes drawn, Markup still hidden.
+    REQUIRE(o.pane->clickEye(id(kAnnotations)));
+    QCoreApplication::processEvents();
+    CHECK(lastView() == std::set<LayerId>{id(kMarkup), id(kFr), id(kPrint)});
+    CHECK_FALSE(o.pane->hiddenByParent(id(kNotes)));
+    CHECK(o.pane->eyeOf(id(kNotes)) == std::optional<bool>(true));
+    CHECK(o.pane->eyeOf(id(kMarkup)) == std::optional<bool>(false));
+}
+
+// D7-47(a) and (m) AFTER A COMMAND -- the user's choices 2026-11-29, after M-10 step 6. The tab's view is FIXED AT OPEN:
+// a command changing what the document does at open changes nothing on screen until it is opened again -- though the
+// engine's own rule would now hide that group, so the window hands it the view the screen keeps -- while a command that
+// NESTS a group under a hidden group hides it at once, and its undo shows it.
+TEST_CASE("layerspane a command hides what it nests under a hidden group and never what the document does at open", "[layers][A-108][D7-47m]")
+{
+    Opened fresh;
+    Answers answers;
+    const auto lastView = [&fresh] {
+        REQUIRE_FALSE(fresh.fixture.backend.layerViews.empty());
+        const auto& v = fresh.fixture.backend.layerViews.back().second;
+        return std::set<LayerId>(v.begin(), v.end());
+    };
+    // WHAT THE DOCUMENT DOES AT OPEN: Annotations not shown at open, no eye of this tab moved -- the document changes,
+    // the screen does not. (Until this choice a tab no eye had moved followed it, and hid both nested groups at once.)
+    ui::LayerPropertiesDialog::setAnswerForTesting([](const core::LayerProperties& initial) {
+        core::LayerProperties out = initial;
+        out.defaultOn = false;
+        return std::optional<core::LayerProperties>(out);
+    });
+    REQUIRE(fresh.pane->selectLayer(id(kAnnotations)));
+    REQUIRE(fresh.fixture.actions.dispatch(ActionId::LayerProperties, core::KeyContext::Global));
+    QCoreApplication::processEvents();
+    const core::Layer* annotations = fresh.sink().layersSet.find(id(kAnnotations));
+    REQUIRE(annotations != nullptr);
+    CHECK_FALSE(annotations->defaultOn);
+    CHECK(fresh.document->hiddenLayers() == std::set<LayerId>{id(kFr), id(kPrint)});
+    CHECK(fresh.pane->eyeOf(id(kAnnotations)) == std::optional<bool>(true));
+    CHECK_FALSE(fresh.pane->hiddenByParent(id(kNotes)));
+    // ... and the engine handed the view the screen keeps, since its own rule would now hide Annotations.
+    CHECK(lastView() == std::set<LayerId>{id(kFr), id(kPrint)});
+    CHECK(fresh.fixture.renderScheduler.layerView(fresh.document->handle()) == core::LayerView::key({id(kFr), id(kPrint)}));
+    REQUIRE(fresh.document->journal()->undo());
+    QCoreApplication::processEvents();
+    CHECK(lastView() == std::set<LayerId>{id(kFr), id(kPrint)});
+
+    // NESTED UNDER A HIDDEN GROUP BY A COMMAND: Annotations hidden by its eye, then Screen only moved under it -- hidden
+    // at once, and shown again by the undo.
+    REQUIRE(fresh.pane->clickEye(id(kAnnotations)));
+    QCoreApplication::processEvents();
+    ui::LayerPropertiesDialog::setAnswerForTesting([](const core::LayerProperties& initial) {
+        core::LayerProperties out = initial;
+        out.parent = id(kAnnotations);
+        return std::optional<core::LayerProperties>(out);
+    });
+    REQUIRE(fresh.pane->selectLayer(id(kScreen)));
+    REQUIRE(fresh.fixture.actions.dispatch(ActionId::LayerProperties, core::KeyContext::Global));
+    QCoreApplication::processEvents();
+    CHECK(lastView() == std::set<LayerId>{id(kAnnotations), id(kNotes), id(kMarkup), id(kScreen), id(kFr), id(kPrint)});
+    CHECK(fresh.pane->hiddenByParent(id(kScreen)));
+    REQUIRE(fresh.document->journal()->undo());
+    QCoreApplication::processEvents();
+    CHECK(lastView() == std::set<LayerId>{id(kAnnotations), id(kNotes), id(kMarkup), id(kFr), id(kPrint)});
+    CHECK_FALSE(fresh.pane->hiddenByParent(id(kScreen)));
+}
+
+// D7-47(m) AT OPEN: a document whose parent group is hidden when it opens hands the view BEFORE any tile is asked for --
+// the engine's own rule would draw the children.
+TEST_CASE("layerspane a document opened with a hidden parent hands its nested groups at once", "[layers][A-108][D7-47m]")
+{
+    core::LayerTree tree = layersShape();
+    tree.find(id(kAnnotations))->defaultOn = false;
+    Opened o(std::move(tree));
+    REQUIRE(o.fixture.backend.layerViews.size() == 1);
+    const auto& v = o.fixture.backend.layerViews.front().second;
+    const std::set<LayerId> nested{id(kAnnotations), id(kNotes), id(kMarkup), id(kFr), id(kPrint)};
+    CHECK(std::set<LayerId>(v.begin(), v.end()) == nested);
+    CHECK(o.fixture.renderScheduler.layerView(o.document->handle()) == core::LayerView::key(nested));
+    CHECK(o.document->view()->tiles().requestAt(0, core::render::TileRect{0, 0, 8, 8}, 1.0, core::PageRotation::None).hiddenLayers
+          == core::LayerView::key(nested));
+    CHECK(o.pane->hiddenByParent(id(kNotes)));
+    CHECK_FALSE(o.document->isDirty());
 }

@@ -258,7 +258,11 @@ public:
     // commands, and dirties nothing. The tree it is read against: the model's where the tab has a journal, else the
     // backend's reading.
     const core::LayerTree* layerTree() const;
+    // Each group's OWN state -- what its eye remembers.
     std::set<core::LayerId> hiddenLayers() const;
+    // WHAT THE SCREEN HIDES: the own states with every group nested under a hidden one added (D7-47(m), Acrobat's rule,
+    // `core::LayerView::withNested`) -- what the engine is handed and the tiles are keyed by.
+    std::set<core::LayerId> drawnHiddenLayers() const;
     // One layer shown or hidden (`core::LayerView::setShown`: a radio group's others hidden, a locked one refused): the
     // scheduler keyed by the new view FIRST, the engine handed it, every pane of the split and the thumbnails asked
     // again (`layerViewChanged`). Refused, nothing changed, by the rule's key or the backend's.
@@ -499,6 +503,11 @@ private:
     // S7 D7-42: the properties bar laid over the top edge of the split, the split's width and its own height.
     void placePropertiesBar();
     void afterMutation();
+    // Hands the engine `drawnHiddenLayers()` when it differs from what the engine draws now (D7-47(m)): at open, and after
+    // every command, undo and redo -- a command can hide a parent (its default or its usage) or move a group under one.
+    // Returns whether the view changed.
+    bool refreshLayerView();
+    core::Status handLayerView(const std::set<core::LayerId>& drawn);
     // S7 T3 (D7-3): every page index this window holds, carried through a page command's map.
     void remapPages(const core::PageMap& map, bool wasSearching);
     // Stage 6 T4 (D6-2): the journal's show step -- `IDocumentBackend::showEdits` for this tab's handle
@@ -582,7 +591,10 @@ private:
     // S4 T9. The page surface: one view, or up to four over the same document. Never null after
     // `build()`, and `view()` is its active pane.
     SplitViewContainer* split_ = nullptr;
-    std::optional<std::set<core::LayerId>> hiddenLayers_;   // S7 T17: none until a person shows or hides a layer
+    // S7 T17: each group's own state on this tab's screen -- set as the document opens (D7-47(a)), then by a person alone.
+    std::optional<std::set<core::LayerId>> hiddenLayers_;
+    // What the engine was last handed (D7-47(m)): none while it draws by the file's own rule.
+    std::optional<std::set<core::LayerId>> handedLayers_;
     // S7 T18 (D7-48): the order overlay -- see `setOrderOverlay`.
     void refreshOrderOverlay();
     void applyOrderBoxes(std::vector<core::TagOrderBox> boxes);

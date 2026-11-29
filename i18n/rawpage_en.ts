@@ -4022,6 +4022,10 @@
         <translation>The layer %1 is locked: it is shown or hidden as the document says.</translation>
     </message>
     <message>
+        <source>error.layer.parentHidden</source>
+        <translation>%1 is hidden, so the layers nested under it are hidden too: show %1 first.</translation>
+    </message>
+    <message>
         <source>error.layer.unchanged</source>
         <translation>The layer %1 already has these properties.</translation>
     </message>
@@ -8319,6 +8323,10 @@
     <message>
         <source>layers.lockedTip</source>
         <translation>Locked: the document keeps this layer shown or hidden as it is.</translation>
+    </message>
+    <message>
+        <source>layers.parentHiddenTip</source>
+        <translation>Hidden because %1, the layer it is nested under, is hidden.</translation>
     </message>
     <message>
         <source>layers.usage.unset</source>

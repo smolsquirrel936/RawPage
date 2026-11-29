@@ -4022,6 +4022,10 @@
         <translation>圖層 %1 已鎖定：依文件設定顯示或隱藏。</translation>
     </message>
     <message>
+        <source>error.layer.parentHidden</source>
+        <translation>%1 已隱藏，因此其下的巢狀圖層也一併隱藏：請先顯示 %1。</translation>
+    </message>
+    <message>
         <source>error.layer.unchanged</source>
         <translation>圖層 %1 已具有這些內容。</translation>
     </message>
@@ -8319,6 +8323,10 @@
     <message>
         <source>layers.lockedTip</source>
         <translation>已鎖定：文件將此圖層維持目前的顯示或隱藏狀態。</translation>
+    </message>
+    <message>
+        <source>layers.parentHiddenTip</source>
+        <translation>已隱藏，因為其所屬的上層圖層 %1 已隱藏。</translation>
     </message>
     <message>
         <source>layers.usage.unset</source>

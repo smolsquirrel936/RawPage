@@ -624,6 +624,11 @@ Result<std::set<LayerId>> setShown(const LayerTree& tree, std::set<LayerId> hidd
     if (layer == nullptr) return layerError("error.layer.notFound", id.toString());
     if (layer->decoration) return layerError("error.layer.notEditable", layer->name.left(64));
     if (layer->locked) return Error{ErrorCode::PermissionDenied, QLatin1String("error.layer.locked"), layer->name.left(64)};
+    if (const std::optional<LayerId> above = hiddenAncestor(tree, hidden, id)) {
+        const Layer* parent = tree.find(*above);
+        return Error{ErrorCode::PermissionDenied, QLatin1String("error.layer.parentHidden"),
+                     parent != nullptr ? parent->name.left(64) : above->toString()};
+    }
     if (!shown) {
         hidden.insert(id);
         return hidden;
@@ -631,6 +636,40 @@ Result<std::set<LayerId>> setShown(const LayerTree& tree, std::set<LayerId> hidd
     hidden.erase(id);
     for (const LayerId& other : tree.exclusiveWith(id)) hidden.insert(other);
     return hidden;
+}
+
+std::optional<LayerId> hiddenAncestor(const LayerTree& tree, const std::set<LayerId>& hidden, const LayerId& id)
+{
+    // Up the chain of nearest GROUPS (`parentOf`; a collection is transparent). Bounded by the number of groups, so an
+    // order the tree did not validate cannot loop it.
+    LayerId at = tree.parentOf(id);
+    for (std::size_t steps = 0; at.isValid() && steps <= tree.layers().size(); ++steps) {
+        if (hidden.count(at) != 0) return at;
+        at = tree.parentOf(at);
+    }
+    return std::nullopt;
+}
+
+std::set<LayerId> withNested(const LayerTree& tree, const std::set<LayerId>& hidden)
+{
+    // ONE WALK of `/Order`, carrying whether a group above is hidden -- not `hiddenAncestor` per group, which walks the
+    // order for each and is quadratic at the 10,000 groups a file may hold. Depth bounded by the tree's own validation
+    // (32, D7-47(l)) and here again, so an order read past the bound cannot recurse without end.
+    std::set<LayerId> out = hidden;
+    std::function<void(const std::vector<LayerNode>&, bool, int)> visit = [&](const std::vector<LayerNode>& nodes, bool hiddenAbove,
+                                                                              int depth) {
+        if (depth > kMaxLayerDepth) return;
+        for (const LayerNode& node : nodes) {
+            if (node.isCollection()) {
+                visit(node.children, hiddenAbove, depth + 1);   // a collection is no group: it hides nothing
+                continue;
+            }
+            if (hiddenAbove) out.insert(node.layer);
+            visit(node.children, hiddenAbove || hidden.count(node.layer) != 0, depth + 1);
+        }
+    };
+    visit(tree.order(), false, 0);
+    return out;
 }
 
 std::vector<long long> key(const std::set<LayerId>& hidden)

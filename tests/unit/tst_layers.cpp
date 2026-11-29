@@ -438,6 +438,73 @@ TEST_CASE("unit.layers: the view -- a radio group exclusive and a locked layer r
     CHECK(core::LayerView::key({LayerId::ofCreated(QStringLiteral("k-2")), g4}) != key);
 }
 
+// D7-47(m), the user's choice 2026-11-29 after M-10 found Acrobat 26.2 disabling a layer under a hidden parent: a group
+// nested under a hidden group is hidden too, through collections and at any depth; its own state is kept, and it can be
+// neither shown nor hidden while a group above it is hidden.
+TEST_CASE("unit.layers: the view -- a group nested under a hidden group is hidden too", "[layers][D7-47m]")
+{
+    // layers.pdf as the file holds it: Annotations over Reviewer notes and Markup; English and French under the
+    // `Languages` collection, which is no group.
+    auto session = tests::openCopy("assembly/layers.pdf");
+    REQUIRE(session);
+    const LayerTree& file = session->journal->document().layers();
+    const std::map<std::string, QJsonObject> groups = labelledGroups();
+    const LayerId annotations = idOf(groups.at("annotations")), notes = idOf(groups.at("notes")),
+                  markup = idOf(groups.at("markup")), en = idOf(groups.at("en")), fr = idOf(groups.at("fr")),
+                  print = idOf(groups.at("print"));
+    const std::set<LayerId> atOpen = core::LayerView::atOpen(file);
+    // AT OPEN NOTHING IS NESTED UNDER A HIDDEN GROUP: the view is the own states, unchanged -- the control that the
+    // rule adds only what a hidden parent hides.
+    CHECK(core::LayerView::withNested(file, atOpen) == atOpen);
+    std::set<LayerId> hidden = atOpen;
+    hidden.insert(annotations);
+    CHECK(core::LayerView::withNested(file, hidden) == std::set<LayerId>{annotations, notes, markup, fr, print});
+    CHECK(core::LayerView::hiddenAncestor(file, hidden, notes) == std::optional<LayerId>(annotations));
+    CHECK_FALSE(core::LayerView::hiddenAncestor(file, hidden, annotations));
+    // A COLLECTION HIDES NOTHING, and a sibling hides no sibling: French hidden leaves English drawn.
+    CHECK_FALSE(core::LayerView::hiddenAncestor(file, hidden, en));
+    CHECK(core::LayerView::withNested(file, hidden).count(en) == 0);
+    // NEITHER SHOWN NOR HIDDEN while its parent is hidden -- refused, naming the parent, the view unchanged.
+    for (const bool shown : {true, false}) {
+        auto refused = core::LayerView::setShown(file, hidden, notes, shown);
+        REQUIRE_FALSE(refused);
+        CHECK(keyOf(core::Status{refused.error()}) == "error.layer.parentHidden");
+        CHECK(refused.error().context == QStringLiteral("Annotations"));
+    }
+    // ITS OWN STATE COMES BACK: Markup hidden by its own eye first, then Annotations hidden and shown again -- Notes
+    // drawn, Markup still hidden.
+    auto ownMarkup = core::LayerView::setShown(file, atOpen, markup, false);
+    REQUIRE(ownMarkup);
+    auto parentHidden = core::LayerView::setShown(file, ownMarkup.value(), annotations, false);
+    REQUIRE(parentHidden);
+    auto parentShown = core::LayerView::setShown(file, parentHidden.value(), annotations, true);
+    REQUIRE(parentShown);
+    CHECK(core::LayerView::withNested(file, parentShown.value()).count(notes) == 0);
+    CHECK(core::LayerView::withNested(file, parentShown.value()).count(markup) == 1);
+
+    // DEPTH, THROUGH A COLLECTION, AND A LOCKED GROUP: G3 > [collection > [G4 (locked) > [G5]]].
+    LayerTree deep = threeGroups();
+    const LayerId g3 = LayerId::ofObject(3), g4 = LayerId::ofObject(4), g5 = LayerId::ofObject(5);
+    deep.find(g4)->locked = true;
+    core::LayerNode n5;
+    n5.layer = g5;
+    core::LayerNode n4;
+    n4.layer = g4;
+    n4.children = {n5};
+    core::LayerNode collection;
+    collection.label = QStringLiteral("between");
+    collection.children = {n4};
+    core::LayerNode n3;
+    n3.layer = g3;
+    n3.children = {collection};
+    deep.order() = {n3};
+    REQUIRE(deep.validate());
+    CHECK(core::LayerView::withNested(deep, {g3}) == std::set<LayerId>{g3, g4, g5});   // the locked one too
+    CHECK(core::LayerView::hiddenAncestor(deep, {g3}, g5) == std::optional<LayerId>(g3));
+    CHECK(core::LayerView::withNested(deep, {g5}) == std::set<LayerId>{g5});          // nothing above is hidden
+    CHECK(core::LayerView::withNested(deep, {}).empty());
+}
+
 // =====================================================================================================================
 // The four commands: what a journal line carries
 // =====================================================================================================================

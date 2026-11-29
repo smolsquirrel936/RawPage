@@ -245,8 +245,21 @@ std::set<LayerId> atOpen(const LayerTree& tree);
 
 // `id` shown or hidden in `hidden`. Showing a member of a radio group hides the group's others. Refused, changing
 // nothing: a group not here (`error.layer.notFound`), a LOCKED one (`error.layer.locked` -- its visibility is the
-// document's to keep), a watermark's.
+// document's to keep), a watermark's, and one nested under a group `hidden` hides (`error.layer.parentHidden`, the
+// hidden group's name -- it is hidden whatever its own eye says, D7-47(m)).
 Result<std::set<LayerId>> setShown(const LayerTree& tree, std::set<LayerId> hidden, const LayerId& id, bool shown);
+
+// NESTED UNDER A HIDDEN GROUP, HIDDEN TOO -- Acrobat's rule, RawPage's since 2026-11-29 by the user's choice (D7-47(m)).
+// `/Order`'s nesting is only presentation to ISO 32000-1 (§8.11.4.3) and PDFium draws by it alone; Acrobat 26.2 disables
+// a group under a hidden parent and does not draw it (M-10). `hidden` -- the person's own view, each group's own eye --
+// with every group nested under one of them added, at any depth; a collection is no group and hides nothing (D7-47(j)).
+// What the engine is handed and the tiles are keyed by; `hidden` itself is what each eye remembers, so a group comes
+// back as it was when its parent is shown again.
+std::set<LayerId> withNested(const LayerTree& tree, const std::set<LayerId>& hidden);
+
+// The nearest group above `id` that `hidden` hides -- why `id` is hidden whatever its own eye says; none when no group
+// above it is hidden.
+std::optional<LayerId> hiddenAncestor(const LayerTree& tree, const std::set<LayerId>& hidden, const LayerId& id);
 
 // THE RENDER KEY (`RenderRequest::hiddenLayers`): two views draw the same pixels exactly when their keys are equal. A
 // group the file holds is its object number; one created is a negative number from its key. Sorted.

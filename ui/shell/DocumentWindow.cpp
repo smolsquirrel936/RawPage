@@ -154,6 +154,7 @@ void DocumentWindow::attachCompanion(DocumentWindow* companion)
     // not told would go on showing the un-rotated page with no error and nothing to fail. This is
     // `afterMutation`'s fan-out over `split_->views()` reaching one window further out.
     connect(this, &DocumentWindow::mutated, companion, [this, companion] {
+        (void)companion->refreshLayerView();   // D7-47(m): its own view, against the tree a command may have changed
         for (PageView* pane : companion->split_->views()) pane->modelChanged(revision());
     });
 
@@ -582,6 +583,17 @@ void DocumentWindow::build(const Recovery* recovery)
         }
     }
 
+    // THE LAYERS' VIEW IS FIXED HERE, AS THE DOCUMENT OPENS (D7-47(a), the user's choice 2026-11-29 after M-10 step 6):
+    // from now on only a person's eye changes it -- a command that changes what the document does AT OPEN (a default, a
+    // screen usage) changes the screen only when the document is opened again. Until then a tab no eye had moved read the
+    // at-open states of the model as it stood, so the same change hid a layer at once there and nowhere else.
+    if (!hiddenLayers_) {
+        if (const core::LayerTree* tree = layerTree()) hiddenLayers_ = core::LayerView::atOpen(*tree);
+    }
+    // AND HANDED BEFORE ANY TILE IS ASKED FOR (D7-47(m)): a group nested under one the document hides at open is hidden
+    // too, which the engine's own rule would draw -- so the view is handed now when that is so.
+    (void)refreshLayerView();
+
     // The MODEL's pages for layout, the ENGINE's for the delta each tile carries (D3-15). EVERY
     // pane, because `adoptView` routes a pane a split adds back through the same two lines and a
     // second spelling of them here is a second reading of D3-15 to keep in agreement.
@@ -674,6 +686,45 @@ std::set<core::LayerId> DocumentWindow::hiddenLayers() const
     return tree != nullptr ? core::LayerView::atOpen(*tree) : std::set<core::LayerId>{};
 }
 
+std::set<core::LayerId> DocumentWindow::drawnHiddenLayers() const
+{
+    const core::LayerTree* tree = layerTree();
+    return tree != nullptr ? core::LayerView::withNested(*tree, hiddenLayers()) : std::set<core::LayerId>{};
+}
+
+core::Status DocumentWindow::handLayerView(const std::set<core::LayerId>& drawn)
+{
+    // THE KEY FIRST, then the engine: nothing the engine draws after the swap can be cached under the old view.
+    const std::vector<long long> previousKey = services_.renderScheduler.layerView(handle_);
+    services_.renderScheduler.setLayerView(handle_, core::LayerView::key(drawn));
+    const std::vector<core::LayerId> hidden(drawn.begin(), drawn.end());
+    if (core::Status shownNow = services_.backend.showLayers(handle_, hidden); !shownNow) {
+        services_.renderScheduler.setLayerView(handle_, previousKey);
+        return shownNow;
+    }
+    handedLayers_ = drawn;
+    return {};
+}
+
+bool DocumentWindow::refreshLayerView()
+{
+    // WHAT THE ENGINE DRAWS NOW: what it was last handed, else the file's own rule -- each group as the document as it
+    // stands NOW would open it (`LayerView::atOpen` of the model, which every compose writes), which a command can change
+    // (a default, a screen usage, D7-47(a)). A view is handed only when what the screen should hide differs from that: a
+    // document with no hidden parent, and no change to what it does at open, is drawn by its own rule as before.
+    if (!handle_.isValid()) return false;
+    const core::LayerTree* tree = layerTree();
+    if (tree == nullptr) return false;
+    const std::set<core::LayerId> drawn = core::LayerView::withNested(*tree, hiddenLayers());
+    if (drawn == (handedLayers_ ? *handedLayers_ : core::LayerView::atOpen(*tree))) return false;
+    if (core::Status handed = handLayerView(drawn); !handed) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Render) << "layers: the nested groups' view could not be handed --"
+                                                  << handed.error().messageKey << handed.error().context;
+        return false;
+    }
+    return true;
+}
+
 core::Status DocumentWindow::setLayerShown(const core::LayerId& id, bool shown)
 {
     const core::LayerTree* tree = layerTree();
@@ -683,14 +734,8 @@ core::Status DocumentWindow::setLayerShown(const core::LayerId& id, bool shown)
     core::Result<std::set<core::LayerId>> next = core::LayerView::setShown(*tree, before, id, shown);
     if (!next) return next.error();
     if (hiddenLayers_ && *hiddenLayers_ == next.value()) return {};
-    // THE KEY FIRST, then the engine: nothing the engine draws after the swap can be cached under the old view.
-    const std::vector<long long> previousKey = services_.renderScheduler.layerView(handle_);
-    services_.renderScheduler.setLayerView(handle_, core::LayerView::key(next.value()));
-    const std::vector<core::LayerId> hidden(next.value().begin(), next.value().end());
-    if (core::Status shownNow = services_.backend.showLayers(handle_, hidden); !shownNow) {
-        services_.renderScheduler.setLayerView(handle_, previousKey);
-        return shownNow;
-    }
+    // THE ENGINE IS HANDED WHAT THE SCREEN HIDES -- the own states with every group nested under a hidden one (D7-47(m)).
+    if (core::Status handed = handLayerView(core::LayerView::withNested(*tree, next.value())); !handed) return handed;
     hiddenLayers_ = std::move(next).value();
     if (split_) {
         for (PageView* pane : split_->views()) pane->layerViewChanged();
@@ -1389,6 +1434,9 @@ void DocumentWindow::remapPages(const core::PageMap& map, bool wasSearching)
 
 void DocumentWindow::afterMutation()
 {
+    // THE LAYERS' VIEW FIRST (D7-47(m)): a command that hides a parent, or moves a group under a hidden one, changes what
+    // the screen hides -- keyed and handed before any pane asks for a tile at the new revision.
+    if (refreshLayerView()) emit layerViewChanged();
     // EVERY PANE, AT THE SAME REVISION (S4 T9, guide case A-54). A pane that was not told would go
     // on showing the un-rotated page with no error and no failing test, because the revision is
     // part of every tile's key -- D2-12's argument, arriving at its third consumer after the
