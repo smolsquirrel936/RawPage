@@ -120,6 +120,51 @@
 // time includes the overlay's own work beside the journal's, which `bench_pipeline` does not have; the moves
 // are sent back to back, so the stroke takes a few milliseconds where a hand takes most of a second, which
 // puts the strokes closer together than a person's -- an upper bound on the rate, as §3.1's burst is.
+//
+// ---------------------------------------------------------------------------------------------
+// A2 AT STAGE 7, RE-READ THROUGH THE SHIPPED SURFACES -- Stage 7 T19, decision D7-19; guide case
+// A-114 (`Stage7-Assembly-Testing-Guide.md` §5.21), graded on that guide's §3.1
+// ---------------------------------------------------------------------------------------------
+// T3 measured Stage 7's workload with `bench_pipeline --stage7` BEFORE any surface moved a page: it ran each
+// `MovePagesCommand` on a journal of its own and asked for the moved page's tile itself. This is the second
+// reading. `--stage7` runs two columns on each of `pages-900.pdf` and `text-900.pdf`, in a window split in two
+// (the scroll NOT synchronized) with the Page Thumbnails pane open beside it:
+//   * **page viewer**: the top pane parked on page 101, the thumbnails column showing pages 101 … 110 SELECTED,
+//     the bottom pane scrolled a screen a round at D4-16's pace. Nothing moves. It is the control.
+//   * **+ drag**: the same, and every 100 ms the selected set DROPPED one place down in the thumbnails pane -- a
+//     drag-enter, a drag-move and a drop sent to the pane's viewport at the gap before the page after the one
+//     that follows the set, as a person's drag ends. The pane's own `dropEvent` makes the request, `MainWindow`
+//     runs the `MovePagesCommand` (D7-13), its show step reloads the engine, the scheduler and the cache remap
+//     (D7-3), the views follow their pages and the parked one is SHOWN MOVING (D7-39), and every tile is the
+//     product's. Then §3.1's insert: `page.insert` dispatched, its dialog ANSWERED with pages 601 … 700 of the
+//     same file after page 601, so the shipped handler copies and inserts them.
+//
+// **What is graded is split by PANE**, as Stage 6's columns are: the scrolling pane stays inside pages 1 … 98 and
+// the parked pane never leaves the moved range, so a Visible tile below page 99 is the scrolling pane's -- §3.1's
+// viewport figure -- and the rest the parked pane's, printed beside it. The run is refused if the scrolling pane
+// reaches page 98.
+//
+// **Command-to-pixels** is from the drop RETURNING (the command run, its compose inside it) to the delivery of a
+// tile of the parked page -- at the index it now stands at, at the drop's revision or later, at the parked pane's
+// scale -- whose pixels EQUAL that tile's pixels captured before the first drop (rule 1, rule 7). Only a TELLING tile
+// is compared: one whose pixels differ from the same tile of the page after it, captured too -- most of a page's
+// tiles are its margin, alike on every page. A telling tile of that index with other pixels is counted WRONG and is
+// not a sample. **The insert's** is from the dispatch returning to
+// the first inserted page's THUMBNAIL showing the pixels of its source page's thumbnail, captured just before:
+// every view follows the page it showed (D7-3), so a page view never shows an inserted page unasked, and the
+// thumbnails column is where a person sees it arrive.
+//
+// Its bounds, beside the ones above (convention 19):
+//   * **The SOURCE half of the drag is not driven.** `QDrag::exec` is a nested event loop a headless program cannot
+//     drive, so the mime data is the pane's own `dragData()` and the press-and-move that starts a drag is not
+//     sent -- `tst_thumbnailsedit.cpp`'s seam, and M-12 judged the gesture by hand. The drop half is the pane's.
+//   * **The set is selected by `setSelectedPages`**, not by a shift-click, and **the column is scrolled by its
+//     scroll bar** when the gap it drops at leaves the middle two-thirds of the pane (a person's drag would
+//     autoscroll at the edge); both are counted and printed. After each drop the set must have FOLLOWED its pages
+//     (A-53), or the run is refused -- the bench never re-selects it.
+//   * **The insert's dialog is answered**, so the dialog's own widgets are not timed; the copy and the command are.
+//   * The drops come exactly every 100 ms, a held key's rate, faster than a hand drags -- an upper bound, as §3.1's
+//     burst is.
 
 #include "app/Application.h"
 #include "app/CompositionRoot.h"
@@ -136,7 +181,10 @@
 #include "core/text/CompareSensitivity.h"
 #include "core/text/DocumentComparer.h"
 
+#include "pdf/DocumentBackendImpl.h"
+
 #include "ui/dialogs/CompareDialog.h"
+#include "ui/dialogs/PageOpsDialogs.h"
 #include "ui/panes/SearchPane.h"
 #include "ui/panes/ThumbnailsPane.h"
 #include "ui/shell/DocumentWindow.h"
@@ -156,17 +204,21 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
+#include <QDropEvent>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QMimeData>
 #include <QMouseEvent>
+#include <QScrollBar>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -320,6 +372,10 @@ struct Column {
     // draws a stroke in the top pane every 100 ms.
     bool stage6 = false;
     bool pencil = false;
+    // Stage 7 T19 (D7-19, guide A-114): the split's top pane parked on the moved range, the bottom pane scrolling,
+    // the thumbnails pane open; `drag` drops the selected range one place down every 100 ms, then inserts.
+    bool stage7 = false;
+    bool drag = false;
 };
 
 // The longest a Stage 5 column scrolls waiting for its work to finish, in rounds: two minutes at
@@ -560,6 +616,391 @@ Stage6Run measureStage6(app::CompositionRoot& root, ui::DocumentWindow& tab, ui:
     return run;
 }
 
+// ---------------------------------------------------------------------------------------------
+// STAGE 7 (T19, guide A-114): THE SPLIT, ONE PANE PARKED ON THE MOVED RANGE, ONE SCROLLED, AND THE
+// THUMBNAILS PANE DROPPING THE RANGE ONE PLACE DOWN EVERY 100 ms
+// ---------------------------------------------------------------------------------------------
+constexpr int kStage7RangeFirst = 100;    // 0-based: pages 101 ... 110, bench_pipeline's phase 8
+constexpr int kStage7RangeLength = 10;
+constexpr int kStage7PeriodMs = 100;      // one drop every 100 ms (§3.1: a held Alt+Down)
+constexpr int kStage7CopyFirst = 600;     // 0-based: pages 601 ... 700 of the same file inserted after page 601
+constexpr int kStage7CopyLength = 100;
+// The scrolling pane's pages are those below this index; the parked pane's are at or above it (see the header).
+constexpr int kStage7ScrollLimit = kStage7RangeFirst - 2;
+
+struct Stage7Run {
+    std::vector<double> scroll;       // the SCROLLING pane's Visible tiles -- §3.1's viewport figure
+    std::vector<double> parked;       // the parked pane's Visible tiles
+    std::vector<double> toPixels;     // drop -> the moved page's pixels
+    std::vector<double> dropMs;       // the drop's whole handling: the request, the command run with its compose
+    int drags = 0;
+    int made = 0;
+    int paneScrolls = 0;              // the bench moved the thumbnails column to keep the drop's gap in view
+    long long unseen = 0;             // a drop whose page never arrived showing that page
+    long long wrongIdentity = 0;      // a tile of the moved page's index delivered with ANOTHER page's pixels
+    long long compared = 0;           // the parked page's TELLING tiles compared with their captured pixels
+    std::size_t captured = 0;         // its telling tiles: unlike the same tile of the page after it
+    std::size_t capturedAll = 0;      // every tile of it captured
+    double longestStallMs = 0.0;
+    int stallsOverBudget = 0;
+    int rounds = 0;
+    int scrollPageReached = 0;
+    // The insert (+ drag only).
+    bool inserted = false;
+    double insertMs = -1.0;           // the dispatch: the dialog's answer, the pages copied, the command run
+    double insertToPixels = -1.0;
+    long long insertWrong = 0;
+    std::string insertRefused;
+    std::string refused;              // why the column could not be measured, if it could not
+    // A SLOW DROP, TAKEN APART: the drop's whole handling; how far into it the journal's mutation subscribers had all
+    // run (this file's is the last subscribed, so it is called after the window's own); and the show step's compose
+    // and its verify from the backend's reload record -- read only after a drop over `kSlowDropMs`, because reading it
+    // takes the engine lock on this thread.
+    struct SlowDrop {
+        int drop = 0;
+        double totalMs = 0.0;
+        double toSubscribersMs = -1.0;
+        double composeMs = -1.0;
+        double verifyMs = -1.0;
+        double loadMs = -1.0;
+    };
+    std::vector<SlowDrop> slowDrops;
+};
+
+constexpr double kSlowDropMs = 50.0;
+
+std::string tileKeyOf(const core::render::RenderRequest& request)
+{
+    char scale[32];
+    std::snprintf(scale, sizeof scale, "%.6f", request.deviceScale);
+    return std::to_string(request.tile.x) + "," + std::to_string(request.tile.y) + "," + std::to_string(request.tile.width)
+           + "," + std::to_string(request.tile.height) + "/" + std::to_string(static_cast<int>(request.viewRotation)) + "/"
+           + std::to_string(static_cast<unsigned>(request.flags)) + "@" + scale;
+}
+
+std::vector<int> stage7Range(int first)
+{
+    std::vector<int> pages;
+    for (int i = 0; i < kStage7RangeLength; ++i) pages.push_back(first + i);
+    return pages;
+}
+
+// The viewport point where a drop lands before page `before`, inside the pane's middle two-thirds so the drag-move
+// never autoscrolls the column under it -- the column moved by its scroll bar, ONCE, when the gap is outside that
+// band, each move counted in `scrolled`. `insertionIndexAt` reads the scroll bar's value and the slots directly and is
+// monotonic in y, so the gap is FOUND by bisection over any y -- on screen or not -- and nothing here runs the event
+// loop: the first version stepped the bar a line at a time with an event loop after each step, 282 steps in 48 drops,
+// and its time was the bench's, not the product's.
+std::optional<QPoint> stage7GapBefore(ui::ThumbnailsPane& pane, int before, int& scrolled)
+{
+    QScrollBar* bar = pane.verticalScrollBar();
+    const auto firstAtLeast = [&pane, bar](int index) {
+        int low = -bar->value() - 1;                                   // above the column's first slot
+        int high = bar->maximum() - bar->value() + pane.viewport()->height() + 1;   // below its last
+        if (pane.insertionIndexAt(QPoint(20, high)) < index) return std::optional<int>();
+        while (high - low > 1) {
+            const int middle = low + (high - low) / 2;
+            (pane.insertionIndexAt(QPoint(20, middle)) >= index ? high : low) = middle;
+        }
+        return std::optional<int>(high);
+    };
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        const std::optional<int> top = firstAtLeast(before);
+        const std::optional<int> bottom = firstAtLeast(before + 1);
+        if (!top || pane.insertionIndexAt(QPoint(20, *top)) != before) return std::nullopt;
+        const int gap = bottom ? (*top + *bottom) / 2 : *top + 4;
+        const int height = pane.viewport()->height();
+        if (gap >= height / 6 && gap < height * 5 / 6) return QPoint(20, gap);
+        const int was = bar->value();
+        bar->setValue(was + gap - height / 2);
+        if (bar->value() == was) return std::nullopt;
+        ++scrolled;
+    }
+    return std::nullopt;
+}
+
+// The drop half of a drag of the pane's set to viewport point `at` -- see the header. Whether the pane took it.
+bool stage7DropAt(ui::ThumbnailsPane& pane, QPoint at)
+{
+    const std::unique_ptr<QMimeData> data(pane.dragData());
+    QDragEnterEvent enter(at, Qt::MoveAction | Qt::CopyAction, data.get(), Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(pane.viewport(), &enter);
+    if (!enter.isAccepted()) return false;
+    QDragMoveEvent move(at, Qt::MoveAction | Qt::CopyAction, data.get(), Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(pane.viewport(), &move);
+    QDropEvent drop(QPointF(at), Qt::MoveAction | Qt::CopyAction, data.get(), Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(pane.viewport(), &drop);
+    return drop.isAccepted();
+}
+
+Stage7Run measureStage7(app::CompositionRoot& root, ui::MainWindow& window, ui::DocumentWindow& tab, ui::PageView& parkPane,
+                        ui::PageView& scrollPane, bool drag, const QString& document, int seconds, int pumpMs)
+{
+    Stage7Run run;
+    core::render::RenderScheduler& scheduler = root.renderScheduler();
+    core::CommandJournal* journal = tab.journal();
+    ui::ThumbnailsPane* pane = window.thumbnailsPane();
+    if (journal == nullptr || pane == nullptr || !pane->isVisible()) {
+        run.refused = "the tab has no journal or the Page Thumbnails pane is not showing";
+        return run;
+    }
+
+    // THE PROBE AND A SUBSCRIBER, PAIRED, as Stage 6's are.
+    struct Last {
+        bool valid = false;
+        RenderPriority lane = RenderPriority::Visible;
+        double ms = 0.0;
+    } last;
+    scheduler.setLatencyProbe([&last](RenderPriority lane, double ms) { last = Last{true, lane, ms}; });
+
+    struct Pending {
+        core::Revision revision;
+        qint64 returnedNs;
+    };
+    QElapsedTimer clock;
+    clock.start();
+    const double parkedScale = parkPane.layoutEngine().layout().presentedScale();
+    // THE PARKED PAGE'S TILES, AND ITS NEIGHBOUR'S AT THE SAME PLACES, before anything moves -- and only the tiles where
+    // the two DIFFER are ever compared. The first version compared whichever captured tile arrived first, and two
+    // planted controls stayed green over it -- the reference taken from the wrong page, and the cache keeping a moved
+    // tile at its old index: most of a generated page's tiles are its margin, the same pixels on every page, so a
+    // tile "showing the page" proved nothing (convention 7; rule 7 asks for the page's IDENTITY in its pixels).
+    std::map<int, std::map<std::string, QByteArray>> captured;   // by page index
+    std::map<std::string, QByteArray> identity;      // the parked page's TELLING tiles: those unlike the neighbour's
+    std::map<std::string, QByteArray> sourceThumb;   // the insert's source page, before the insert
+    bool capturing = true;
+    bool capturingSource = false;
+    int rangeAt = kStage7RangeFirst;
+    core::Revision movedSince = journal->revision();
+    std::deque<Pending> pending;
+    std::optional<Pending> pendingInsert;
+    const core::DocumentHandle handle = parkPane.document();
+
+    const core::render::RenderScheduler::SubscriptionToken token = scheduler.subscribeReady(
+        [&](const core::render::RenderRequest& request, const core::RasterImage& image) {
+            const Last probed = last;
+            last.valid = false;
+            if (request.document != handle) return;
+            if (probed.valid && probed.lane == RenderPriority::Visible && !capturing)
+                (request.pageIndex < kStage7ScrollLimit ? run.scroll : run.parked).push_back(probed.ms);
+            // NOT THE WARM-UP'S ONE PIXEL (`RenderScheduler::documentChanged`, A2's named work at T3).
+            if (request.tile.width <= 1 || request.tile.height <= 1) return;
+            const std::string key = tileKeyOf(request);
+            if (capturingSource && request.pageIndex == kStage7CopyFirst) sourceThumb[key] = image.pixels;
+            if (pendingInsert && request.pageIndex == kStage7CopyFirst + 1
+                && request.revision.value() >= pendingInsert->revision.value()) {
+                if (const auto source = sourceThumb.find(key); source != sourceThumb.end()) {
+                    if (source->second == image.pixels) {
+                        run.insertToPixels = static_cast<double>(clock.nsecsElapsed() - pendingInsert->returnedNs) / 1.0e6;
+                        pendingInsert.reset();
+                    } else {
+                        ++run.insertWrong;
+                    }
+                }
+            }
+            if (std::abs(request.deviceScale - parkedScale) > 1e-9) return;
+            if (capturing) {
+                // EITHER PAGE, whichever the pane is on: the page above the one shown is asked for ahead of a scroll, so
+                // page 101's tiles arrive while the pane is still on page 102 and are not asked for again.
+                if (request.pageIndex == kStage7RangeFirst || request.pageIndex == kStage7RangeFirst + 1)
+                    captured[request.pageIndex][key] = image.pixels;
+                return;
+            }
+            if (pending.empty() || request.pageIndex != rangeAt || request.revision.value() < movedSince.value()) return;
+            const auto shown = identity.find(key);
+            if (shown == identity.end()) return;
+            ++run.compared;
+            if (shown->second != image.pixels) {
+                ++run.wrongIdentity;
+                return;
+            }
+            const qint64 now = clock.nsecsElapsed();
+            for (const Pending& waiting : pending) run.toPixels.push_back(static_cast<double>(now - waiting.returnedNs) / 1.0e6);
+            pending.clear();
+        });
+
+    // THE UI THREAD'S STALLS, timed over the drops alone -- not the capture before them or the insert after.
+    qint64 lastSlice = clock.nsecsElapsed();
+    bool timingStalls = false;
+    const auto pumpUntil = [&](qint64 untilNs) {
+        do {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+            const qint64 now = clock.nsecsElapsed();
+            const double gap = static_cast<double>(now - lastSlice) / 1.0e6;
+            lastSlice = now;
+            if (!timingStalls) continue;
+            run.longestStallMs = std::max(run.longestStallMs, gap);
+            if (gap > kFrameBudgetMs) ++run.stallsOverBudget;
+        } while (clock.nsecsElapsed() < untilNs);
+    };
+    qint64 subscribersRanNs = -1;
+    const int mutatedToken = journal->subscribeMutated([&](const core::Scope&) { subscribersRanNs = clock.nsecsElapsed(); });
+    auto* const engine = dynamic_cast<pdf::DocumentBackendImpl*>(&root.services().backend);
+    const auto finish = [&] {
+        journal->unsubscribe(mutatedToken);
+        scheduler.unsubscribeReady(token);
+        scheduler.setLatencyProbe({});
+        return run;
+    };
+
+    // THE PARKED PAGE'S PIXELS, BEFORE ANYTHING MOVES: the top pane on page 102, then on page 101, each one's tiles all
+    // delivered -- the same places of two pages, since a tile's rectangle is the page's own -- and the tiles where the
+    // two differ kept as page 101's identity. Then the set selected and the column on it.
+    for (const int page : {kStage7RangeFirst + 1, kStage7RangeFirst}) {
+        parkPane.goToPage(page);
+        for (int slice = 0; slice < 250; ++slice) {
+            pumpUntil(clock.nsecsElapsed() + 20LL * 1000000);
+            if (!captured[page].empty() && parkPane.tiles().pendingTicketCount() == 0) break;
+        }
+        pumpUntil(clock.nsecsElapsed() + 100LL * 1000000);
+    }
+    for (const auto& [key, pixels] : captured[kStage7RangeFirst]) {
+        const auto other = captured[kStage7RangeFirst + 1].find(key);
+        if (other != captured[kStage7RangeFirst + 1].end() && other->second != pixels) identity[key] = pixels;
+    }
+    pane->setSelectedPages(stage7Range(kStage7RangeFirst));
+    int positioned = 0;
+    if (!stage7GapBefore(*pane, kStage7RangeFirst + kStage7RangeLength + 1, positioned)) {
+        run.refused = "the thumbnails column never showed the gap after the set";
+        return finish();
+    }
+    pumpUntil(clock.nsecsElapsed() + static_cast<qint64>(pumpMs) * 1000000);
+    capturing = false;
+    run.captured = identity.size();
+    run.capturedAll = captured[kStage7RangeFirst].size();
+    if (identity.empty()) {
+        run.refused = "no tile of the parked page was captured unlike the same tile of the page after it ("
+                      + std::to_string(captured[kStage7RangeFirst].size()) + " and "
+                      + std::to_string(captured[kStage7RangeFirst + 1].size()) + " captured)";
+        return finish();
+    }
+    if (pane->selectedPages() != stage7Range(kStage7RangeFirst)) {
+        run.refused = "the set did not stay selected before the first drop";
+        return finish();
+    }
+    lastSlice = clock.nsecsElapsed();
+    timingStalls = true;
+
+    const std::size_t positionBefore = journal->position();
+    const int beats = std::max(1, pumpMs / kStage7PeriodMs);
+    run.rounds = std::max(1, seconds * 1000 / pumpMs);
+    qint64 next = clock.nsecsElapsed();
+    bool stop = false;
+    for (int round = 0; round < run.rounds && !stop; ++round) {
+        scrollPane.nextScreen();
+        for (int beat = 0; beat < beats && !stop; ++beat) {
+            if (drag) {
+                ++run.drags;
+                const std::optional<QPoint> at = stage7GapBefore(*pane, rangeAt + kStage7RangeLength + 1, run.paneScrolls);
+                if (!at) {
+                    run.refused = "no gap before page " + std::to_string(rangeAt + kStage7RangeLength + 2) + " on screen";
+                    stop = true;
+                    break;
+                }
+                const std::size_t before = journal->position();
+                subscribersRanNs = -1;
+                const qint64 began = clock.nsecsElapsed();
+                const bool accepted = stage7DropAt(*pane, *at);
+                const qint64 returned = clock.nsecsElapsed();
+                run.dropMs.push_back(static_cast<double>(returned - began) / 1.0e6);
+                if (run.dropMs.back() > kSlowDropMs) {
+                    Stage7Run::SlowDrop slow;
+                    slow.drop = run.drags;
+                    slow.totalMs = run.dropMs.back();
+                    if (subscribersRanNs >= 0) slow.toSubscribersMs = static_cast<double>(subscribersRanNs - began) / 1.0e6;
+                    if (engine != nullptr) {
+                        if (const auto record = engine->reloadRecord(handle)) {
+                            slow.composeMs = std::chrono::duration<double, std::milli>(record->lastCompose).count();
+                            slow.verifyMs = std::chrono::duration<double, std::milli>(record->lastVerify).count();
+                            slow.loadMs = std::chrono::duration<double, std::milli>(record->lastLoad).count();
+                        }
+                    }
+                    run.slowDrops.push_back(slow);
+                }
+                if (accepted && journal->position() == before + 1) {
+                    ++run.made;
+                    ++rangeAt;
+                    movedSince = journal->revision();
+                    pending.push_back(Pending{journal->revision(), returned});
+                    if (pane->selectedPages() != stage7Range(rangeAt)) {
+                        run.refused = "the set did not follow its pages after drop " + std::to_string(run.made);
+                        stop = true;
+                        break;
+                    }
+                }
+            }
+            next += static_cast<qint64>(kStage7PeriodMs) * 1000000;
+            pumpUntil(next);
+        }
+    }
+    timingStalls = false;
+    run.scrollPageReached = scrollPane.controller().currentPage();
+    // Drain: every drop given up to three seconds to reach the pixels, the scroll still.
+    const qint64 drainUntil = clock.nsecsElapsed() + 3000LL * 1000000;
+    while (!pending.empty() && clock.nsecsElapsed() < drainUntil) pumpUntil(clock.nsecsElapsed() + 20LL * 1000000);
+    run.unseen = static_cast<long long>(pending.size());
+
+    // THE INSERT: the column to the source page and its thumbnail captured, then `page.insert` dispatched with its
+    // dialog answered -- the shipped handler copies the pages and runs the command.
+    if (drag && run.refused.empty()) {
+        capturingSource = true;
+        int ignored = 0;
+        if (!stage7GapBefore(*pane, kStage7CopyFirst + 1, ignored)) {
+            run.insertRefused = "the thumbnails column never showed the source page";
+        } else {
+            for (int slice = 0; slice < 250 && sourceThumb.empty(); ++slice) pumpUntil(clock.nsecsElapsed() + 20LL * 1000000);
+            pumpUntil(clock.nsecsElapsed() + 200LL * 1000000);
+        }
+        capturingSource = false;
+        if (run.insertRefused.empty() && sourceThumb.empty()) run.insertRefused = "the source page's thumbnail never arrived";
+        if (run.insertRefused.empty()) {
+            ui::InsertPagesDialog::setAnswerForTesting([&document](int, int, core::PaperSize, int) {
+                ui::InsertPagesDialog::Choice choice;
+                choice.source = ui::InsertPagesDialog::Source::File;
+                choice.path = document;
+                choice.range = QStringLiteral("%1-%2").arg(kStage7CopyFirst + 1).arg(kStage7CopyFirst + kStage7CopyLength);
+                choice.at = kStage7CopyFirst + 1;
+                return std::optional<ui::InsertPagesDialog::Choice>(choice);
+            });
+            const int countBefore = tab.pageCount();
+            const std::size_t before = journal->position();
+            const qint64 began = clock.nsecsElapsed();
+            const core::Result<void> dispatched = root.actions().dispatch(core::ActionId::PageInsert, core::KeyContext::PageThumbnails);
+            const qint64 returned = clock.nsecsElapsed();
+            ui::InsertPagesDialog::setAnswerForTesting({});
+            run.insertMs = static_cast<double>(returned - began) / 1.0e6;
+            if (!dispatched || journal->position() != before + 1 || tab.pageCount() != countBefore + kStage7CopyLength) {
+                run.insertRefused = std::string("page.insert did not insert ") + std::to_string(kStage7CopyLength) + " pages ("
+                                    + (dispatched ? "dispatched" : dispatched.error().messageKey.data()) + ", "
+                                    + std::to_string(countBefore) + " -> " + std::to_string(tab.pageCount()) + " pages)";
+            } else {
+                run.inserted = true;
+                pendingInsert = Pending{journal->revision(), returned};
+                const qint64 until = clock.nsecsElapsed() + 5000LL * 1000000;
+                while (pendingInsert && clock.nsecsElapsed() < until) pumpUntil(clock.nsecsElapsed() + 10LL * 1000000);
+            }
+        }
+    }
+
+    if (drag) {
+        // THE PROOF THE DRAG DID IT (convention 7): a command a drop, EVERY drop, and the journal moved by exactly those.
+        if (run.refused.empty()
+            && (run.made == 0 || run.made != run.drags
+                || journal->position() != positionBefore + static_cast<std::size_t>(run.made) + (run.inserted ? 1 : 0)))
+            run.refused = "the drags made " + std::to_string(run.made) + " command(s) of " + std::to_string(run.drags)
+                          + " drop(s)";
+        else if (run.refused.empty() && run.toPixels.empty())
+            run.refused = "no drop reached the pixels";
+    } else if (journal->position() != positionBefore) {
+        run.refused = "the control column changed the document";
+    }
+    if (run.refused.empty() && run.scrollPageReached >= kStage7ScrollLimit)
+        run.refused = "the scrolling pane reached page " + std::to_string(run.scrollPageReached + 1)
+                      + ", inside the parked pane's pages -- the panes' tiles cannot be told apart";
+    if (run.refused.empty() && run.scroll.empty()) run.refused = "the scrolling pane delivered no visible tile";
+    return finish();
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -601,6 +1042,7 @@ int main(int argc, char** argv)
     bool stage4Only = false;
     bool stage5Only = false;
     bool stage6Only = false;
+    bool stage7Only = false;
     int stage6Seconds = 30;   // §3.1's 30 s a column
     // An ATTRIBUTION switch, not a workload: the comparison at *text only*, which asks for no raster,
     // so its difference from the shipped column is what the 72-dpi rasters cost the viewport.
@@ -613,6 +1055,7 @@ int main(int argc, char** argv)
         if (argument == QLatin1String("--stage4")) { stage4Only = true; continue; }
         if (argument == QLatin1String("--stage5")) { stage5Only = true; continue; }
         if (argument == QLatin1String("--stage6")) { stage6Only = true; continue; }
+        if (argument == QLatin1String("--stage7")) { stage7Only = true; continue; }
         if (argument == QLatin1String("--seconds") && hasValue) { stage6Seconds = std::max(1, arguments.at(++at).toInt()); continue; }
         if (argument == QLatin1String("--comparison-text-only")) { comparisonTextOnly = true; continue; }
         if (argument == QLatin1String("--pump") && hasValue) { pumpMs = arguments.at(++at).toInt(); continue; }
@@ -631,7 +1074,8 @@ int main(int argc, char** argv)
     }
 
     std::printf("\nA2 THROUGH THE SHIPPED SURFACES -- Stage 4 T14 (D4-16, its guide A-72), Stage 5 T14"
-                " (D5-22, its guide A-112) and Stage 6 T15 (D6-24, its guide A-104)\n");
+                " (D5-22, its guide A-112), Stage 6 T15 (D6-24, its guide A-104) and Stage 7 T19 (D7-19, its guide"
+                " A-114)\n");
     std::printf("    %d round(s), %d ms of event loop a round, Stage 5 columns %d time(s) each, platform %s\n",
                 rounds, pumpMs, repeats, QGuiApplication::platformName().toStdString().c_str());
     std::printf("    A2's configuration, ASKED FOR: %.0f dpi over a %dx%d device-pixel viewport."
@@ -644,7 +1088,7 @@ int main(int argc, char** argv)
                 "    window, T11's named work) are reported beside it and are NOT graded. A Stage 5\n"
                 "    column grades only the tiles delivered WHILE ITS TEXT WORK RAN.\n");
 
-    Column columns[11] = {
+    Column columns[15] = {
         {"viewer",       false, false, false},
         {"+ split",      true,  false, false},
         {"+ pane",       true,  true,  false},
@@ -656,6 +1100,10 @@ int main(int argc, char** argv)
         {"+ comparison"},
         {"annotation viewer", true},
         {"+ pencil",          true},
+        {"page viewer",       true, true},
+        {"+ drag",            true, true},
+        {"text page viewer",  true, true},
+        {"text + drag",       true, true},
     };
     const TextWork stage5Work[] = {TextWork::None, TextWork::Find, TextWork::Folder, TextWork::Compare};
     for (int at = 0; at < 4; ++at) {
@@ -666,14 +1114,20 @@ int main(int argc, char** argv)
     columns[9].stage6 = true;
     columns[10].stage6 = true;
     columns[10].pencil = true;
+    for (int at = 11; at < 15; ++at) {
+        columns[at].stage7 = true;
+        columns[at].drag = at == 12 || at == 14;
+        if (at >= 13) columns[at].document = "ordinary/text-900.pdf";
+    }
     std::map<std::string, Stage6Run> stage6Runs;
+    std::map<std::string, Stage7Run> stage7Runs;
 
     // THE FOLDER, ONCE: a scratch copy of the corpus tree, as T3's and T9's folder column searched,
     // because a search over the tester's own files would depend on them (`Stage5-TextSearch-Plan.md`
     // §5.6). Copied only when the folder column will run.
     QTemporaryDir folderScratch;
     int folderFiles = 0;
-    if (!stage4Only && !stage6Only && (only.isEmpty() || only == QLatin1String("+ folder search"))) {
+    if (!stage4Only && !stage6Only && !stage7Only && (only.isEmpty() || only == QLatin1String("+ folder search"))) {
         if (!folderScratch.isValid()) {
             std::fprintf(stderr, "surface: no scratch directory for the folder\n");
             return 1;
@@ -700,9 +1154,10 @@ int main(int argc, char** argv)
 
     for (const Column& column : columns) {
         if (!only.isEmpty() && only != QLatin1String(column.label)) continue;
-        if (stage4Only && (column.stage5 || column.stage6)) continue;
+        if (stage4Only && (column.stage5 || column.stage6 || column.stage7)) continue;
         if (stage5Only && !column.stage5) continue;
         if (stage6Only && !column.stage6) continue;
+        if (stage7Only && !column.stage7) continue;
         const QString document = corpusFile(column.document);
         const int runs = column.stage5 ? repeats : 1;
         for (int run = 0; run < runs; ++run) {
@@ -742,7 +1197,9 @@ int main(int argc, char** argv)
                 tab->split()->setMode(ui::SplitViewContainer::Mode::Horizontal);
             // STAGE 6: one pane drawn in, the other read -- so the two do NOT scroll together, or the pane
             // being drawn in would be scrolled away from its page under the pencil.
-            if (column.stage6 && tab->split() != nullptr) tab->split()->setSynchronizedScrolling(false);
+            // STAGE 7 likewise: one pane parked on the moved range, the other read.
+            const bool twoPanes = column.stage6 || column.stage7;
+            if (twoPanes && tab->split() != nullptr) tab->split()->setSynchronizedScrolling(false);
 
             // THE PANE IS THERE UNLESS THIS COLUMN HIDES IT, and that is a correction rather than a
             // refinement. A `MainWindow` is built with the sidebar OPEN and `SidebarDock::addPane`
@@ -813,12 +1270,12 @@ int main(int argc, char** argv)
             // A STAGE 6 COLUMN GROWS UNTIL ITS TWO PANES TOGETHER ARE A2's VIEWPORT, because a split divides ONE
             // window (D4-13, and Stage 4 guide A-72's own correction at T2: two panes are 1920x540 each, the visible
             // pixel count unchanged). Up to six passes, as each pass grows two panes by half of it.
-            for (int attempt = 0; attempt < (column.stage6 ? 6 : 2); ++attempt) {
+            for (int attempt = 0; attempt < (twoPanes ? 6 : 2); ++attempt) {
                 const ui::PageView* pane = tab->view();
                 if (pane == nullptr) break;
                 const double haveWidth = pane->controller().visibleRect().size.width;
                 double haveHeight = pane->controller().visibleRect().size.height;
-                if (column.stage6) {
+                if (twoPanes) {
                     haveHeight = 0.0;
                     for (const ui::PageView* each : tab->split()->views())
                         haveHeight += each->controller().visibleRect().size.height;
@@ -873,7 +1330,7 @@ int main(int argc, char** argv)
             // active pane is the one a command acts on, and it is the primary until a pane is focused.
             ui::PageView* drawPane = nullptr;
             ui::PageView* scrollPane = nullptr;
-            if (column.stage6) {
+            if (twoPanes) {
                 const std::vector<ui::PageView*>& panes = tab->split()->views();
                 if (panes.size() < 2 || tab->view() != panes.front()) {
                     std::fprintf(stderr, "surface: %s -- no split of two panes, the top one active\n", column.label);
@@ -881,11 +1338,11 @@ int main(int argc, char** argv)
                 }
                 drawPane = panes.front();
                 scrollPane = panes.back();
-                std::printf("    the split: the drawing pane %.0fx%.0f device px over the scrolling pane %.0fx%.0f -- ONE"
-                            " window divided, so the two together are the viewport\n",
+                std::printf("    the split: the %s pane %.0fx%.0f device px over the scrolling pane %.0fx%.0f -- ONE"
+                            " window divided, so the two together are the viewport\n", column.stage7 ? "parked" : "drawing",
                             drawPane->controller().visibleRect().size.width, drawPane->controller().visibleRect().size.height,
                             scrollPane->controller().visibleRect().size.width, scrollPane->controller().visibleRect().size.height);
-                drawPane->goToPage(kStage6Page);
+                if (column.stage6) drawPane->goToPage(kStage6Page);
                 if (column.pencil) {
                     (void)root.actions().dispatch(core::ActionId::AnnotKeepToolSelected, core::KeyContext::Viewer);
                     (void)root.actions().dispatch(core::ActionId::AnnotPencil, core::KeyContext::Viewer);
@@ -943,6 +1400,55 @@ int main(int argc, char** argv)
                     measuredAll = false;
                 }
                 stage6Runs[column.label] = measured;
+                root.renderScheduler().setLatencyProbe({});
+                window.reset();
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                pump(50);
+                continue;
+            }
+
+            // STAGE 7: ITS OWN MEASUREMENT (above main), then the same teardown.
+            if (column.stage7) {
+                const Stage7Run measured = measureStage7(root, *window, *tab, *drawPane, *scrollPane, column.drag, document,
+                                                         stage6Seconds, pumpMs);
+                std::printf("\n    %-18s %s -- SCROLLING pane VISIBLE p95 %7.3f ms  median %7.3f  n %zu   (the parked pane's"
+                            " p95 %.3f, n %zu)\n",
+                            column.label, column.document, percentile(measured.scroll, 0.95), percentile(measured.scroll, 0.50),
+                            measured.scroll.size(), percentile(measured.parked, 0.95), measured.parked.size());
+                std::printf("                       %d round(s) of a screen each in the bottom pane, which reached page %d; the UI"
+                            " thread's longest stall %.1f ms, %d over the frame budget\n",
+                            measured.rounds, measured.scrollPageReached + 1, measured.longestStallMs, measured.stallsOverBudget);
+                if (column.drag) {
+                    std::printf("                       drops %d, commands %d; drop->pixels p95 %.3f ms  max %.3f  n %zu; never seen"
+                                " %lld; wrong-identity tiles %lld of %lld compared (%zu telling tiles of %zu captured)\n",
+                                measured.drags, measured.made, percentile(measured.toPixels, 0.95),
+                                percentile(measured.toPixels, 1.0), measured.toPixels.size(), measured.unseen,
+                                measured.wrongIdentity, measured.compared, measured.captured, measured.capturedAll);
+                    std::printf("                       the drop (its request and the command run) p50 %.1f  p95 %.1f  max %.1f ms;"
+                                " the bench scrolled the thumbnails column %d time(s)\n",
+                                percentile(measured.dropMs, 0.50), percentile(measured.dropMs, 0.95),
+                                percentile(measured.dropMs, 1.0), measured.paneScrolls);
+                    for (const Stage7Run::SlowDrop& slow : measured.slowDrops)
+                        std::printf("                       SLOW DROP %d: %.1f ms -- its mutation subscribers done at %.1f ms; the show"
+                                    " step's compose %.1f ms, verify %.1f ms (own thread), the engine's load %.1f ms\n",
+                                    slow.drop, slow.totalMs, slow.toSubscribersMs, slow.composeMs, slow.verifyMs, slow.loadMs);
+                    if (measured.insertRefused.empty())
+                        std::printf("                       insert: page.insert of pages %d-%d dispatched in %.1f ms (the copy and"
+                                    " the command), its first page's thumbnail %s; wrong-identity thumbnails %lld\n",
+                                    kStage7CopyFirst + 1, kStage7CopyFirst + kStage7CopyLength, measured.insertMs,
+                                    measured.insertToPixels < 0.0
+                                        ? "NEVER showed its page"
+                                        : ("showed its page " + QByteArray::number(measured.insertToPixels, 'f', 1).toStdString()
+                                           + " ms after").c_str(),
+                                    measured.insertWrong);
+                    else
+                        std::printf("                       insert: NOT MEASURED -- %s\n", measured.insertRefused.c_str());
+                }
+                if (!measured.refused.empty()) {
+                    std::fprintf(stderr, "surface: %s -- %s: no measurement\n", column.label, measured.refused.c_str());
+                    measuredAll = false;
+                }
+                stage7Runs[column.label] = measured;
                 root.renderScheduler().setLatencyProbe({});
                 window.reset();
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
@@ -1279,7 +1785,7 @@ int main(int argc, char** argv)
         }
     }
 
-    if (only.isEmpty() && !stage5Only && !stage6Only) {
+    if (only.isEmpty() && !stage5Only && !stage6Only && !stage7Only) {
         std::printf("\n    THE PRODUCT'S OWN FIGURE, beside T2's bench figure (Tech-Stack-Plan.md 3.3):\n");
         std::printf("      one viewport ........................................ %7.3f ms"
                     "   (T2's bench: 9.78-9.82)\n", viewerP95);
@@ -1381,6 +1887,46 @@ int main(int argc, char** argv)
         std::printf("\n    Graded on Stage6-Annotations-Testing-Guide.md 3.1 and recorded in Tech-Stack-Plan.md 3.3 beside"
                     " T4's\n    bench figure, never instead of it. This bench never fails on speed.\n\n");
     }
+
+    // A2 AT STAGE 7, THE PRODUCT'S FIGURE (guide A-114), graded on the guide's §3.1 beside T3's bench figure.
+    struct Stage7Row {
+        const char* viewer;
+        const char* drag;
+        const char* file;
+    };
+    bool stage7Header = false;
+    for (const Stage7Row& row : {Stage7Row{"page viewer", "+ drag", "pages-900.pdf"},
+                                 Stage7Row{"text page viewer", "text + drag", "text-900.pdf"}}) {
+        const auto viewer = stage7Runs.find(row.viewer);
+        const auto dragged = stage7Runs.find(row.drag);
+        if (dragged == stage7Runs.end()) continue;
+        if (!stage7Header) {
+            std::printf("\n    A2 AT STAGE 7, THE PRODUCT'S FIGURE (guide A-114) -- the set of %d pages dropped one place down every %d ms"
+                        " for %d s,\n    then page.insert of %d pages; AGAINST Stage7-Assembly-Testing-Guide.md 3.1:\n",
+                        kStage7RangeLength, kStage7PeriodMs, stage6Seconds, kStage7CopyLength);
+            stage7Header = true;
+        }
+        const Stage7Run& d = dragged->second;
+        const double scrollP95 = percentile(d.scroll, 0.95);
+        const double toPixelsP95 = percentile(d.toPixels, 0.95);
+        const double toPixelsMax = percentile(d.toPixels, 1.0);
+        std::printf("      %s\n", row.file);
+        if (viewer != stage7Runs.end())
+            std::printf("        the scrolling pane, nothing moved ...................... %7.3f ms\n",
+                        percentile(viewer->second.scroll, 0.95));
+        std::printf("        the scrolling pane, the set dragged beside it .......... %7.3f ms  %s (frame budget %.3f)\n",
+                    scrollP95, scrollP95 < kFrameBudgetMs ? "inside" : "OUTSIDE", kFrameBudgetMs);
+        std::printf("        drop -> pixels p95 ..................................... %7.3f ms  %s (<= 100)\n", toPixelsP95,
+                    toPixelsP95 <= 100.0 ? "inside" : "OUTSIDE");
+        std::printf("        drop -> pixels max ..................................... %7.3f ms  %s (<= 250)%s%s\n", toPixelsMax,
+                    toPixelsMax <= 250.0 ? "inside" : "OUTSIDE", d.unseen > 0 ? "   -- SOME DROPS NEVER REACHED THE PIXELS" : "",
+                    d.wrongIdentity > 0 ? "   -- ANOTHER PAGE'S PIXELS UNDER A MOVED PAGE'S INDEX" : "");
+        std::printf("        insert -> its thumbnail ................................ %s\n",
+                    d.insertToPixels < 0.0 ? "NEVER" : (QByteArray::number(d.insertToPixels, 'f', 1) + " ms").constData());
+    }
+    if (stage7Header)
+        std::printf("\n    Graded on Stage7-Assembly-Testing-Guide.md 3.1 and recorded in Tech-Stack-Plan.md 3.3 beside T3's\n"
+                    "    bench figure, never instead of it. This bench never fails on speed.\n\n");
 
     return measuredAll ? 0 : 1;
 }

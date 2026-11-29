@@ -8,7 +8,10 @@
 // WHAT THIS DOES NOT COVER (convention 19): THE COMMAND IS CONSTRUCTED HERE, not made by a surface -- no surface
 // runs a page command before Stage 7 T8, whose pane makes them, and §3.3 asks for the commands through their
 // surfaces: A-29 is re-run then (guide A-119). The commands are T2's three, T5's insert and replace, and since T9 a
-// crop, two resizes, a renumbering and thumbnails (guide A-65); a decoration joins this sweep with the task that builds it.
+// crop, two resizes, a renumbering and thumbnails (guide A-65); since T14 and T15 the headers, footers, Bates numbers
+// and watermarks; and since T19 every layer and tag command, in a case of their own below, over the files that carry
+// them. An imposition is not here: it makes a new document and no command (D7-46(a)), and its sheets are graded by
+// guide A-103 and A-104.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,7 +20,10 @@
 #include "core/cmd/ActionRegistry.h"
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/PageCommands.h"
+#include "core/cmd/commands/StructureCommands.h"
+#include "core/doc/LayerTree.h"
 #include "core/doc/PageMap.h"
+#include "core/doc/TagTree.h"
 #include "core/doc/Stamps.h"
 #include "core/doc/PageTree.h"
 #include "pdf/DocumentBackendImpl.h"
@@ -261,6 +267,111 @@ TEST_CASE("assembly_shown: every page command is shown as it is saved and each u
         product.settle();
     }
     CHECK(compareEveryPage(product, original, "everything undone") == 12);
+}
+
+// Stage 7 T19 (guide A-119): T17's and T18's commands join the sweep -- every layer command and every tag command run
+// through the window's journal, each step's live pages against the saved file opened fresh, and every step undone to
+// the original. WHAT IT DOES NOT COVER (convention 19), beside the header's: **a change to what a layer does AT OPEN or
+// in a usage** -- its default state, its print or view usage -- is not here, because the tab's view is FIXED AT OPEN
+// (`Stage7-Assembly-Plan.md` D7-47(a), the user's choice after M-10): such a change is drawn by the next open and not by
+// the tab, so "shown is saved" is not its bar; `ui.layerspane a command hides what it nests under a hidden group and
+// never what the document does at open` holds that rule. The properties step here changes a name and a lock only. A
+// tag command changes no content stream (guide A-111), so its steps prove the save draws what the screen does after
+// the structure is rewritten -- not that a tag is drawn.
+TEST_CASE("assembly_shown: every layer and tag command is shown as it is saved and each undo as the original", "[remap][A-29][A-119]")
+{
+    using core::LayerId;
+    // LAYERS, over `layers.pdf` (T1's file, `corpus/labels/assembly-layers.json`): a group created, one renamed and
+    // locked, the notes merged into the markup -- every `/Properties` entry repointed -- and French, hidden at open,
+    // deleted with its content orphaned, which the live engine and a fresh one both draw (D7-47(c)).
+    {
+        Product product;
+        product.open("assembly/layers.pdf");
+        const QString original = test_oracle::corpusPath("assembly/layers.pdf");
+        core::CommandJournal* journal = product.document()->journal();
+        REQUIRE(journal != nullptr);
+        const auto named = [journal](const char* name) {
+            for (const core::Layer& layer : journal->document().layers().layers())
+                if (layer.name == QLatin1String(name)) return layer.id;
+            FAIL("no layer " << name);
+            return LayerId{};
+        };
+        const LayerId notes = named("Reviewer notes");
+        const LayerId markup = named("Markup");
+        const LayerId french = named("French");
+        const LayerId base = named("Base drawing");
+
+        std::vector<std::pair<const char*, std::unique_ptr<core::Command>>> steps;
+        core::Layer created;
+        created.id = LayerId::ofCreated(QStringLiteral("t19-shown"));
+        created.name = QStringLiteral("Shown");
+        steps.emplace_back("a layer created", std::make_unique<core::CreateLayerCommand>(created, LayerId{}));
+        core::LayerProperties renamed = core::LayerProperties::of(journal->document().layers(), base);
+        renamed.name = QStringLiteral("Base, renamed");
+        renamed.locked = false;
+        steps.emplace_back("a layer renamed and unlocked", std::make_unique<core::SetLayerPropertiesCommand>(base, renamed));
+        steps.emplace_back("the notes merged into the markup",
+                           std::make_unique<core::MergeLayersCommand>(std::vector<LayerId>{notes}, markup));
+        steps.emplace_back("French deleted, its content orphaned",
+                           std::make_unique<core::DeleteLayerCommand>(std::vector<LayerId>{french}));
+
+        int compared = 0;
+        int n = 0;
+        for (auto& [name, command] : steps) {
+            INFO(name);
+            REQUIRE(journal->run(std::move(command)));
+            product.settle();
+            compared += compareEveryPage(product, saveCopy(product, ++n), name);
+        }
+        CHECK(compared == 2 * 4);
+        for (std::size_t i = 0; i < steps.size(); ++i) {
+            REQUIRE(journal->undo());
+            product.settle();
+        }
+        CHECK(compareEveryPage(product, original, "every layer command undone") == 2);
+    }
+
+    // TAGS, over `tagged.pdf`: the first paragraph retyped, the caption moved to the front, a language on an element
+    // and on the document (T18's three commands, guide A-111's steps).
+    {
+        Product product;
+        product.open("ordinary/tagged.pdf");
+        const QString original = test_oracle::corpusPath("ordinary/tagged.pdf");
+        core::CommandJournal* journal = product.document()->journal();
+        REQUIRE(journal != nullptr);
+        const auto titled = [journal](const char* title) {
+            for (const core::TagElement& element : journal->document().tags().elements())
+                if (element.title == QLatin1String(title)) return element.id;
+            FAIL("no element " << title);
+            return core::kTagRoot;
+        };
+        const core::TagElementId heading = titled("heading");
+        const core::TagElementId first = titled("first paragraph");
+        const core::TagElementId caption = titled("caption");
+
+        std::vector<std::pair<const char*, std::unique_ptr<core::Command>>> steps;
+        steps.emplace_back("a paragraph retyped", std::make_unique<core::RetagElementCommand>(first, QStringLiteral("H2")));
+        steps.emplace_back("the caption moved to the front",
+                           std::make_unique<core::MoveStructureElementCommand>(caption, core::kTagRoot, 0));
+        steps.emplace_back("a language on the heading", std::make_unique<core::SetStructureLanguageCommand>(heading, QStringLiteral("de")));
+        steps.emplace_back("a language on the document",
+                           std::make_unique<core::SetStructureLanguageCommand>(core::kTagRoot, QStringLiteral("fr-FR")));
+
+        int compared = 0;
+        int n = 0;
+        for (auto& [name, command] : steps) {
+            INFO(name);
+            REQUIRE(journal->run(std::move(command)));
+            product.settle();
+            compared += compareEveryPage(product, saveCopy(product, ++n), name);
+        }
+        CHECK(compared == 1 * 4);
+        for (std::size_t i = 0; i < steps.size(); ++i) {
+            REQUIRE(journal->undo());
+            product.settle();
+        }
+        CHECK(compareEveryPage(product, original, "every tag command undone") == 1);
+    }
 }
 
 TEST_CASE("remap: the views, the history, the thumbnails, the selection and the find bar follow their pages", "[remap][A-31]")

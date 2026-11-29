@@ -128,7 +128,7 @@ PageView::PageView(core::render::RenderScheduler& scheduler,
         if (shown) loupeRaster_->aim(pendingLoupe_);
     });
 
-    // A MOVE SHOWN MOVING (D7-38): each frame writes the scroll, and the controller's `changed` lays out and asks
+    // A MOVE SHOWN MOVING (D7-39): each frame writes the scroll, and the controller's `changed` lays out and asks
     // for tiles as any scroll does. A frame that finds the scroll not where the last one left it was preceded by
     // somebody else's scroll -- `refresh()` has already ended the move, and the frame writes nothing.
     follow_ = new QVariantAnimation(this);
@@ -251,7 +251,7 @@ std::optional<core::DevicePoint> PageView::originAt(int page, core::render::Zoom
 void PageView::remapPages(const core::PageMap& map)
 {
     // READ FROM THE OLD LAYOUT, which `engine_` still holds: where the view stands inside the page it shows --
-    // or, while a move is being shown (D7-38), where it was going: the page it follows, not the page it passes.
+    // or, while a move is being shown (D7-39), where it was going: the page it follows, not the page it passes.
     const int was = following_ ? following_->page : controller_->currentPage();
     core::DevicePoint within;
     if (following_)
@@ -273,7 +273,7 @@ void PageView::remapPages(const core::PageMap& map)
     };
     const int now = follow(was);
     const bool kept = map.newIndexOf(was) != core::PageMap::kNone;
-    // D7-38: SHOWN MOVING only where the command REORDERED pages (a delete, an insert or a duplicate shifts the
+    // D7-39: SHOWN MOVING only where the command REORDERED pages (a delete, an insert or a duplicate shifts the
     // page without moving it) and every page is laid out, so the screen has somewhere to scroll from.
     const bool animate = kept && now != was && map.oldCount() == map.newCount()
                          && core::render::isContinuous(controller_->layoutMode());
@@ -317,7 +317,7 @@ void PageView::modelChanged(core::Revision revision)
             if (const core::render::PageSlot* slot = engine_.layout().slotForPage(anchor.page)) {
                 controller_->setScroll(core::DevicePoint{slot->rect.left() + anchor.within.x,
                                                          slot->rect.top() + anchor.within.y});
-                // D7-38: SHOWN MOVING -- back to where the screen was, and scrolled to the page from there. Both
+                // D7-39: SHOWN MOVING -- back to where the screen was, and scrolled to the page from there. Both
                 // ends are read back from the controller, clamped, so every frame between them is a scroll it
                 // keeps as written and `refresh()` can tell the move's own frames from anybody else's.
                 const core::DevicePoint to = controller_->scroll();
@@ -1495,7 +1495,7 @@ void PageView::goToPage(int pageIndex)
     // here out of range every time somebody holds the key down, and refusing would be an error
     // path taken during ordinary use.
     const int target = std::clamp(pageIndex, 0, pageCount() - 1);
-    stopFollowing();   // a navigation ends a move being shown before it names its page (D7-38)
+    stopFollowing();   // a navigation ends a move being shown before it names its page (D7-39)
     controller_->setCurrentPage(target);
     pageIndex = target;
 
@@ -1548,7 +1548,7 @@ void PageView::refresh()
     if (syncing_ || refreshing_) return;
     refreshing_ = true;
 
-    // D7-38: A SCROLL OR ZOOM THE SHOWN MOVE DID NOT WRITE -- the wheel, the scrollbar, a navigation -- ends it,
+    // D7-39: A SCROLL OR ZOOM THE SHOWN MOVE DID NOT WRITE -- the wheel, the scrollbar, a navigation -- ends it,
     // and the view is wherever that left it.
     if (following_ && (!(controller_->scroll() == followedTo_) || !(controller_->zoom() == followedZoom_)))
         stopFollowing();
@@ -1615,7 +1615,7 @@ void PageView::refresh()
 
     // The page the user is actually looking at, by AREA rather than by which one starts highest --
     // see `PageLayoutEngine::dominantPage`. T14's status bar is the consumer. While a move is being shown it is
-    // the page the view follows (D7-38): the page the scroll passes is not one anybody navigated to, and a
+    // the page the view follows (D7-39): the page the scroll passes is not one anybody navigated to, and a
     // single selected thumbnail would follow it there and the next `Alt+Down` move it.
     if (following_)
         controller_->setCurrentPage(following_->page);

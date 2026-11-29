@@ -789,7 +789,7 @@ wrong-identity tile once, and it read the reload record (which takes the engine 
 what page commands ADD: **+6.1–6.7 / +4.6–5.0 ms before the warm-up, +1.4 / +1.2 after**.
 
 **What this does NOT claim.** One rig; our own generated corpus (D2-11); the bench's request pattern, not the shipped
-thumbnails pane's -- that reading is T19's `bench_surface --stage7` (guide A-114); a burst of ten moves a second, §3.1's
+thumbnails pane's -- that reading is T19's `bench_surface --stage7` (guide A-114, below); a burst of ten moves a second, §3.1's
 scale and not a person's -- whether moving pages by hand feels immediate is M-12's.
 
 **Re-read at T5 (2026-10-31) with the real insert** -- `InsertPagesCommand` of 100 pages (601 … 700, copied by `copyPages`
@@ -798,6 +798,41 @@ three runs, nothing else running: viewport p95 **11.17–11.30 ms on `pages-900.
 **14.86–15.14 on `text-900.pdf`** (13.52–13.76); command-to-pixels p95 **0.069–0.083 ms**, max ≤ 0.19; 0 wrong-identity
 tiles; the insert's `journal.run` **4.5–5.1 ms** and its first page **to the pixels in 8.5–10.7 ms**. **Every §3.1 bound inside
 on both files; the verdict stands.** (`Stage7-Assembly-Testing-Guide.md` A-33.)
+
+**RE-READ AT STAGE 7 T19, 2026-11-29 -- THROUGH THE SHIPPED SURFACES (guide A-114). Every §3.1 bound inside on both files
+on the three graded runs; the verdict stands, `go, with named custom work`.** *The product's figure* --
+`rawpage_bench_surface --stage7`, three runs on the T19 binary, nothing else running: `app::CompositionRoot` and
+`ui::MainWindow` as `app/main.cpp` builds them, at **288 dpi**, the window split in two (the scroll not synchronized) into
+**two panes of 1920×540, together A2's viewport**, with the **Page Thumbnails pane** open. The top pane parked on page 101,
+the bottom scrolled a screen every 400 ms (D4-16's pace), and every 100 ms the ten selected pages **dropped one place down
+in the shipped thumbnails pane** -- its own `dropEvent`, `MainWindow`'s `MovePagesCommand`, the show step, the remap and
+the views following their pages (the parked one shown moving, D7-39) -- then `page.insert` dispatched with its dialog
+answered: pages 601 … 700 of the same file after page 601. Graded: the SCROLLING pane's Visible p95 (D2-1's quantity),
+split from the parked pane's by page, beside a column with nothing moved; **drop-to-pixels**, from the drop returning to a
+tile of the parked page at its new index whose pixels equal that tile captured before the first drop -- only a tile that
+differs from the same tile of the next page is compared.
+
+| T19, three runs | `pages-900.pdf` | `text-900.pdf` |
+|---|---|---|
+| the scrolling pane p95, the set dragged beside it | **7.36 / 7.36 / 7.67 ms** | **10.22 / 10.22 / 10.69 ms** |
+| the scrolling pane p95, nothing moved | 1.75 / 1.78 / 1.79 ms | 1.80 / 1.80 / 1.86 ms |
+| drop-to-pixels p95 / max | **0.44–0.46 / ≤ 12.5 ms** | **0.44–0.47 / ≤ 0.74 ms** |
+| wrong-identity tiles | 0 of 900 compared | 0 of 900 compared |
+| the drop's handling (request, command, compose) p95 / max | 5.9–8.6 / ≤ 18.8 ms | 5.9–6.4 / ≤ 9.5 ms |
+| `page.insert` (copy + command) / its first page's thumbnail | 14.0–14.5 / 5.9–6.9 ms | 15.3–17.1 / 6.0–7.3 ms |
+| the UI thread's longest stall over the drops | 19.0–29.4 ms | 17.2–18.8 ms |
+
+300 drops and 300 commands a run, every drop's page seen. **The scrolling pane delivers ~15 times the tiles with drags
+beside it** (8,811 against 585): each page command is a new revision and the pane asks for its visible tiles again, most of
+them the cache's -- the product's own behaviour, as Stage 6's pencil column had it. **Beside these figures, and not in
+them:** a first set of six runs, on an instrument whose identity check was then found to prove nothing (two of its planted
+controls green; corrected, all four red -- the guide's A-114), read the same viewport and p95 figures, and in two of its
+twelve drag columns ONE drop each stalled the UI thread -- 390 ms (683 ms between event-loop slices) and 76 ms -- putting
+that column's drop-to-pixels maximum at 321 and 274 ms, outside §3.1's 250. 1,800 further drops with a breakdown armed and
+the 1,800 graded ones met none (`Stage7-Assembly-Testing-Guide.md` **I-39**, open, mechanism not established; a per-command
+flush to disk, `RecoveryJournal::appendLine`, is on the path and not measured). **What this does NOT claim:** offscreen, one
+rig, our own generated corpus; the drag's source half (`QDrag::exec`) not driven, the set selected and the column scrolled by
+the bench (counted); a drop every 100 ms, a held key's rate and not a hand's -- M-12 judged it by hand.
 
 **A6, measured on the build machine (2026-08-18), Stage 0 task T12.** A prebuilt PDFium DLL
 links from `g++` and works. Pinned: **PDFium 153.0.8009.0**, `pdfium-win-x64.tgz` from release
