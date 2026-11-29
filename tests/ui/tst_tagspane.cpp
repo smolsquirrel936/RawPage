@@ -17,11 +17,13 @@
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/OutlineGenerator.h"
 #include "core/doc/TagTree.h"
+#include "tests/ui/PaneMenuDriver.h"
 #include "tests/ui/ShellFixture.h"
 #include "ui/dialogs/BookmarkDialogs.h"
 #include "ui/dialogs/TagDialogs.h"
 #include "ui/panes/TagsPane.h"
 #include "ui/shell/DocumentWindow.h"
+#include "ui/shell/Catalog.h"
 #include "ui/shell/MainWindow.h"
 #include "ui/shell/SidebarDock.h"
 #include "ui/viewer/PageView.h"
@@ -30,6 +32,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHeaderView>
 #include <QImage>
 #include <QLayout>
 #include <QPainter>
@@ -267,6 +270,57 @@ TEST_CASE("tagspane every command from its menu reaches the sink with its intent
     REQUIRE(o.fixture.backend.tagExports.size() == 1);
     CHECK(o.fixture.backend.tagExports.front().second == core::TagExportFormat::Xml);
     CHECK(o.fixture.backend.tagExportBytes.front().contains("type=\"Heading\" standard=\"H2\""));
+}
+
+// Stage 7 guide I-38 (A-113), the Layers pane's fault in this pane's identical code: a MOUSE right-click's point, given
+// in the viewport's coordinates, was read as the tree's, so the menu acted on the row ABOVE the one clicked. Each click
+// lands 2 px inside the TOP of its row. `tests/ui/PaneMenuDriver.h` says what the delivery does not cover.
+TEST_CASE("tagspane a right-click acts on the row under the pointer and the menu key on the current row", "[tags][A-113][S7-I-38]")
+{
+    Opened o;
+    Answers answers;
+    REQUIRE(o.fixture.actions.dispatch(ActionId::PaneTags, core::KeyContext::Global));
+    driveLayout(o.window.get());
+    REQUIRE_FALSE(o.pane->isHeaderHidden());
+    REQUIRE(o.pane->header()->height() > 2);
+    const auto rectOf = [&o](TagElementId id) {
+        REQUIRE(o.pane->selectElement(id));
+        const QRect rect = o.pane->visualItemRect(o.pane->currentItem());
+        REQUIRE(rect.height() > 4);
+        return rect;
+    };
+    const QRect h1 = rectOf(kH1);
+    const QRect para = rectOf(kPara);
+    const auto topOf = [](const QRect& rect) { return QPoint(rect.center().x(), rect.top() + 2); };
+
+    // RETYPE FROM THE MENU on the paragraph, another row current: the paragraph is retyped, the heading above it is not.
+    ui::TagTypeDialog::setAnswerForTesting([](const std::vector<QString>&, const QString&) { return std::optional<QString>(QStringLiteral("H3")); });
+    REQUIRE(o.pane->selectElement(kCaption));
+    std::optional<TagElementId> chosenWhileOpen;
+    const uitest::MenuPick retyped = uitest::rightClickPane(o.pane, topOf(para), QContextMenuEvent::Mouse,
+                                                            ui::catalog::translateAction(ActionId::TagRetype),
+                                                            [&o, &chosenWhileOpen] { chosenWhileOpen = o.pane->selectedElement(); });
+    QCoreApplication::processEvents();
+    CHECK(retyped.menuShown);
+    CHECK(retyped.rowFound);
+    CHECK(retyped.rowEnabled);
+    CHECK(chosenWhileOpen == std::optional<TagElementId>(kPara));
+    REQUIRE(o.sink().structureSet.find(kPara) != nullptr);
+    CHECK(o.sink().structureSet.find(kPara)->type == QStringLiteral("H3"));
+    CHECK(o.sink().structureSet.find(kHeading)->type == QStringLiteral("Heading"));
+
+    // THE FIRST ROW under the header -- the document's own row is above *H1*, so the first element row is reachable too.
+    REQUIRE(o.pane->selectElement(kCaption));
+    const uitest::MenuPick first = uitest::rightClickPane(o.pane, topOf(h1), QContextMenuEvent::Mouse, QString());
+    CHECK(first.menuShown);
+    CHECK(o.pane->selectedElement() == std::optional<TagElementId>(kH1));
+
+    // THE MENU KEY keeps the current row, though Qt's guessed point falls on *H1*'s row in the pane's coordinates.
+    REQUIRE(o.pane->selectElement(kCaption));
+    const uitest::MenuPick key = uitest::rightClickPane(o.pane, o.pane->viewport()->mapTo(o.pane, h1.center()),
+                                                        QContextMenuEvent::Keyboard, QString());
+    CHECK(key.menuShown);
+    CHECK(o.pane->selectedElement() == std::optional<TagElementId>(kCaption));
 }
 
 TEST_CASE("tagspane the order overlay is a view painted on its content at 150 percent", "[tags][A-112]")

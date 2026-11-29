@@ -1932,8 +1932,11 @@ void PageView::contextMenuEvent(QContextMenuEvent* event)
         return;
     }
 
-    // The position arrives in THIS widget's coordinates; the guides are hit-tested in the
-    // viewport's, which differ by the scroll area's frame.
+    // A MOUSE right-click's position arrives in the VIEWPORT's coordinates (`QAbstractScrollArea::viewportEvent` hands
+    // the viewport's own event on; Stage 7 guide I-38), the menu key's in this widget's. The mapping below is the
+    // identity for the mouse only because this view has no frame and its viewport margins are on the right and the
+    // bottom (`setScrollBarReserve`), so the viewport's origin is this widget's -- a frame, or a margin at the left or
+    // the top, would move every guide's hit test by its width, as I-38 moved the Layers pane's rows.
     const QPoint inViewport = viewport()->mapFrom(this, event->pos());
     const int guide = guides_->guideAt(engine_.layout(), toContentPoint(inViewport));
     if (guide < 0) {

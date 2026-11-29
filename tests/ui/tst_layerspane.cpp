@@ -14,6 +14,7 @@
 #include "core/cmd/CommandJournal.h"
 #include "core/doc/Document.h"
 #include "core/doc/LayerTree.h"
+#include "tests/ui/PaneMenuDriver.h"
 #include "tests/ui/ShellFixture.h"
 #include "ui/dialogs/LayerDialogs.h"
 #include "ui/panes/LayersPane.h"
@@ -21,10 +22,12 @@
 #include "ui/viewer/PageView.h"
 #include "ui/viewer/TilePresenter.h"
 #include "ui/shell/DocumentWindow.h"
+#include "ui/shell/Catalog.h"
 #include "ui/shell/MainWindow.h"
 #include "ui/shell/SidebarDock.h"
 
 #include <QCheckBox>
+#include <QHeaderView>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
@@ -312,6 +315,64 @@ TEST_CASE("layerspane rename in place and every command from its menu", "[layers
     CHECK(o.pane->nameOf(id(kEn)) == QStringLiteral("English"));
     // A watermark's group is never chosen: nothing selected names it, so no command reaches it.
     CHECK_FALSE(o.pane->selectLayer(id(kWatermark)));
+}
+
+// Stage 7 guide I-38 (A-108): the right-click is how a person reaches every command above, and no case had made one --
+// each chose its row with `selectLayer`. The pane read a MOUSE right-click's point, which Qt gives in the viewport's
+// coordinates, as the tree's, so it moved up by the header's height and the menu acted on the row ABOVE: M-10's walk,
+// 2026-11-29, merged *Reviewer notes* into *Markup* when *Markup* was right-clicked. Each click lands 2 px inside the TOP
+// of its row, so a shift up by any part of the header -- whose height is checked below -- leaves the row.
+// `tests/ui/PaneMenuDriver.h` says what the delivery does not cover.
+TEST_CASE("layerspane a right-click acts on the row under the pointer and the menu key on the current row", "[layers][A-108][S7-I-38]")
+{
+    Opened o;
+    Answers answers;
+    REQUIRE(o.fixture.actions.dispatch(ActionId::PaneLayers, core::KeyContext::Global));
+    driveLayout(o.window.get());
+    // THE PRECONDITION the fault needs: a header shown above the rows, at least the 2 px the clicks stand inside a row.
+    REQUIRE_FALSE(o.pane->isHeaderHidden());
+    REQUIRE(o.pane->header()->height() > 2);
+    const auto rectOf = [&o](long long number) {
+        REQUIRE(o.pane->selectLayer(id(number)));
+        const QRect rect = o.pane->visualItemRect(o.pane->currentItem());
+        REQUIRE(rect.height() > 4);
+        return rect;
+    };
+    const QRect base = rectOf(kBase);
+    const QRect markup = rectOf(kMarkup);
+    const auto topOf = [](const QRect& rect) { return QPoint(rect.center().x(), rect.top() + 2); };
+
+    // MERGE FROM THE MENU on *Markup*, another row current: the menu opens on *Markup*, and *Markup* is what merges.
+    ui::LayerMergeDialog::setAnswerForTesting([](const std::vector<LayerId>&) { return std::optional<LayerId>(id(kNotes)); });
+    REQUIRE(o.pane->selectLayer(id(kScreen)));
+    std::optional<LayerId> chosenWhileOpen;
+    const uitest::MenuPick merged = uitest::rightClickPane(o.pane, topOf(markup), QContextMenuEvent::Mouse,
+                                                           ui::catalog::translateAction(ActionId::LayerMerge),
+                                                           [&o, &chosenWhileOpen] { chosenWhileOpen = o.pane->selectedLayer(); });
+    QCoreApplication::processEvents();
+    CHECK(merged.menuShown);
+    CHECK(merged.rowFound);
+    CHECK(merged.rowEnabled);
+    CHECK(chosenWhileOpen == std::optional<LayerId>(id(kMarkup)));
+    REQUIRE(o.sink().layersSet.merges().size() == 1);
+    CHECK(o.sink().layersSet.merges().front() == std::make_pair(id(kMarkup), id(kNotes)));
+    CHECK(o.sink().layersSet.find(id(kNotes)) != nullptr);
+    REQUIRE(o.document->journal()->undo());
+    QCoreApplication::processEvents();
+
+    // THE FIRST ROW is reachable: a click just under the header chooses *Base drawing*, not nothing.
+    REQUIRE(o.pane->selectLayer(id(kScreen)));
+    const uitest::MenuPick first = uitest::rightClickPane(o.pane, topOf(base), QContextMenuEvent::Mouse, QString());
+    CHECK(first.menuShown);
+    CHECK(o.pane->selectedLayer() == std::optional<LayerId>(id(kBase)));
+
+    // THE MENU KEY keeps the current row, wherever Qt's guessed point falls -- here on *Base drawing*'s row, in the
+    // pane's coordinates, which a lookup by that point would choose.
+    REQUIRE(o.pane->selectLayer(id(kEn)));
+    const uitest::MenuPick key = uitest::rightClickPane(o.pane, o.pane->viewport()->mapTo(o.pane, base.center()),
+                                                        QContextMenuEvent::Keyboard, QString());
+    CHECK(key.menuShown);
+    CHECK(o.pane->selectedLayer() == std::optional<LayerId>(id(kEn)));
 }
 
 TEST_CASE("layerspane the properties dialog reads every field and offers only parents a layer may take", "[layers][A-108]")

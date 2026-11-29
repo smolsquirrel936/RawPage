@@ -137,7 +137,15 @@ std::vector<core::ActionId> TagsPane::menuActions()
 
 void TagsPane::contextMenuEvent(QContextMenuEvent* event)
 {
-    if (QTreeWidgetItem* row = itemAt(viewport()->mapFrom(this, event->pos())); row != nullptr && idOf(row)) setCurrentItem(row);
+    // WHICH ROW (Stage 7 guide I-38), as the Layers pane's: the mouse's point is in the VIEWPORT's coordinates and used
+    // as given -- mapped again from the tree's it moved up by the header's height and the menu acted on the row above
+    // the one clicked -- and the menu key keeps the current row and opens the menu at it.
+    QPoint at = event->globalPos();
+    if (event->reason() == QContextMenuEvent::Keyboard) {
+        if (const QTreeWidgetItem* row = currentItem()) at = viewport()->mapToGlobal(visualItemRect(row).center());
+    } else if (QTreeWidgetItem* row = itemAt(event->pos()); row != nullptr && idOf(row)) {
+        setCurrentItem(row);
+    }
     QMenu menu(this);
     for (const core::ActionId id : menuActions()) {
         // Each row through `ActionFactory` (D1-7), as the Layers pane's are.
@@ -156,7 +164,7 @@ void TagsPane::contextMenuEvent(QContextMenuEvent* event)
         connect(item, &QAction::triggered, this, [this, id] { emit actionRequested(id); });
         if (id == core::ActionId::TagSetLanguage) ActionFactory::addMenuSeparator(&menu);
     }
-    menu.exec(event->globalPos());
+    menu.exec(at);
 }
 
 int TagsPane::elementRowCount() const

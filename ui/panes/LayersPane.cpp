@@ -158,7 +158,17 @@ std::vector<core::ActionId> LayersPane::menuActions()
 
 void LayersPane::contextMenuEvent(QContextMenuEvent* event)
 {
-    if (QTreeWidgetItem* row = itemAt(viewport()->mapFrom(this, event->pos())); row != nullptr && idOf(row)) setCurrentItem(row);
+    // WHICH ROW (Stage 7 guide I-38). The MOUSE's point comes here in the VIEWPORT's coordinates --
+    // `QAbstractScrollArea::viewportEvent` forwards the viewport's own event -- so it is used as given; mapped again
+    // from the tree's, as it was until 2026-11-29, it moved up by the header's height, about a row, and every command
+    // on the menu acted on the row ABOVE the one clicked. The MENU KEY's point is wherever Qt guessed, in the tree's
+    // coordinates, so the key keeps the current row and opens the menu at it (the Bookmarks pane does both).
+    QPoint at = event->globalPos();
+    if (event->reason() == QContextMenuEvent::Keyboard) {
+        if (const QTreeWidgetItem* row = currentItem()) at = viewport()->mapToGlobal(visualItemRect(row).center());
+    } else if (QTreeWidgetItem* row = itemAt(event->pos()); row != nullptr && idOf(row)) {
+        setCurrentItem(row);
+    }
     QMenu menu(this);
     for (const core::ActionId id : menuActions()) {
         // Each row through `ActionFactory` (D1-7): it names the command and dispatches it, as the Comments pane's rows do.
@@ -171,7 +181,7 @@ void LayersPane::contextMenuEvent(QContextMenuEvent* event)
         connect(item, &QAction::triggered, this, [this, id] { emit actionRequested(id); });
         if (id == core::ActionId::LayerHide || id == core::ActionId::LayerRename) ActionFactory::addMenuSeparator(&menu);
     }
-    menu.exec(event->globalPos());
+    menu.exec(at);
 }
 
 int LayersPane::groupRowCount() const
