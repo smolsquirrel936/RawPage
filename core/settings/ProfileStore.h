@@ -40,7 +40,8 @@
 // imposition's -- is a profile: `<root>/profiles/<kind>/<id>.json`, `{"name": ..., "spec": {...}}`, one file each so a
 // damaged one loses only itself, written whole. The SPEC is the kind's own JSON (`core::specToJson` for a header and a
 // footer): this store keeps and lists it by name and never reads inside it -- whether it is a spec the dialog can use
-// is the dialog's question, asked when it loads one. Saving under a name that exists replaces that profile.
+// is the dialog's question, asked when it loads one. Saving under a name that exists replaces that profile; a rename
+// (S7 guide I-36) writes the same file under the new name, and is refused onto a name another profile has.
 //
 // It writes files, which is `core/settings/`'s one added privilege (`tools/layer-lint/rules.json`) -- no
 // waiver. Pure QtCore: `tst_profilestore` in `rawpage_tests`.
@@ -147,6 +148,10 @@ public:
     // or over-long name, `error.profiles.full` past `kMaxProfiles`.
     Status saveProfile(ProfileKind kind, const QString& name, const QJsonObject& spec);
     Status removeProfile(ProfileKind kind, const QString& name);
+    // S7 guide I-36 (D7-49): the profile `from` renamed `to`, its spec and its file kept. `error.profiles.unknown` for a
+    // `from` no profile has, `error.stamps.badName` for an empty or over-long `to`, `error.profiles.nameTaken` for a `to`
+    // another profile of the kind already has; renaming to its own name changes nothing.
+    Status renameProfile(ProfileKind kind, const QString& from, const QString& to);
 
 private:
     QString descriptionPath(const QString& id) const;

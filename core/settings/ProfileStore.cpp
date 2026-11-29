@@ -471,4 +471,28 @@ Status ProfileStore::removeProfile(ProfileKind kind, const QString& name)
     return Status{};
 }
 
+// S7 guide I-36 (D7-49): the profile's own file written again under its new name -- its id, and so its file, kept -- so
+// a rename can never leave two profiles or none.
+Status ProfileStore::renameProfile(ProfileKind kind, const QString& from, const QString& to)
+{
+    std::vector<Profile>& profiles = profilesOf(kind);
+    const auto found = std::find_if(profiles.begin(), profiles.end(), [&from](const Profile& p) { return p.name == from.trimmed(); });
+    if (found == profiles.end()) return storeError("error.profiles.unknown", from);
+    if (!validName(to)) return storeError("error.stamps.badName", to);
+    const QString name = to.trimmed();
+    if (name == found->name) return Status{};
+    if (std::any_of(profiles.begin(), profiles.end(), [&name](const Profile& p) { return p.name == name; }))
+        return storeError("error.profiles.nameTaken", name);
+    QJsonObject o;
+    o.insert(QStringLiteral("version"), 1);
+    o.insert(QStringLiteral("name"), name);
+    o.insert(QStringLiteral("spec"), found->spec);
+    if (Status written = writeWhole(QDir(profileDirectory(kind)).filePath(found->id + QStringLiteral(".json")),
+                                    QJsonDocument(o).toJson(QJsonDocument::Indented));
+        !written)
+        return written;
+    found->name = name;
+    return Status{};
+}
+
 } // namespace rawpage::core

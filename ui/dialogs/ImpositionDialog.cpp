@@ -3,6 +3,7 @@
 #include "ui/dialogs/ImpositionDialog.h"
 
 #include "core/settings/ProfileStore.h"
+#include "ui/dialogs/ProfilePicker.h"
 #include "ui/shell/Catalog.h"
 
 #include <QCheckBox>
@@ -155,25 +156,17 @@ ImpositionDialog::ImpositionDialog(const core::ImpositionSpec& initial, std::vec
     column->setSpacing(10);
     columns->addLayout(column, 3);
 
-    // --- Profiles ---
-    auto* profileRow = new QHBoxLayout();
-    profileRow->addWidget(new QLabel(catalog::translate(catalog::key::DecorateProfile), this));
-    profile_ = new QComboBox(this);
-    profile_->setObjectName(QStringLiteral("profileBox"));
-    profileRow->addWidget(profile_, 1);
-    profileName_ = new QLineEdit(this);
-    profileName_->setObjectName(QStringLiteral("profileNameField"));
-    profileName_->setPlaceholderText(catalog::translate(catalog::key::DecorateProfileName));
-    profileName_->setMaxLength(core::ProfileStore::kMaxNameLength);
-    profileRow->addWidget(profileName_, 1);
-    saveProfile_ = new QPushButton(catalog::translate(catalog::key::DecorateProfileSave), this);
-    saveProfile_->setObjectName(QStringLiteral("saveProfileButton"));
-    profileRow->addWidget(saveProfile_);
-    deleteProfile_ = new QPushButton(catalog::translate(catalog::key::DecorateProfileDelete), this);
-    deleteProfile_->setObjectName(QStringLiteral("deleteProfileButton"));
-    profileRow->addWidget(deleteProfile_);
-    column->addLayout(profileRow);
-    for (QWidget* w : std::initializer_list<QWidget*>{profile_, profileName_, saveProfile_, deleteProfile_}) w->setEnabled(profiles_ != nullptr);
+    // --- Profiles (S7 guide I-36, D7-49): one picker; saving, renaming and deleting are its manager's ---
+    picker_ = new ProfilePicker(
+        profiles_, core::ProfileKind::Imposition,
+        [this]() -> core::Result<QJsonObject> {
+            const core::ImpositionSpec spec = specFromFields();
+            if (const core::Status valid = core::validate(spec); !valid) return valid.error();
+            return core::impositionToJson(spec);
+        },
+        [this](const QString& name) { loadProfile(name); }, this);
+    profile_ = picker_->box();
+    column->addWidget(picker_);
 
     // --- The layout ---
     auto* layoutForm = new QFormLayout();
@@ -306,34 +299,8 @@ ImpositionDialog::ImpositionDialog(const core::ImpositionSpec& initial, std::vec
         refresh();
     });
 
-    // Profiles: chosen loads; save keeps the fields under the name typed; delete takes the chosen one away.
-    connect(profile_, &QComboBox::activated, this, [this](int index) {
-        const QString name = profile_->itemData(index).toString();
-        if (!name.isEmpty()) loadProfile(name);
-    });
-    connect(profile_, &QComboBox::currentIndexChanged, this, [this](int index) { deleteProfile_->setEnabled(profiles_ != nullptr && index > 0); });
-    connect(saveProfile_, &QPushButton::clicked, this, [this] {
-        if (profiles_ == nullptr) return;
-        const core::ImpositionSpec spec = specFromFields();
-        if (const core::Status valid = core::validate(spec); !valid) {
-            showRefusal(valid.error());
-            return;
-        }
-        const QString name = profileName_->text().trimmed();
-        if (const core::Status saved = profiles_->saveProfile(core::ProfileKind::Imposition, name, core::impositionToJson(spec)); !saved) {
-            showRefusal(saved.error());
-            return;
-        }
-        reloadProfiles(name);
-    });
-    connect(deleteProfile_, &QPushButton::clicked, this, [this] {
-        const QString name = profile_->currentData().toString();
-        if (profiles_ == nullptr || name.isEmpty()) return;
-        if (profiles_->removeProfile(core::ProfileKind::Imposition, name)) reloadProfiles(QString());
-    });
-
     loadSpec(initial);
-    reloadProfiles(profile);
+    picker_->reload(profile);
     refresh();
 }
 
@@ -443,17 +410,6 @@ core::Result<ImpositionDialog::Choice> ImpositionDialog::choice() const
     return Choice{spec, profile_->currentData().toString()};
 }
 
-void ImpositionDialog::reloadProfiles(const QString& select)
-{
-    profile_->clear();
-    profile_->addItem(catalog::translate(catalog::key::DecorateProfileNone), QString());
-    if (profiles_ == nullptr) return;
-    for (const QString& name : profiles_->profileNames(core::ProfileKind::Imposition)) profile_->addItem(name, name);
-    const int found = profile_->findData(select);
-    profile_->setCurrentIndex(found < 0 ? 0 : found);
-    deleteProfile_->setEnabled(found > 0);
-}
-
 void ImpositionDialog::loadProfile(const QString& name)
 {
     if (profiles_ == nullptr) return;
@@ -464,7 +420,6 @@ void ImpositionDialog::loadProfile(const QString& name)
         return;
     }
     loadSpec(spec.value());
-    profileName_->setText(name);
 }
 
 void ImpositionDialog::accept()

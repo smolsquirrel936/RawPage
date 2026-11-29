@@ -954,7 +954,7 @@ derived from structure.
 - Update an existing header/footer in place.
 - Remove a header/footer added by RawPage.
 - Save a header/footer configuration as a named profile.
-- Load and delete profiles.
+- Load, rename, and delete profiles.
 - Bates numbering: prefix, suffix, digit count, and start number.
 - Bates numbering continued across many documents in a single run, in a chosen order.
 - Report the first and last Bates number assigned per document.
@@ -972,7 +972,7 @@ derived from structure.
 - Preview before applying.
 - Update an existing watermark.
 - Remove a watermark added by RawPage.
-- Save, load, and delete watermark profiles.
+- Save, load, rename, and delete watermark profiles.
 
 ### 5.9 Imposition
 
@@ -986,6 +986,7 @@ derived from structure.
 - Add a sheet label with the sheet number.
 - Duplex settings: flip on long or short edge.
 - Frame each imposed page.
+- Save, load, rename, and delete imposition profiles.
 - Produce a new imposed document, or impose only at print time.
 
 ### 5.10 Links and destinations

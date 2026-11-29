@@ -18,6 +18,7 @@
 #include "core/doc/Watermark.h"
 #include "core/settings/ProfileStore.h"
 #include "tests/ui/ShellFixture.h"
+#include "ui/dialogs/ProfilePicker.h"
 #include "ui/dialogs/WatermarkDialog.h"
 #include "ui/shell/DocumentWindow.h"
 #include "ui/shell/MainWindow.h"
@@ -236,9 +237,14 @@ TEST_CASE("decorate watermark profiles saved with their picture, chosen to fill 
     driveLayout(&dialog);
     REQUIRE(dialog.setImageFile(pngFile(scratch, 20, 20)));
     dialog.opacityField()->setValue(25);
-    dialog.profileNameField()->setText(QStringLiteral("Seal"));
-    dialog.saveProfileButton()->click();
+    // Saved in the manager the picker's one button opens (S7 guide I-36, D7-49).
+    ui::ProfilePicker::setManagerForTesting([](ui::ProfileManagerDialog& manager) {
+        manager.nameField()->setText(QStringLiteral("Seal"));
+        manager.saveButton()->click();
+    });
+    dialog.profilePicker()->manageButton()->click();
     REQUIRE(store.profileNames(core::ProfileKind::Watermark) == QStringList{QStringLiteral("Seal")});
+    CHECK(dialog.profileBox()->currentData().toString() == QStringLiteral("Seal"));
     const core::WatermarkSpec saved = dialog.specFromFields();
 
     dialog.textButton()->setChecked(true);
@@ -249,20 +255,31 @@ TEST_CASE("decorate watermark profiles saved with their picture, chosen to fill 
     emit dialog.profileBox()->activated(at);
     CHECK(dialog.specFromFields() == saved);   // the picture's bytes came back with it
 
-    dialog.deleteProfileButton()->click();
+    ui::ProfileManagerDialog::setConfirmForTesting([](const QString&) { return true; });
+    ui::ProfilePicker::setManagerForTesting([](ui::ProfileManagerDialog& manager) { manager.deleteButton()->click(); });
+    dialog.profilePicker()->manageButton()->click();
+    ui::ProfileManagerDialog::setConfirmForTesting({});
     CHECK(store.profileNames(core::ProfileKind::Watermark).isEmpty());
+    CHECK(dialog.profileBox()->currentIndex() == 0);   // (none)
 
-    // A picture kept from a document is no file's: refused by key, nothing saved.
+    // A picture kept from a document is no file's: refused by key IN THE MANAGER, nothing saved.
     core::WatermarkSpec kept;
     kept.source = core::WatermarkSource::Page;
     kept.keepSourceOf = QString(32, QLatin1Char('b'));
     kept.sourceSize = core::PdfSize{100, 100};
     ui::WatermarkDialog update(ui::WatermarkDialog::Mode::Update, pages, kept, &store, QString(), reader());
     driveLayout(&update);
-    update.profileNameField()->setText(QStringLiteral("Kept"));
-    update.saveProfileButton()->click();
+    QString refused;
+    ui::ProfilePicker::setManagerForTesting([&refused](ui::ProfileManagerDialog& manager) {
+        manager.nameField()->setText(QStringLiteral("Kept"));
+        manager.saveButton()->click();
+        refused = manager.refusal();
+    });
+    update.profilePicker()->manageButton()->click();
+    ui::ProfilePicker::setManagerForTesting({});
     CHECK(store.profileNames(core::ProfileKind::Watermark).isEmpty());
-    CHECK(update.refusalLabel()->isVisibleTo(&update));
+    CHECK_FALSE(refused.isEmpty());
+    CHECK(refused != QStringLiteral("error.decorate.profileKeepsPicture"));   // a sentence, not the key
 }
 
 TEST_CASE("decorate the watermark chooser lists each watermark from its record and answers the ones chosen", "[decorate][watermark][A-100]")

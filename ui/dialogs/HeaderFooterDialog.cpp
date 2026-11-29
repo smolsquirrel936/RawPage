@@ -4,6 +4,8 @@
 
 #include "core/doc/BatesAllocator.h"
 #include "core/settings/ProfileStore.h"
+#include "ui/dialogs/PlainRows.h"
+#include "ui/dialogs/ProfilePicker.h"
 #include "ui/shell/Catalog.h"
 
 #include <QCheckBox>
@@ -174,26 +176,13 @@ HeaderFooterDialog::HeaderFooterDialog(Mode mode, const core::PageTree& pages, c
     column->setSpacing(10);
     columns->addLayout(column, 3);
 
-    // --- Profiles ---
-    auto* profileRow = new QHBoxLayout();
-    profileRow->addWidget(new QLabel(catalog::translate(catalog::key::DecorateProfile), this));
-    profile_ = new QComboBox(this);
-    profile_->setObjectName(QStringLiteral("profileBox"));
-    profileRow->addWidget(profile_, 1);
-    profileName_ = new QLineEdit(this);
-    profileName_->setObjectName(QStringLiteral("profileNameField"));
-    profileName_->setPlaceholderText(catalog::translate(catalog::key::DecorateProfileName));
-    profileName_->setMaxLength(core::ProfileStore::kMaxNameLength);
-    profileRow->addWidget(profileName_, 1);
-    saveProfile_ = new QPushButton(catalog::translate(catalog::key::DecorateProfileSave), this);
-    saveProfile_->setObjectName(QStringLiteral("saveProfileButton"));
-    profileRow->addWidget(saveProfile_);
-    deleteProfile_ = new QPushButton(catalog::translate(catalog::key::DecorateProfileDelete), this);
-    deleteProfile_->setObjectName(QStringLiteral("deleteProfileButton"));
-    profileRow->addWidget(deleteProfile_);
-    column->addLayout(profileRow);
-    const bool store = profiles_ != nullptr;
-    for (QWidget* w : std::initializer_list<QWidget*>{profile_, profileName_, saveProfile_, deleteProfile_}) w->setEnabled(store);
+    // --- Profiles (S7 guide I-36, D7-49): one picker; saving, renaming and deleting are its manager's ---
+    picker_ = new ProfilePicker(
+        profiles_, core::ProfileKind::HeaderFooter,
+        [this]() -> core::Result<QJsonObject> { return core::specToJson(specFromFields()); },
+        [this](const QString& name) { loadProfile(name); }, this);
+    profile_ = picker_->box();
+    column->addWidget(picker_);
 
     // --- The six areas ---
     auto* grid = new QGridLayout();
@@ -310,35 +299,8 @@ HeaderFooterDialog::HeaderFooterDialog(Mode mode, const core::PageTree& pages, c
     connect(parity_, &QComboBox::currentIndexChanged, this, &HeaderFooterDialog::refreshPreview);
     connect(previewPage_, &QSpinBox::valueChanged, this, &HeaderFooterDialog::refreshPreview);
 
-    // Profiles: chosen loads; save keeps the fields under the name typed; delete takes the chosen one away.
-    connect(profile_, &QComboBox::activated, this, [this](int index) {
-        const QString name = profile_->itemData(index).toString();
-        if (!name.isEmpty()) loadProfile(name);
-    });
-    connect(saveProfile_, &QPushButton::clicked, this, [this] {
-        if (profiles_ == nullptr) return;
-        const QString name = profileName_->text().trimmed();
-        const core::Status saved = profiles_->saveProfile(core::ProfileKind::HeaderFooter, name, core::specToJson(specFromFields()));
-        if (!saved) {
-            refusal_->setText(catalog::translateError(QString(saved.error().messageKey), saved.error().context));
-            refusal_->show();
-            return;
-        }
-        reloadProfiles(name);
-    });
-    // Once, here: a `Qt::UniqueConnection` on a lambda is a debug-only fail-fast (CLAUDE.md, S4 guide I-09) -- found by this
-    // dialog's first debug run, connecting this in `reloadProfiles`.
-    connect(profile_, &QComboBox::currentIndexChanged, this, [this](int index) {
-        deleteProfile_->setEnabled(profiles_ != nullptr && index > 0);
-    });
-    connect(deleteProfile_, &QPushButton::clicked, this, [this] {
-        const QString name = profile_->currentData().toString();
-        if (profiles_ == nullptr || name.isEmpty()) return;
-        if (profiles_->removeProfile(core::ProfileKind::HeaderFooter, name)) reloadProfiles(QString());
-    });
-
     loadSpec(initial);
-    reloadProfiles(profile);
+    picker_->reload(profile);
     refreshPreview();
 }
 
@@ -439,17 +401,6 @@ void HeaderFooterDialog::refreshPreview()
     preview_->show(shown, position != at.end() ? std::optional<core::PageDecoration>(std::move(laid).value()) : std::nullopt);
 }
 
-void HeaderFooterDialog::reloadProfiles(const QString& select)
-{
-    profile_->clear();
-    profile_->addItem(catalog::translate(catalog::key::DecorateProfileNone), QString());
-    if (profiles_ == nullptr) return;
-    for (const QString& name : profiles_->profileNames(core::ProfileKind::HeaderFooter)) profile_->addItem(name, name);
-    const int at = profile_->findData(select);
-    profile_->setCurrentIndex(at < 0 ? 0 : at);
-    deleteProfile_->setEnabled(at > 0);
-}
-
 void HeaderFooterDialog::loadProfile(const QString& name)
 {
     if (profiles_ == nullptr) return;
@@ -463,7 +414,6 @@ void HeaderFooterDialog::loadProfile(const QString& name)
     core::HeaderFooterSpec loaded = std::move(spec).value();
     loaded.han = han_;   // the person's language, not the profile maker's
     loadSpec(loaded);
-    profileName_->setText(name);
     refreshPreview();
 }
 
@@ -519,6 +469,9 @@ BatesDialog::BatesDialog(std::vector<Document> documents, std::size_t current, c
     auto* listRow = new QHBoxLayout();
     list_ = new QListWidget(this);
     list_->setObjectName(QStringLiteral("documentList"));
+    // The chosen row a plain grey wash, without the windows11 style's accent bar (S7 guide I-37, the user's request after
+    // M-07): on a list the bar is the item's own panel, which the delegate paints (`ui/dialogs/PlainRows.h`).
+    list_->setItemDelegate(new PlainRowDelegate(list_));
     for (std::size_t i = 0; i < documents_.size(); ++i) {
         auto* item = new QListWidgetItem(catalog::translate(catalog::key::DecorateBatesPages)
                                              .arg(documents_[i].name)

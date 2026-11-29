@@ -16,6 +16,7 @@
 #include "core/settings/Settings.h"
 #include "tests/ui/ShellFixture.h"
 #include "ui/dialogs/ImpositionDialog.h"
+#include "ui/dialogs/ProfilePicker.h"
 #include "ui/shell/DocumentWindow.h"
 #include "ui/shell/MainWindow.h"
 
@@ -29,10 +30,12 @@
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTemporaryDir>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -174,8 +177,16 @@ TEST_CASE("imposition profiles saved chosen to fill the dialog and deleted", "[i
     spec.cropMarks = spec.sheetLabels = true;
     ui::ImpositionDialog dialog(spec, std::vector<core::PdfSize>(8, kLetter), &store, QString());
     driveLayout(&dialog);
-    dialog.profileNameField()->setText(QStringLiteral("Zine"));
-    dialog.saveProfileButton()->click();
+    // Saved in the manager the picker's one button opens (S7 guide I-36, D7-49).
+    const auto manage = [&dialog](const std::function<void(ui::ProfileManagerDialog&)>& act) {
+        ui::ProfilePicker::setManagerForTesting(act);
+        dialog.profilePicker()->manageButton()->click();
+        ui::ProfilePicker::setManagerForTesting({});
+    };
+    manage([](ui::ProfileManagerDialog& manager) {
+        manager.nameField()->setText(QStringLiteral("Zine"));
+        manager.saveButton()->click();
+    });
     REQUIRE(store.profileNames(core::ProfileKind::Imposition) == QStringList{QStringLiteral("Zine")});
     // Another kind's profiles are not these.
     CHECK(store.profileNames(core::ProfileKind::Watermark).isEmpty());
@@ -197,7 +208,24 @@ TEST_CASE("imposition profiles saved chosen to fill the dialog and deleted", "[i
     REQUIRE(json);
     CHECK(core::impositionFromJson(json.value()).value() == saved);
 
-    dialog.deleteProfileButton()->click();
+    // What the plan refuses is refused IN THE MANAGER, and nothing is saved: crop marks in a 10-point margin.
+    dialog.marginField()->setValue(10.0);
+    dialog.cropBox()->setChecked(true);
+    QString refused;
+    manage([&refused](ui::ProfileManagerDialog& manager) {
+        manager.nameField()->setText(QStringLiteral("Tight"));
+        manager.saveButton()->click();
+        refused = manager.refusal();
+    });
+    CHECK_FALSE(refused.isEmpty());
+    CHECK(store.profileNames(core::ProfileKind::Imposition) == QStringList{QStringLiteral("Zine")});
+
+    ui::ProfileManagerDialog::setConfirmForTesting([](const QString&) { return true; });
+    manage([](ui::ProfileManagerDialog& manager) {
+        manager.list()->setCurrentRow(0);
+        manager.deleteButton()->click();
+    });
+    ui::ProfileManagerDialog::setConfirmForTesting({});
     CHECK(store.profileNames(core::ProfileKind::Imposition).isEmpty());
 }
 

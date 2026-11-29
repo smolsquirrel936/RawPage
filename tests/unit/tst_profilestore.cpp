@@ -445,6 +445,56 @@ TEST_CASE("profile store: a header/footer profile is its whole spec under its na
     CHECK(third.stamps().empty());   // the stamp library is not confused by the profiles beside it
 }
 
+// S7 guide I-36 (D7-49): a rename keeps the profile's spec and its FILE -- one file before and after, read back under the
+// new name by a new store -- and refuses an unknown profile, a bad name and a name another profile of the kind has; a
+// name another KIND has is free.
+TEST_CASE("profile store: a renamed profile keeps its spec and its file and a taken name is refused", "[profilestore][A-97][I-36]")
+{
+    QTemporaryDir scratch;
+    REQUIRE(scratch.isValid());
+    const QString root = QDir(scratch.path()).filePath(QStringLiteral("stamps"));
+    const QDir files(QDir(root).filePath(QStringLiteral("profiles/headerFooter")));
+    QStringList before;
+    {
+        ProfileStore store(root);
+        store.load();
+        writeProfiles(store);   // header/footer "Legal" and "draft"; watermark "Confidential" and "noise"
+        before = files.entryList(QDir::Files);
+        REQUIRE(before.size() == 2);
+        REQUIRE(store.renameProfile(rawpage::core::ProfileKind::HeaderFooter, QStringLiteral("draft"), QStringLiteral("  Court  ")));
+        CHECK(store.profileNames(rawpage::core::ProfileKind::HeaderFooter) == QStringList{QStringLiteral("Court"), QStringLiteral("Legal")});
+        CHECK(files.entryList(QDir::Files) == before);   // the same file, rewritten -- not a second one
+        CHECK(store.profile(rawpage::core::ProfileKind::HeaderFooter, QStringLiteral("draft")).error().messageKey
+              == QLatin1String("error.profiles.unknown"));
+
+        const auto refusal = [&store](const QString& from, const QString& to) {
+            const rawpage::core::Status status = store.renameProfile(rawpage::core::ProfileKind::HeaderFooter, from, to);
+            return status ? QString() : QString(status.error().messageKey);
+        };
+        CHECK(refusal(QStringLiteral("Court"), QStringLiteral("Legal")) == QStringLiteral("error.profiles.nameTaken"));
+        CHECK(refusal(QStringLiteral("nothing"), QStringLiteral("New")) == QStringLiteral("error.profiles.unknown"));
+        CHECK(refusal(QStringLiteral("Court"), QStringLiteral("   ")) == QStringLiteral("error.stamps.badName"));
+        CHECK(refusal(QStringLiteral("Court"), QString(ProfileStore::kMaxNameLength + 1, QLatin1Char('x')))
+              == QStringLiteral("error.stamps.badName"));
+        CHECK(refusal(QStringLiteral("Court"), QStringLiteral("Court")).isEmpty());          // its own name: nothing to do
+        CHECK(refusal(QStringLiteral("Court"), QStringLiteral("Confidential")).isEmpty());   // a WATERMARK's name: free here
+        CHECK(store.profileNames(rawpage::core::ProfileKind::Watermark)
+              == QStringList{QStringLiteral("Confidential"), QStringLiteral("noise")});   // and the watermark untouched
+        REQUIRE(store.renameProfile(rawpage::core::ProfileKind::HeaderFooter, QStringLiteral("Confidential"), QStringLiteral("Court")));
+    }
+    // A NEW store reads the renamed profile with the spec "draft" was saved with, and no damage.
+    ProfileStore again(root);
+    again.load();
+    CHECK(again.damaged().isEmpty());
+    CHECK(again.profileNames(rawpage::core::ProfileKind::HeaderFooter) == QStringList{QStringLiteral("Court"), QStringLiteral("Legal")});
+    auto json = again.profile(rawpage::core::ProfileKind::HeaderFooter, QStringLiteral("Court"));
+    REQUIRE(json);
+    auto spec = rawpage::core::specFromJson(json.value());
+    REQUIRE(spec);
+    CHECK(spec.value() == profileSpec(QStringLiteral("Draft"), 14));
+    CHECK(files.entryList(QDir::Files) == before);
+}
+
 TEST_CASE("profile store: a watermark profile is its whole spec with its picture, beside the header/footer ones and apart from them", "[profilestore][A-97]")
 {
     QTemporaryDir scratch;

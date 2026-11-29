@@ -12,8 +12,11 @@
 // rasterizes (CLAUDE.md), and the layout is what the person is choosing. Text is set in the person's Helvetica
 // substitute at the advances the page will be set at, so a line's width and place are the page's.
 //
-// PROFILES (D7-22): the store's header/footer kind, chosen from a list, saved under a name, deleted; a profile the
-// dialog cannot read is refused by key and the fields keep what they had.
+// PROFILES (D7-22): the store's header/footer kind, chosen in a `ProfilePicker` and saved, renamed and deleted in its
+// manager (S7 guide I-36, D7-49); a profile the dialog cannot read is refused by key and the fields keep what they had.
+//
+// THE BATES DIALOG'S DOCUMENT LIST shows its chosen row as a plain wash, without the windows11 accent bar (S7 guide I-37,
+// `ui/dialogs/PlainRows.h`).
 //
 // Each has `canAsk` / `ask` and a test seam, as every Stage 7 dialog does (convention 16: with nobody to ask, the
 // action is disabled).
@@ -50,6 +53,8 @@ class ProfileStore;
 }
 
 namespace rawpage::ui {
+
+class ProfilePicker;
 
 // The page the preview draws and what goes on it.
 class HeaderFooterPreview : public QWidget {
@@ -100,9 +105,7 @@ public:
     QLineEdit* rangeField() const { return range_; }
     QComboBox* parityBox() const { return parity_; }
     QComboBox* profileBox() const { return profile_; }
-    QLineEdit* profileNameField() const { return profileName_; }
-    QPushButton* saveProfileButton() const { return saveProfile_; }
-    QPushButton* deleteProfileButton() const { return deleteProfile_; }
+    ProfilePicker* profilePicker() const { return picker_; }
     QSpinBox* previewPageField() const { return previewPage_; }
     HeaderFooterPreview* preview() const { return preview_; }
     QLabel* refusalLabel() const { return refusal_; }
@@ -122,7 +125,6 @@ protected:
 
 private:
     void refreshPreview();
-    void reloadProfiles(const QString& select);
     void loadProfile(const QString& name);
 
     const core::PageTree& pages_;
@@ -142,10 +144,8 @@ private:
     QCheckBox* shrink_ = nullptr;
     QLineEdit* range_ = nullptr;
     QComboBox* parity_ = nullptr;
-    QComboBox* profile_ = nullptr;
-    QLineEdit* profileName_ = nullptr;
-    QPushButton* saveProfile_ = nullptr;
-    QPushButton* deleteProfile_ = nullptr;
+    ProfilePicker* picker_ = nullptr;   // S7 guide I-36 (D7-49)
+    QComboBox* profile_ = nullptr;      // the picker's
     QSpinBox* previewPage_ = nullptr;
     HeaderFooterPreview* preview_ = nullptr;
     QLabel* refusal_ = nullptr;

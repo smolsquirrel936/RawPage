@@ -346,6 +346,10 @@ add_library(rawpage_ui STATIC
     dialogs/WatermarkDialog.cpp     #   in front, for print or screen -- with its preview and profiles, and the chooser
     dialogs/ImpositionDialog.h      # Stage 7 T16 (D7-8, D7-22, D7-46): n-up or a booklet, the sheet, duplex, the marks, with
     dialogs/ImpositionDialog.cpp    #   the plan previewed side by side, and profiles
+    dialogs/ProfilePicker.h         # S7 guide I-36 (D7-49): the three dialogs' profile picker, and the manager it opens to
+    dialogs/ProfilePicker.cpp       #   save, rename and delete
+    dialogs/PlainRows.h             # S6 guide I-46 / S7 guide I-37: a chosen row as a plain wash, without the windows11
+    dialogs/PlainRows.cpp           #   accent bar (moved from CustomStampDialog.cpp)
     dialogs/LayerDialogs.h          # Stage 7 T17 (D7-9): a new layer's name, the layer to merge into, a layer's properties
     dialogs/LayerDialogs.cpp
     dialogs/TagDialogs.h            # Stage 7 T18 (D7-48): a type, a new place, a language, the export's file

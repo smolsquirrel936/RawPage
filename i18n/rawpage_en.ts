@@ -3930,6 +3930,10 @@
         <translation>There are too many profiles of this kind.</translation>
     </message>
     <message>
+        <source>error.profiles.nameTaken</source>
+        <translation>There is already a profile named %1.</translation>
+    </message>
+    <message>
         <source>error.decorate.tooManyTiles</source>
         <translation>The watermark would be drawn %1 times on one page. Make it larger or the gap wider.</translation>
     </message>
@@ -7736,15 +7740,39 @@
     </message>
     <message>
         <source>decorate.profile.name</source>
-        <translation>Save as</translation>
+        <translation>Name</translation>
     </message>
     <message>
         <source>decorate.profile.save</source>
-        <translation>Save Profile</translation>
+        <translation>Save Current Settings</translation>
     </message>
     <message>
         <source>decorate.profile.delete</source>
-        <translation>Delete Profile</translation>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>decorate.profile.manage</source>
+        <translation>Manage Profiles…</translation>
+    </message>
+    <message>
+        <source>decorate.profile.manageTitle</source>
+        <translation>Manage Profiles</translation>
+    </message>
+    <message>
+        <source>decorate.profile.saved</source>
+        <translation>Saved profiles</translation>
+    </message>
+    <message>
+        <source>decorate.profile.rename</source>
+        <translation>Rename</translation>
+    </message>
+    <message>
+        <source>decorate.profile.replaceQuestion</source>
+        <translation>Replace the profile %1 with the current settings?</translation>
+    </message>
+    <message>
+        <source>decorate.profile.deleteQuestion</source>
+        <translation>Delete the profile %1?</translation>
     </message>
     <message>
         <source>decorate.preview</source>

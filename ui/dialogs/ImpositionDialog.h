@@ -10,7 +10,9 @@
 // page where it is placed with its number (upside down on a side the plan turns), blanks shaded, and the marks where they
 // go. Not the pages' content: the UI thread never rasterizes (CLAUDE.md).
 //
-// PROFILES (D7-22): `core::ProfileStore`'s imposition kind, the spec as `core::impositionToJson` writes it.
+// PROFILES (D7-22): `core::ProfileStore`'s imposition kind, the spec as `core::impositionToJson` writes it, chosen in a
+// `ProfilePicker` and saved, renamed and deleted in its manager (S7 guide I-36, D7-49) -- a spec the plan refuses is
+// refused there.
 //
 // `canAsk` / `ask` and a test seam, as every Stage 7 dialog has (convention 16).
 
@@ -43,6 +45,8 @@ class ProfileStore;
 }
 
 namespace rawpage::ui {
+
+class ProfilePicker;
 
 // One side of a plan, drawn: the sheet, its cells, each page's place and number, and the marks.
 class ImpositionPreview : public QWidget {
@@ -99,9 +103,7 @@ public:
     QCheckBox* labelsBox() const { return labels_; }
     QCheckBox* framesBox() const { return frames_; }
     QComboBox* profileBox() const { return profile_; }
-    QLineEdit* profileNameField() const { return profileName_; }
-    QPushButton* saveProfileButton() const { return saveProfile_; }
-    QPushButton* deleteProfileButton() const { return deleteProfile_; }
+    ProfilePicker* profilePicker() const { return picker_; }
     QSpinBox* previewSideField() const { return previewSide_; }
     ImpositionPreview* preview() const { return preview_; }
     QLabel* summaryLabel() const { return summary_; }
@@ -117,7 +119,6 @@ public:
 
 private:
     void refresh();
-    void reloadProfiles(const QString& select);
     void loadProfile(const QString& name);
     void showRefusal(const core::Error& error);
 
@@ -144,10 +145,8 @@ private:
     QCheckBox* colourBar_ = nullptr;
     QCheckBox* labels_ = nullptr;
     QCheckBox* frames_ = nullptr;
-    QComboBox* profile_ = nullptr;
-    QLineEdit* profileName_ = nullptr;
-    QPushButton* saveProfile_ = nullptr;
-    QPushButton* deleteProfile_ = nullptr;
+    ProfilePicker* picker_ = nullptr;   // S7 guide I-36 (D7-49)
+    QComboBox* profile_ = nullptr;      // the picker's
     QSpinBox* previewSide_ = nullptr;
     ImpositionPreview* preview_ = nullptr;
     QLabel* summary_ = nullptr;

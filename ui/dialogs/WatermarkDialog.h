@@ -15,8 +15,9 @@
 // `core::layoutWatermark` places it, at its opacity: the text in the person's Helvetica substitute, an image as decoded,
 // a page as a framed box. Not the page's content: the UI thread never rasterizes (CLAUDE.md).
 //
-// PROFILES (D7-22): the store's watermark kind, the picture carried inside (base64); a picture kept from the document is
-// not a file's, so a profile of one is refused by key (`error.decorate.profileKeepsPicture`).
+// PROFILES (D7-22): the store's watermark kind, the picture carried inside (base64), chosen in a `ProfilePicker` and
+// saved, renamed and deleted in its manager (S7 guide I-36, D7-49); a picture kept from the document is not a file's, so
+// saving a profile of one is refused by key in the manager (`error.decorate.profileKeepsPicture`).
 //
 // CATALOG FAMILIES, read whole: `decorate.watermark.anchor.`, `decorate.watermark.scaleMode.`, `decorate.watermark.side.`,
 // `decorate.watermark.usage.`, `decorate.watermark.kind.`.
@@ -55,6 +56,8 @@ class ProfileStore;
 }
 
 namespace rawpage::ui {
+
+class ProfilePicker;
 
 // The page the preview draws and every copy of the watermark on it.
 class WatermarkPreview : public QWidget {
@@ -119,9 +122,7 @@ public:
     QLineEdit* rangeField() const { return range_; }
     QComboBox* parityBox() const { return parity_; }
     QComboBox* profileBox() const { return profile_; }
-    QLineEdit* profileNameField() const { return profileName_; }
-    QPushButton* saveProfileButton() const { return saveProfile_; }
-    QPushButton* deleteProfileButton() const { return deleteProfile_; }
+    ProfilePicker* profilePicker() const { return picker_; }
     QSpinBox* previewPageField() const { return previewPage_; }
     WatermarkPreview* preview() const { return preview_; }
     QLabel* refusalLabel() const { return refusal_; }
@@ -138,7 +139,6 @@ public:
 private:
     void refreshPreview();
     void refreshSource();
-    void reloadProfiles(const QString& select);
     void loadProfile(const QString& name);
     void showRefusal(const core::Error& error);
 
@@ -181,10 +181,8 @@ private:
     QComboBox* usage_ = nullptr;
     QLineEdit* range_ = nullptr;
     QComboBox* parity_ = nullptr;
-    QComboBox* profile_ = nullptr;
-    QLineEdit* profileName_ = nullptr;
-    QPushButton* saveProfile_ = nullptr;
-    QPushButton* deleteProfile_ = nullptr;
+    ProfilePicker* picker_ = nullptr;   // S7 guide I-36 (D7-49)
+    QComboBox* profile_ = nullptr;      // the picker's
     QSpinBox* previewPage_ = nullptr;
     WatermarkPreview* preview_ = nullptr;
     QLabel* refusal_ = nullptr;

@@ -4,6 +4,7 @@
 #include "ui/dialogs/CustomStampDialog.h"
 
 #include "core/settings/ProfileStore.h"
+#include "ui/dialogs/PlainRows.h"
 #include "ui/dialogs/StampCategoryDialog.h"
 #include "ui/shell/Catalog.h"
 
@@ -71,48 +72,8 @@ QRect inkBounds(const QImage& image, int margin)
     return QRect(QPoint(left, top), QPoint(right, bottom)).adjusted(-margin, -margin, margin, margin).intersected(image.rect());
 }
 
-// THE ROW SHOWN IS A PLAIN WASH, never the style's selection (S6 guide I-46). The wash is the text colour, faint, so
-// it reads in both themes (convention 20) -- and the cell is then painted as unselected, in its own text colour.
-// The accent bar is NOT the delegate's to remove: see `PlainRowStyle`.
-class PlainRowDelegate : public QStyledItemDelegate {
-public:
-    using QStyledItemDelegate::QStyledItemDelegate;
-    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
-    {
-        QStyleOptionViewItem plain(option);
-        if (plain.state.testFlag(QStyle::State_Selected)) {
-            QColor wash = option.palette.color(QPalette::Text);
-            wash.setAlpha(28);
-            painter->fillRect(option.rect, wash);
-            plain.state.setFlag(QStyle::State_Selected, false);
-        }
-        QStyledItemDelegate::paint(painter, plain, index);
-    }
-};
-
-// THE ACCENT BAR IS THE ROW'S, NOT THE CELL'S (S6 guide I-46, its second walk). `QTableView` paints
-// `PE_PanelItemViewRow` under EVERY cell, carrying the selection, before any delegate runs, and Windows 11 draws its
-// accent bar at that rect's left -- so each cell of the chosen row had one over its first letter, whatever the
-// delegate did. Measured on the `windows` platform, 2026-10-27. This passes the row on unselected and leaves every
-// other element to the application's style. Offscreen the bar never shows: Qt reads an Unknown colour scheme as
-// high contrast, which draws no bar.
-class PlainRowStyle final : public QProxyStyle {
-public:
-    using QProxyStyle::QProxyStyle;
-    void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
-                       const QWidget* widget) const override
-    {
-        if (element == PE_PanelItemViewRow && option->state.testFlag(State_Selected)) {
-            if (const auto* row = qstyleoption_cast<const QStyleOptionViewItem*>(option)) {
-                QStyleOptionViewItem plain(*row);
-                plain.state.setFlag(State_Selected, false);
-                QProxyStyle::drawPrimitive(element, &plain, painter, widget);
-                return;
-            }
-        }
-        QProxyStyle::drawPrimitive(element, option, painter, widget);
-    }
-};
+// THE ROW SHOWN IS A PLAIN WASH, never the style's selection, and no accent bar (S6 guide I-46): a TABLE needs both
+// `PlainRowDelegate` and `PlainRowStyle` (`ui/dialogs/PlainRows.h` says why).
 
 // The list's name column is edited in a line edit held to the library's longest name, as the Name box is.
 class NameDelegate final : public PlainRowDelegate {

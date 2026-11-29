@@ -3930,6 +3930,10 @@
         <translation>此類設定檔過多。</translation>
     </message>
     <message>
+        <source>error.profiles.nameTaken</source>
+        <translation>已有名為 %1 的設定檔。</translation>
+    </message>
+    <message>
         <source>error.decorate.tooManyTiles</source>
         <translation>浮水印在一頁上將被繪製 %1 次。請放大浮水印或加大間距。</translation>
     </message>
@@ -7736,15 +7740,39 @@
     </message>
     <message>
         <source>decorate.profile.name</source>
-        <translation>另存為</translation>
+        <translation>名稱</translation>
     </message>
     <message>
         <source>decorate.profile.save</source>
-        <translation>儲存設定檔</translation>
+        <translation>儲存目前設定</translation>
     </message>
     <message>
         <source>decorate.profile.delete</source>
-        <translation>刪除設定檔</translation>
+        <translation>刪除</translation>
+    </message>
+    <message>
+        <source>decorate.profile.manage</source>
+        <translation>管理設定檔…</translation>
+    </message>
+    <message>
+        <source>decorate.profile.manageTitle</source>
+        <translation>管理設定檔</translation>
+    </message>
+    <message>
+        <source>decorate.profile.saved</source>
+        <translation>已儲存的設定檔</translation>
+    </message>
+    <message>
+        <source>decorate.profile.rename</source>
+        <translation>重新命名</translation>
+    </message>
+    <message>
+        <source>decorate.profile.replaceQuestion</source>
+        <translation>要以目前的設定取代設定檔 %1 嗎？</translation>
+    </message>
+    <message>
+        <source>decorate.profile.deleteQuestion</source>
+        <translation>要刪除設定檔 %1 嗎？</translation>
     </message>
     <message>
         <source>decorate.preview</source>
