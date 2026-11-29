@@ -182,6 +182,8 @@
 #include "core/text/DocumentComparer.h"
 
 #include "pdf/DocumentBackendImpl.h"
+#include "pdf/render/PdfiumInit.h"
+#include "platform/platform.h"
 
 #include "ui/dialogs/CompareDialog.h"
 #include "ui/dialogs/PageOpsDialogs.h"
@@ -230,6 +232,11 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+#ifndef NOMINMAX
+#define NOMINMAX   // std::min and std::max below, not the header's macros
+#endif
+#include <windows.h>   // GetThreadTimes, for Stage 7 guide I-39's breakdown of a slow drop
 
 using namespace rawpage;
 using core::render::RenderPriority;
@@ -663,11 +670,57 @@ struct Stage7Run {
         double composeMs = -1.0;
         double verifyMs = -1.0;
         double loadMs = -1.0;
+        // Stage 7 guide I-39's other candidates: of the drop's wall time, how much this thread RAN (its user and kernel
+        // time, `GetThreadTimes` -- 15.6 ms granular on Windows, so a reading under ~20 ms says only "little"), and how
+        // much it WAITED for the engine lock while the render worker held it (`render::engineLockWaitNs`). What is
+        // neither -- the thread runnable and not running, or blocked on I/O such as the recovery journal's flush -- is
+        // the rest.
+        double cpuMs = -1.0;
+        double engineWaitMs = -1.0;
+        double syncMs = -1.0;   // the recovery journal's `syncToDisk`, through `TimedDurableFiles`
     };
     std::vector<SlowDrop> slowDrops;
 };
 
 constexpr double kSlowDropMs = 50.0;
+
+// THE PRODUCT'S DURABLE FILES, TIMED (Stage 7 guide I-39): every command's recovery-journal line is made durable by
+// `syncToDisk` on the UI thread before the command returns (D3-11). Wrapped round the platform's own, installed before
+// the document opens -- the journal takes the pointer then -- and forwarding every call unchanged.
+std::uint64_t g_syncNs = 0;
+
+class TimedDurableFiles final : public platform::IDurableFiles {
+public:
+    explicit TimedDurableFiles(std::unique_ptr<platform::IDurableFiles> inner) : inner_(std::move(inner)) {}
+    core::Status syncToDisk(const QString& path) override
+    {
+        const auto began = std::chrono::steady_clock::now();
+        core::Status status = inner_->syncToDisk(path);
+        g_syncNs += static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - began).count());
+        return status;
+    }
+    core::Status replaceFile(const QString& target, const QString& replacement) override
+    {
+        return inner_->replaceFile(target, replacement);
+    }
+    core::Status removeFile(const QString& path) override { return inner_->removeFile(path); }
+    bool processExists(qint64 processId) const override { return inner_->processExists(processId); }
+
+private:
+    std::unique_ptr<platform::IDurableFiles> inner_;
+};
+
+// THIS THREAD'S CPU TIME, user and kernel, in ms (Stage 7 guide I-39's breakdown).
+double threadCpuMs()
+{
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user)) return -1.0;
+    const auto ticks = [](const FILETIME& t) {
+        return (static_cast<unsigned long long>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+    };
+    return static_cast<double>(ticks(kernel) + ticks(user)) / 10000.0;   // 100 ns units
+}
 
 std::string tileKeyOf(const core::render::RenderRequest& request)
 {
@@ -899,14 +952,22 @@ Stage7Run measureStage7(app::CompositionRoot& root, ui::MainWindow& window, ui::
                 }
                 const std::size_t before = journal->position();
                 subscribersRanNs = -1;
+                const double cpuBefore = threadCpuMs();
+                const std::uint64_t waitBefore = pdf::render::engineLockWaitNs();
+                const std::uint64_t syncBefore = g_syncNs;
                 const qint64 began = clock.nsecsElapsed();
                 const bool accepted = stage7DropAt(*pane, *at);
                 const qint64 returned = clock.nsecsElapsed();
+                const double cpuAfter = threadCpuMs();
+                const std::uint64_t waitAfter = pdf::render::engineLockWaitNs();
                 run.dropMs.push_back(static_cast<double>(returned - began) / 1.0e6);
                 if (run.dropMs.back() > kSlowDropMs) {
                     Stage7Run::SlowDrop slow;
                     slow.drop = run.drags;
                     slow.totalMs = run.dropMs.back();
+                    slow.cpuMs = cpuAfter - cpuBefore;
+                    slow.engineWaitMs = static_cast<double>(waitAfter - waitBefore) / 1.0e6;
+                    slow.syncMs = static_cast<double>(g_syncNs - syncBefore) / 1.0e6;
                     if (subscribersRanNs >= 0) slow.toSubscribersMs = static_cast<double>(subscribersRanNs - began) / 1.0e6;
                     if (engine != nullptr) {
                         if (const auto record = engine->reloadRecord(handle)) {
@@ -1177,6 +1238,9 @@ int main(int argc, char** argv)
             options.recoveryRoot = QDir(scratch.path()).filePath(QStringLiteral("recovery"));
             app::CompositionRoot root(std::move(options));
             root.settings().set(core::keys::logging::level, core::LogLevel::Error);
+            // The recovery journal's syncs timed (Stage 7 guide I-39), before the document opens and takes the pointer.
+            if (root.platform().durableFiles)
+                root.platform().durableFiles = std::make_unique<TimedDurableFiles>(std::move(root.platform().durableFiles));
 
             Samples samples;
             root.renderScheduler().setLatencyProbe(
@@ -1430,8 +1494,11 @@ int main(int argc, char** argv)
                                 percentile(measured.dropMs, 1.0), measured.paneScrolls);
                     for (const Stage7Run::SlowDrop& slow : measured.slowDrops)
                         std::printf("                       SLOW DROP %d: %.1f ms -- its mutation subscribers done at %.1f ms; the show"
-                                    " step's compose %.1f ms, verify %.1f ms (own thread), the engine's load %.1f ms\n",
-                                    slow.drop, slow.totalMs, slow.toSubscribersMs, slow.composeMs, slow.verifyMs, slow.loadMs);
+                                    " step's compose %.1f ms, verify %.1f ms (own thread), the engine's load %.1f ms; this"
+                                    " thread ran %.1f ms of it, waited %.1f ms for the engine lock and %.1f ms in the recovery"
+                                    " journal's sync (I-39)\n",
+                                    slow.drop, slow.totalMs, slow.toSubscribersMs, slow.composeMs, slow.verifyMs, slow.loadMs,
+                                    slow.cpuMs, slow.engineWaitMs, slow.syncMs);
                     if (measured.insertRefused.empty())
                         std::printf("                       insert: page.insert of pages %d-%d dispatched in %.1f ms (the copy and"
                                     " the command), its first page's thumbnail %s; wrong-identity thumbnails %lld\n",

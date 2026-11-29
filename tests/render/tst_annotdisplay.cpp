@@ -54,6 +54,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <map>
 #include <cstdlib>
 #include <memory>
@@ -819,4 +820,157 @@ TEST_CASE("every tile of an edited page is what the saved file draws though only
         scheduler.cancelDocument(live->handle);
         scheduler.waitForIdle(10000);
     }
+}
+
+// ==========================================================================================
+// Stage 7 guide I-21 -- what a page stamp's shape adds to the text it draws: nothing
+// ==========================================================================================
+//
+// A page stamp (D7-36) draws the page's content through an annotation whose appearance paints the page as a form, at a
+// scale. Its 48-point identity was drawn a row or two from the page's own (A-89, registered to a pixel by the user's
+// choice). Measured 2026-11-30 on pages built here: the same line drawn on the page, through a form, through an
+// annotation, and through an annotation painting a form is the SAME PIXELS at every scale -- and a quarter-size
+// annotation drawn at four times a scale is the same pixels as the line under a quarter-scaling `cm` on the page, with
+// no form and no annotation. Where those two differ from the line drawn directly at the scale -- at 1.0275, two rows --
+// it is the engine's: the same transform, split between the content's `cm` and the device, rasterizes the glyphs
+// differently. Any scaled copy of text carries its scale somewhere, so nothing a stamp is written as can avoid it.
+
+namespace {
+
+// Pages of 400 x 400 pt, a Helvetica-Bold line of 48 pt drawn eight ways (see the case), with a correct cross-reference.
+QByteArray stampShapesPdf()
+{
+    const QByteArray text("BT /F1 48 Tf 31.3 203.7 Td (P-0003 Ag) Tj ET");
+    std::map<int, QByteArray> objects;
+    const auto stream = [](const QByteArray& dictionary, const QByteArray& data) {
+        return "<< " + dictionary + " /Length " + QByteArray::number(data.size()) + " >>\nstream\n" + data + "\nendstream";
+    };
+    objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+    const QByteArray resources("<< /Font << /F1 3 0 R >> >>");
+    objects[4] = stream("/Type /XObject /Subtype /Form /BBox [0 0 400 400] /Resources " + resources, text);   // the line as a form
+    objects[5] = stream("/Type /XObject /Subtype /Form /BBox [0 0 400 400] /Resources " + resources, text);   // an appearance with the line
+    objects[6] = "<< /Type /Annot /Subtype /Stamp /Rect [0 0 400 400] /F 4 /AP << /N 5 0 R >> >>";
+    objects[7] = stream("/Type /XObject /Subtype /Form /BBox [0 0 400 400] /Resources << /XObject << /Pg0 4 0 R >> >>",
+                        "q /Pg0 Do Q");                                                                        // the stamp's shape
+    objects[8] = "<< /Type /Annot /Subtype /Stamp /Rect [0 0 400 400] /F 4 /AP << /N 7 0 R >> >>";
+    objects[9] = "<< /Type /Annot /Subtype /Stamp /Rect [100 100 200 200] /F 4 /AP << /N 7 0 R >> >>";
+    std::vector<int> pages;
+    int next = 10;
+    const auto page = [&](const QByteArray& content, const QByteArray& annots = {}) {
+        const int at = next;
+        next += 2;
+        objects[at] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Resources << /Font << /F1 3 0 R >> /XObject << /Fm0 4 0 R >> >>"
+                      " /Contents " + QByteArray::number(at + 1) + " 0 R" + annots + " >>";
+        objects[at + 1] = stream("", content);
+        pages.push_back(at);
+    };
+    page(text);                                                  // 0  the line itself
+    page("q /Fm0 Do Q");                                         // 1  through a form
+    page("", " /Annots [6 0 R]");                                // 2  in an annotation's appearance
+    page("", " /Annots [8 0 R]");                                // 3  an annotation painting the form: a page stamp
+    page("", " /Annots [9 0 R]");                                // 4  that stamp at a quarter, at (100, 100)
+    page("q 0.25 0 0 0.25 100 100 cm " + text + " Q");          // 5  the line itself at a quarter, at (100, 100)
+    QByteArray kids;
+    for (const int at : pages) kids += QByteArray::number(at) + " 0 R ";
+    objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+    objects[2] = "<< /Type /Pages /Kids [" + kids + "] /Count " + QByteArray::number(static_cast<int>(pages.size())) + " >>";
+    QByteArray pdf("%PDF-1.4\n");
+    const int top = objects.rbegin()->first;
+    std::map<int, qsizetype> offsets;
+    for (const auto& [number, body] : objects) {
+        offsets[number] = pdf.size();
+        pdf += QByteArray::number(number) + " 0 obj\n" + body + "\nendobj\n";
+    }
+    const qsizetype xref = pdf.size();
+    pdf += "xref\n0 " + QByteArray::number(top + 1) + "\n";
+    for (int number = 0; number <= top; ++number) {
+        const auto found = offsets.find(number);
+        pdf += found == offsets.end() ? QByteArray("0000000000 65535 f \n")
+                                      : QByteArray::number(static_cast<qlonglong>(found->second)).rightJustified(10, '0') + " 00000 n \n";
+    }
+    pdf += "trailer\n<< /Size " + QByteArray::number(top + 1) + " /Root 1 0 R >>\nstartxref\n"
+           + QByteArray::number(static_cast<qlonglong>(xref)) + "\n%%EOF\n";
+    return pdf;
+}
+
+// A square tile of `side` device pixels from the page's top-left, at `scale`, opaque.
+core::RasterImage stampShapeRaster(pdf::DocumentBackendImpl& backend, core::DocumentHandle handle, int page, double scale,
+                                   int x, int y, int side)
+{
+    core::render::RenderRequest request;
+    request.document = handle;
+    request.pageIndex = page;
+    request.deviceScale = scale;
+    request.revision = core::Revision::initial();
+    request.flags = core::render::RenderFlags::Annotations;
+    request.tile = core::render::TileRect{x, y, side, side};
+    auto image = backend.rasterizer(handle)->raster(request);
+    REQUIRE(image);
+    return image.value();
+}
+
+// Pixels whose channels differ by more than 8.
+long stampShapeDiffering(const core::RasterImage& a, const core::RasterImage& b)
+{
+    REQUIRE(a.width == b.width);
+    REQUIRE(a.height == b.height);
+    long differing = 0;
+    for (int y = 0; y < a.height; ++y) {
+        const auto* ra = reinterpret_cast<const unsigned char*>(a.pixels.constData()) + static_cast<std::ptrdiff_t>(y) * a.bytesPerLine;
+        const auto* rb = reinterpret_cast<const unsigned char*>(b.pixels.constData()) + static_cast<std::ptrdiff_t>(y) * b.bytesPerLine;
+        for (int x = 0; x < a.width; ++x) {
+            int worst = 0;
+            for (int c = 0; c < 3; ++c) worst = std::max(worst, std::abs(int(ra[x * 4 + c]) - int(rb[x * 4 + c])));
+            if (worst > 8) ++differing;
+        }
+    }
+    return differing;
+}
+
+} // namespace
+
+TEST_CASE("a page stamp's shape draws its text as the page does, and what remains is the engine's scale split", "[render][annotdisplay][S7-I-21]")
+{
+    QTemporaryDir scratch;
+    REQUIRE(scratch.isValid());
+    const QString path = QDir(scratch.path()).filePath(QStringLiteral("stamp-shapes.pdf"));
+    {
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        const QByteArray bytes = stampShapesPdf();
+        REQUIRE(file.write(bytes) == bytes.size());
+    }
+    pdf::DocumentBackendImpl backend;
+    auto opened = backend.open(path, nullptr);
+    REQUIRE(opened);
+    const core::DocumentHandle h = opened.value();
+    REQUIRE(backend.pages(h)->count() == 6);
+
+    // Scales at which 400 points is a whole number of pixels, so a quarter of the page at four times the scale is the
+    // whole page at the scale, pixel for pixel: the stamp's tile starts (100, 100) points from the top-left corner's
+    // (0, 400), at a whole pixel.
+    long split = 0;
+    for (const double scale : {1.0, 1.0275, 1.0325, 1.2575, 0.8025, 1.5, 2.0}) {
+        INFO("scale " << scale);
+        const int side = static_cast<int>(std::lround(400.0 * scale));
+        REQUIRE(std::abs(side - 400.0 * scale) < 1e-9);
+        const core::RasterImage line = stampShapeRaster(backend, h, 0, scale, 0, 0, side);
+        // THE CLAIM: a form, an annotation and a page stamp's shape draw the line as the page draws it.
+        CHECK(stampShapeDiffering(line, stampShapeRaster(backend, h, 1, scale, 0, 0, side)) == 0);
+        CHECK(stampShapeDiffering(line, stampShapeRaster(backend, h, 2, scale, 0, 0, side)) == 0);
+        CHECK(stampShapeDiffering(line, stampShapeRaster(backend, h, 3, scale, 0, 0, side)) == 0);
+        // AND AT A QUARTER: the stamp draws the line as the page draws it under the same scale written in a `cm`.
+        const core::RasterImage stamp = stampShapeRaster(backend, h, 4, 4.0 * scale, side, 2 * side, side);
+        const core::RasterImage scaled = stampShapeRaster(backend, h, 5, 4.0 * scale, side, 2 * side, side);
+        CHECK(stampShapeDiffering(stamp, scaled) == 0);
+        const long apart = stampShapeDiffering(line, scaled);
+        std::cout << "I-21: the line at " << scale << " against the same line under a quarter's cm at " << 4.0 * scale << ": "
+                  << apart << " pixels apart\n";
+        split += apart;
+    }
+    // THE CONTROL (convention 7), which is also I-21's measurement: the comparison sees the engine's split -- at 1.0275
+    // the quarter-scaled line stands two rows from the line drawn at the scale, 938 pixels apart in these tiles and none
+    // at the other six scales, measured 2026-11-30. Should a PDFium update draw the two alike, this goes red: read
+    // Stage 7 guide I-21 again then.
+    CHECK(split > 0);
 }

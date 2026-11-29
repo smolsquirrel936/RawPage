@@ -207,6 +207,17 @@ RenderTicket RenderScheduler::enqueueText(const TextRequest& request, RenderPrio
         return RenderTicket{ticket};
     }
 
+    // FINISHED AND NOT YET DELIVERED (Stage 7 guide I-05). A job leaves `byText_` when its extractor returns, and its
+    // result then waits in `completed_` for the pumping thread -- so an ask made in between, a more urgent one raising
+    // the index's earlier ask, found no job and made a second, and the page was extracted twice. A text result is
+    // delivered by its REQUEST to every text subscriber, whatever ticket asked, so the waiting one answers this ask
+    // too: the ticket joins nothing, and cancelling it is the no-op a delivered ticket's cancel already is.
+    if (textAwaitingDeliveryLocked(request)) {
+        ++stats_.coalesced;
+        ++stats_.textAnsweredByDelivery;
+        return RenderTicket{ticket};
+    }
+
     if (pending_.size() >= config_.maxPending) dropLowestPriorityLocked();
 
     const std::uint64_t id = nextJobId_++;
@@ -290,6 +301,16 @@ DocumentHandle documentOf(const JobOrCompletion& item, bool isText, bool isTask)
 }
 
 } // namespace
+
+bool RenderScheduler::textAwaitingDeliveryLocked(const TextRequest& request) const
+{
+    if (const auto handing = delivering_.find(request); handing != delivering_.end() && handing->second > 0) return true;
+    // `cancelDocument` is the only thing that takes a text result back out of the queue, and it is a close: the asker
+    // is let go with the document.
+    return std::any_of(completed_.begin(), completed_.end(), [&request](const Completion& completion) {
+        return completion.kind == JobKind::Text && completion.usable && completion.textResult && completion.text == request;
+    });
+}
 
 void RenderScheduler::dropLowestPriorityLocked()
 {
@@ -733,6 +754,8 @@ int RenderScheduler::deliverReady()
     {
         std::lock_guard<std::mutex> lock(mutex_);
         batch.swap(completed_);
+        for (const Completion& completion : batch)
+            if (completion.kind == JobKind::Text && completion.usable && completion.textResult) ++delivering_[completion.text];
         subscribers = subscribers_;
         textSubscribers = textSubscribers_;
         taskSubscribers = taskSubscribers_;
@@ -762,6 +785,13 @@ int RenderScheduler::deliverReady()
         // diluted by work nobody is watching.
         if (completion.kind == JobKind::Text) {
             if (completion.textResult) {
+                {
+                    // No longer awaiting delivery BEFORE its subscribers run: one that asks again for this page now is
+                    // asking for a new extraction (it dropped the page), not for this one.
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    if (const auto handing = delivering_.find(completion.text); handing != delivering_.end())
+                        if (--handing->second <= 0) delivering_.erase(handing);
+                }
                 for (const auto& [token, handler] : textSubscribers) {
                     (void)token;
                     if (handler) handler(completion.text, *completion.textResult);

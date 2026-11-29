@@ -29,11 +29,13 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <functional>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace rawpage::pdf::render {
@@ -322,6 +324,177 @@ core::PdfRect rectFrom(float left, float bottom, float right, float top)
     const double y0 = std::min(static_cast<double>(bottom), static_cast<double>(top));
     const double y1 = std::max(static_cast<double>(bottom), static_cast<double>(top));
     return core::PdfRect{core::PdfPoint{x0, y0}, core::PdfSize{x1 - x0, y1 - y0}};
+}
+
+// WHERE A STROKED PATH'S INK CAN REACH, from its own geometry -- Stage 7 guide I-16. `FPDFPageObj_GetBounds` puts a
+// stroked path's bound the FULL line width past the path, where the stroke draws half of it: `cropbox-margins.pdf`'s
+// panel, stroked 2 pt wide, has a bound 2 pt past its path and ink 1 pt past it, so a white-margin crop (D7-15) and Fit
+// Visible (D4-14), which share the content box, left a point more white than asked on every side. Here, in the path's
+// own space and then through its matrix:
+//   * every point of the path (a curve's control points too, whose hull holds the curve) widened by half the line
+//     width in both axes -- which holds a round or bevel join, a butt or round cap, a dash and the line between two
+//     points, since all of them lie within half the width of the path;
+//   * at a MITER join, the miter's tip, whatever the angle -- the engine reports no miter limit, so the tip is counted
+//     as though the limit never bevels it, which can only make the bound larger;
+//   * at an open end with a PROJECTING SQUARE cap, the cap's two far corners.
+// None of it is smaller than the ink. The engine's bound holds the ink too, save a miter's tip at a corner sharper than
+// about 60 degrees (a tip stands half the width over the sine of half the angle out, past the engine's whole width);
+// and a curve's control hull, which this reads, can be far wider than the curve, which the engine reads exactly. So the
+// caller takes the two bounds' INTERSECTION, widened to hold the miter tips (`tips`) -- smaller than either where it
+// can be, and never inside the ink. `std::nullopt` -- the engine's bound kept -- for an object that is not a stroked
+// path of positive width, whose geometry the engine will not give, or with a reversal, whose tip has no place.
+// **Bounds** (convention 19): a path inside a form XObject is the form's bound, the engine's; a clip is not read.
+struct StrokeReach {
+    core::PdfRect reach;
+    std::optional<core::PdfRect> tips;   // the miter tips alone, through the matrix
+};
+
+std::optional<StrokeReach> strokedPathReach(FPDF_PAGEOBJECT object)
+{
+    if (FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_PATH) return std::nullopt;
+    int fillMode = 0;
+    FPDF_BOOL stroked = 0;
+    if (!FPDFPath_GetDrawMode(object, &fillMode, &stroked) || !stroked) return std::nullopt;
+    float width = 0.0F;
+    if (!FPDFPageObj_GetStrokeWidth(object, &width) || !(width > 0.0F)) return std::nullopt;
+    FS_MATRIX matrix{};
+    if (!FPDFPageObj_GetMatrix(object, &matrix)) return std::nullopt;
+    const double half = static_cast<double>(width) / 2.0;
+    const int join = FPDFPageObj_GetLineJoin(object);
+    const int cap = FPDFPageObj_GetLineCap(object);
+
+    struct Point {
+        double x;
+        double y;
+        bool onPath = true;   // false for a curve's control point, which no join or cap is at
+    };
+    std::vector<Point> reach;
+    std::vector<Point> tips;
+    const auto widened = [&](Point p) {
+        for (const double dx : {-half, half})
+            for (const double dy : {-half, half}) reach.push_back(Point{p.x + dx, p.y + dy});
+    };
+    const auto unit = [](Point from, Point to) -> std::optional<Point> {
+        const double dx = to.x - from.x;
+        const double dy = to.y - from.y;
+        const double length = std::hypot(dx, dy);
+        if (!(length > 1e-9)) return std::nullopt;
+        return Point{dx / length, dy / length};
+    };
+
+    // ONE SUBPATH AT A TIME: its points in order, and whether it is closed (a join at its start, no caps).
+    bool refused = false;
+    const auto subpath = [&](const std::vector<Point>& points, bool closed) {
+        for (const Point p : points) widened(p);
+        const std::size_t n = points.size();
+        if (n < 2) return;
+        // The direction INTO point i and OUT of it, past any point that repeats it.
+        const auto into = [&](std::size_t i) -> std::optional<Point> {
+            for (std::size_t step = 1; step < n; ++step) {
+                if (!closed && step > i) return std::nullopt;
+                const std::size_t from = (i + n - step) % n;
+                if (const auto d = unit(points[from], points[i])) return d;
+            }
+            return std::nullopt;
+        };
+        const auto outOf = [&](std::size_t i) -> std::optional<Point> {
+            for (std::size_t step = 1; step < n; ++step) {
+                if (!closed && i + step >= n) return std::nullopt;
+                const std::size_t to = (i + step) % n;
+                if (const auto d = unit(points[i], points[to])) return d;
+            }
+            return std::nullopt;
+        };
+        if (join == FPDF_LINEJOIN_MITER) {
+            for (std::size_t i = 0; i < n; ++i) {
+                if (!points[i].onPath) continue;   // a control point: the curve passes it by, and joins nothing there
+                const auto u = into(i);
+                const auto v = outOf(i);
+                if (!u || !v) continue;   // an open end: a cap, below
+                // The miter's tip is on the OUTER bisector, `u - v`, at half the width over the sine of half the angle
+                // between the two segments' directions away from the point.
+                const double cosine = std::clamp(-(u->x * v->x + u->y * v->y), -1.0, 1.0);
+                const double sineHalf = std::sqrt((1.0 - cosine) / 2.0);
+                const auto bisector = unit(Point{0.0, 0.0}, Point{u->x - v->x, u->y - v->y});
+                if (!bisector) continue;          // straight on: no corner, nothing past the widened point
+                if (sineHalf < 1e-3) {            // a reversal: a tip a thousand widths out -- the engine's bound
+                    refused = true;
+                    return;
+                }
+                const double length = half / sineHalf;
+                const Point tip{points[i].x + bisector->x * length, points[i].y + bisector->y * length};
+                reach.push_back(tip);
+                tips.push_back(tip);
+            }
+        }
+        if (cap == FPDF_LINECAP_PROJECTING_SQUARE && !closed) {
+            const auto capAt = [&](Point end, std::optional<Point> away) {
+                if (!away) return;
+                const Point across{-away->y, away->x};
+                for (const double side : {-half, half})
+                    reach.push_back(Point{end.x + away->x * half + across.x * side, end.y + away->y * half + across.y * side});
+            };
+            if (const auto d = outOf(0)) capAt(points.front(), Point{-d->x, -d->y});
+            capAt(points.back(), into(n - 1));
+        }
+    };
+
+    const int segments = FPDFPath_CountSegments(object);
+    if (segments <= 0) return std::nullopt;
+    std::vector<Point> points;
+    bool closed = false;
+    int curvePoint = 0;   // a curve is three segments: two control points, then the point it ends on
+    for (int i = 0; i < segments && !refused; ++i) {
+        FPDF_PATHSEGMENT segment = FPDFPath_GetPathSegment(object, i);
+        float x = 0.0F;
+        float y = 0.0F;
+        if (segment == nullptr || !FPDFPathSegment_GetPoint(segment, &x, &y)) return std::nullopt;
+        const int type = FPDFPathSegment_GetType(segment);
+        if (type == FPDF_SEGMENT_UNKNOWN) return std::nullopt;
+        if (type == FPDF_SEGMENT_MOVETO && !points.empty()) {
+            subpath(points, closed);
+            points.clear();
+            closed = false;
+        }
+        bool onPath = true;
+        if (type == FPDF_SEGMENT_BEZIERTO) {
+            onPath = curvePoint == 2;
+            curvePoint = (curvePoint + 1) % 3;
+        } else {
+            curvePoint = 0;
+        }
+        points.push_back(Point{x, y, onPath});
+        if (FPDFPathSegment_GetClose(segment)) closed = true;
+    }
+    if (!refused && !points.empty()) subpath(points, closed);
+    if (refused || reach.empty()) return std::nullopt;
+
+    // THROUGH THE OBJECT'S MATRIX: a square about each point becomes a parallelogram, whose corners are these, so the
+    // box of the transformed points holds the transformed pen as the box of the points held the pen.
+    const auto boxOf = [&matrix](const std::vector<Point>& corners) -> std::optional<core::PdfRect> {
+        double x0 = std::numeric_limits<double>::infinity();
+        double y0 = x0;
+        double x1 = -x0;
+        double y1 = -x0;
+        for (const Point p : corners) {
+            const double x = matrix.a * p.x + matrix.c * p.y + matrix.e;
+            const double y = matrix.b * p.x + matrix.d * p.y + matrix.f;
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+        }
+        if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1)) return std::nullopt;
+        return core::PdfRect{core::PdfPoint{x0, y0}, core::PdfSize{x1 - x0, y1 - y0}};
+    };
+    const std::optional<core::PdfRect> all = boxOf(reach);
+    if (!all) return std::nullopt;
+    StrokeReach out{*all, std::nullopt};
+    if (!tips.empty()) {
+        out.tips = boxOf(tips);
+        if (!out.tips) return std::nullopt;
+    }
+    return out;
 }
 
 } // namespace
@@ -723,7 +896,22 @@ core::Result<core::PdfRect> PdfiumDocument::contentBox(int pageIndex) const
             float top = 0.0F;
             if (!FPDFPageObj_GetBounds(object, &left, &bottom, &right, &top)) continue;
 
-            const core::PdfRect bounds = rectFrom(left, bottom, right, top);
+            core::PdfRect bounds = rectFrom(left, bottom, right, top);
+            // A STROKED PATH is read from its own geometry too (Stage 7 guide I-16): the engine's bound reaches the whole
+            // line width past it where the stroke draws half, and stops short of a sharp miter's tip. Both hold the
+            // rest of the ink, so the smaller of them, widened to its miter tips.
+            if (const std::optional<StrokeReach> stroke = strokedPathReach(object)) {
+                const core::PdfRect both = core::intersect(bounds, stroke->reach);
+                core::PdfRect tighter = (both.size.width > 0.0 && both.size.height > 0.0) ? both : stroke->reach;
+                if (stroke->tips) {
+                    const double x0 = std::min(tighter.left(), stroke->tips->left());
+                    const double y0 = std::min(tighter.bottom(), stroke->tips->bottom());
+                    const double x1 = std::max(tighter.right(), stroke->tips->right());
+                    const double y1 = std::max(tighter.top(), stroke->tips->top());
+                    tighter = core::PdfRect{core::PdfPoint{x0, y0}, core::PdfSize{x1 - x0, y1 - y0}};
+                }
+                bounds = tighter;
+            }
             if (!computed.has_value()) {
                 computed = bounds;
                 continue;

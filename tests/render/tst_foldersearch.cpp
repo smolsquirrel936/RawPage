@@ -26,6 +26,7 @@
 #include "core/text/SearchQuery.h"
 #include "core/text/SearchResults.h"
 #include "pdf/DocumentBackendImpl.h"
+#include "pdf/render/PdfiumInit.h"
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/AnnotationCommands.h"
 #include "core/doc/Document.h"
@@ -454,6 +455,13 @@ TEST_CASE("search/maxResults bounds a folder search across files and says so", "
 
 TEST_CASE("a 900-page file's open never holds the engine longer than one page's extraction", "[foldersearch][T9][run-serial]")
 {
+    // THE ENGINE STARTED FIRST, as `app/CompositionRoot` starts it before any document opens (Stage 7 guide I-08). Its
+    // start-up pays what PDFium does once a process -- the first page load and the first text page, ~2 ms each above
+    // any later one (`render::ensure()`'s warm-up). Until 2026-11-30 this case met them in the folder search's first
+    // open piece and in the first extraction: one maximum against the other, a few hundredths of a ms apart, red in
+    // eight full runs and in two of five alone. **What it therefore does not cover** (convention 19): an open made in
+    // a process whose engine has never run, which the product does not make.
+    REQUIRE(pdf::render::ensure());
     QTemporaryDir directory;
     REQUIRE(directory.isValid());
     for (const char* name : {"ordinary/text-900.pdf", "ordinary/pages-900.pdf"}) {

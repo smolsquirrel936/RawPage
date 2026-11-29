@@ -2,10 +2,15 @@
 
 #include "core/Log.h"
 
+#include <fpdf_text.h>
 #include <fpdfview.h>
 
+#include <QByteArray>
+
 #include <atomic>
+#include <chrono>
 #include <mutex>
+#include <vector>
 
 #ifndef RAWPAGE_PDFIUM_VERSION
 // Never reached in a configured build -- cmake/PdfiumAssert.cmake defines this from the version it
@@ -22,6 +27,71 @@ using core::LogSubsystem;
 std::mutex        g_mutex;
 bool              g_initialized = false;
 std::atomic<int>  g_initCount{0};
+
+// A ONE-PAGE DOCUMENT, built once with a correct cross-reference table: a line in Helvetica -- one of the standard
+// fourteen, so the engine draws its own copy and no font is substituted or asked of `FontResolverBridge` -- for the
+// engine to load, draw and extract (`warmUp`).
+QByteArray warmUpBytes()
+{
+    QByteArray pdf("%PDF-1.4\n");
+    std::vector<qsizetype> offsets;
+    const auto object = [&](const QByteArray& body) {
+        offsets.push_back(pdf.size());
+        pdf += QByteArray::number(static_cast<qlonglong>(offsets.size())) + " 0 obj\n" + body + "\nendobj\n";
+    };
+    const QByteArray content("BT /F1 10 Tf 2 8 Td (Aa) Tj ET");
+    object("<< /Type /Catalog /Pages 2 0 R >>");
+    object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 48 24] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>");
+    object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    object("<< /Length " + QByteArray::number(content.size()) + " >>\nstream\n" + content + "\nendstream");
+    const qsizetype xref = pdf.size();
+    pdf += "xref\n0 " + QByteArray::number(static_cast<qlonglong>(offsets.size() + 1)) + "\n0000000000 65535 f \n";
+    for (const qsizetype at : offsets) pdf += QByteArray::number(static_cast<qlonglong>(at)).rightJustified(10, '0') + " 00000 n \n";
+    pdf += "trailer\n<< /Size " + QByteArray::number(static_cast<qlonglong>(offsets.size() + 1))
+           + " /Root 1 0 R >>\nstartxref\n" + QByteArray::number(static_cast<qlonglong>(xref)) + "\n%%EOF\n";
+    return pdf;
+}
+
+// WHAT THE ENGINE DOES ONCE A PROCESS, DONE AT START-UP AND NOT IN A DOCUMENT (Stage 7 guide I-08). Measured over
+// `text-900.pdf` and `pages-900.pdf`: the first `FPDF_LoadPage` of a process took 3.0-3.4 ms where the second file's
+// first took ~1.0 and a later page 0.2-0.4, and the first text page likewise -- so a folder search's first open held
+// the engine, in ONE piece, as long as the run's longest extraction, and the case comparing the two was a coin. A page
+// loaded, drawn and extracted here takes those costs before any document opens. Under the engine lock, as every engine
+// call is; called from `ensure()`, which holds `g_mutex` -- nothing calls `ensure()` holding the engine lock. A failure
+// is logged and not refused: what it costs is one piece of the first open, not the engine.
+bool warmUp()
+{
+    static const QByteArray bytes = warmUpBytes();
+    const std::lock_guard<EngineMutex> guard(engineLock());
+    FPDF_DOCUMENT document = FPDF_LoadMemDocument64(bytes.constData(), static_cast<size_t>(bytes.size()), nullptr);
+    if (document == nullptr) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Render) << "pdfium: the warm-up page did not open -- error"
+                                                  << static_cast<int>(FPDF_GetLastError());
+        return false;
+    }
+    bool done = false;
+    if (FPDF_PAGE page = FPDF_LoadPage(document, 0); page != nullptr) {
+        if (FPDF_BITMAP bitmap = FPDFBitmap_Create(48, 24, 0); bitmap != nullptr) {
+            FPDFBitmap_FillRect(bitmap, 0, 0, 48, 24, 0xFFFFFFFF);
+            FPDF_RenderPageBitmap(bitmap, page, 0, 0, 48, 24, 0, FPDF_ANNOT);
+            FPDFBitmap_Destroy(bitmap);
+            done = true;
+        }
+        if (FPDF_TEXTPAGE text = FPDFText_LoadPage(page); text != nullptr) {
+            done = done && FPDFText_CountChars(text) == 2;
+            FPDFText_ClosePage(text);
+        } else {
+            done = false;
+        }
+        FPDF_ClosePage(page);
+    }
+    FPDF_CloseDocument(document);
+    if (!done) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Render) << "pdfium: the warm-up page was not drawn and extracted whole";
+    }
+    return done;
+}
 
 } // namespace
 
@@ -62,6 +132,7 @@ core::Status ensure()
 
     RAWPAGE_LOG_INFO(LogSubsystem::Render)
         << "pdfium: initialized, version" << version() << "(V8 off, XFA off)";
+    (void)warmUp();
     return core::Status{};
 }
 
@@ -85,12 +156,27 @@ void shutdown()
     RAWPAGE_LOG_DEBUG(LogSubsystem::Render) << "pdfium: destroyed";
 }
 
+namespace {
+thread_local std::uint64_t t_engineWaitNs = 0;
+}
+
 void EngineMutex::lock()
 {
     std::unique_lock<std::mutex> guard(state_);
     const std::uint64_t ticket = nextTicket_++;
-    turn_.wait(guard, [this, ticket] { return serving_ == ticket; });
+    if (serving_ != ticket) {
+        // HELD AT THE ASK: the wait is this thread's, and counted (`engineLockWaitNs`, Stage 7 guide I-39).
+        const auto asked = std::chrono::steady_clock::now();
+        turn_.wait(guard, [this, ticket] { return serving_ == ticket; });
+        t_engineWaitNs += static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - asked).count());
+    }
     owner_.store(std::this_thread::get_id());
+}
+
+std::uint64_t engineLockWaitNs() noexcept
+{
+    return t_engineWaitNs;
 }
 
 bool EngineMutex::try_lock()

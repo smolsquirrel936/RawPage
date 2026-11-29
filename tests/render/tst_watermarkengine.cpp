@@ -19,7 +19,9 @@
 #include "core/doc/Stamps.h"
 #include "core/render/RenderRequest.h"
 #include "pdf/DocumentBackendImpl.h"
+#include "pdf/render/FontResolverBridge.h"
 #include "platform/win/WinDurableFiles.h"
+#include "platform/win/WinFontResolver.h"
 
 #include <QDir>
 #include <QFile>
@@ -345,13 +347,11 @@ TEST_CASE("watermark: an image pasted as a page draws the image over the whole p
 
 TEST_CASE("decoration.roundtrip: every editable corpus file's first and last page rasterize to 0 differing pixels after watermarks applied, saved, removed, saved", "[watermarkengine][A-100]")
 {
-    // Stage 7 guide I-14: the first unknown-font substitution of a process is taken before the sweep, as A-91's is.
-    {
-        pdf::DocumentBackendImpl warm;
-        auto opened = warm.open(corpusPath("malformed/bad-name-hex-escape.pdf"), nullptr);
-        REQUIRE(opened);
-        for (int page = 0; page < warm.pages(opened.value())->count(); ++page) (void)raster(warm, opened.value(), page, 1.0);
-    }
+    // THE PRODUCT'S FONT BRIDGE, as A-91's sweep installs it (Stage 7 guide I-14): PDFium's own fallback, which only a
+    // process with no font hook reaches, drew the first unknown font unlike every later one.
+    platform::win::WinFontResolver resolver;
+    REQUIRE(pdf::render::FontResolverBridge::install(resolver));
+    struct Uninstall { ~Uninstall() { pdf::render::FontResolverBridge::uninstall(); } } uninstall;
     std::size_t files = 0;
     std::vector<std::string> failures;
     for (const auto& entry : fs::recursive_directory_iterator(RAWPAGE_CORPUS_DIR)) {

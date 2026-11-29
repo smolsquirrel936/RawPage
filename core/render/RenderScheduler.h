@@ -445,6 +445,9 @@ public:
         long long textCompleted = 0;      // the extractor returned, success or not
         long long textFailed = 0;         // ... and it was a failure, which is still DELIVERED
         long long textDelivered = 0;
+        // Stage 7 guide I-05: an ask answered by an extraction that had FINISHED and was still waiting to be delivered --
+        // no job made, no extractor entered. Also counted in `coalesced`.
+        long long textAnsweredByDelivery = 0;
 
         // Stage 5 T8 -- the engine-task subset, likewise.
         long long taskEnqueued = 0;
@@ -512,6 +515,7 @@ private:
     std::uint64_t selectNextLocked(int workerIndex) const;
     void dropLowestPriorityLocked();
     bool isSupersededLocked(const RenderRequest& request) const;
+    bool textAwaitingDeliveryLocked(const TextRequest& request) const;   // Stage 7 guide I-05
     // Requires the lock. Moves a queued or running raster job to `revision` (S6 T4). False when an equal
     // request is already a job of its own: the caller then folds this one into it, or drops its result.
     bool rekeyLocked(std::unordered_map<std::uint64_t, Job>::iterator job, Revision revision);
@@ -538,6 +542,10 @@ private:
     std::size_t handingOff_ = 0;
 
     std::deque<Completion> completed_;
+    // TEXT RESULTS BEING HANDED OVER by the `deliverReady()` that is running -- swapped out of `completed_`, so an
+    // ask made by a subscriber of an earlier one in the same batch must find them here (Stage 7 guide I-05). A count
+    // per request: a nested `deliverReady()` may add the same one again.
+    std::unordered_map<TextRequest, int, TextRequestHash> delivering_;
     std::unordered_map<std::uint64_t, Revision> revisions_;
     std::unordered_map<std::uint64_t, std::vector<long long>> views_;   // S7 T17: each document's layer view, once set
 

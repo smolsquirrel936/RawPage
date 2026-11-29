@@ -829,8 +829,9 @@ them:** a first set of six runs, on an instrument whose identity check was then 
 controls green; corrected, all four red -- the guide's A-114), read the same viewport and p95 figures, and in two of its
 twelve drag columns ONE drop each stalled the UI thread -- 390 ms (683 ms between event-loop slices) and 76 ms -- putting
 that column's drop-to-pixels maximum at 321 and 274 ms, outside §3.1's 250. 1,800 further drops with a breakdown armed and
-the 1,800 graded ones met none (`Stage7-Assembly-Testing-Guide.md` **I-39**, open, mechanism not established; a per-command
-flush to disk, `RecoveryJournal::appendLine`, is on the path and not measured). **What this does NOT claim:** offscreen, one
+the 1,800 graded ones met none (`Stage7-Assembly-Testing-Guide.md` **I-39**, open, mechanism not established; re-read 2026-11-30:
+5,400 more drops met one stall, 56 ms, with no engine-lock wait and little of it on the CPU, and the recovery journal's
+per-command flush, `RecoveryJournal::appendLine`, measured apart at a 33.8 ms maximum under heavy disk load). **What this does NOT claim:** offscreen, one
 rig, our own generated corpus; the drag's source half (`QDrag::exec`) not driven, the set selected and the column scrolled by
 the bench (counted); a drop every 100 ms, a held key's rate and not a hand's -- M-12 judged it by hand.
 

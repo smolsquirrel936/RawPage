@@ -197,21 +197,21 @@ TEST_CASE("pageops.boxes: every box written is the box PDFium reads, and undo a 
 TEST_CASE("crop.white_margins: the crop is the content box padded, and the ink touches each edge within the padding", "[pageedits][crop][A-61]")
 {
     const double scale = 2.0;   // 144 dpi: one device pixel is half a point
-    // WHAT THE CONTENT BOX ADDS TO THE INK (Stage 7 guide I-16): `boxes.pdf`'s page 3 is a FILLED rectangle, whose bounds
-    // are its ink; `cropbox-margins.pdf`'s panel is STROKED 2 pt wide, and PDFium's object bounds -- the content box
-    // Fit Visible and this crop share (D7-15) -- reach 2 pt past the path where the ink reaches 1 pt. Measured, and
-    // graded as measured: a crop that cut ink would fail here either way.
+    // A FILLED AND A STROKED PANEL (Stage 7 guide I-16): `boxes.pdf`'s page 3 is a FILLED rectangle, whose engine bounds
+    // are its ink; `cropbox-margins.pdf`'s panel is STROKED 2 pt wide, and the engine's bounds reach 2 pt past the path
+    // where the ink reaches 1 pt -- graded until 2026-11-30 as a point more white than asked. The content box Fit Visible
+    // and this crop share (D7-15) now reads a stroked path from its own geometry, so both are graded on the same bar:
+    // the ink within a device pixel of the padding asked, and a crop that cut ink would fail it either way.
     struct Fixture {
         const char* file;
         int page;
-        double strokeAllowance;
     };
-    for (const Fixture& fixture : {Fixture{"assembly/boxes.pdf", 2, 0.0}, Fixture{"ordinary/cropbox-margins.pdf", 0, 1.0}}) {
+    for (const Fixture& fixture : {Fixture{"assembly/boxes.pdf", 2}, Fixture{"ordinary/cropbox-margins.pdf", 0}}) {
         const char* file = fixture.file;
         const int page = fixture.page;
         for (const double asked : {0.0, 9.0}) {
-            const double padding = asked + fixture.strokeAllowance;
-            INFO(file << " page " << page << ", padding " << asked << " + the engine's " << fixture.strokeAllowance);
+            const double padding = asked;
+            INFO(file << " page " << page << ", padding " << asked);
             auto live = openLive(file);
             const auto content = live->backend.contentBox(live->handle, page);
             REQUIRE(content);
@@ -246,6 +246,99 @@ TEST_CASE("crop.white_margins: the crop is the content box padded, and the ink t
     REQUIRE(ink);
     CHECK(ink->left() == Approx(tight.crop->left()).margin(0.5));
     CHECK(ink->top() == Approx(tight.crop->top()).margin(0.5));
+}
+
+// ==========================================================================================
+// Stage 7 guide I-16 -- a stroked path's content box holds its ink under every join, cap and matrix
+// ==========================================================================================
+
+namespace {
+
+// Pages of 400 x 400 pt, one content stream each, with a correct cross-reference table.
+QString writeStrokedPages(const QTemporaryDir& scratch, const std::vector<QByteArray>& contents)
+{
+    QByteArray pdf("%PDF-1.4\n");
+    std::vector<qsizetype> offsets;
+    const auto object = [&](const QByteArray& body) {
+        offsets.push_back(pdf.size());
+        pdf += QByteArray::number(static_cast<qlonglong>(offsets.size())) + " 0 obj\n" + body + "\nendobj\n";
+    };
+    const int pages = static_cast<int>(contents.size());
+    QByteArray kids;
+    for (int i = 0; i < pages; ++i) kids += QByteArray::number(3 + 2 * i) + " 0 R ";
+    object("<< /Type /Catalog /Pages 2 0 R >>");
+    object("<< /Type /Pages /Kids [" + kids + "] /Count " + QByteArray::number(pages) + " >>");
+    for (int i = 0; i < pages; ++i) {
+        object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents " + QByteArray::number(4 + 2 * i) + " 0 R >>");
+        object("<< /Length " + QByteArray::number(contents[static_cast<std::size_t>(i)].size()) + " >>\nstream\n"
+               + contents[static_cast<std::size_t>(i)] + "\nendstream");
+    }
+    const qsizetype xref = pdf.size();
+    pdf += "xref\n0 " + QByteArray::number(static_cast<qlonglong>(offsets.size() + 1)) + "\n0000000000 65535 f \n";
+    for (const qsizetype at : offsets) pdf += QByteArray::number(static_cast<qlonglong>(at)).rightJustified(10, '0') + " 00000 n \n";
+    pdf += "trailer\n<< /Size " + QByteArray::number(static_cast<qlonglong>(offsets.size() + 1)) + " /Root 1 0 R >>\nstartxref\n"
+           + QByteArray::number(static_cast<qlonglong>(xref)) + "\n%%EOF\n";
+    const QString path = scratch.filePath(QStringLiteral("stroked.pdf"));
+    QFile file(path);
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    REQUIRE(file.write(pdf) == pdf.size());
+    return path;
+}
+
+} // namespace
+
+TEST_CASE("crop.white_margins: a stroked path's content box holds its ink under every join, cap and matrix", "[pageedits][crop][S7-I-16]")
+{
+    // The content box reads a stroked path from its own geometry (`PdfiumDocument.cpp`, `strokedPathReach`), in place of
+    // the engine's bound, which reached the whole line width past a path and stops short of a sharp miter's tip. The
+    // claim that matters is that it never cuts ink; where the outline's extent is exact -- straight lines, miters inside
+    // the default limit, any matrix -- it is also within a device pixel of the ink. A curve's box is its control hull's,
+    // so only the first half is claimed for it.
+    struct Case {
+        const char* name;
+        QByteArray content;
+        bool tight;
+    };
+    const std::vector<Case> cases = {
+        {"a rectangle, 4 pt, miter", "4 w 100 100 200 150 re S", true},
+        // At (300,160) the corner is 33.4 degrees: its tip stands 3.48 half-widths out, inside the default limit of 10,
+        // and past the engine's bound (the path plus one width) -- the case the engine's bound would cut.
+        {"a sharp miter, 8 pt", "8 w 0 j 100 100 m 300 160 l 100 220 l h S", true},
+        {"a diagonal with square caps, 10 pt", "10 w 2 J 100 100 m 300 250 l S", true},
+        {"a rotated rectangle, 6 pt", "6 w q 0.866 0.5 -0.5 0.866 200 50 cm 0 0 150 80 re S Q", true},
+        {"a scaled rectangle, 2 pt widened 3 by 1.5", "2 w q 3 0 0 1.5 60 80 cm 0 0 80 120 re S Q", true},
+        {"a curve with round caps, 6 pt", "6 w 1 J 100 100 m 150 300 250 -50 300 200 c S", false},
+        // A bevel's corners are half the width out along each segment's NORMAL, inside the half-width square this
+        // widens each point by -- so a bevel, like a round join, is held and not met exactly.
+        {"a dashed bevelled zigzag, 5 pt", "5 w 2 j [6 3] 0 d 60 60 m 140 300 l 220 60 l 300 300 l S", false},
+    };
+    QTemporaryDir scratch;
+    REQUIRE(scratch.isValid());
+    std::vector<QByteArray> contents;
+    for (const Case& c : cases) contents.push_back(c.content);
+    auto fresh = openFresh(writeStrokedPages(scratch, contents));
+    const double scale = 4.0;
+    const double pixel = 1.0 / scale;
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        INFO(cases[i].name);
+        const auto found = fresh->backend.contentBox(fresh->handle, static_cast<int>(i));
+        REQUIRE(found);
+        const core::PdfRect* content = &found.value();
+        const std::optional<core::PdfRect> ink = inkOf(fresh->backend, fresh->handle, static_cast<int>(i), scale);
+        REQUIRE(ink);
+        UNSCOPED_INFO("box " << content->left() << " " << content->bottom() << " " << content->right() << " " << content->top()
+                             << ", ink " << ink->left() << " " << ink->bottom() << " " << ink->right() << " " << ink->top());
+        // NEVER INSIDE THE INK (an antialiased edge may show a pixel's grey past the outline).
+        CHECK(content->left() <= ink->left() + pixel);
+        CHECK(content->bottom() <= ink->bottom() + pixel);
+        CHECK(content->right() >= ink->right() - pixel);
+        CHECK(content->top() >= ink->top() - pixel);
+        if (!cases[i].tight) continue;
+        CHECK(ink->left() - content->left() <= pixel);
+        CHECK(ink->bottom() - content->bottom() <= pixel);
+        CHECK(content->right() - ink->right() <= pixel);
+        CHECK(content->top() - ink->top() <= pixel);
+    }
 }
 
 // ==========================================================================================

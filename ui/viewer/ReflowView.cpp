@@ -213,9 +213,11 @@ void ReflowView::onIndexEvent(const core::text::DocumentIndex::Event& event)
         }
         return;
     case Kind::PagesInvalidated:
-        // THE TEXT MAY HAVE CHANGED -- a rotation's `Scope`. Read again; the place is kept by the rebuild.
+        // THE TEXT MAY HAVE CHANGED -- a rotation's `Scope`. Read again; the place is kept by the rebuild. Asked for
+        // at `Visible` only while somebody can see it: a hidden view forgets the page, and `showAt` asks for every
+        // page of its window it lacks (Stage 7 guide I-05).
         for (const int page : event.pages) {
-            if (readings_.erase(page) != 0) request(page);
+            if (readings_.erase(page) != 0 && isVisible()) request(page);
         }
         scheduleRebuild();
         return;
@@ -368,7 +370,10 @@ void ReflowView::applyPendingPlace()
 void ReflowView::maybeGrow(bool byReader)
 {
     // NOT WHILE THE WINDOW IS STILL ARRIVING: growth is for a window that is all here and still too short.
-    if (entry_ == 0 || pendingTop_) return;
+    // AND NOT WITH NO WINDOW AT ALL (Stage 7 guide I-05): `attach` leaves it empty until `showAt` places one, and an
+    // empty window is "all here" -- so a view nobody had opened, rebuilt after a rotation, grew itself pages from the
+    // first and asked for them at `Visible`, a second extraction of a page the search was already reading.
+    if (entry_ == 0 || pendingTop_ || last_ < first_) return;
     for (int p = first_; p <= last_; ++p)
         if (readings_.find(p) == readings_.end()) return;
     if (!byReader && last_ - first_ + 1 >= kMaxAutomaticPages) return;

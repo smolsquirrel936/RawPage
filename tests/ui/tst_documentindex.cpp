@@ -25,6 +25,7 @@
 #include "ui/shell/DocumentWindow.h"
 #include "ui/shell/MainWindow.h"
 #include "ui/viewer/PageView.h"
+#include "ui/viewer/ReflowView.h"
 #include "ui/viewer/SelectionOverlay.h"
 
 #include <QDir>
@@ -244,6 +245,56 @@ TEST_CASE("opening and scrolling a document asks for no text until something wan
     desk.pumpText();
     CHECK(uitest::fakeTextExtractions.load() == before + 1);
     CHECK(desk.fixture.documentIndex.pagesHeld(document->indexEntry()) == 1);
+}
+
+// =============================================================================================
+// Stage 7 guide I-05 -- a reflow nobody opened asks the index for nothing
+// =============================================================================================
+
+TEST_CASE("a reflow nobody opened asks for no text when a rotation drops a page it never read",
+          "[documentindex][S7-I-05]")
+{
+    // A-64's case failed once in a while in CI with one extraction too many, `10 == 9`. Under contention it was the
+    // window's HIDDEN reflow: the rotation's drop rebuilt it 30 ms later, its empty window counted as "all here", and
+    // it grew itself pages from the first and asked for page 1 at `Visible` while the search was reading it. Here
+    // the rebuild is waited for, so the claim does not depend on when it lands.
+    Desk desk;
+    ui::DocumentWindow* document = desk.open(QStringLiteral("rotate.pdf"));
+    REQUIRE(document != nullptr);
+    REQUIRE(document->isEditable());
+    ui::ReflowView* reflow = document->reflow();
+    REQUIRE(reflow != nullptr);
+    REQUIRE(reflow->isHidden());
+    const DocumentIndex::EntryId entry = document->indexEntry();
+    (void)desk.search(entry, QStringLiteral("line"));
+    REQUIRE(desk.fixture.documentIndex.pagesHeld(entry) == 8);
+
+    const long long askedBefore = desk.fixture.documentIndex.stats().requested;
+    const int extractedBefore = uitest::fakeTextExtractions.load();
+    ui::RotatePagesDialog::setAnswerForTesting([] { return ui::RotatePagesDialog::Choice{90, ui::RotatePagesDialog::Pages::Current}; });
+    REQUIRE(desk.fixture.actions.dispatch(ActionId::PageRotate, core::KeyContext::Viewer));
+    ui::RotatePagesDialog::setAnswerForTesting({});
+    REQUIRE_FALSE(desk.fixture.documentIndex.has(entry, 0));
+
+    // Well past the reflow's 30 ms rebuild, tiles and text pumped throughout.
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < 300) desk.fixture.pumpTiles(20);
+    CHECK(desk.fixture.documentIndex.stats().requested == askedBefore);
+    CHECK(uitest::fakeTextExtractions.load() == extractedBefore);
+    CHECK(reflow->lastPage() < reflow->firstPage());   // still no window
+
+    SECTION("THE CONTROL: shown, the reflow asks for the page it shows")
+    {
+        REQUIRE(desk.fixture.actions.dispatch(ActionId::ViewReflow, core::KeyContext::Viewer));
+        REQUIRE_FALSE(reflow->isHidden());
+        // `Desk` never shows its window, so the reflow is not laid out and never settles; what is claimed is the ask.
+        while (!desk.fixture.documentIndex.has(entry, 0) && timer.elapsed() < 5000) desk.fixture.pumpTiles(20);
+        CHECK(reflow->lastPage() >= reflow->firstPage());
+        CHECK(desk.fixture.documentIndex.stats().requested > askedBefore);
+        CHECK(uitest::fakeTextExtractions.load() == extractedBefore + 1);
+        CHECK(desk.fixture.documentIndex.has(entry, 0));
+    }
 }
 
 // =============================================================================================

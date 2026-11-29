@@ -66,6 +66,10 @@ namespace rawpage::pdf::render {
 // Returns `IoFailure` only if the engine reports that it could not start. There is no "PDFium is
 // missing" branch: the DLL is implicitly linked, so a process whose `pdfium.dll` cannot be found
 // never reaches `main()` at all -- and that is a better failure than a lazy load that half-works.
+//
+// **AND IT WARMS THE ENGINE** (Stage 7 guide I-08): the first initialization loads, draws and extracts one small page,
+// so what PDFium does only the first time in a process -- its first page load and its first text page, each ~2 ms
+// dearer than any later one -- is paid at start-up rather than inside the first document's open.
 core::Status ensure();
 
 // Whether `ensure()` has run successfully in this process. For a diagnostic and for the case that
@@ -132,6 +136,11 @@ private:
 };
 
 EngineMutex& engineLock();
+
+// How long THE CALLING THREAD has waited, in all, for `engineLock()` while another held it -- nanoseconds since the
+// thread first took it (Stage 7 guide I-39). Timed only when the lock is held at the ask, so an uncontended take costs
+// nothing more; read twice around a piece of work to learn how much of it was the engine's queue rather than the work.
+std::uint64_t engineLockWaitNs() noexcept;
 
 // Counts one entry into PDFium made by a thread that does not hold `engineLock()`. Call it at the
 // top of a reader whose caller is supposed to hold the lock.

@@ -19,7 +19,9 @@
 #include "core/doc/SaveCoordinator.h"
 #include "core/render/RenderRequest.h"
 #include "pdf/DocumentBackendImpl.h"
+#include "pdf/render/FontResolverBridge.h"
 #include "platform/win/WinDurableFiles.h"
+#include "platform/win/WinFontResolver.h"
 
 #include <QDir>
 #include <QFile>
@@ -473,16 +475,12 @@ TEST_CASE("decoration.characters: Latin and CJK drawn and read back by PDFium as
 
 TEST_CASE("decoration.roundtrip: every editable corpus file's first and last page rasterize to 0 differing pixels after apply, save, remove, save", "[decorationengine][A-91]")
 {
-    // THE FIRST UNKNOWN FONT PDFium SUBSTITUTES IN A PROCESS DRAWS UNLIKE EVERY LATER ONE (Stage 7 guide I-14): found again
-    // here, `malformed/bad-name-hex-escape.pdf` drawn before and after with ~54,000 pixels apart on each page and its
-    // objects equal in value (`tst_decoration`). So the first substitution is TAKEN before the sweep, as
-    // `tst_fullwriterengine`'s I-13 case takes it, and this case does NOT cover what the first document of a session shows.
-    {
-        pdf::DocumentBackendImpl warm;
-        auto opened = warm.open(corpusPath("malformed/bad-name-hex-escape.pdf"), nullptr);
-        REQUIRE(opened);
-        for (int page = 0; page < warm.pages(opened.value())->count(); ++page) (void)raster(warm, opened.value(), page, 1.0);
-    }
+    // THE PRODUCT'S FONT BRIDGE, as `app/CompositionRoot` installs it (Stage 7 guide I-14): without it PDFium's own
+    // fallback drew `malformed/bad-name-hex-escape.pdf`, the sweep's first unknown font, ~54,000 pixels apart before and
+    // after with its objects equal in value. Until 2026-11-30 this case drew that file once before the sweep instead.
+    platform::win::WinFontResolver resolver;
+    REQUIRE(pdf::render::FontResolverBridge::install(resolver));
+    struct Uninstall { ~Uninstall() { pdf::render::FontResolverBridge::uninstall(); } } uninstall;
     std::size_t files = 0;
     std::vector<std::string> failures;
     for (const auto& entry : fs::recursive_directory_iterator(RAWPAGE_CORPUS_DIR)) {

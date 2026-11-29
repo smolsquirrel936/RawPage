@@ -944,6 +944,89 @@ TEST_CASE("render scheduler raises a background text job a visible ask joins", "
     }
 }
 
+TEST_CASE("render scheduler answers an ask from a finished extraction still waiting to be delivered",
+          "[core][render][text][S7-I-05]")
+{
+    // Stage 7 guide I-05: a job leaves the coalescing key when its extractor returns, and its result then waits for
+    // the pump. An ask made in between -- the index raising its own Background ask to Visible -- made a second job
+    // and the page was extracted twice. The worker is let finish (`waitForIdle`) and NOTHING is delivered, which is
+    // that window held open on purpose.
+    RasterizerProbe rasters;
+    ExtractorProbe probe;
+    RenderScheduler scheduler(factoryFor(rasters), extractorFor(probe), nullptr, RenderScheduler::Config{});
+    std::vector<int> delivered;
+    scheduler.subscribeText([&](const TextRequest& request, const TextResult& result) {
+        CHECK(result);
+        delivered.push_back(request.pageIndex);
+    });
+
+    REQUIRE(scheduler.enqueueText(textFor(3), RenderPriority::Background).isValid());
+    REQUIRE(scheduler.waitForIdle(3000));
+    REQUIRE(probe.calls.load() == 1);   // extracted; the result waits in the queue
+
+    const auto raised = scheduler.enqueueText(textFor(3), RenderPriority::Visible);
+    REQUIRE(raised.isValid());
+    REQUIRE(scheduler.waitForIdle(3000));
+    CHECK(probe.calls.load() == 1);   // THE CLAIM: the waiting result answers it, and the extractor is not entered
+    CHECK(scheduler.pendingCount() == 0);
+    CHECK(scheduler.stats().textAnsweredByDelivery == 1);
+    CHECK(scheduler.stats().coalesced == 1);
+
+    CHECK(scheduler.deliverReady() == 1);   // ONE delivery, which both asks were waiting for (by request)
+    CHECK(delivered == std::vector<int>{3});
+    scheduler.cancel(raised);               // a ticket answered so is cancelled as a delivered one is: nothing
+    CHECK(scheduler.deliverReady() == 0);
+
+    SECTION("THE CONTROL: once it is delivered, an ask is a new extraction")
+    {
+        REQUIRE(scheduler.enqueueText(textFor(3), RenderPriority::Visible).isValid());
+        REQUIRE(scheduler.waitForIdle(3000));
+        CHECK(probe.calls.load() == 2);
+        CHECK(scheduler.stats().textAnsweredByDelivery == 1);
+        CHECK(scheduler.deliverReady() == 1);
+    }
+    SECTION("an ask of ANOTHER document's page is not answered by it")
+    {
+        REQUIRE(scheduler.enqueueText(textFor(3, kDocB), RenderPriority::Visible).isValid());
+        REQUIRE(scheduler.waitForIdle(3000));
+        CHECK(probe.calls.load() == 2);
+    }
+}
+
+TEST_CASE("render scheduler answers an ask made during a delivery from a later result of the same batch",
+          "[core][render][text][S7-I-05]")
+{
+    // `deliverReady()` takes the whole queue before it hands anything over, so a subscriber of page 0's result that
+    // asks for page 1 -- a view rebuilt by an arrival, asking for the rest of its window -- would find page 1 in
+    // neither the queue nor a job.
+    RasterizerProbe rasters;
+    ExtractorProbe probe;
+    RenderScheduler scheduler(factoryFor(rasters), extractorFor(probe), nullptr, RenderScheduler::Config{});
+    scheduler.pause();
+    REQUIRE(scheduler.enqueueText(textFor(0), RenderPriority::Background).isValid());
+    REQUIRE(scheduler.enqueueText(textFor(1), RenderPriority::Background).isValid());
+    scheduler.resume();
+    REQUIRE(scheduler.waitForIdle(3000));
+    REQUIRE(probe.calls.load() == 2);
+
+    std::vector<int> delivered;
+    bool asked = false;
+    scheduler.subscribeText([&](const TextRequest& request, const TextResult&) {
+        delivered.push_back(request.pageIndex);
+        if (request.pageIndex == 0 && !asked) {
+            asked = true;
+            CHECK(scheduler.enqueueText(textFor(1), RenderPriority::Visible).isValid());
+        }
+    });
+    CHECK(scheduler.deliverReady() == 2);
+    REQUIRE(asked);
+    REQUIRE(scheduler.waitForIdle(3000));
+    CHECK(probe.calls.load() == 2);
+    CHECK(scheduler.stats().textAnsweredByDelivery == 1);
+    CHECK(delivered == std::vector<int>{0, 1});
+    CHECK(scheduler.deliverReady() == 0);
+}
+
 TEST_CASE("render scheduler never enters the extractor for a cancelled text job", "[core][render][text]")
 {
     // A-36's rule, for text: not "no model arrived" but "the extractor was never called".

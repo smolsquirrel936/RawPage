@@ -28,7 +28,9 @@
 #include "core/doc/SaveCoordinator.h"
 #include "core/render/RenderRequest.h"
 #include "pdf/DocumentBackendImpl.h"
+#include "pdf/render/FontResolverBridge.h"
 #include "platform/win/WinDurableFiles.h"
+#include "platform/win/WinFontResolver.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -246,20 +248,53 @@ TEST_CASE("render.fullwriter every page of every Save As that rewrote draws as t
 // together and the bar sees nothing. Here the oracle is the source as PDFium opened it, before anything was written:
 // a Save As with no edit, reopened in a fresh engine, must draw every page of it identically.
 
+TEST_CASE("render.fullwriter through the product's font bridge the first document with an unknown font draws as the second",
+          "[render][fullwriter][S7-I-14]")
+{
+    // Stage 7 guide I-14 -- "the first unknown-font substitution of a process draws unlike every later one" -- is
+    // PDFium's OWN fallback, which only a process with no font hook reaches: measured 2026-11-30, the first document's
+    // substitute advanced its glyphs a thousandth of an em further than every later document's (a 10 pt space 3.850 pt
+    // against 3.840), every page and scale apart, and the state was per substitute face and set by which glyphs had
+    // been drawn. The product never meets it: `app/CompositionRoot` installs `FontResolverBridge` before any open, and
+    // through it the face is the machine's, handed over as bytes. So the claim is the product's assembly, here: the
+    // first document of a process draws as the second. **Under `ctest` this case is its process's first drawing**; run
+    // inside the whole binary, an earlier case has substituted already, and it proves only the equality.
+    platform::win::WinFontResolver resolver;
+    REQUIRE(pdf::render::FontResolverBridge::install(resolver));
+    struct Uninstall { ~Uninstall() { pdf::render::FontResolverBridge::uninstall(); } } uninstall;
+    const std::uint64_t mark = pdf::render::FontResolverBridge::substitutionCount();
+
+    int renders = 0;
+    pdf::DocumentBackendImpl first;
+    auto a = first.open(corpusPath("malformed/bad-name-hex-escape.pdf"), nullptr);
+    REQUIRE(a);
+    const std::vector<std::string> firstDrawing = drawEvery(first, a.value(), renders);
+    pdf::DocumentBackendImpl second;
+    auto b = second.open(corpusPath("malformed/bad-name-hex-escape.pdf"), nullptr);
+    REQUIRE(b);
+    const std::vector<std::string> secondDrawing = drawEvery(second, b.value(), renders);
+    REQUIRE(firstDrawing.size() == 6);   // three pages at two scales
+    CHECK(differing(firstDrawing, secondDrawing).empty());
+
+    // THE CONTROL: the bridge was asked for the broken name, and handed a face of this machine -- so the drawings
+    // above are substitutions, made the product's way, and not two draws of a standard font.
+    bool substituted = false;
+    for (const auto& row : pdf::render::FontResolverBridge::substitutionsSince(mark))
+        if (row.requested.startsWith(QStringLiteral("Helve"))
+            && row.outcome == pdf::render::FontResolverBridge::Outcome::Substituted && !row.chosen.isEmpty())
+            substituted = true;
+    CHECK(substituted);
+}
+
 TEST_CASE("render.fullwriter an unedited Save As draws every page as the original drew it", "[render][fullwriter][I-13]")
 {
-    // THE FIRST UNKNOWN FONT PDFium SUBSTITUTES IN A PROCESS DRAWS UNLIKE EVERY LATER ONE (Stage 7 guide I-14, measured
-    // here: `malformed/bad-name-hex-escape.pdf` drawn twice from the same bytes, two digests; a second drawing matches
-    // every other spelling of an unknown name). Without this, the sweep's first such file -- drawn first as the
-    // original, then as the rewrite -- differs on every page for a reason that is not in either file. So the first
-    // substitution is TAKEN before the sweep, and this case does NOT cover what the first document of a session shows.
-    {
-        pdf::DocumentBackendImpl warm;
-        auto opened = warm.open(corpusPath("malformed/bad-name-hex-escape.pdf"), nullptr);
-        REQUIRE(opened);
-        int ignored = 0;
-        (void)drawEvery(warm, opened.value(), ignored);
-    }
+    // THE PRODUCT'S FONT BRIDGE, as `app/CompositionRoot` installs it (Stage 7 guide I-14): without it PDFium's own
+    // fallback draws the sweep's first unknown-font file -- drawn first as the original, then as the rewrite -- unlike
+    // its rewrite for a reason that is in neither file. Until 2026-11-30 this case drew that file once before the sweep
+    // instead, around the fallback rather than as the product draws.
+    platform::win::WinFontResolver resolver;
+    REQUIRE(pdf::render::FontResolverBridge::install(resolver));
+    struct Uninstall { ~Uninstall() { pdf::render::FontResolverBridge::uninstall(); } } uninstall;
     int files = 0;
     int renders = 0;
     std::vector<std::string> failures;
@@ -414,3 +449,4 @@ TEST_CASE("render.fullwriter I-10 a page an undo puts back after an append save 
         CHECK(tree->at(page)->rotation() == fresh.pages(original.value())->at(page)->rotation());
     }
 }
+
