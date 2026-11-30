@@ -166,7 +166,11 @@ RenderTicket RenderScheduler::enqueue(const RenderRequest& request, RenderPriori
     pending_.push_back(id);
 
     lock.unlock();
-    workAvailable_.notify_one();
+    // ALL, NOT ONE (Stage 7 guide I-40): a worker at or past `activeWorkerLimit_` declines every job and sleeps
+    // again, so a `notify_one` that reached it woke nobody who could run the job -- which then waited for some
+    // later wake. Each worker re-checks under the lock and one takes it; with the shipped single worker it is the
+    // same call.
+    workAvailable_.notify_all();
     return RenderTicket{ticket};
 }
 
@@ -234,7 +238,7 @@ RenderTicket RenderScheduler::enqueueText(const TextRequest& request, RenderPrio
     pending_.push_back(id);
 
     lock.unlock();
-    workAvailable_.notify_one();
+    workAvailable_.notify_all();   // all, for the reason in `enqueue` (I-40)
     return RenderTicket{ticket};
 }
 
@@ -270,7 +274,7 @@ RenderTicket RenderScheduler::enqueueTask(DocumentHandle document, RenderPriorit
     pending_.push_back(id);
 
     lock.unlock();
-    workAvailable_.notify_one();
+    workAvailable_.notify_all();   // all, for the reason in `enqueue` (I-40)
     return RenderTicket{ticket};
 }
 

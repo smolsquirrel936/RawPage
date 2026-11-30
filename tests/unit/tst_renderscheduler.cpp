@@ -695,6 +695,31 @@ TEST_CASE("render scheduler gives each worker its own rasterizer", "[core][rende
     }
 }
 
+TEST_CASE("render scheduler under a worker limit runs every job however the waiting workers are ordered",
+          "[core][render][S7-I-40]")
+{
+    // Stage 7 guide I-40: an enqueue woke ONE waiting worker, and a worker at or past the battery throttle's limit
+    // declines every job and sleeps again -- so a job could wait for a wake that never came, and CI's ASan job timed
+    // out on the case above (`waitForIdle` false after one tile with 4 workers held to 2). Here eight workers are held
+    // to one and sixty tiles are enqueued ONE AT A TIME, each waited for: the worker that ran the last tile waits again
+    // BEHIND the seven held ones, so a wake that reached one at random reached the wrong one most times.
+    RasterizerProbe probe;
+    RenderScheduler::Config config;
+    config.workerCount = 8;
+    RenderScheduler scheduler(factoryFor(probe), nullptr, config);
+    scheduler.setActiveWorkerLimit(1);
+    REQUIRE(scheduler.activeWorkerLimit() == 1);
+    int idle = 0;
+    for (int page = 0; page < 60; ++page) {
+        REQUIRE(scheduler.enqueue(requestFor(page), RenderPriority::Visible).isValid());
+        if (scheduler.waitForIdle(2000)) ++idle;
+    }
+    CHECK(idle == 60);
+    CHECK(probe.calls.load() == 60);
+    std::lock_guard<std::mutex> lock(probe.mutex);
+    CHECK(probe.callingThreads.size() == 1);   // and only the one worker the limit allows ran them
+}
+
 TEST_CASE("render scheduler bounds its queue by dropping the most speculative work",
           "[core][render]")
 {
