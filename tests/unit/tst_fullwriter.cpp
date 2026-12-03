@@ -175,7 +175,8 @@ void keep(const QString& path, const std::string& name)
     QDir().mkpath(dir);
     const QString target = QDir(dir).filePath(QString::fromStdString(name));
     QFile::remove(target);
-    QFile::copy(path, target);
+    INFO("kept for qpdf: " << name);
+    CHECK(QFile::copy(path, target));   // a copy that fails is a file no judge reads (Stage 8 guide I-08)
 }
 
 } // namespace
@@ -268,8 +269,9 @@ TEST_CASE("fullwriter every editable corpus file Saved As after a move and a hig
         objects += static_cast<int>(held.size());
         // A rewrite of a file damaged on purpose keeps its damage (I-13: drawn as PDFium draws the original), so it is
         // named after its source, which `check-qpdf.py --source` judges beside it. `export/` holds one such file,
-        // `operators.pdf`, among sound ones (Stage 8 guide I-06).
-        const std::string folder = relative.substr(0, relative.find('/'));
+        // `operators.pdf`, among sound ones (Stage 8 guide I-06). The WHOLE folder is compared: `export/conform/`'s are
+        // numbered as every other's (I-08).
+        const std::string folder = relative.substr(0, relative.rfind('/'));
         if (folder == "malformed" || folder == "export")
             keep(target, "rewrite-" + folder + "-" + relative.substr(folder.size() + 1));
         else
