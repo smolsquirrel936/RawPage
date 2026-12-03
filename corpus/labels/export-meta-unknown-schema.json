@@ -1,0 +1,35 @@
+{
+ "file": "export/meta-unknown-schema.pdf",
+ "generator": "corpus/make-export.py",
+ "note": "Both agree, and the packet carries a schema nobody knows.",
+ "infoObject": 8,
+ "metadataObject": 6,
+ "info": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "D:20260831000000Z",
+  "modificationDate": "D:20260831000000Z"
+ },
+ "customInfo": {},
+ "packetSha256": "da15842861841c813c6e52fe76aecf3dc1fcbdf32baa5e941dd8dcdd2991c5b6",
+ "xmp": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "2026-08-31T00:00:00Z",
+  "modificationDate": "2026-08-31T00:00:00Z"
+ },
+ "disagree": [],
+ "mustSurvive": [
+  "http://example.org/ns/zoo/1.0/",
+  "zoo:Ticket=\"A-17\"",
+  "<!-- a photographer wrote this -->\n   <zoo:Enclosure rdf:parseType=\"Resource\"><zoo:Species>Okapia johnstoni</zoo:Species>\n\t<zoo:Count>2</zoo:Count></zoo:Enclosure>\n   <zoo:Keeper>Zoë Müller</zoo:Keeper>"
+ ]
+}

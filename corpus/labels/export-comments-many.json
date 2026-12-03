@@ -1,0 +1,4574 @@
+{
+ "file": "export/comments-many.pdf",
+ "generator": "corpus/make-export.py",
+ "units": "PDF points, page space (before /Rotate)",
+ "fileId": "9A56FCD93FB79EE050EAC2F2041D63C2",
+ "claims": [
+  "120 comments, state replies not counted: 64 of their own and 56 replies"
+ ],
+ "pages": [
+  {
+   "index": 0,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 19,
+     "subtype": "Highlight",
+     "rect": [
+      77.348,
+      737,
+      113.417,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "7386f37f-5b31-ebd0-62df-f162cc2546c7",
+     "author": "Ana Lima",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 1: monitor viewport thread annotation cache interface baseline worker journal",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      77.348,
+      749,
+      113.417,
+      749,
+      77.348,
+      737,
+      113.417,
+      737
+     ],
+     "created": "D:20260901080000+01'00'",
+     "createdUtc": "2026-09-01T07:00:00Z",
+     "modified": "D:20260901080000+01'00'",
+     "modifiedUtc": "2026-09-01T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 20,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "f12007d4-da83-aaa1-496f-51e4fefa520f",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 1: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260902080000+01'00'",
+     "createdUtc": "2026-09-02T07:00:00Z",
+     "modified": "D:20260902080000+01'00'",
+     "modifiedUtc": "2026-09-02T07:00:00Z",
+     "inReplyTo": {
+      "object": 19,
+      "nm": "7386f37f-5b31-ebd0-62df-f162cc2546c7",
+      "page": 0
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 21,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "b7be5678-478d-49dc-bf13-4185078981da",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 1: outline table frame scope page typeface signature thread policy",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260901090500+01'00'",
+     "createdUtc": "2026-09-01T08:05:00Z",
+     "modified": "D:20260901090500+01'00'",
+     "modifiedUtc": "2026-09-01T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 22,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "24cd1304-6f45-6b96-e539-393409eafa94",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 1: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260902090500+01'00'",
+     "createdUtc": "2026-09-02T08:05:00Z",
+     "modified": "D:20260902090500+01'00'",
+     "modifiedUtc": "2026-09-02T08:05:00Z",
+     "inReplyTo": {
+      "object": 21,
+      "nm": "b7be5678-478d-49dc-bf13-4185078981da",
+      "page": 0
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 23,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "0c245624-13e9-62b8-137c-5d9c4bd9da0b",
+     "author": "Zoë Müller",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 1: stream revision cache interface baseline object schedule latency append",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260901101000+01'00'",
+     "createdUtc": "2026-09-01T09:10:00Z",
+     "modified": "D:20260901101000+01'00'",
+     "modifiedUtc": "2026-09-01T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 24,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "65661612-790e-c52b-f5c9-7040f1956b1a",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 1: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260902101000+01'00'",
+     "createdUtc": "2026-09-02T09:10:00Z",
+     "modified": "D:20260902101000+01'00'",
+     "modifiedUtc": "2026-09-02T09:10:00Z",
+     "inReplyTo": {
+      "object": 23,
+      "nm": "0c245624-13e9-62b8-137c-5d9c4bd9da0b",
+      "page": 0
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 25,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "33161dd1-6103-e4d7-3aa0-0d17178e41f6",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 1: invalidate offset document journal latency tile outline throughput frame",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260901111500+01'00'",
+     "createdUtc": "2026-09-01T10:15:00Z",
+     "modified": "D:20260901111500+01'00'",
+     "modifiedUtc": "2026-09-01T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 26,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "ca0677a1-f8b3-7dbe-5aea-0b979a1ccc15",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 1: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260902111500+01'00'",
+     "createdUtc": "2026-09-02T10:15:00Z",
+     "modified": "D:20260902111500+01'00'",
+     "modifiedUtc": "2026-09-02T10:15:00Z",
+     "inReplyTo": {
+      "object": 25,
+      "nm": "33161dd1-6103-e4d7-3aa0-0d17178e41f6",
+      "page": 0
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 8,
+     "object": 27,
+     "subtype": "Text",
+     "rect": [
+      510,
+      600,
+      530,
+      620
+     ],
+     "flags": 30,
+     "flagNames": [
+      "Hidden",
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "ed8f8885-fbbb-898d-31c9-0752070dc5ea",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Accepted set by Ana Lima",
+     "icon": "Comment",
+     "stateModel": "Review",
+     "state": "Accepted",
+     "created": "D:20260920090000+01'00'",
+     "createdUtc": "2026-09-20T08:00:00Z",
+     "modified": "D:20260920090000+01'00'",
+     "modifiedUtc": "2026-09-20T08:00:00Z",
+     "inReplyTo": {
+      "object": 25,
+      "nm": "33161dd1-6103-e4d7-3aa0-0d17178e41f6",
+      "page": 0
+     },
+     "hasAppearance": false
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 28,
+     "subtype": "Highlight",
+     "rect": [
+      80.406,
+      737,
+      113.428,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "a577df9a-2301-94bd-00f1-7425191ef8ac",
+     "author": "Ben Okafor",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 2: physical outline glyph frame boundary resolution monitor signature thread",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      80.406,
+      749,
+      113.428,
+      749,
+      80.406,
+      737,
+      113.428,
+      737
+     ],
+     "created": "D:20260902080000+01'00'",
+     "createdUtc": "2026-09-02T07:00:00Z",
+     "modified": "D:20260902080000+01'00'",
+     "modifiedUtc": "2026-09-02T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 29,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "0a79be7a-84c1-e0eb-d3b4-0fb8f59dec9c",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 2: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260903080000+01'00'",
+     "createdUtc": "2026-09-03T07:00:00Z",
+     "modified": "D:20260903080000+01'00'",
+     "modifiedUtc": "2026-09-03T07:00:00Z",
+     "inReplyTo": {
+      "object": 28,
+      "nm": "a577df9a-2301-94bd-00f1-7425191ef8ac",
+      "page": 1
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 30,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "03b99753-f655-b1e7-e00c-09721fcd8629",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 2: kerning boundary page report logical render annotation permission interface",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260902090500+01'00'",
+     "createdUtc": "2026-09-02T08:05:00Z",
+     "modified": "D:20260902090500+01'00'",
+     "modifiedUtc": "2026-09-02T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 31,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "8e3baf7f-bc2e-88f7-00f3-06d464d3a2ad",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 2: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260903090500+01'00'",
+     "createdUtc": "2026-09-03T08:05:00Z",
+     "modified": "D:20260903090500+01'00'",
+     "modifiedUtc": "2026-09-03T08:05:00Z",
+     "inReplyTo": {
+      "object": 30,
+      "nm": "03b99753-f655-b1e7-e00c-09721fcd8629",
+      "page": 1
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 32,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "249c1ea2-bc50-acc7-a0d8-571f65b366e4",
+     "author": "Tomas Varga",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 2: table kerning layer page report signature stream annotation cache",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260902101000+01'00'",
+     "createdUtc": "2026-09-02T09:10:00Z",
+     "modified": "D:20260902101000+01'00'",
+     "modifiedUtc": "2026-09-02T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 33,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "f1805e06-3d1e-6063-1dc7-7b697414ccce",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 2: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260903101000+01'00'",
+     "createdUtc": "2026-09-03T09:10:00Z",
+     "modified": "D:20260903101000+01'00'",
+     "modifiedUtc": "2026-09-03T09:10:00Z",
+     "inReplyTo": {
+      "object": 32,
+      "nm": "249c1ea2-bc50-acc7-a0d8-571f65b366e4",
+      "page": 1
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 34,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "40582c1c-f0f5-c2b0-cead-7ce3136d5392",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 2: worker facade filter physical trailer throughput frame layer resolution",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260902111500+01'00'",
+     "createdUtc": "2026-09-02T10:15:00Z",
+     "modified": "D:20260902111500+01'00'",
+     "modifiedUtc": "2026-09-02T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 35,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "8f4ff15c-94a1-47f8-c16c-d0c26b925f24",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 2: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260903111500+01'00'",
+     "createdUtc": "2026-09-03T10:15:00Z",
+     "modified": "D:20260903111500+01'00'",
+     "modifiedUtc": "2026-09-03T10:15:00Z",
+     "inReplyTo": {
+      "object": 34,
+      "nm": "40582c1c-f0f5-c2b0-cead-7ce3136d5392",
+      "page": 1
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 36,
+     "subtype": "Highlight",
+     "rect": [
+      80.406,
+      737,
+      104.87,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "535c85bd-fb98-64f2-49bc-8e060debf5bb",
+     "author": "Zoë Müller",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 3: scaling tag offset document journal filter append percentile table",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      80.406,
+      749,
+      104.87,
+      749,
+      80.406,
+      737,
+      104.87,
+      737
+     ],
+     "created": "D:20260903080000+01'00'",
+     "createdUtc": "2026-09-03T07:00:00Z",
+     "modified": "D:20260903080000+01'00'",
+     "modifiedUtc": "2026-09-03T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 37,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "551960a6-612a-30b8-0f2c-00b1965c2615",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 3: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260904080000+01'00'",
+     "createdUtc": "2026-09-04T07:00:00Z",
+     "modified": "D:20260904080000+01'00'",
+     "modifiedUtc": "2026-09-04T07:00:00Z",
+     "inReplyTo": {
+      "object": 36,
+      "nm": "535c85bd-fb98-64f2-49bc-8e060debf5bb",
+      "page": 2
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 38,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "2893929a-0e59-cdd5-e5f2-f778a68efe16",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 3: page monitor signature thread revision cache invalidate budget document",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260903090500+01'00'",
+     "createdUtc": "2026-09-03T08:05:00Z",
+     "modified": "D:20260903090500+01'00'",
+     "modifiedUtc": "2026-09-03T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 39,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "79dbf0e8-6181-2ad5-65e2-e35928c582ec",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 3: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260904090500+01'00'",
+     "createdUtc": "2026-09-04T08:05:00Z",
+     "modified": "D:20260904090500+01'00'",
+     "modifiedUtc": "2026-09-04T08:05:00Z",
+     "inReplyTo": {
+      "object": 38,
+      "nm": "2893929a-0e59-cdd5-e5f2-f778a68efe16",
+      "page": 2
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 40,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "a8925c71-615c-7c9a-b6dd-901834e0ca5a",
+     "author": "Ana Lima",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 3: offset document facade filter tile trailer glyph frame boundary",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260903101000+01'00'",
+     "createdUtc": "2026-09-03T09:10:00Z",
+     "modified": "D:20260903101000+01'00'",
+     "modifiedUtc": "2026-09-03T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 41,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "8f7523fd-1425-159e-b6ff-cf5c50ae05a3",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 3: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260904101000+01'00'",
+     "createdUtc": "2026-09-04T09:10:00Z",
+     "modified": "D:20260904101000+01'00'",
+     "modifiedUtc": "2026-09-04T09:10:00Z",
+     "inReplyTo": {
+      "object": 40,
+      "nm": "a8925c71-615c-7c9a-b6dd-901834e0ca5a",
+      "page": 2
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 42,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "10650e45-0f64-2432-10a9-2fdcbb95550d",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 3: latency physical percentile glyph kerning scope resolution monitor signature",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260903111500+01'00'",
+     "createdUtc": "2026-09-03T10:15:00Z",
+     "modified": "D:20260903111500+01'00'",
+     "modifiedUtc": "2026-09-03T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 43,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "c70cc9cd-3d24-3555-2824-b68920a51d41",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 3: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260904111500+01'00'",
+     "createdUtc": "2026-09-04T10:15:00Z",
+     "modified": "D:20260904111500+01'00'",
+     "modifiedUtc": "2026-09-04T10:15:00Z",
+     "inReplyTo": {
+      "object": 42,
+      "nm": "10650e45-0f64-2432-10a9-2fdcbb95550d",
+      "page": 2
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 44,
+     "subtype": "Highlight",
+     "rect": [
+      96.301,
+      737,
+      129.917,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "75e4952c-eaeb-6052-9bee-4f20c44d6acb",
+     "author": "Tomas Varga",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 4: boundary incremental report viewport stream policy permission interface baseline",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      96.301,
+      749,
+      129.917,
+      749,
+      96.301,
+      737,
+      129.917,
+      737
+     ],
+     "created": "D:20260904080000+01'00'",
+     "createdUtc": "2026-09-04T07:00:00Z",
+     "modified": "D:20260904080000+01'00'",
+     "modifiedUtc": "2026-09-04T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 45,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "7983904d-ba6b-a7b2-7d83-f47aa4823943",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 4: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260905080000+01'00'",
+     "createdUtc": "2026-09-05T07:00:00Z",
+     "modified": "D:20260905080000+01'00'",
+     "modifiedUtc": "2026-09-05T07:00:00Z",
+     "inReplyTo": {
+      "object": 44,
+      "nm": "75e4952c-eaeb-6052-9bee-4f20c44d6acb",
+      "page": 3
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 46,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "c9bce660-e56a-f3bc-259f-73f7b4addfe0",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 4: viewport thread policy scaling interface baseline object journal latency",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260904090500+01'00'",
+     "createdUtc": "2026-09-04T08:05:00Z",
+     "modified": "D:20260904090500+01'00'",
+     "modifiedUtc": "2026-09-04T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 47,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "54c72bf0-a6b0-7475-980e-c5371a816476",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 4: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260905090500+01'00'",
+     "createdUtc": "2026-09-05T08:05:00Z",
+     "modified": "D:20260905090500+01'00'",
+     "modifiedUtc": "2026-09-05T08:05:00Z",
+     "inReplyTo": {
+      "object": 46,
+      "nm": "c9bce660-e56a-f3bc-259f-73f7b4addfe0",
+      "page": 3
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 48,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "766272f1-d631-9a58-bab1-bf9f65db80ad",
+     "author": "Ben Okafor",
+     "subject": "Rectangle",
+     "contents": "Проверено: см. раздел 4",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260904101000+01'00'",
+     "createdUtc": "2026-09-04T09:10:00Z",
+     "modified": "D:20260904101000+01'00'",
+     "modifiedUtc": "2026-09-04T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 49,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "5b05079d-8c29-16ee-58d5-c6ff68cfa35f",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 4: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260905101000+01'00'",
+     "createdUtc": "2026-09-05T09:10:00Z",
+     "modified": "D:20260905101000+01'00'",
+     "modifiedUtc": "2026-09-05T09:10:00Z",
+     "inReplyTo": {
+      "object": 48,
+      "nm": "766272f1-d631-9a58-bab1-bf9f65db80ad",
+      "page": 3
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 50,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "d1645010-e476-1c15-3b46-29df10390ffe",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 4: percentile throughput frame scope incremental monitor signature render revision",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260904111500+01'00'",
+     "createdUtc": "2026-09-04T10:15:00Z",
+     "modified": "D:20260904111500+01'00'",
+     "modifiedUtc": "2026-09-04T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 51,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "b0424ce8-54ff-56d6-4dde-8debd1096071",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 4: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260905111500+01'00'",
+     "createdUtc": "2026-09-05T10:15:00Z",
+     "modified": "D:20260905111500+01'00'",
+     "modifiedUtc": "2026-09-05T10:15:00Z",
+     "inReplyTo": {
+      "object": 50,
+      "nm": "d1645010-e476-1c15-3b46-29df10390ffe",
+      "page": 3
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 52,
+     "subtype": "Highlight",
+     "rect": [
+      87.732,
+      737,
+      128.685,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "2eb14a73-5270-60c2-bccb-067830589575",
+     "author": "Ana Lima",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 5: facade raster physical trailer glyph repair scope page monitor",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      87.732,
+      749,
+      128.685,
+      749,
+      87.732,
+      737,
+      128.685,
+      737
+     ],
+     "created": "D:20260905080000+01'00'",
+     "createdUtc": "2026-09-05T07:00:00Z",
+     "modified": "D:20260905080000+01'00'",
+     "modifiedUtc": "2026-09-05T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 53,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "d5a5f964-096a-cb1d-a71e-36a294b8a9fe",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 5: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260906080000+01'00'",
+     "createdUtc": "2026-09-06T07:00:00Z",
+     "modified": "D:20260906080000+01'00'",
+     "modifiedUtc": "2026-09-06T07:00:00Z",
+     "inReplyTo": {
+      "object": 52,
+      "nm": "2eb14a73-5270-60c2-bccb-067830589575",
+      "page": 4
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 54,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "8088a57d-e2d5-0764-5bb3-5f377b8a6737",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 5: revision cache invalidate baseline document schedule raster tile trailer",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260905090500+01'00'",
+     "createdUtc": "2026-09-05T08:05:00Z",
+     "modified": "D:20260905090500+01'00'",
+     "modifiedUtc": "2026-09-05T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 55,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "6302ac46-1719-70e5-64e0-516a668dd91c",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 5: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260906090500+01'00'",
+     "createdUtc": "2026-09-06T08:05:00Z",
+     "modified": "D:20260906090500+01'00'",
+     "modifiedUtc": "2026-09-06T08:05:00Z",
+     "inReplyTo": {
+      "object": 54,
+      "nm": "8088a57d-e2d5-0764-5bb3-5f377b8a6737",
+      "page": 4
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 56,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "f61b7d25-cc8d-87c8-9d2e-d0594aa6d9fa",
+     "author": "Zoë Müller",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 5: append trailer glyph frame scope incremental monitor viewport thread",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260905101000+01'00'",
+     "createdUtc": "2026-09-05T09:10:00Z",
+     "modified": "D:20260905101000+01'00'",
+     "modifiedUtc": "2026-09-05T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 57,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "b37ec8b8-dfb5-0155-f01a-d31075027a9f",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 5: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260906101000+01'00'",
+     "createdUtc": "2026-09-06T09:10:00Z",
+     "modified": "D:20260906101000+01'00'",
+     "modifiedUtc": "2026-09-06T09:10:00Z",
+     "inReplyTo": {
+      "object": 56,
+      "nm": "f61b7d25-cc8d-87c8-9d2e-d0594aa6d9fa",
+      "page": 4
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 58,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "86aefecd-7bd5-a41d-ace5-a4ed17ef9ad7",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 5: frame scope page report viewport thread revision scaling interface",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260905111500+01'00'",
+     "createdUtc": "2026-09-05T10:15:00Z",
+     "modified": "D:20260905111500+01'00'",
+     "modifiedUtc": "2026-09-05T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 59,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "89b9a471-3256-33ee-155d-059a453710f8",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 5: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260906111500+01'00'",
+     "createdUtc": "2026-09-06T10:15:00Z",
+     "modified": "D:20260906111500+01'00'",
+     "modifiedUtc": "2026-09-06T10:15:00Z",
+     "inReplyTo": {
+      "object": 58,
+      "nm": "86aefecd-7bd5-a41d-ace5-a4ed17ef9ad7",
+      "page": 4
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 60,
+     "subtype": "Highlight",
+     "rect": [
+      83.464,
+      737,
+      107.312,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "ab74f688-3cbe-4eea-d248-6bab7e00c8b4",
+     "author": "Ben Okafor",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 6: stream annotation cache invalidate budget object facade filter append",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      83.464,
+      749,
+      107.312,
+      749,
+      83.464,
+      737,
+      107.312,
+      737
+     ],
+     "created": "D:20260906080000+01'00'",
+     "createdUtc": "2026-09-06T07:00:00Z",
+     "modified": "D:20260906080000+01'00'",
+     "modifiedUtc": "2026-09-06T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 61,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "8567c28e-a4ba-7ec9-c3a5-223dd4e0820d",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 6: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260907080000+01'00'",
+     "createdUtc": "2026-09-07T07:00:00Z",
+     "modified": "D:20260907080000+01'00'",
+     "modifiedUtc": "2026-09-07T07:00:00Z",
+     "inReplyTo": {
+      "object": 60,
+      "nm": "ab74f688-3cbe-4eea-d248-6bab7e00c8b4",
+      "page": 5
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 62,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "42ee299e-a4a0-af90-a4e4-b0a7cebada2c",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 6: invalidate budget document facade filter tile outline table kerning",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260906090500+01'00'",
+     "createdUtc": "2026-09-06T08:05:00Z",
+     "modified": "D:20260906090500+01'00'",
+     "modifiedUtc": "2026-09-06T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 63,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "f04dac20-e35f-534e-9166-9802ec2b68ba",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 6: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260907090500+01'00'",
+     "createdUtc": "2026-09-07T08:05:00Z",
+     "modified": "D:20260907090500+01'00'",
+     "modifiedUtc": "2026-09-07T08:05:00Z",
+     "inReplyTo": {
+      "object": 62,
+      "nm": "42ee299e-a4a0-af90-a4e4-b0a7cebada2c",
+      "page": 5
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 64,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "5e52e7c2-5cc5-7606-3d7e-8c8430e519a8",
+     "author": "Tomas Varga",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 6: permission interface baseline document facade raster append trailer table",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260906101000+01'00'",
+     "createdUtc": "2026-09-06T09:10:00Z",
+     "modified": "D:20260906101000+01'00'",
+     "modifiedUtc": "2026-09-06T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 65,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "f98b9a43-294c-b18d-803d-2f901da043b8",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 6: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260907101000+01'00'",
+     "createdUtc": "2026-09-07T09:10:00Z",
+     "modified": "D:20260907101000+01'00'",
+     "modifiedUtc": "2026-09-07T09:10:00Z",
+     "inReplyTo": {
+      "object": 64,
+      "nm": "5e52e7c2-5cc5-7606-3d7e-8c8430e519a8",
+      "page": 5
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 66,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "75fcc0be-0d90-d908-7ba8-0c9174ad9775",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 6: resolution typeface signature thread policy scaling invalidate offset document",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260906111500+01'00'",
+     "createdUtc": "2026-09-06T10:15:00Z",
+     "modified": "D:20260906111500+01'00'",
+     "modifiedUtc": "2026-09-06T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 67,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "0016bb10-e523-4674-55c1-bf83188f7bf5",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 6: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260907111500+01'00'",
+     "createdUtc": "2026-09-07T10:15:00Z",
+     "modified": "D:20260907111500+01'00'",
+     "modifiedUtc": "2026-09-07T10:15:00Z",
+     "inReplyTo": {
+      "object": 66,
+      "nm": "75fcc0be-0d90-d908-7ba8-0c9174ad9775",
+      "page": 5
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 8,
+     "object": 68,
+     "subtype": "Text",
+     "rect": [
+      510,
+      600,
+      530,
+      620
+     ],
+     "flags": 30,
+     "flagNames": [
+      "Hidden",
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "aff584bf-1076-de00-9b08-c12dd15ed0b6",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Accepted set by Ana Lima",
+     "icon": "Comment",
+     "stateModel": "Review",
+     "state": "Accepted",
+     "created": "D:20260920090500+01'00'",
+     "createdUtc": "2026-09-20T08:05:00Z",
+     "modified": "D:20260920090500+01'00'",
+     "modifiedUtc": "2026-09-20T08:05:00Z",
+     "inReplyTo": {
+      "object": 66,
+      "nm": "75fcc0be-0d90-d908-7ba8-0c9174ad9775",
+      "page": 5
+     },
+     "hasAppearance": false
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 69,
+     "subtype": "Highlight",
+     "rect": [
+      84.674,
+      737,
+      122.569,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "3744bae3-1ed3-000f-e7bf-d078014f3586",
+     "author": "Zoë Müller",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 7: table repair layer resolution typeface signature stream revision cache",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      84.674,
+      749,
+      122.569,
+      749,
+      84.674,
+      737,
+      122.569,
+      737
+     ],
+     "created": "D:20260907080000+01'00'",
+     "createdUtc": "2026-09-07T07:00:00Z",
+     "modified": "D:20260907080000+01'00'",
+     "modifiedUtc": "2026-09-07T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 70,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "339078f5-4327-a324-7e8f-2bd5d7b03067",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 7: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260908080000+01'00'",
+     "createdUtc": "2026-09-08T07:00:00Z",
+     "modified": "D:20260908080000+01'00'",
+     "modifiedUtc": "2026-09-08T07:00:00Z",
+     "inReplyTo": {
+      "object": 69,
+      "nm": "3744bae3-1ed3-000f-e7bf-d078014f3586",
+      "page": 6
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 71,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "3f1c9023-f6bc-b54d-229e-8fae250d8539",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 7: worker schedule filter append outline throughput frame scope resolution",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260907090500+01'00'",
+     "createdUtc": "2026-09-07T08:05:00Z",
+     "modified": "D:20260907090500+01'00'",
+     "modifiedUtc": "2026-09-07T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 72,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "60be9ad6-958a-aa92-def1-d16f91ea8919",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 7: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260908090500+01'00'",
+     "createdUtc": "2026-09-08T08:05:00Z",
+     "modified": "D:20260908090500+01'00'",
+     "modifiedUtc": "2026-09-08T08:05:00Z",
+     "inReplyTo": {
+      "object": 71,
+      "nm": "3f1c9023-f6bc-b54d-229e-8fae250d8539",
+      "page": 6
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 73,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "3ff9578d-9e3d-322a-4110-0b0c5bc5b0a9",
+     "author": "Ana Lima",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 7: layer incremental report viewport render annotation cache invalidate baseline",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260907101000+01'00'",
+     "createdUtc": "2026-09-07T09:10:00Z",
+     "modified": "D:20260907101000+01'00'",
+     "modifiedUtc": "2026-09-07T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 74,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "77b55b0c-b5c4-76a4-6b6c-61c88047aa2f",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 7: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260908101000+01'00'",
+     "createdUtc": "2026-09-08T09:10:00Z",
+     "modified": "D:20260908101000+01'00'",
+     "modifiedUtc": "2026-09-08T09:10:00Z",
+     "inReplyTo": {
+      "object": 73,
+      "nm": "3ff9578d-9e3d-322a-4110-0b0c5bc5b0a9",
+      "page": 6
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 75,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "51248f68-4565-8921-80c5-d19c46ea268e",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 7: logical render policy scaling invalidate budget object schedule latency",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260907111500+01'00'",
+     "createdUtc": "2026-09-07T10:15:00Z",
+     "modified": "D:20260907111500+01'00'",
+     "modifiedUtc": "2026-09-07T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 76,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "b2e75b68-0b5a-1e7e-7e55-e3b2891a821c",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 7: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260908111500+01'00'",
+     "createdUtc": "2026-09-08T10:15:00Z",
+     "modified": "D:20260908111500+01'00'",
+     "modifiedUtc": "2026-09-08T10:15:00Z",
+     "inReplyTo": {
+      "object": 75,
+      "nm": "51248f68-4565-8921-80c5-d19c46ea268e",
+      "page": 6
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 77,
+     "subtype": "Highlight",
+     "rect": [
+      97.522,
+      737,
+      124.428,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "cffc9a68-afbb-ec86-af99-9916de704444",
+     "author": "Tomas Varga",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 8: offset object facade raster physical trailer glyph repair scope",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      97.522,
+      749,
+      124.428,
+      749,
+      97.522,
+      737,
+      124.428,
+      737
+     ],
+     "created": "D:20260908080000+01'00'",
+     "createdUtc": "2026-09-08T07:00:00Z",
+     "modified": "D:20260908080000+01'00'",
+     "modifiedUtc": "2026-09-08T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 78,
+     "subtype": "Text",
+     "rect": [
+      510,
+      712,
+      530,
+      732
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "4929f325-5f4d-4643-a56a-94938c3542a4",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 8: latency tile trailer throughput frame scope incremental report signature",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260908090500+01'00'",
+     "createdUtc": "2026-09-08T08:05:00Z",
+     "modified": "D:20260908090500+01'00'",
+     "modifiedUtc": "2026-09-08T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 79,
+     "subtype": "Square",
+     "rect": [
+      44,
+      691,
+      200,
+      708
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "bec25732-08fa-d2df-7652-5ddaae1d1798",
+     "author": "Ben Okafor",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 8: journal filter physical trailer table kerning scope incremental typeface",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260908101000+01'00'",
+     "createdUtc": "2026-09-08T09:10:00Z",
+     "modified": "D:20260908101000+01'00'",
+     "modifiedUtc": "2026-09-08T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 80,
+     "subtype": "Text",
+     "rect": [
+      510,
+      668,
+      530,
+      688
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "12c8aebf-5716-47f9-76dd-d39f4ba4a446",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 8: policy cache invalidate baseline object facade raster append trailer",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260908111500+01'00'",
+     "createdUtc": "2026-09-08T10:15:00Z",
+     "modified": "D:20260908111500+01'00'",
+     "modifiedUtc": "2026-09-08T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 81,
+     "subtype": "Highlight",
+     "rect": [
+      82.232,
+      649,
+      113.417,
+      661
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "5ba29119-a68e-5270-fe63-12365c4f3ce6",
+     "author": "Tomas Varga",
+     "subject": "Highlight",
+     "contents": "Comment 5 on page 8: tile percentile throughput frame boundary page monitor signature render",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      82.232,
+      661,
+      113.417,
+      661,
+      82.232,
+      649,
+      113.417,
+      649
+     ],
+     "created": "D:20260908122000+01'00'",
+     "createdUtc": "2026-09-08T11:20:00Z",
+     "modified": "D:20260908122000+01'00'",
+     "modifiedUtc": "2026-09-08T11:20:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 82,
+     "subtype": "Text",
+     "rect": [
+      510,
+      624,
+      530,
+      644
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "85c902e9-0b1a-78ea-4311-985e54f68e27",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 6 on page 8: repair layer page report signature stream revision permission interface",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260908132500+01'00'",
+     "createdUtc": "2026-09-08T12:25:00Z",
+     "modified": "D:20260908132500+01'00'",
+     "modifiedUtc": "2026-09-08T12:25:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 83,
+     "subtype": "Square",
+     "rect": [
+      44,
+      603,
+      200,
+      620
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "2ee79509-a97e-8164-22a6-e35900ebc5f0",
+     "author": "Ben Okafor",
+     "subject": "Rectangle",
+     "contents": "Comment 7 on page 8: throughput frame layer page report logical stream annotation permission",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260908143000+01'00'",
+     "createdUtc": "2026-09-08T13:30:00Z",
+     "modified": "D:20260908143000+01'00'",
+     "modifiedUtc": "2026-09-08T13:30:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 84,
+     "subtype": "Text",
+     "rect": [
+      510,
+      580,
+      530,
+      600
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "92c55341-ce36-0e92-b74f-4af906a429ae",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 8 on page 8: document journal filter physical trailer glyph frame layer resolution",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260908153500+01'00'",
+     "createdUtc": "2026-09-08T14:35:00Z",
+     "modified": "D:20260908153500+01'00'",
+     "modifiedUtc": "2026-09-08T14:35:00Z",
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 85,
+     "subtype": "Highlight",
+     "rect": [
+      104.232,
+      737,
+      150.696,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "667071dc-9bfe-fac7-ed37-a740cb2fb697",
+     "author": "Ana Lima",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 9: report logical thread policy permission tag budget worker facade",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      104.232,
+      749,
+      150.696,
+      749,
+      104.232,
+      737,
+      150.696,
+      737
+     ],
+     "created": "D:20260909080000+01'00'",
+     "createdUtc": "2026-09-09T07:00:00Z",
+     "modified": "D:20260909080000+01'00'",
+     "modifiedUtc": "2026-09-09T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 86,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "d7eb2b86-4269-8d45-f115-d1a0a85feef8",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 9: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260910080000+01'00'",
+     "createdUtc": "2026-09-10T07:00:00Z",
+     "modified": "D:20260910080000+01'00'",
+     "modifiedUtc": "2026-09-10T07:00:00Z",
+     "inReplyTo": {
+      "object": 85,
+      "nm": "667071dc-9bfe-fac7-ed37-a740cb2fb697",
+      "page": 8
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 87,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "0d4f6546-44b7-cea2-88e4-e62dfc52c2e7",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 9: percentile glyph frame boundary page monitor signature thread revision",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260909090500+01'00'",
+     "createdUtc": "2026-09-09T08:05:00Z",
+     "modified": "D:20260909090500+01'00'",
+     "modifiedUtc": "2026-09-09T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 88,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "e9cd336e-4e73-810a-0579-6332b1a083ba",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 9: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260910090500+01'00'",
+     "createdUtc": "2026-09-10T08:05:00Z",
+     "modified": "D:20260910090500+01'00'",
+     "modifiedUtc": "2026-09-10T08:05:00Z",
+     "inReplyTo": {
+      "object": 87,
+      "nm": "0d4f6546-44b7-cea2-88e4-e62dfc52c2e7",
+      "page": 8
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 89,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "f0bb6799-a5b6-f312-ea5e-c97b06bb617e",
+     "author": "Zoë Müller",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 9: render policy cache tag baseline document facade latency physical",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260909101000+01'00'",
+     "createdUtc": "2026-09-09T09:10:00Z",
+     "modified": "D:20260909101000+01'00'",
+     "modifiedUtc": "2026-09-09T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 90,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "0dcf047d-e2c6-7788-df15-df8fc41053b6",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 9: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260910101000+01'00'",
+     "createdUtc": "2026-09-10T09:10:00Z",
+     "modified": "D:20260910101000+01'00'",
+     "modifiedUtc": "2026-09-10T09:10:00Z",
+     "inReplyTo": {
+      "object": 89,
+      "nm": "f0bb6799-a5b6-f312-ea5e-c97b06bb617e",
+      "page": 8
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 91,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "78c86cd8-9d7f-b589-1ef9-098f573c7ab6",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 9: interface baseline document schedule raster append outline throughput kerning",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260909111500+01'00'",
+     "createdUtc": "2026-09-09T10:15:00Z",
+     "modified": "D:20260909111500+01'00'",
+     "modifiedUtc": "2026-09-09T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 92,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "3230a67b-f72a-c57a-1648-24d4c948e714",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 9: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260910111500+01'00'",
+     "createdUtc": "2026-09-10T10:15:00Z",
+     "modified": "D:20260910111500+01'00'",
+     "modifiedUtc": "2026-09-10T10:15:00Z",
+     "inReplyTo": {
+      "object": 91,
+      "nm": "78c86cd8-9d7f-b589-1ef9-098f573c7ab6",
+      "page": 8
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 93,
+     "subtype": "Highlight",
+     "rect": [
+      98.743,
+      737,
+      135.417,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "3ce4267e-77ed-1251-0dc2-8a0daaa9e3bb",
+     "author": "Ben Okafor",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 10: append percentile throughput repair boundary incremental monitor logical render",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      98.743,
+      749,
+      135.417,
+      749,
+      98.743,
+      737,
+      135.417,
+      737
+     ],
+     "created": "D:20260910080000+01'00'",
+     "createdUtc": "2026-09-10T07:00:00Z",
+     "modified": "D:20260910080000+01'00'",
+     "modifiedUtc": "2026-09-10T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 94,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "10a8534e-c60d-f62c-b6ac-7766d3001046",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 10: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260911080000+01'00'",
+     "createdUtc": "2026-09-11T07:00:00Z",
+     "modified": "D:20260911080000+01'00'",
+     "modifiedUtc": "2026-09-11T07:00:00Z",
+     "inReplyTo": {
+      "object": 93,
+      "nm": "3ce4267e-77ed-1251-0dc2-8a0daaa9e3bb",
+      "page": 9
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 95,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "0a4898df-2789-f6ad-4cc5-ac5364795f39",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 10: frame layer page typeface logical stream revision permission interface",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260910090500+01'00'",
+     "createdUtc": "2026-09-10T08:05:00Z",
+     "modified": "D:20260910090500+01'00'",
+     "modifiedUtc": "2026-09-10T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 96,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "c9a1171b-be1c-9545-71fc-995563088b78",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 10: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260911090500+01'00'",
+     "createdUtc": "2026-09-11T08:05:00Z",
+     "modified": "D:20260911090500+01'00'",
+     "modifiedUtc": "2026-09-11T08:05:00Z",
+     "inReplyTo": {
+      "object": 95,
+      "nm": "0a4898df-2789-f6ad-4cc5-ac5364795f39",
+      "page": 9
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 97,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "68b609fd-4a2b-3526-1f4c-55f97bbd871a",
+     "author": "Tomas Varga",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 10: glyph frame layer resolution monitor viewport render annotation permission",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260910101000+01'00'",
+     "createdUtc": "2026-09-10T09:10:00Z",
+     "modified": "D:20260910101000+01'00'",
+     "modifiedUtc": "2026-09-10T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 98,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "20da3746-b5c8-a240-9895-29e9bb747597",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 10: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260911101000+01'00'",
+     "createdUtc": "2026-09-11T09:10:00Z",
+     "modified": "D:20260911101000+01'00'",
+     "modifiedUtc": "2026-09-11T09:10:00Z",
+     "inReplyTo": {
+      "object": 97,
+      "nm": "68b609fd-4a2b-3526-1f4c-55f97bbd871a",
+      "page": 9
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 99,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "df330ee8-fc48-ecf8-8e05-80acc8392c08",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 10: object journal raster append trailer table frame layer resolution",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260910111500+01'00'",
+     "createdUtc": "2026-09-10T10:15:00Z",
+     "modified": "D:20260910111500+01'00'",
+     "modifiedUtc": "2026-09-10T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 100,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "d7d08bf7-8466-ebb5-c103-bf5edf56e81a",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 10: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260911111500+01'00'",
+     "createdUtc": "2026-09-11T10:15:00Z",
+     "modified": "D:20260911111500+01'00'",
+     "modifiedUtc": "2026-09-11T10:15:00Z",
+     "inReplyTo": {
+      "object": 99,
+      "nm": "df330ee8-fc48-ecf8-8e05-80acc8392c08",
+      "page": 9
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 101,
+     "subtype": "Highlight",
+     "rect": [
+      92.022,
+      737,
+      140.323,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "00d29027-cdb6-7c05-4a87-1ec90e8ea071",
+     "author": "Zoë Müller",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 11: permission invalidate baseline worker journal raster append outline throughput",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      92.022,
+      749,
+      140.323,
+      749,
+      92.022,
+      737,
+      140.323,
+      737
+     ],
+     "created": "D:20260911080000+01'00'",
+     "createdUtc": "2026-09-11T07:00:00Z",
+     "modified": "D:20260911080000+01'00'",
+     "modifiedUtc": "2026-09-11T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 102,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "3e2d218a-f56c-25c5-c852-ef8401e820a2",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 11: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260912080000+01'00'",
+     "createdUtc": "2026-09-12T07:00:00Z",
+     "modified": "D:20260912080000+01'00'",
+     "modifiedUtc": "2026-09-12T07:00:00Z",
+     "inReplyTo": {
+      "object": 101,
+      "nm": "00d29027-cdb6-7c05-4a87-1ec90e8ea071",
+      "page": 10
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 103,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "fbe447ce-ded3-5c91-0ae8-ec7add1aebf9",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 11: resolution report signature stream annotation scaling interface baseline document",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260911090500+01'00'",
+     "createdUtc": "2026-09-11T08:05:00Z",
+     "modified": "D:20260911090500+01'00'",
+     "modifiedUtc": "2026-09-11T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 104,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "608b6394-0127-bd01-32ea-7831f72dd734",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 11: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260912090500+01'00'",
+     "createdUtc": "2026-09-12T08:05:00Z",
+     "modified": "D:20260912090500+01'00'",
+     "modifiedUtc": "2026-09-12T08:05:00Z",
+     "inReplyTo": {
+      "object": 103,
+      "nm": "fbe447ce-ded3-5c91-0ae8-ec7add1aebf9",
+      "page": 10
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 105,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "af10cd7a-a773-492f-6f85-c15c5b11ea51",
+     "author": "Ana Lima",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 11: baseline worker facade raster tile outline glyph kerning scope",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260911101000+01'00'",
+     "createdUtc": "2026-09-11T09:10:00Z",
+     "modified": "D:20260911101000+01'00'",
+     "modifiedUtc": "2026-09-11T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 106,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "64fb35bd-dc51-2d42-34ca-8f06c4c60470",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 11: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260912101000+01'00'",
+     "createdUtc": "2026-09-12T09:10:00Z",
+     "modified": "D:20260912101000+01'00'",
+     "modifiedUtc": "2026-09-12T09:10:00Z",
+     "inReplyTo": {
+      "object": 105,
+      "nm": "af10cd7a-a773-492f-6f85-c15c5b11ea51",
+      "page": 10
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 107,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "773379e8-5518-f8f9-09e7-3c7c6fada63b",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 11: filter append trailer throughput kerning layer incremental monitor signature",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260911111500+01'00'",
+     "createdUtc": "2026-09-11T10:15:00Z",
+     "modified": "D:20260911111500+01'00'",
+     "modifiedUtc": "2026-09-11T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 108,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "944d7521-d448-e0cd-7584-8d9299140458",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 11: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260912111500+01'00'",
+     "createdUtc": "2026-09-12T10:15:00Z",
+     "modified": "D:20260912111500+01'00'",
+     "modifiedUtc": "2026-09-12T10:15:00Z",
+     "inReplyTo": {
+      "object": 107,
+      "nm": "773379e8-5518-f8f9-09e7-3c7c6fada63b",
+      "page": 10
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 8,
+     "object": 109,
+     "subtype": "Text",
+     "rect": [
+      510,
+      600,
+      530,
+      620
+     ],
+     "flags": 30,
+     "flagNames": [
+      "Hidden",
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "d17819de-1e76-8806-2c9a-865be782761b",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Accepted set by Ana Lima",
+     "icon": "Comment",
+     "stateModel": "Review",
+     "state": "Accepted",
+     "created": "D:20260920091000+01'00'",
+     "createdUtc": "2026-09-20T08:10:00Z",
+     "modified": "D:20260920091000+01'00'",
+     "modifiedUtc": "2026-09-20T08:10:00Z",
+     "inReplyTo": {
+      "object": 107,
+      "nm": "773379e8-5518-f8f9-09e7-3c7c6fada63b",
+      "page": 10
+     },
+     "hasAppearance": false
+    }
+   ]
+  },
+  {
+   "index": 11,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 110,
+     "subtype": "Highlight",
+     "rect": [
+      71.837,
+      737,
+      111.569,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "6d50508c-4de3-e577-49ba-756cd9f66be6",
+     "author": "Tomas Varga",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 12: layer page report logical thread annotation cache interface offset",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      71.837,
+      749,
+      111.569,
+      749,
+      71.837,
+      737,
+      111.569,
+      737
+     ],
+     "created": "D:20260912080000+01'00'",
+     "createdUtc": "2026-09-12T07:00:00Z",
+     "modified": "D:20260912080000+01'00'",
+     "modifiedUtc": "2026-09-12T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 111,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "9bbcfd1b-e501-18d5-2a66-94a9e151817d",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 12: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260913080000+01'00'",
+     "createdUtc": "2026-09-13T07:00:00Z",
+     "modified": "D:20260913080000+01'00'",
+     "modifiedUtc": "2026-09-13T07:00:00Z",
+     "inReplyTo": {
+      "object": 110,
+      "nm": "6d50508c-4de3-e577-49ba-756cd9f66be6",
+      "page": 11
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 112,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "435c8ff6-e492-9fba-acb4-6cc8e84a9142",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 12: logical stream policy permission interface offset object facade latency",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260912090500+01'00'",
+     "createdUtc": "2026-09-12T08:05:00Z",
+     "modified": "D:20260912090500+01'00'",
+     "modifiedUtc": "2026-09-12T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 113,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "411ac396-e5a9-5163-62d2-9bccdf59acd9",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 12: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260913090500+01'00'",
+     "createdUtc": "2026-09-13T08:05:00Z",
+     "modified": "D:20260913090500+01'00'",
+     "modifiedUtc": "2026-09-13T08:05:00Z",
+     "inReplyTo": {
+      "object": 112,
+      "nm": "435c8ff6-e492-9fba-acb4-6cc8e84a9142",
+      "page": 11
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 114,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "ffebb4ae-2cf7-4a67-8d85-9064b0d90e74",
+     "author": "Ben Okafor",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 12: typeface viewport stream revision scaling invalidate budget object facade",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260912101000+01'00'",
+     "createdUtc": "2026-09-12T09:10:00Z",
+     "modified": "D:20260912101000+01'00'",
+     "modifiedUtc": "2026-09-12T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 115,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "21f871cc-2c11-0232-6b35-49485df154d8",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 12: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260913101000+01'00'",
+     "createdUtc": "2026-09-13T09:10:00Z",
+     "modified": "D:20260913101000+01'00'",
+     "modifiedUtc": "2026-09-13T09:10:00Z",
+     "inReplyTo": {
+      "object": 114,
+      "nm": "ffebb4ae-2cf7-4a67-8d85-9064b0d90e74",
+      "page": 11
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 116,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "586e75b1-c1f7-35dd-4f64-479d75e7663d",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 12: trailer table frame boundary resolution report viewport stream revision",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260912111500+01'00'",
+     "createdUtc": "2026-09-12T10:15:00Z",
+     "modified": "D:20260912111500+01'00'",
+     "modifiedUtc": "2026-09-12T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 117,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "3ca43cee-1e77-ef67-90db-e7ae4227a2d8",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 12: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260913111500+01'00'",
+     "createdUtc": "2026-09-13T10:15:00Z",
+     "modified": "D:20260913111500+01'00'",
+     "modifiedUtc": "2026-09-13T10:15:00Z",
+     "inReplyTo": {
+      "object": 116,
+      "nm": "586e75b1-c1f7-35dd-4f64-479d75e7663d",
+      "page": 11
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 12,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 118,
+     "subtype": "Highlight",
+     "rect": [
+      95.08,
+      737,
+      123.196,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "26a38f4e-aff2-6948-4a8a-f3097534b5ed",
+     "author": "Ana Lima",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 13: journal raster physical outline glyph kerning boundary page typeface",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      95.08,
+      749,
+      123.196,
+      749,
+      95.08,
+      737,
+      123.196,
+      737
+     ],
+     "created": "D:20260913080000+01'00'",
+     "createdUtc": "2026-09-13T07:00:00Z",
+     "modified": "D:20260913080000+01'00'",
+     "modifiedUtc": "2026-09-13T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 119,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "c4ea9f7c-f231-3c3f-bd1b-680397cfd78a",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 13: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260914080000+01'00'",
+     "createdUtc": "2026-09-14T07:00:00Z",
+     "modified": "D:20260914080000+01'00'",
+     "modifiedUtc": "2026-09-14T07:00:00Z",
+     "inReplyTo": {
+      "object": 118,
+      "nm": "26a38f4e-aff2-6948-4a8a-f3097534b5ed",
+      "page": 12
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 120,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "0ee812fa-7f9c-4848-e205-a2733783b1fd",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 13: policy scaling invalidate budget document facade raster tile percentile",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260913090500+01'00'",
+     "createdUtc": "2026-09-13T08:05:00Z",
+     "modified": "D:20260913090500+01'00'",
+     "modifiedUtc": "2026-09-13T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 121,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "2178eff3-77b5-8213-e2f5-7f0bbc68cc50",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 13: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260914090500+01'00'",
+     "createdUtc": "2026-09-14T08:05:00Z",
+     "modified": "D:20260914090500+01'00'",
+     "modifiedUtc": "2026-09-14T08:05:00Z",
+     "inReplyTo": {
+      "object": 120,
+      "nm": "0ee812fa-7f9c-4848-e205-a2733783b1fd",
+      "page": 12
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 122,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "5836f74a-bfa4-85de-b643-df47415c8487",
+     "author": "Zoë Müller",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 13: tile outline throughput repair layer page report viewport render",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260913101000+01'00'",
+     "createdUtc": "2026-09-13T09:10:00Z",
+     "modified": "D:20260913101000+01'00'",
+     "modifiedUtc": "2026-09-13T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 123,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "0ef73f00-0b0b-aacc-e75f-eb4a2c2ceb3f",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 13: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260914101000+01'00'",
+     "createdUtc": "2026-09-14T09:10:00Z",
+     "modified": "D:20260914101000+01'00'",
+     "modifiedUtc": "2026-09-14T09:10:00Z",
+     "inReplyTo": {
+      "object": 122,
+      "nm": "5836f74a-bfa4-85de-b643-df47415c8487",
+      "page": 12
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 124,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "ee110ca2-ff39-5e7b-3cf3-0ebd63878d01",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 13: repair boundary page typeface viewport render revision cache invalidate",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260913111500+01'00'",
+     "createdUtc": "2026-09-13T10:15:00Z",
+     "modified": "D:20260913111500+01'00'",
+     "modifiedUtc": "2026-09-13T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 125,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "1b2d15b2-c1f4-d69b-28fe-f25108e1b636",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 13: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260914111500+01'00'",
+     "createdUtc": "2026-09-14T10:15:00Z",
+     "modified": "D:20260914111500+01'00'",
+     "modifiedUtc": "2026-09-14T10:15:00Z",
+     "inReplyTo": {
+      "object": 124,
+      "nm": "ee110ca2-ff39-5e7b-3cf3-0ebd63878d01",
+      "page": 12
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 13,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 126,
+     "subtype": "Highlight",
+     "rect": [
+      102.428,
+      737,
+      136.66,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "d0dd6072-1884-d177-28e9-27a70d99b99e",
+     "author": "Ben Okafor",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 14: render annotation cache interface budget document facade filter physical",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      102.428,
+      749,
+      136.66,
+      749,
+      102.428,
+      737,
+      136.66,
+      737
+     ],
+     "created": "D:20260914080000+01'00'",
+     "createdUtc": "2026-09-14T07:00:00Z",
+     "modified": "D:20260914080000+01'00'",
+     "modifiedUtc": "2026-09-14T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 127,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "7bbafcd2-9263-0230-73b4-591503c49c5a",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 14: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260915080000+01'00'",
+     "createdUtc": "2026-09-15T07:00:00Z",
+     "modified": "D:20260915080000+01'00'",
+     "modifiedUtc": "2026-09-15T07:00:00Z",
+     "inReplyTo": {
+      "object": 126,
+      "nm": "d0dd6072-1884-d177-28e9-27a70d99b99e",
+      "page": 13
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 128,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "06c3ca24-5ab6-b9f3-df85-d04e03931911",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 14: interface budget document journal latency append percentile table repair",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260914090500+01'00'",
+     "createdUtc": "2026-09-14T08:05:00Z",
+     "modified": "D:20260914090500+01'00'",
+     "modifiedUtc": "2026-09-14T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 129,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "1d2512a9-254a-a315-25fc-327cdb0a6053",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 14: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260915090500+01'00'",
+     "createdUtc": "2026-09-15T08:05:00Z",
+     "modified": "D:20260915090500+01'00'",
+     "modifiedUtc": "2026-09-15T08:05:00Z",
+     "inReplyTo": {
+      "object": 128,
+      "nm": "06c3ca24-5ab6-b9f3-df85-d04e03931911",
+      "page": 13
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 130,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "108af432-b7f7-db0d-bfd1-48dbdd1686e5",
+     "author": "Tomas Varga",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 14: cache tag baseline worker facade latency append trailer throughput",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260914101000+01'00'",
+     "createdUtc": "2026-09-14T09:10:00Z",
+     "modified": "D:20260914101000+01'00'",
+     "modifiedUtc": "2026-09-14T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 131,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "821578f5-bdcb-00c3-1387-e824f5639b4f",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 14: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260915101000+01'00'",
+     "createdUtc": "2026-09-15T09:10:00Z",
+     "modified": "D:20260915101000+01'00'",
+     "modifiedUtc": "2026-09-15T09:10:00Z",
+     "inReplyTo": {
+      "object": 130,
+      "nm": "108af432-b7f7-db0d-bfd1-48dbdd1686e5",
+      "page": 13
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 132,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "c3e7b329-4836-1706-a673-2432d2322372",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 14: incremental monitor signature stream policy permission interface offset object",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260914111500+01'00'",
+     "createdUtc": "2026-09-14T10:15:00Z",
+     "modified": "D:20260914111500+01'00'",
+     "modifiedUtc": "2026-09-14T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 133,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "dfd91aa3-edd5-860c-705e-ad103d93dac9",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 14: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260915111500+01'00'",
+     "createdUtc": "2026-09-15T10:15:00Z",
+     "modified": "D:20260915111500+01'00'",
+     "modifiedUtc": "2026-09-15T10:15:00Z",
+     "inReplyTo": {
+      "object": 132,
+      "nm": "c3e7b329-4836-1706-a673-2432d2322372",
+      "page": 13
+     },
+     "hasAppearance": true
+    }
+   ]
+  },
+  {
+   "index": 14,
+   "mediaBox": [
+    0,
+    0,
+    595.276,
+    841.89
+   ],
+   "rotate": 0,
+   "annots": [
+    {
+     "index": 0,
+     "object": 134,
+     "subtype": "Highlight",
+     "rect": [
+      90.79,
+      737,
+      123.196,
+      749
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "651b1cf2-684f-d5fb-5ddf-0063fbc36698",
+     "author": "Zoë Müller",
+     "subject": "Highlight",
+     "contents": "Comment 1 on page 15: glyph repair layer incremental report viewport render revision permission",
+     "color": [
+      1,
+      0.92,
+      0.23
+     ],
+     "quadPoints": [
+      90.79,
+      749,
+      123.196,
+      749,
+      90.79,
+      737,
+      123.196,
+      737
+     ],
+     "created": "D:20260915080000+01'00'",
+     "createdUtc": "2026-09-15T07:00:00Z",
+     "modified": "D:20260915080000+01'00'",
+     "modifiedUtc": "2026-09-15T07:00:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 1,
+     "object": 135,
+     "subtype": "Text",
+     "rect": [
+      510,
+      734,
+      530,
+      754
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "03b4993a-dd12-b722-2bbb-e793383f738c",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Reply 1 on page 15: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260916080000+01'00'",
+     "createdUtc": "2026-09-16T07:00:00Z",
+     "modified": "D:20260916080000+01'00'",
+     "modifiedUtc": "2026-09-16T07:00:00Z",
+     "inReplyTo": {
+      "object": 134,
+      "nm": "651b1cf2-684f-d5fb-5ddf-0063fbc36698",
+      "page": 14
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 2,
+     "object": 136,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "c85d7a31-2b27-d700-3b75-c27a56cc6ebe",
+     "author": "Tomas Varga",
+     "subject": "Sticky Note",
+     "contents": "Comment 2 on page 15: object schedule raster tile outline table frame scope page",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260915090500+01'00'",
+     "createdUtc": "2026-09-15T08:05:00Z",
+     "modified": "D:20260915090500+01'00'",
+     "modifiedUtc": "2026-09-15T08:05:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 3,
+     "object": 137,
+     "subtype": "Text",
+     "rect": [
+      510,
+      690,
+      530,
+      710
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "6e8ec759-74f2-4bef-11f5-f5104a32a5d9",
+     "author": "Ana Lima",
+     "subject": "Sticky Note",
+     "contents": "Reply 2 on page 15: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260916090500+01'00'",
+     "createdUtc": "2026-09-16T08:05:00Z",
+     "modified": "D:20260916090500+01'00'",
+     "modifiedUtc": "2026-09-16T08:05:00Z",
+     "inReplyTo": {
+      "object": 136,
+      "nm": "c85d7a31-2b27-d700-3b75-c27a56cc6ebe",
+      "page": 14
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 4,
+     "object": 138,
+     "subtype": "Square",
+     "rect": [
+      44,
+      647,
+      200,
+      664
+     ],
+     "flags": 4,
+     "flagNames": [
+      "Print"
+     ],
+     "nm": "055618ca-55b0-6877-bb7f-30d8aac2d307",
+     "author": "Ana Lima",
+     "subject": "Rectangle",
+     "contents": "Comment 3 on page 15: scope incremental report logical render revision cache invalidate offset",
+     "color": [
+      0.86,
+      0.15,
+      0.15
+     ],
+     "borderWidth": 1,
+     "created": "D:20260915101000+01'00'",
+     "createdUtc": "2026-09-15T09:10:00Z",
+     "modified": "D:20260915101000+01'00'",
+     "modifiedUtc": "2026-09-15T09:10:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 5,
+     "object": 139,
+     "subtype": "Text",
+     "rect": [
+      510,
+      646,
+      530,
+      666
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "4ff2bd1a-3519-b644-e869-129a07b60c78",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Reply 3 on page 15: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260916101000+01'00'",
+     "createdUtc": "2026-09-16T09:10:00Z",
+     "modified": "D:20260916101000+01'00'",
+     "modifiedUtc": "2026-09-16T09:10:00Z",
+     "inReplyTo": {
+      "object": 138,
+      "nm": "055618ca-55b0-6877-bb7f-30d8aac2d307",
+      "page": 14
+     },
+     "hasAppearance": true
+    },
+    {
+     "index": 6,
+     "object": 140,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "21ab8e0a-50aa-12e4-9ecc-732af1b0ae08",
+     "author": "Ben Okafor",
+     "subject": "Sticky Note",
+     "contents": "Comment 4 on page 15: signature thread policy permission tag baseline document schedule raster",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "created": "D:20260915111500+01'00'",
+     "createdUtc": "2026-09-15T10:15:00Z",
+     "modified": "D:20260915111500+01'00'",
+     "modifiedUtc": "2026-09-15T10:15:00Z",
+     "hasAppearance": true
+    },
+    {
+     "index": 7,
+     "object": 141,
+     "subtype": "Text",
+     "rect": [
+      510,
+      602,
+      530,
+      622
+     ],
+     "flags": 28,
+     "flagNames": [
+      "Print",
+      "NoZoom",
+      "NoRotate"
+     ],
+     "nm": "53241de4-3ee0-f5b9-402e-ff44ac255a49",
+     "author": "Zoë Müller",
+     "subject": "Sticky Note",
+     "contents": "Reply 4 on page 15: agreed.",
+     "color": [
+      1,
+      0.85,
+      0.3
+     ],
+     "icon": "Comment",
+     "replyType": "R",
+     "created": "D:20260916111500+01'00'",
+     "createdUtc": "2026-09-16T10:15:00Z",
+     "modified": "D:20260916111500+01'00'",
+     "modifiedUtc": "2026-09-16T10:15:00Z",
+     "inReplyTo": {
+      "object": 140,
+      "nm": "21ab8e0a-50aa-12e4-9ecc-732af1b0ae08",
+      "page": 14
+     },
+     "hasAppearance": true
+    }
+   ]
+  }
+ ],
+ "comments": {
+  "total": 120,
+  "topLevel": 64,
+  "replies": 56,
+  "authors": [
+   "Ana Lima",
+   "Ben Okafor",
+   "Tomas Varga",
+   "Zoë Müller"
+  ],
+  "byAuthor": {
+   "Ana Lima": 30,
+   "Ben Okafor": 30,
+   "Tomas Varga": 30,
+   "Zoë Müller": 30
+  },
+  "crowdedPage": 7,
+  "undrawable": {
+   "text": "Проверено: см. раздел 4",
+   "page": 3
+  }
+ }
+}

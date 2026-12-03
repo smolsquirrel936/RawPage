@@ -1,0 +1,34 @@
+{
+ "file": "export/meta-disagree.pdf",
+ "generator": "corpus/make-export.py",
+ "note": "Both, and they disagree in the title, the author and the modification date: what a reader shows depends on which it reads.",
+ "infoObject": 8,
+ "metadataObject": 6,
+ "info": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "D:20260831000000Z",
+  "modificationDate": "D:20260831000000Z"
+ },
+ "customInfo": {},
+ "packetSha256": "a2fbf1cd260cf59ad86b06e520a73e6f63cfc91a02cfec2a2c31be370fdb7e93",
+ "xmp": {
+  "title": "Another title, in XMP",
+  "author": "Ben Okafor",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "2026-08-31T00:00:00Z",
+  "modificationDate": "2026-09-15T08:30:00+02:00"
+ },
+ "disagree": [
+  "title",
+  "author",
+  "modificationDate"
+ ]
+}

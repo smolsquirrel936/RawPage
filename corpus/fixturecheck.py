@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Does each Stage 5 text fixture, and each Stage 6 annotation fixture, carry the fault or feature
-its `PROVENANCE.md` row claims?
+"""Does each Stage 5 text fixture, each Stage 6 annotation fixture, each Stage 7 assembly fixture and --
+in `exportcheck.py` -- each Stage 8 export fixture, carry the fault or feature its `PROVENANCE.md` row claims?
 
 `Stage5-TextSearch-Testing-Guide.md` case A-14, run as `gates.corpus.faults` through
 `make-corpus.py --check-faults`. The rule it exists for is Stage 3's A-17: *a fixture that does not
@@ -76,7 +76,8 @@ def utf16(text):
 def check(files):
     """{relative path: bytes} -> list of problems. Checks only the files it knows; the absence of
     a file it knows is itself a problem, so renaming a fixture cannot quietly skip its check."""
-    problems = []
+    import exportcheck                    # Stage 8 T1's fixtures; it imports this module's readings
+    problems = exportcheck.check(files)
 
     def need(name):
         if name not in files:

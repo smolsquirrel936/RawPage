@@ -22,10 +22,8 @@
 //   K == 0   Group 3 one-dimensional (T.4, Modified Huffman). Every row independent.
 //            → `corpus/ordinary/image-ccitt-g3.pdf`
 //   K  > 0   Group 3 mixed: a one-dimensional row, then up to K-1 rows that are each 1-D or 2-D
-//            according to a flag bit after the EOL. **NO CORPUS FIXTURE EXISTS** for this one. It
-//            is implemented because it is the same machinery as the other two plus one bit, and it
-//            is named here as untested-by-fixture rather than left for a reader to assume covered
-//            (convention 19). The honest fix is a `K > 0` corpus file, which is T7's own finding.
+//            according to a flag bit after the EOL. No fixture reached it until Stage 8 T1 (Stage 2's
+//            I-06). → `corpus/export/images-every-kind.pdf`, the same drawing in Group 4 beside it
 //
 // -------------------------------------------------------------------------------------------
 // `/BlackIs1` IS A POLARITY, AND ITS DEFAULT IS THE SURPRISING ONE

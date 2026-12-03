@@ -92,6 +92,9 @@ add_executable(rawpage_render_tests
     tst_assemblylabels.cpp        # Stage 7 T1 -- guide A-15's engine half (D7-17, D7-18): every identity page of
                                   #   corpus/assembly/ shows PDFium the identity its label gives, the outline and named
                                   #   destinations land on the labelled pages, and Stage 7 guide I-01's regression
+    tst_exportlabels.cpp          # Stage 8 T1 -- guide A-15's engine half (D8-34): both JBIG2 streams decode to their
+                                  #   Group 4 twin, the glyphs shown only in a pattern, form or appearance are drawn,
+                                  #   and what PDFium draws of each annotation to be flattened is what the label holds
     tst_reference_repair.cpp      # Stage 7 T2 -- guide A-19, A-20, A-21 (D7-2, D7-18): every page command over every
                                   #   fixture with references, SAVED and reopened, each reference graded by the identity
                                   #   PDFium extracts from the page it lands on; each page deleted in turn; the labels

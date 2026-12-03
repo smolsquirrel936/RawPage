@@ -1,0 +1,1191 @@
+{
+ "file": "export/report.pdf",
+ "generator": "corpus/make-export.py",
+ "units": "PDF points, page space",
+ "media": [
+  595.276,
+  841.89
+ ],
+ "pages": [
+  {
+   "index": 0,
+   "lines": [
+    {
+     "text": "Quarterly report - internal",
+     "x0": 56,
+     "x1": 145.36,
+     "baseline": 812,
+     "size": 8,
+     "item": 0
+    },
+    {
+     "text": "A report of ordinary shape",
+     "x0": 56,
+     "x1": 307.16,
+     "baseline": 770,
+     "size": 20,
+     "item": 1
+    },
+    {
+     "text": "This paragraph mixes bold words, words in italics and both at once inside one sentence that is long",
+     "x0": 56,
+     "x1": 525.749,
+     "baseline": 742,
+     "size": 10.5,
+     "item": 2
+    },
+    {
+     "text": "enough to wrap onto a second line of the page.",
+     "x0": 56,
+     "x1": 274.894,
+     "baseline": 728.0,
+     "size": 10.5,
+     "item": 2
+    },
+    {
+     "text": "Findings",
+     "x0": 56,
+     "x1": 118.505,
+     "baseline": 704.0,
+     "size": 15,
+     "item": 3
+    },
+    {
+     "text": "Incremental monitor logical render policy scaling interface offset document facade latency physical",
+     "x0": 56,
+     "x1": 512.351,
+     "baseline": 681.0,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "trailer glyph repair boundary resolution monitor viewport stream revision permission tag budget worker",
+     "x0": 56,
+     "x1": 529.823,
+     "baseline": 667.0,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "facade latency physical percentile table kerning boundary page monitor logical thread annotation cache",
+     "x0": 56,
+     "x1": 535.157,
+     "baseline": 653.0,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "tag offset document schedule filter tile outline table kerning layer resolution monitor signature render",
+     "x0": 56,
+     "x1": 520.541,
+     "baseline": 639.0,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "policy cache tag.",
+     "x0": 56,
+     "x1": 134.204,
+     "baseline": 625.0,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "-",
+     "x0": 56,
+     "x1": 59.496,
+     "baseline": 605.0,
+     "size": 10.5,
+     "item": 5
+    },
+    {
+     "text": "The first finding is short.",
+     "x0": 74,
+     "x1": 185.458,
+     "baseline": 605.0,
+     "size": 10.5,
+     "item": 5
+    },
+    {
+     "text": "-",
+     "x0": 56,
+     "x1": 59.496,
+     "baseline": 591.0,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "Budget document schedule latency physical outline throughput repair boundary incremental",
+     "x0": 74,
+     "x1": 498.872,
+     "baseline": 591.0,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "typeface signature thread annotation cache tag budget worker journal filter append percentile glyph",
+     "x0": 74,
+     "x1": 533.91,
+     "baseline": 577.0,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "frame.",
+     "x0": 74,
+     "x1": 103.757,
+     "baseline": 563.0,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "-",
+     "x0": 56,
+     "x1": 59.496,
+     "baseline": 549.0,
+     "size": 10.5,
+     "item": 7
+    },
+    {
+     "text": "The third closes the list.",
+     "x0": 74,
+     "x1": 184.292,
+     "baseline": 549.0,
+     "size": 10.5,
+     "item": 7
+    },
+    {
+     "text": "What to do next",
+     "x0": 56,
+     "x1": 146.0,
+     "baseline": 525.0,
+     "size": 12,
+     "item": 8
+    },
+    {
+     "text": "1.",
+     "x0": 56,
+     "x1": 64.757,
+     "baseline": 505.0,
+     "size": 10.5,
+     "item": 9
+    },
+    {
+     "text": "Read the second page.",
+     "x0": 74,
+     "x1": 182.57,
+     "baseline": 505.0,
+     "size": 10.5,
+     "item": 9
+    },
+    {
+     "text": "2.",
+     "x0": 56,
+     "x1": 64.757,
+     "baseline": 491.0,
+     "size": 10.5,
+     "item": 10
+    },
+    {
+     "text": "Compare its two columns.",
+     "x0": 74,
+     "x1": 194.782,
+     "baseline": 491.0,
+     "size": 10.5,
+     "item": 10
+    },
+    {
+     "text": "3.",
+     "x0": 56,
+     "x1": 64.757,
+     "baseline": 477.0,
+     "size": 10.5,
+     "item": 11
+    },
+    {
+     "text": "Raster physical percentile throughput frame layer incremental report signature render policy scaling",
+     "x0": 74,
+     "x1": 535.002,
+     "baseline": 477.0,
+     "size": 10.5,
+     "item": 11
+    },
+    {
+     "text": "tag offset object facade latency tile outline table.",
+     "x0": 74,
+     "x1": 297.545,
+     "baseline": 463.0,
+     "size": 10.5,
+     "item": 11
+    },
+    {
+     "text": "The source of these figures",
+     "x0": 56,
+     "x1": 183.228,
+     "baseline": 277.0,
+     "size": 10.5,
+     "item": 13
+    },
+    {
+     "text": "Page 1 of 2",
+     "x0": 56,
+     "x1": 96.92,
+     "baseline": 30,
+     "size": 8,
+     "item": 14
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "lines": [
+    {
+     "text": "Quarterly report - internal",
+     "x0": 56,
+     "x1": 145.36,
+     "baseline": 812,
+     "size": 8,
+     "item": 15
+    },
+    {
+     "text": "Two columns",
+     "x0": 56,
+     "x1": 151.85,
+     "baseline": 770,
+     "size": 15,
+     "item": 16
+    },
+    {
+     "text": "Signature thread revision cache tag offset",
+     "x0": 56,
+     "x1": 249.767,
+     "baseline": 744,
+     "size": 10.5,
+     "item": 17
+    },
+    {
+     "text": "document schedule latency tile trailer glyph",
+     "x0": 56,
+     "x1": 256.75,
+     "baseline": 730.0,
+     "size": 10.5,
+     "item": 17
+    },
+    {
+     "text": "repair boundary resolution report logical render",
+     "x0": 56,
+     "x1": 274.253,
+     "baseline": 716.0,
+     "size": 10.5,
+     "item": 17
+    },
+    {
+     "text": "revision cache tag budget document schedule",
+     "x0": 56,
+     "x1": 269.612,
+     "baseline": 702.0,
+     "size": 10.5,
+     "item": 17
+    },
+    {
+     "text": "filter physical outline throughput repair layer",
+     "x0": 56,
+     "x1": 259.081,
+     "baseline": 688.0,
+     "size": 10.5,
+     "item": 17
+    },
+    {
+     "text": "page monitor logical thread.",
+     "x0": 56,
+     "x1": 185.559,
+     "baseline": 674.0,
+     "size": 10.5,
+     "item": 17
+    },
+    {
+     "text": "Monitor signature render policy permission",
+     "x0": 56,
+     "x1": 253.81,
+     "baseline": 654.0,
+     "size": 10.5,
+     "item": 18
+    },
+    {
+     "text": "invalidate budget worker journal latency tile",
+     "x0": 56,
+     "x1": 256.75,
+     "baseline": 640.0,
+     "size": 10.5,
+     "item": 18
+    },
+    {
+     "text": "trailer throughput frame layer resolution monitor",
+     "x0": 56,
+     "x1": 277.161,
+     "baseline": 626.0,
+     "size": 10.5,
+     "item": 18
+    },
+    {
+     "text": "signature render revision scaling invalidate offset",
+     "x0": 56,
+     "x1": 283.01,
+     "baseline": 612.0,
+     "size": 10.5,
+     "item": 18
+    },
+    {
+     "text": "worker journal latency physical outline",
+     "x0": 56,
+     "x1": 232.809,
+     "baseline": 598.0,
+     "size": 10.5,
+     "item": 18
+    },
+    {
+     "text": "throughput kerning boundary incremental",
+     "x0": 56,
+     "x1": 247.426,
+     "baseline": 584.0,
+     "size": 10.5,
+     "item": 18
+    },
+    {
+     "text": "monitor logical.",
+     "x0": 56,
+     "x1": 126.602,
+     "baseline": 570.0,
+     "size": 10.5,
+     "item": 18
+    },
+    {
+     "text": "Outline throughput kerning layer page report",
+     "x0": 56,
+     "x1": 262.021,
+     "baseline": 550.0,
+     "size": 10.5,
+     "item": 19
+    },
+    {
+     "text": "viewport thread revision scaling tag baseline",
+     "x0": 56,
+     "x1": 262.0,
+     "baseline": 536.0,
+     "size": 10.5,
+     "item": 19
+    },
+    {
+     "text": "document schedule raster append percentile",
+     "x0": 56,
+     "x1": 263.186,
+     "baseline": 522.0,
+     "size": 10.5,
+     "item": 19
+    },
+    {
+     "text": "table kerning scope incremental report logical",
+     "x0": 56,
+     "x1": 267.25,
+     "baseline": 508.0,
+     "size": 10.5,
+     "item": 19
+    },
+    {
+     "text": "thread revision permission tag offset object",
+     "x0": 56,
+     "x1": 255.584,
+     "baseline": 494.0,
+     "size": 10.5,
+     "item": 19
+    },
+    {
+     "text": "facade raster tile percentile throughput.",
+     "x0": 56,
+     "x1": 238.091,
+     "baseline": 480.0,
+     "size": 10.5,
+     "item": 19
+    },
+    {
+     "text": "Stream annotation permission invalidate",
+     "x0": 308,
+     "x1": 494.742,
+     "baseline": 744,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "baseline worker journal latency append trailer",
+     "x0": 308,
+     "x1": 519.249,
+     "baseline": 730.0,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "throughput frame boundary page monitor logical",
+     "x0": 308,
+     "x1": 531.524,
+     "baseline": 716.0,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "render policy cache invalidate baseline object",
+     "x0": 308,
+     "x1": 519.26,
+     "baseline": 702.0,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "facade latency tile trailer table frame layer",
+     "x0": 308,
+     "x1": 502.323,
+     "baseline": 688.0,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "incremental report logical thread policy",
+     "x0": 308,
+     "x1": 487.728,
+     "baseline": 674.0,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "permission interface offset document schedule",
+     "x0": 308,
+     "x1": 524.51,
+     "baseline": 660.0,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "filter.",
+     "x0": 308,
+     "x1": 330.753,
+     "baseline": 646.0,
+     "size": 10.5,
+     "item": 20
+    },
+    {
+     "text": "Invalidate budget object facade raster tile",
+     "x0": 308,
+     "x1": 499.436,
+     "baseline": 626.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "percentile throughput kerning layer page",
+     "x0": 308,
+     "x1": 495.929,
+     "baseline": 612.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "typeface viewport render annotation permission",
+     "x0": 308,
+     "x1": 528.594,
+     "baseline": 598.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "tag budget document schedule filter tile",
+     "x0": 308,
+     "x1": 490.679,
+     "baseline": 584.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "percentile throughput frame boundary page",
+     "x0": 308,
+     "x1": 509.358,
+     "baseline": 570.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "monitor viewport render revision permission",
+     "x0": 308,
+     "x1": 511.049,
+     "baseline": 556.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "invalidate budget worker schedule filter append",
+     "x0": 308,
+     "x1": 527.439,
+     "baseline": 542.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "outline glyph.",
+     "x0": 308,
+     "x1": 369.866,
+     "baseline": 528.0,
+     "size": 10.5,
+     "item": 21
+    },
+    {
+     "text": "A small table",
+     "x0": 56,
+     "x1": 148.535,
+     "baseline": 400,
+     "size": 15,
+     "item": 22
+    },
+    {
+     "text": "Quarter",
+     "x0": 61,
+     "x1": 95.314,
+     "baseline": 369.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "Planned",
+     "x0": 254.045,
+     "x1": 291.0,
+     "baseline": 369.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "Actual",
+     "x0": 351.968,
+     "x1": 381.0,
+     "baseline": 369.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "First",
+     "x0": 61,
+     "x1": 79.468,
+     "baseline": 351.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "1,200",
+     "x0": 267.231,
+     "x1": 291.0,
+     "baseline": 351.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "1,180",
+     "x0": 357.231,
+     "x1": 381.0,
+     "baseline": 351.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "Second",
+     "x0": 61,
+     "x1": 93.215,
+     "baseline": 333.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "1,350",
+     "x0": 267.231,
+     "x1": 291.0,
+     "baseline": 333.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "1,402.5",
+     "x0": 349.308,
+     "x1": 381.0,
+     "baseline": 333.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "Third",
+     "x0": 61,
+     "x1": 82.641,
+     "baseline": 315.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "1,500",
+     "x0": 267.231,
+     "x1": 291.0,
+     "baseline": 315.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "-12",
+     "x0": 367.272,
+     "x1": 381.0,
+     "baseline": 315.675,
+     "size": 9.5,
+     "item": 23
+    },
+    {
+     "text": "Page 2 of 2",
+     "x0": 56,
+     "x1": 96.92,
+     "baseline": 30,
+     "size": 8,
+     "item": 24
+    }
+   ]
+  }
+ ],
+ "flow": [
+  {
+   "id": 0,
+   "kind": "header",
+   "page": 0,
+   "text": "Quarterly report - internal",
+   "size": 8
+  },
+  {
+   "id": 1,
+   "kind": "heading",
+   "page": 0,
+   "level": 1,
+   "text": "A report of ordinary shape",
+   "size": 20,
+   "runs": [
+    {
+     "text": "A report of ordinary shape",
+     "bold": true,
+     "italic": false,
+     "size": 20
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "kind": "paragraph",
+   "page": 0,
+   "text": "This paragraph mixes bold words, words in italics and both at once inside one sentence that is long enough to wrap onto a second line of the page.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "This paragraph mixes ",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    },
+    {
+     "text": "bold words",
+     "bold": true,
+     "italic": false,
+     "size": 10.5
+    },
+    {
+     "text": ", ",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    },
+    {
+     "text": "words in italics",
+     "bold": false,
+     "italic": true,
+     "size": 10.5
+    },
+    {
+     "text": " and ",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    },
+    {
+     "text": "both at once",
+     "bold": true,
+     "italic": true,
+     "size": 10.5
+    },
+    {
+     "text": " inside one sentence that is long enough to wrap onto a second line of the page.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "kind": "heading",
+   "page": 0,
+   "level": 2,
+   "text": "Findings",
+   "size": 15,
+   "runs": [
+    {
+     "text": "Findings",
+     "bold": true,
+     "italic": false,
+     "size": 15
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "kind": "paragraph",
+   "page": 0,
+   "text": "Incremental monitor logical render policy scaling interface offset document facade latency physical trailer glyph repair boundary resolution monitor viewport stream revision permission tag budget worker facade latency physical percentile table kerning boundary page monitor logical thread annotation cache tag offset document schedule filter tile outline table kerning layer resolution monitor signature render policy cache tag.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Incremental monitor logical render policy scaling interface offset document facade latency physical trailer glyph repair boundary resolution monitor viewport stream revision permission tag budget worker facade latency physical percentile table kerning boundary page monitor logical thread annotation cache tag offset document schedule filter tile outline table kerning layer resolution monitor signature render policy cache tag.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "kind": "listItem",
+   "page": 0,
+   "text": "The first finding is short.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "The first finding is short.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 6,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Budget document schedule latency physical outline throughput repair boundary incremental typeface signature thread annotation cache tag budget worker journal filter append percentile glyph frame.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Budget document schedule latency physical outline throughput repair boundary incremental typeface signature thread annotation cache tag budget worker journal filter append percentile glyph frame.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 7,
+   "kind": "listItem",
+   "page": 0,
+   "text": "The third closes the list.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "The third closes the list.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 2
+  },
+  {
+   "id": 8,
+   "kind": "heading",
+   "page": 0,
+   "level": 3,
+   "text": "What to do next",
+   "size": 12,
+   "runs": [
+    {
+     "text": "What to do next",
+     "bold": true,
+     "italic": false,
+     "size": 12
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Read the second page.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Read the second page.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "ordered": true,
+   "marker": "1.",
+   "position": 0
+  },
+  {
+   "id": 10,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Compare its two columns.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Compare its two columns.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "ordered": true,
+   "marker": "2.",
+   "position": 1
+  },
+  {
+   "id": 11,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Raster physical percentile throughput frame layer incremental report signature render policy scaling tag offset object facade latency tile outline table.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Raster physical percentile throughput frame layer incremental report signature render policy scaling tag offset object facade latency tile outline table.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "ordered": true,
+   "marker": "3.",
+   "position": 2
+  },
+  {
+   "id": 12,
+   "kind": "picture",
+   "page": 0,
+   "name": "Chart",
+   "object": 6,
+   "width": 160,
+   "height": 120,
+   "encodedSha256": "ca313c572dcf46af0a7c61d0857c7d0d92454683f5d6048257f07ea5fda67d1a",
+   "box": [
+    56,
+    293.0,
+    256,
+    443.0
+   ]
+  },
+  {
+   "id": 13,
+   "kind": "paragraph",
+   "page": 0,
+   "text": "The source of these figures",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "The source of these figures",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "link": "https://example.org/figures"
+  },
+  {
+   "id": 14,
+   "kind": "footer",
+   "page": 0,
+   "text": "Page 1 of 2",
+   "size": 8
+  },
+  {
+   "id": 15,
+   "kind": "header",
+   "page": 1,
+   "text": "Quarterly report - internal",
+   "size": 8
+  },
+  {
+   "id": 16,
+   "kind": "heading",
+   "page": 1,
+   "level": 2,
+   "text": "Two columns",
+   "size": 15,
+   "runs": [
+    {
+     "text": "Two columns",
+     "bold": true,
+     "italic": false,
+     "size": 15
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "kind": "paragraph",
+   "page": 1,
+   "text": "Signature thread revision cache tag offset document schedule latency tile trailer glyph repair boundary resolution report logical render revision cache tag budget document schedule filter physical outline throughput repair layer page monitor logical thread.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Signature thread revision cache tag offset document schedule latency tile trailer glyph repair boundary resolution report logical render revision cache tag budget document schedule filter physical outline throughput repair layer page monitor logical thread.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "kind": "paragraph",
+   "page": 1,
+   "text": "Monitor signature render policy permission invalidate budget worker journal latency tile trailer throughput frame layer resolution monitor signature render revision scaling invalidate offset worker journal latency physical outline throughput kerning boundary incremental monitor logical.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Monitor signature render policy permission invalidate budget worker journal latency tile trailer throughput frame layer resolution monitor signature render revision scaling invalidate offset worker journal latency physical outline throughput kerning boundary incremental monitor logical.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "kind": "paragraph",
+   "page": 1,
+   "text": "Outline throughput kerning layer page report viewport thread revision scaling tag baseline document schedule raster append percentile table kerning scope incremental report logical thread revision permission tag offset object facade raster tile percentile throughput.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Outline throughput kerning layer page report viewport thread revision scaling tag baseline document schedule raster append percentile table kerning scope incremental report logical thread revision permission tag offset object facade raster tile percentile throughput.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "kind": "paragraph",
+   "page": 1,
+   "text": "Stream annotation permission invalidate baseline worker journal latency append trailer throughput frame boundary page monitor logical render policy cache invalidate baseline object facade latency tile trailer table frame layer incremental report logical thread policy permission interface offset document schedule filter.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Stream annotation permission invalidate baseline worker journal latency append trailer throughput frame boundary page monitor logical render policy cache invalidate baseline object facade latency tile trailer table frame layer incremental report logical thread policy permission interface offset document schedule filter.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "kind": "paragraph",
+   "page": 1,
+   "text": "Invalidate budget object facade raster tile percentile throughput kerning layer page typeface viewport render annotation permission tag budget document schedule filter tile percentile throughput frame boundary page monitor viewport render revision permission invalidate budget worker schedule filter append outline glyph.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Invalidate budget object facade raster tile percentile throughput kerning layer page typeface viewport render annotation permission tag budget document schedule filter tile percentile throughput frame boundary page monitor viewport render revision permission invalidate budget worker schedule filter append outline glyph.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "kind": "heading",
+   "page": 1,
+   "level": 2,
+   "text": "A small table",
+   "size": 15,
+   "runs": [
+    {
+     "text": "A small table",
+     "bold": true,
+     "italic": false,
+     "size": 15
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "kind": "table",
+   "page": 1,
+   "ruled": true,
+   "rows": 4,
+   "columns": 3,
+   "box": [
+    56,
+    310.0,
+    386,
+    382
+   ],
+   "cells": [
+    {
+     "row": 0,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Quarter",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Planned",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Actual",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "First",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1,200",
+     "bold": false,
+     "number": 1200.0
+    },
+    {
+     "row": 1,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1,180",
+     "bold": false,
+     "number": 1180.0
+    },
+    {
+     "row": 2,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Second",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1,350",
+     "bold": false,
+     "number": 1350.0
+    },
+    {
+     "row": 2,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1,402.5",
+     "bold": false,
+     "number": 1402.5
+    },
+    {
+     "row": 3,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Third",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 3,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1,500",
+     "bold": false,
+     "number": 1500.0
+    },
+    {
+     "row": 3,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "-12",
+     "bold": false,
+     "number": -12.0
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "kind": "footer",
+   "page": 1,
+   "text": "Page 2 of 2",
+   "size": 8
+  }
+ ],
+ "readingOrder": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23
+ ]
+}

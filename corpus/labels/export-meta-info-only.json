@@ -1,0 +1,21 @@
+{
+ "file": "export/meta-info-only.pdf",
+ "generator": "corpus/make-export.py",
+ "note": "An Info dictionary and no XMP packet: a save must not invent one.",
+ "infoObject": 7,
+ "metadataObject": null,
+ "info": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "D:20260831000000Z",
+  "modificationDate": "D:20260831000000Z"
+ },
+ "customInfo": {},
+ "packetSha256": null,
+ "xmp": null,
+ "disagree": []
+}

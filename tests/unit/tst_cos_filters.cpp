@@ -22,9 +22,8 @@
 //     `pdf/cos/filters/Jbig2Filter.h` and issue **I-06**: there is no permissible library
 //     (jbig2dec is AGPL-3.0, which D4 forbids) and no corpus fixture. The case below asserts the
 //     REFUSAL, which is a real property, and does not pretend to test a decoder.
-//   * **`/CCITTFaxDecode` with `K > 0`** (mixed one- and two-dimensional Group 3) is implemented
-//     and has NO corpus fixture. Asserted here only for "does not crash on nonsense"; the honest
-//     fix is a `K > 0` corpus file, recorded as part of I-06.
+//   * `/CCITTFaxDecode` with `K > 0` (mixed one- and two-dimensional Group 3) had NO corpus fixture until
+//     Stage 8 T1 made one, `export/images-every-kind.pdf`; its case is beside the Group 3 and Group 4 one.
 //   * **DCT and JPX are lossy**, so guide case A-18's `encode`→`decode` identity is not a property
 //     they have and is not asserted for them. `isLossless()` is where that distinction lives, and
 //     the round-trip case reads it rather than skipping those two by name.
@@ -422,6 +421,38 @@ TEST_CASE("cos filters decode the two CCITT files to the same bitmap", "[cos][fi
     CHECK(distinct.size() > 1);
 }
 
+TEST_CASE("cos filters decode a mixed Group 3 image to the bitmap Group 4 holds", "[cos][filters][corpus][A-15]")
+{
+    // Stage 8 T1, for the half of Stage 2's I-06 that asked for a fixture: `K > 0`, where an EOL and a flag bit before
+    // each row say whether it is coded by itself or against the row above. `export/images-every-kind.pdf` holds one
+    // drawing both ways, and `corpus/make-export.py` had libtiff decode the stream before it was kept -- an encoder and a
+    // decoder that both forgot the reference line after a one-dimensional row had agreed with each other (its first run).
+    const std::string file = readFile(corpus("export/images-every-kind.pdf"));
+    REQUIRE_FALSE(file.empty());
+    CosObject group4 = CosObject::makeNull();
+    CosObject mixed = CosObject::makeNull();
+    for (int at = 0;; ++at) {
+        const CosObject image = findImage(file, at);
+        if (!image.isStream())
+            break;
+        if (image.get("Filter").text() != "CCITTFaxDecode")
+            continue;
+        (decodeParmsFrom(image.get("DecodeParms")).k > 0 ? mixed : group4) = image;
+    }
+    REQUIRE(group4.isStream());
+    REQUIRE(mixed.isStream());
+    REQUIRE(decodeParmsFrom(mixed.get("DecodeParms")).k == 4);
+
+    const auto mixedBits = decodeStream(mixed, file);
+    const auto group4Bits = decodeStream(group4, file);
+    REQUIRE(mixedBits);
+    REQUIRE(group4Bits);
+    CHECK(mixedBits.value().size() == 50u * 300u);       // 400 samples, 300 rows
+    CHECK(mixedBits.value() == group4Bits.value());
+    const std::set<std::uint8_t> distinct(mixedBits.value().begin(), mixedBits.value().end());
+    CHECK(distinct.size() > 10);
+}
+
 TEST_CASE("cos filters decode the flate predictor image to the exact source bitmap",
           "[cos][filters][corpus]")
 {
@@ -650,9 +681,7 @@ TEST_CASE("cos filters survive nonsense without crashing", "[cos][filters]")
         }
     }
 
-    // `/K > 0` -- mixed one- and two-dimensional Group 3 -- is implemented and has NO corpus
-    // fixture (I-06). It is exercised here only for "does not crash on nonsense", and this comment
-    // is the convention-19 note that says the coverage stops there.
+    // `/K > 0` over nonsense; over a real stream it is the case above (Stage 8 T1).
     DecodeParms mixed;
     mixed.k = 4;
     mixed.columnsCcitt = 64;

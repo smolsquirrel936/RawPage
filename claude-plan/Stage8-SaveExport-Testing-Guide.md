@@ -9,7 +9,8 @@
 > **Status:** ⚪ **Written 2026-12-03 from the plan's draft, before any Stage 8 code. The plan's §0 was ANSWERED the same
 > day, all eight approved as proposed, and every case written against a proposal re-read against its answer: all stand as
 > written**, and none was moved or struck. Two were sharpened by the re-reading: A-55 says where the face's bytes come
-> from, and §3.2's rule 4 names the fallback Q7 keeps. **No case has a result.** Cases that rest on an answer name it
+> from, and §3.2's rule 4 names the fallback Q7 keeps. **T1 (the corpus) done 2026-12-03: A-13 … A-15 carry their
+> results; A-16's is CI's log, owed at the next push. One issue, I-01 (S2), open.** Cases that rest on an answer name it
 > (**Q*n*** ✅). **P-3, a printer that prints on paper, is open**, and **P-5, a PDF/X validator that is not ours, has no
 > owner** (the plan's §7).
 > **110 automated** (A-01 … A-110) and **11 manual** (M-01 … M-11).
@@ -417,22 +418,26 @@ run again by a later task says so in its result.
 
 ### 5.3 The corpus this stage is judged on (T1)
 
-**A-13 · The corpus regenerates byte-identically, and nothing old moved** ☐ *T1; again at T10*
+**A-13 · The corpus regenerates byte-identically, and nothing old moved** ✅ *T1, 2026-12-03; again at T10*
 **Steps** `python corpus/make-corpus.py --verify`; `git diff --stat 37f67bc -- corpus/` excluding the new files.
 **Expect** Every file byte-identical; **every file that existed at `37f67bc` byte-unchanged**; `make-scan.py`'s output ignored by git. **If it fails** S1.
+**Result (T1)** `--verify`: *"corpus check ok: 251 files regenerate byte-identically"* — 157 PDFs, 84 JSON, 8 FDF/XFDF, 2 images; 54 of them new. `git diff 37f67bc -- corpus/` names five scripts and `PROVENANCE.md` and **no data file**. `make-scan.py` refuses to write under `corpus/`, and `tests/manual/.gitignore` ignores what it writes there; 12 MB asked for gave 4 pages and 13.0 MB, read back by pypdf and looked at. 200 MB is written for M-03 and A-60.
 
-**A-14 · Provenance both ways, and the self-test fires** ☐ *T1; again at T10*
+**A-14 · Provenance both ways, and the self-test fires** ✅ *T1, 2026-12-03; again at T10*
 **Steps** `--check-provenance`; `--self-test`; `golden-update.exe --check-manifest`.
 **Expect** A row for every file and a file for every row; each detection fires on its planted fault; every new file a golden case or excluded with a reason. **If it fails** S3.
+**Result (T1)** *"167 PROVENANCE.md rows, one per file; 70 labels and 14 comparison records name files that exist"*; *"25 of 25 controls fired"*, the six new ones each matched to the file it damaged; `--check-manifest`: *"157 corpus files, 151 with baselines and 6 excluded with a reason"*. **135 baselines** (27 files, 45 pages, three resolutions) captured in one run filtered on `export/`, every page looked at in a scratch root first; no tracked PNG changed.
 
-**A-15 · Each fixture carries what its row claims** ☐ *T1*
+**A-15 · Each fixture carries what its row claims** ✅ *T1, 2026-12-03*
 **Goal** Every later oracle stands on these labels.
 **Steps** `python corpus/make-corpus.py --check-faults` for the export fixtures; the render suite's label case over them.
 **Expect** Read from the bytes: each image's kind, size and drawn size; each font's glyph count, and **the three glyphs shown only in a pattern, an appearance and a form**; the JBIG2 stream decoded by PDFium to the same pixels as its Group 4 twin; `dead-weight.pdf`'s objects of each category; each metadata file's agreement or disagreement. **The control:** a label with one wrong size fails. **If it fails** S2.
+**Result (T1)** `--check-faults` clean over the 27 labels, read by `corpus/exportcheck.py`, which shares nothing with the generator: a content tokenizer, a reachability walk, the codes each place shows, the packets through `xml.etree`. **A throwaway probe planted 47 faults, one or more per family; all 47 were reported.** `render.export labels …`, six cases, 648 assertions: every fixture opens with no repair (68 pages); **both JBIG2 streams 0 pixels from their Group 4 twin at one sample a pixel**, and one sample changed in either fails its own line; the glyph hidden in a pattern, a form and an appearance drawn in each of the four font forms, and the appearance's gone with annotations off; every line of the report, the invoice and the slides given back; and what PDFium draws of each of `flatten-annots.pdf`'s first page — **which is how I-01 was found**. `unit.cos filters decode a mixed Group 3 image …`: our `K > 0` decoder gives the Group 4 bitmap, and with its reference line planted stale after a one-dimensional row it fails. **What it does not cover:** that the `conform/` files conform (A-16), and the images' samples through the engine one by one — the golden suite compares those as pictures.
 
-**A-16 · The external judges judge** ☐ *T1* — **P-4**
+**A-16 · The external judges judge** 🟡 *T1 — the scripts 2026-12-03; the judges' own words owed from CI's log at the next push* — **P-4**
 **Steps** The `portable-asan` job's veraPDF and `qpdf --check-linearization` steps; **read the log**.
 **Expect** veraPDF, its version printed, **passes** `good-a1b`, `good-a2b` and `good-a3b` each at its own level, and **fails** each with one byte-level fault planted; the same planted fault in a linearized file's hint table fails `qpdf`. **A judge that has not been seen to fail is not a judge** (convention 7). **If it fails** S2.
+**So far (T1)** Both steps are in `ci.yml`'s `portable-asan` job and **neither has run**: they run at a push, and this machine has no Java and no `qpdf`. veraPDF **1.30.4** is pinned by version and SHA-256 (its licence read: GPL-3.0-or-later or MPL-2.0-or-later). `tests/gates/check-verapdf.py` damages two bytes of each file and must see both copies refused before it judges the file; `check-linearization.py` must see an unlinearized file refused, `qpdf`'s own linearized copy accepted, and that copy with one hint bit changed refused — and **says that no file of ours was judged**, because none is linearized before T4. Seven `gates.judges.*` cases run both scripts against stand-ins that agree with everything, refuse everything, say nothing, or read only the damaged bytes: each is stopped or passes as it should. **Until the log is read, nothing but our own reading says the three `good-*` PDF/A files conform.**
 
 ### 5.4 How a page leaves at 600 dpi — A2 at Stage 8 (T2)
 
@@ -1024,7 +1029,7 @@ missed it, and the control that was run red before the fix — the shape every e
 
 | # | Sev | Title | State |
 |---|---|---|---|
-| — | — | *No issue raised yet* | — |
+| **I-01** | S2 | **A comment on a hidden layer is still drawn.** An annotation may name an optional-content group or membership in `/OC`, and is not to be shown when that is off (ISO 32000-1 12.5.2). PDFium 153 never asks: `flatten-annots.pdf`'s `layer-off`, a Square whose layer is off in `/D /OFF` is drawn on screen and with the print flag by the shipped backend. **So in the product, hiding a layer in the Layers pane (Stage 7 T17, D7-9) hides its page content and leaves its comments**. **Why the suite missed it:** no corpus file had an annotation with `/OC` before Stage 8 T1; `assembly/layers.pdf`'s layers hold page content alone. **How it was found:** looking at the fixture's first render before keeping it; then measured, engine against engine, with annotations on and off. **What it touches next:** T6 — D8-11 bakes *what shows*, *"the flags and the annotation's layer read accordingly"*, and the engine that shows it does not read the layer. The label therefore holds both answers (`onScreen`, `engineOnScreen`), and `render.export labels: what PDFium draws of each annotation …` pins the engine's, so a PDFium that starts asking fails it. What Acrobat does has not been looked at | 🔴 **Open** — older than this stage; found at T1, 2026-12-03. Not fixed in T1: the engine offers no option for it, so a fix is the view-only update's (D7-9) — its own decision, and needed by T6 |
 
 ---
 

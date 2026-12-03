@@ -1,0 +1,30 @@
+{
+ "file": "export/meta-agree.pdf",
+ "generator": "corpus/make-export.py",
+ "note": "Both, saying the same.",
+ "infoObject": 8,
+ "metadataObject": 6,
+ "info": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "D:20260831000000Z",
+  "modificationDate": "D:20260831000000Z"
+ },
+ "customInfo": {},
+ "packetSha256": "4d82bd1f11a7e21a36142b01f0b2c8c2ebc8e4f2cb26654a60d59b05a5ec578c",
+ "xmp": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "2026-08-31T00:00:00Z",
+  "modificationDate": "2026-08-31T00:00:00Z"
+ },
+ "disagree": []
+}

@@ -1,0 +1,204 @@
+{
+ "file": "export/fonts-standard.pdf",
+ "generator": "corpus/make-export.py",
+ "faces": [
+  {
+   "font": 7,
+   "program": 4,
+   "baseFont": "Helvetica",
+   "form": "TrueType",
+   "programBytes": 75812,
+   "programSha256": "5fdf2794409b342060513995bb783be7d1dec24929bf0df3640ea66fbe300bc0",
+   "glyphsInProgram": 201,
+   "shown": {
+    "page": [
+     {
+      "glyph": 19,
+      "code": 83,
+      "text": "S"
+     },
+     {
+      "glyph": 20,
+      "code": 84,
+      "text": "T"
+     },
+     {
+      "glyph": 1,
+      "code": 65,
+      "text": "A"
+     },
+     {
+      "glyph": 14,
+      "code": 78,
+      "text": "N"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     },
+     {
+      "glyph": 1,
+      "code": 65,
+      "text": "A"
+     },
+     {
+      "glyph": 18,
+      "code": 82,
+      "text": "R"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     }
+    ]
+   },
+   "glyphsShown": [
+    1,
+    4,
+    14,
+    18,
+    19,
+    20
+   ],
+   "verdict": "unembed",
+   "why": "a standard name and that face's widths",
+   "widthsAreHelvetica": true
+  },
+  {
+   "font": 11,
+   "program": 8,
+   "baseFont": "Helvetica",
+   "form": "TrueType",
+   "programBytes": 75812,
+   "programSha256": "414686d505217741611abe1fa0035e3e89adeb982eba9c0549eab02350e7da85",
+   "glyphsInProgram": 201,
+   "shown": {
+    "page": [
+     {
+      "glyph": 19,
+      "code": 83,
+      "text": "S"
+     },
+     {
+      "glyph": 20,
+      "code": 84,
+      "text": "T"
+     },
+     {
+      "glyph": 1,
+      "code": 65,
+      "text": "A"
+     },
+     {
+      "glyph": 14,
+      "code": 78,
+      "text": "N"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     },
+     {
+      "glyph": 1,
+      "code": 65,
+      "text": "A"
+     },
+     {
+      "glyph": 18,
+      "code": 82,
+      "text": "R"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     }
+    ]
+   },
+   "glyphsShown": [
+    1,
+    4,
+    14,
+    18,
+    19,
+    20
+   ],
+   "verdict": "keep",
+   "why": "a standard name with other widths: the text would set differently",
+   "widthsAreHelvetica": false
+  },
+  {
+   "font": 15,
+   "program": 12,
+   "baseFont": "RawPageCorpusHelv",
+   "form": "TrueType",
+   "programBytes": 75860,
+   "programSha256": "53400dce348b694945ad3f36e5a9e202d356d695b94bf1351280e1f35340679e",
+   "glyphsInProgram": 201,
+   "shown": {
+    "page": [
+     {
+      "glyph": 19,
+      "code": 83,
+      "text": "S"
+     },
+     {
+      "glyph": 20,
+      "code": 84,
+      "text": "T"
+     },
+     {
+      "glyph": 1,
+      "code": 65,
+      "text": "A"
+     },
+     {
+      "glyph": 14,
+      "code": 78,
+      "text": "N"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     },
+     {
+      "glyph": 1,
+      "code": 65,
+      "text": "A"
+     },
+     {
+      "glyph": 18,
+      "code": 82,
+      "text": "R"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     }
+    ]
+   },
+   "glyphsShown": [
+    1,
+    4,
+    14,
+    18,
+    19,
+    20
+   ],
+   "verdict": "keep",
+   "why": "Helvetica's widths under a name no reader carries",
+   "widthsAreHelvetica": true
+  }
+ ],
+ "notEmbedded": [
+  {
+   "font": 2,
+   "baseFont": "Helvetica"
+  }
+ ]
+}

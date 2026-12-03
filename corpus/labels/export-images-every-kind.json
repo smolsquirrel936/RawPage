@@ -1,0 +1,435 @@
+{
+ "file": "export/images-every-kind.pdf",
+ "generator": "corpus/make-export.py",
+ "images": [
+  {
+   "name": "DctRgb",
+   "object": 4,
+   "width": 240,
+   "height": 180,
+   "class": "colour",
+   "colourSpace": "DeviceRGB",
+   "bitsPerComponent": 8,
+   "filter": [
+    "DCTDecode"
+   ],
+   "encodedSha256": "7a2e8f06cf49435917956e09d28871325875412700ffb1990f5fa41a3f6d3e56",
+   "decodedSha256": null,
+   "treatment": "recompress",
+   "why": "a colour JPEG",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 360.0
+   }
+  },
+  {
+   "name": "DctGrey",
+   "object": 5,
+   "width": 240,
+   "height": 180,
+   "class": "grey",
+   "colourSpace": "DeviceGray",
+   "bitsPerComponent": 8,
+   "filter": [
+    "DCTDecode"
+   ],
+   "encodedSha256": "53ca5017ff4950ac0694ffb3a2185f95b7030770c3f1abc5dc10dbc480e296c9",
+   "decodedSha256": null,
+   "treatment": "recompress",
+   "why": "a greyscale JPEG",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 360.0
+   }
+  },
+  {
+   "name": "DctCmyk",
+   "object": 6,
+   "width": 240,
+   "height": 180,
+   "class": "colour",
+   "colourSpace": "DeviceCMYK",
+   "bitsPerComponent": 8,
+   "filter": [
+    "DCTDecode"
+   ],
+   "encodedSha256": "a901843fac3825403065be9bb94dd9e43469af08e08620f7ea432c41c315fb05",
+   "decodedSha256": null,
+   "treatment": "recompress",
+   "why": "a CMYK JPEG with no Adobe marker, its samples as given",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 360.0
+   }
+  },
+  {
+   "name": "FlateRgb",
+   "object": 7,
+   "width": 240,
+   "height": 180,
+   "class": "colour",
+   "colourSpace": "DeviceRGB",
+   "bitsPerComponent": 8,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "e0fc5a7af66ec0d93b3d9149e53d579301216a47e9c029ae7de96630fa7e9e17",
+   "decodedSha256": "0c20289920d763eadbb5676058cd67e07c471ea73d8f844a7c2c6e159d85de88",
+   "treatment": "recompress",
+   "why": "uncompressed colour behind Flate; drawn small on page 1 and full width on page 3, so judged at the larger",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 36.0
+    },
+    {
+     "page": 2,
+     "width": 480,
+     "height": 360
+    }
+   ],
+   "largest": {
+    "page": 2,
+    "width": 480,
+    "height": 360,
+    "pixelsPerInch": 36.0
+   }
+  },
+  {
+   "name": "Indexed",
+   "object": 8,
+   "width": 240,
+   "height": 180,
+   "class": "colour",
+   "colourSpace": "Indexed/DeviceRGB",
+   "bitsPerComponent": 8,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "5c2b16dd15cf60007dd7eaf5b91d7b2b9df5b9381c680a54fd2c8f47816c9c12",
+   "decodedSha256": "e6bf0ba2082800c1d8ec75cc6238acf6a05e43091e9cd8b132dbf26385bb1140",
+   "treatment": "recompress",
+   "why": "a palette over a device space",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 360.0
+   }
+  },
+  {
+   "name": "IccRgb",
+   "object": 11,
+   "width": 120,
+   "height": 90,
+   "class": "colour",
+   "colourSpace": "ICCBased",
+   "bitsPerComponent": 8,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "98145a03e67a4e20e8c8d82f8495952af2d99dd14d6a26f87ff119a4b0d53b6f",
+   "decodedSha256": "bc5821bd510282551e550980dc871d7b2719a0745dd71454a3f6a9577ce89bec",
+   "treatment": "recompress",
+   "why": "a colour image whose space is an embedded profile",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 180.0
+   }
+  },
+  {
+   "name": "Jpx",
+   "object": 12,
+   "width": 64,
+   "height": 64,
+   "class": "grey",
+   "colourSpace": "from the codestream",
+   "bitsPerComponent": 8,
+   "filter": [
+    "JPXDecode"
+   ],
+   "encodedSha256": "1b5d876c56f5a862b47d85c668725cc47070495ffa9ab005b187cb7383763a27",
+   "decodedSha256": null,
+   "treatment": "recompress",
+   "why": "JPEG 2000, one coding pass (corpus/jpxenc.py)",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 48.0
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 48.0,
+    "height": 48.0,
+    "pixelsPerInch": 96.0
+   }
+  },
+  {
+   "name": "Group4",
+   "object": 13,
+   "width": 400,
+   "height": 300,
+   "class": "monochrome",
+   "colourSpace": "DeviceGray",
+   "bitsPerComponent": 1,
+   "filter": [
+    "CCITTFaxDecode K=-1"
+   ],
+   "encodedSha256": "e84dca56e187af14a6e799298e4261e9590c9d7d6a7b29c292b9955458a930d7",
+   "decodedSha256": "95b8f53f338729dce5f05369b9b4c40cbac9ae6d4e97d454c241144e20936c4d",
+   "treatment": "recompress",
+   "why": "Group 4 already",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 600.0
+   }
+  },
+  {
+   "name": "Group3Mixed",
+   "object": 14,
+   "width": 400,
+   "height": 300,
+   "class": "monochrome",
+   "colourSpace": "DeviceGray",
+   "bitsPerComponent": 1,
+   "filter": [
+    "CCITTFaxDecode K=4"
+   ],
+   "encodedSha256": "592467d7e13f70dfff8699003da4c02e4da16f4f8e2ac8e338c7a64992774792",
+   "decodedSha256": "95b8f53f338729dce5f05369b9b4c40cbac9ae6d4e97d454c241144e20936c4d",
+   "treatment": "recompress",
+   "why": "Group 3 two-dimensional, K > 0: the coding Stage 2's I-06 found no fixture for",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 1,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 1,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 600.0
+   }
+  },
+  {
+   "name": "Stencil",
+   "object": 15,
+   "width": 96,
+   "height": 96,
+   "class": "monochrome",
+   "colourSpace": "none (a stencil)",
+   "bitsPerComponent": 1,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "7ed4d29e84dd4ab68c71d812b0c882a861639bf812ca9c8739b479ebcbf4c22f",
+   "decodedSha256": "e9136dcb4aee9a9cb3e2f70317d7c1aebdda7bc3d23640049ef297cf9b0bf928",
+   "treatment": "recompress",
+   "why": "a stencil stays a stencil",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 1,
+     "width": 48.0,
+     "height": 48.0
+    }
+   ],
+   "largest": {
+    "page": 1,
+    "width": 48.0,
+    "height": 48.0,
+    "pixelsPerInch": 144.0
+   }
+  },
+  {
+   "name": "SoftMask",
+   "object": 16,
+   "width": 120,
+   "height": 90,
+   "class": "grey",
+   "colourSpace": "DeviceGray",
+   "bitsPerComponent": 8,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "88dcbf0c500438681da243b573ce3045b45b89cc1bda847f807183708e48f109",
+   "decodedSha256": "14d9952c6c113f12b8f0133597873ecb0afc13cbddc753d5c318fc81b2567dce",
+   "treatment": "recompress",
+   "why": "the soft mask of Masked: follows its image, drawn by nothing itself",
+   "softMask": null,
+   "placements": []
+  },
+  {
+   "name": "Masked",
+   "object": 17,
+   "width": 120,
+   "height": 90,
+   "class": "colour",
+   "colourSpace": "DeviceRGB",
+   "bitsPerComponent": 8,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "98145a03e67a4e20e8c8d82f8495952af2d99dd14d6a26f87ff119a4b0d53b6f",
+   "decodedSha256": "bc5821bd510282551e550980dc871d7b2719a0745dd71454a3f6a9577ce89bec",
+   "treatment": "recompress",
+   "why": "its soft mask must stay its size",
+   "softMask": 16,
+   "placements": [
+    {
+     "page": 1,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 1,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 180.0
+   }
+  },
+  {
+   "name": "ColourKey",
+   "object": 18,
+   "width": 120,
+   "height": 90,
+   "class": "colour",
+   "colourSpace": "DeviceRGB",
+   "bitsPerComponent": 8,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "a2cc3f0182356446ed0e8587f484937478c6b12ad1f3bcb756744ddab1cde6ce",
+   "decodedSha256": "6808c1986a2e4a1017283d263a869f53c218c0b9342b1643917e8838938e2a7e",
+   "treatment": "leave",
+   "why": "a colour-key mask: a lossy codec would move the keyed samples off the key",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 1,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 1,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 180.0
+   }
+  },
+  {
+   "name": "Separation",
+   "object": 20,
+   "width": 120,
+   "height": 90,
+   "class": "colour",
+   "colourSpace": "Separation",
+   "bitsPerComponent": 8,
+   "filter": [
+    "FlateDecode"
+   ],
+   "encodedSha256": "1a5991cae311dd595e4126cb40a25d8de9988b15a5e1c64df92b0b83ded67424",
+   "decodedSha256": "dd94254fc31c5d23b18ddb7a4a52dfab8fcffca22915aaba7a0ee7536e621aed",
+   "treatment": "leave",
+   "why": "a spot colour: its samples are ink, not a device colour",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 1,
+     "width": 48.0,
+     "height": 36.0
+    }
+   ],
+   "largest": {
+    "page": 1,
+    "width": 48.0,
+    "height": 36.0,
+    "pixelsPerInch": 180.0
+   }
+  }
+ ],
+ "inline": [
+  {
+   "page": 1,
+   "width": 24,
+   "height": 18,
+   "colourSpace": "DeviceRGB",
+   "filter": [
+    "ASCIIHexDecode"
+   ],
+   "decodedSha256": "3ca7531e76fa89f2be63bc7a19972551b5160757cb63894afd41d551f5a7d438",
+   "drawn": {
+    "width": 48.0,
+    "height": 36.0
+   }
+  }
+ ]
+}

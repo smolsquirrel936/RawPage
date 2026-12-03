@@ -1,0 +1,101 @@
+{
+ "file": "export/image-jbig2.pdf",
+ "generator": "corpus/make-export.py",
+ "images": [
+  {
+   "name": "Jbig2Mmr",
+   "object": 4,
+   "width": 400,
+   "height": 300,
+   "class": "monochrome",
+   "colourSpace": "DeviceGray",
+   "bitsPerComponent": 1,
+   "filter": [
+    "JBIG2Decode"
+   ],
+   "encodedSha256": "c4e21e7b108b923f18d51df4c6717ed6933e60e51c347b22c0d7690a170a7508",
+   "decodedSha256": "95b8f53f338729dce5f05369b9b4c40cbac9ae6d4e97d454c241144e20936c4d",
+   "treatment": "recompress",
+   "why": "a generic region coded as Group 4 is",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 0,
+     "width": 240,
+     "height": 180
+    }
+   ],
+   "largest": {
+    "page": 0,
+    "width": 240,
+    "height": 180,
+    "pixelsPerInch": 120.0
+   }
+  },
+  {
+   "name": "Jbig2Arith",
+   "object": 5,
+   "width": 400,
+   "height": 300,
+   "class": "monochrome",
+   "colourSpace": "DeviceGray",
+   "bitsPerComponent": 1,
+   "filter": [
+    "JBIG2Decode"
+   ],
+   "encodedSha256": "30c5c9957d4c5f9c2b2569c505225d0a1bdc78489bc982dd9e7588a43b55c9a9",
+   "decodedSha256": "95b8f53f338729dce5f05369b9b4c40cbac9ae6d4e97d454c241144e20936c4d",
+   "treatment": "recompress",
+   "why": "a generic region arithmetic-coded, as scanners write one",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 1,
+     "width": 240,
+     "height": 180
+    }
+   ],
+   "largest": {
+    "page": 1,
+    "width": 240,
+    "height": 180,
+    "pixelsPerInch": 120.0
+   }
+  },
+  {
+   "name": "Group4Twin",
+   "object": 6,
+   "width": 400,
+   "height": 300,
+   "class": "monochrome",
+   "colourSpace": "DeviceGray",
+   "bitsPerComponent": 1,
+   "filter": [
+    "CCITTFaxDecode K=-1"
+   ],
+   "encodedSha256": "e84dca56e187af14a6e799298e4261e9590c9d7d6a7b29c292b9955458a930d7",
+   "decodedSha256": "95b8f53f338729dce5f05369b9b4c40cbac9ae6d4e97d454c241144e20936c4d",
+   "treatment": "recompress",
+   "why": "the control: the same bitmap in Group 4",
+   "softMask": null,
+   "placements": [
+    {
+     "page": 2,
+     "width": 240,
+     "height": 180
+    }
+   ],
+   "largest": {
+    "page": 2,
+    "width": 240,
+    "height": 180,
+    "pixelsPerInch": 120.0
+   }
+  }
+ ],
+ "sameBitmap": [
+  "Jbig2Mmr",
+  "Jbig2Arith",
+  "Group4Twin"
+ ]
+}

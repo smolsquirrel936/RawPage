@@ -1,0 +1,1441 @@
+{
+ "file": "export/slides.pdf",
+ "generator": "corpus/make-export.py",
+ "units": "PDF points, page space",
+ "media": [
+  720,
+  405
+ ],
+ "pages": [
+  {
+   "index": 0,
+   "lines": [
+    {
+     "text": "Getting documents out",
+     "x0": 40,
+     "x1": 324.57,
+     "baseline": 366,
+     "size": 26,
+     "item": 0
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 310,
+     "size": 18,
+     "item": 1
+    },
+    {
+     "text": "Facade raster tile trailer throughput frame boundary.",
+     "x0": 58,
+     "x1": 474.178,
+     "baseline": 310,
+     "size": 18,
+     "item": 1
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 2
+    },
+    {
+     "text": "Revision scaling tag baseline worker journal latency.",
+     "x0": 58,
+     "x1": 475.15,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 2
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 3
+    },
+    {
+     "text": "Append outline glyph frame scope incremental typeface.",
+     "x0": 58,
+     "x1": 506.218,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 3
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 4
+    },
+    {
+     "text": "Frame boundary incremental report logical thread policy.",
+     "x0": 58,
+     "x1": 508.162,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 4
+    },
+    {
+     "text": "Slide 1 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 5
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "lines": [
+    {
+     "text": "Why files grow",
+     "x0": 40,
+     "x1": 223.482,
+     "baseline": 366,
+     "size": 26,
+     "item": 6
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 310,
+     "size": 18,
+     "item": 7
+    },
+    {
+     "text": "Stream annotation permission invalidate offset object journal.",
+     "x0": 58,
+     "x1": 544.216,
+     "baseline": 310,
+     "size": 18,
+     "item": 7
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 8
+    },
+    {
+     "text": "Invalidate budget document schedule filter tile trailer.",
+     "x0": 58,
+     "x1": 478.192,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 8
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 9
+    },
+    {
+     "text": "Permission tag offset object journal filter tile.",
+     "x0": 58,
+     "x1": 410.134,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 9
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 10
+    },
+    {
+     "text": "Resolution monitor logical render annotation cache tag.",
+     "x0": 58,
+     "x1": 498.208,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 10
+    },
+    {
+     "text": "Slide 2 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 11
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "lines": [
+    {
+     "text": "What an archive wants",
+     "x0": 40,
+     "x1": 320.306,
+     "baseline": 366,
+     "size": 26,
+     "item": 12
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 310,
+     "size": 18,
+     "item": 13
+    },
+    {
+     "text": "Table repair boundary resolution typeface logical thread.",
+     "x0": 58,
+     "x1": 507.208,
+     "baseline": 310,
+     "size": 18,
+     "item": 13
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 14
+    },
+    {
+     "text": "Worker schedule filter append percentile glyph repair.",
+     "x0": 58,
+     "x1": 484.168,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 14
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 15
+    },
+    {
+     "text": "Layer incremental monitor viewport thread annotation scaling.",
+     "x0": 58,
+     "x1": 549.202,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 15
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 16
+    },
+    {
+     "text": "Logical thread revision scaling invalidate budget worker.",
+     "x0": 58,
+     "x1": 504.184,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 16
+    },
+    {
+     "text": "Slide 3 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 17
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "lines": [
+    {
+     "text": "Printing is arithmetic",
+     "x0": 40,
+     "x1": 298.622,
+     "baseline": 366,
+     "size": 26,
+     "item": 18
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 310,
+     "size": 18,
+     "item": 19
+    },
+    {
+     "text": "Offset document facade raster append trailer table.",
+     "x0": 58,
+     "x1": 464.206,
+     "baseline": 310,
+     "size": 18,
+     "item": 19
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 20
+    },
+    {
+     "text": "Latency tile percentile throughput repair scope page.",
+     "x0": 58,
+     "x1": 477.22,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 20
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 21
+    },
+    {
+     "text": "Journal filter tile trailer table repair layer.",
+     "x0": 58,
+     "x1": 378.094,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 21
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 22
+    },
+    {
+     "text": "Policy cache invalidate baseline document schedule latency.",
+     "x0": 58,
+     "x1": 540.22,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 22
+    },
+    {
+     "text": "Slide 4 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 23
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "lines": [
+    {
+     "text": "A picture slide",
+     "x0": 40,
+     "x1": 219.166,
+     "baseline": 366,
+     "size": 26,
+     "item": 24
+    },
+    {
+     "text": "Slide 5 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 26
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "lines": [
+    {
+     "text": "Numbers",
+     "x0": 40,
+     "x1": 152.684,
+     "baseline": 366,
+     "size": 26,
+     "item": 27
+    },
+    {
+     "text": "Output",
+     "x0": 65,
+     "x1": 123.986,
+     "baseline": 286.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "Before",
+     "x0": 327.994,
+     "x1": 385.0,
+     "baseline": 286.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "After",
+     "x0": 473.006,
+     "x1": 515.0,
+     "baseline": 286.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "Scan",
+     "x0": 65,
+     "x1": 106.022,
+     "baseline": 252.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "200",
+     "x0": 354.976,
+     "x1": 385.0,
+     "baseline": 252.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "41",
+     "x0": 494.984,
+     "x1": 515.0,
+     "baseline": 252.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "Report",
+     "x0": 65,
+     "x1": 119.018,
+     "baseline": 218.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "3.4",
+     "x0": 359.98,
+     "x1": 385.0,
+     "baseline": 218.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "1.1",
+     "x0": 489.98,
+     "x1": 515.0,
+     "baseline": 218.7,
+     "size": 18,
+     "item": 28
+    },
+    {
+     "text": "Slide 6 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 29
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "lines": [
+    {
+     "text": "Two columns",
+     "x0": 40,
+     "x1": 206.14,
+     "baseline": 366,
+     "size": 26,
+     "item": 30
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 310,
+     "size": 18,
+     "item": 31
+    },
+    {
+     "text": "Left one",
+     "x0": 58,
+     "x1": 123.052,
+     "baseline": 310,
+     "size": 18,
+     "item": 31
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 32
+    },
+    {
+     "text": "Left two",
+     "x0": 58,
+     "x1": 121.036,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 32
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 33
+    },
+    {
+     "text": "Left three",
+     "x0": 58,
+     "x1": 134.05,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 33
+    },
+    {
+     "text": "-",
+     "x0": 380,
+     "x1": 385.994,
+     "baseline": 310,
+     "size": 18,
+     "item": 34
+    },
+    {
+     "text": "Right one",
+     "x0": 398,
+     "x1": 475.04,
+     "baseline": 310,
+     "size": 18,
+     "item": 34
+    },
+    {
+     "text": "-",
+     "x0": 380,
+     "x1": 385.994,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 35
+    },
+    {
+     "text": "Right two",
+     "x0": 398,
+     "x1": 473.024,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 35
+    },
+    {
+     "text": "Slide 7 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 36
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "lines": [
+    {
+     "text": "Questions",
+     "x0": 40,
+     "x1": 167.14,
+     "baseline": 366,
+     "size": 26,
+     "item": 37
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 310,
+     "size": 18,
+     "item": 38
+    },
+    {
+     "text": "Layer resolution monitor logical stream annotation scaling.",
+     "x0": 58,
+     "x1": 522.184,
+     "baseline": 310,
+     "size": 18,
+     "item": 38
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 39
+    },
+    {
+     "text": "Logical render policy permission interface budget worker.",
+     "x0": 58,
+     "x1": 513.166,
+     "baseline": 288.5,
+     "size": 18,
+     "item": 39
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 40
+    },
+    {
+     "text": "Typeface logical thread revision permission tag offset.",
+     "x0": 58,
+     "x1": 487.174,
+     "baseline": 267.0,
+     "size": 18,
+     "item": 40
+    },
+    {
+     "text": "-",
+     "x0": 40,
+     "x1": 45.994,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 41
+    },
+    {
+     "text": "Trailer glyph kerning boundary incremental report logical.",
+     "x0": 58,
+     "x1": 512.158,
+     "baseline": 245.5,
+     "size": 18,
+     "item": 41
+    },
+    {
+     "text": "Slide 8 of 8",
+     "x0": 40,
+     "x1": 80.024,
+     "baseline": 18,
+     "size": 8,
+     "item": 42
+    }
+   ]
+  }
+ ],
+ "flow": [
+  {
+   "id": 0,
+   "kind": "heading",
+   "page": 0,
+   "level": 1,
+   "text": "Getting documents out",
+   "size": 26,
+   "runs": [
+    {
+     "text": "Getting documents out",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Facade raster tile trailer throughput frame boundary.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Facade raster tile trailer throughput frame boundary.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 2,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Revision scaling tag baseline worker journal latency.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Revision scaling tag baseline worker journal latency.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 3,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Append outline glyph frame scope incremental typeface.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Append outline glyph frame scope incremental typeface.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 2
+  },
+  {
+   "id": 4,
+   "kind": "listItem",
+   "page": 0,
+   "text": "Frame boundary incremental report logical thread policy.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Frame boundary incremental report logical thread policy.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 3
+  },
+  {
+   "id": 5,
+   "kind": "footer",
+   "page": 0,
+   "text": "Slide 1 of 8",
+   "size": 8
+  },
+  {
+   "id": 6,
+   "kind": "heading",
+   "page": 1,
+   "level": 1,
+   "text": "Why files grow",
+   "size": 26,
+   "runs": [
+    {
+     "text": "Why files grow",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "kind": "listItem",
+   "page": 1,
+   "text": "Stream annotation permission invalidate offset object journal.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Stream annotation permission invalidate offset object journal.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 8,
+   "kind": "listItem",
+   "page": 1,
+   "text": "Invalidate budget document schedule filter tile trailer.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Invalidate budget document schedule filter tile trailer.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 9,
+   "kind": "listItem",
+   "page": 1,
+   "text": "Permission tag offset object journal filter tile.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Permission tag offset object journal filter tile.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 2
+  },
+  {
+   "id": 10,
+   "kind": "listItem",
+   "page": 1,
+   "text": "Resolution monitor logical render annotation cache tag.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Resolution monitor logical render annotation cache tag.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 3
+  },
+  {
+   "id": 11,
+   "kind": "footer",
+   "page": 1,
+   "text": "Slide 2 of 8",
+   "size": 8
+  },
+  {
+   "id": 12,
+   "kind": "heading",
+   "page": 2,
+   "level": 1,
+   "text": "What an archive wants",
+   "size": 26,
+   "runs": [
+    {
+     "text": "What an archive wants",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "kind": "listItem",
+   "page": 2,
+   "text": "Table repair boundary resolution typeface logical thread.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Table repair boundary resolution typeface logical thread.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 14,
+   "kind": "listItem",
+   "page": 2,
+   "text": "Worker schedule filter append percentile glyph repair.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Worker schedule filter append percentile glyph repair.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 15,
+   "kind": "listItem",
+   "page": 2,
+   "text": "Layer incremental monitor viewport thread annotation scaling.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Layer incremental monitor viewport thread annotation scaling.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 2
+  },
+  {
+   "id": 16,
+   "kind": "listItem",
+   "page": 2,
+   "text": "Logical thread revision scaling invalidate budget worker.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Logical thread revision scaling invalidate budget worker.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 3
+  },
+  {
+   "id": 17,
+   "kind": "footer",
+   "page": 2,
+   "text": "Slide 3 of 8",
+   "size": 8
+  },
+  {
+   "id": 18,
+   "kind": "heading",
+   "page": 3,
+   "level": 1,
+   "text": "Printing is arithmetic",
+   "size": 26,
+   "runs": [
+    {
+     "text": "Printing is arithmetic",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "kind": "listItem",
+   "page": 3,
+   "text": "Offset document facade raster append trailer table.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Offset document facade raster append trailer table.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 20,
+   "kind": "listItem",
+   "page": 3,
+   "text": "Latency tile percentile throughput repair scope page.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Latency tile percentile throughput repair scope page.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 21,
+   "kind": "listItem",
+   "page": 3,
+   "text": "Journal filter tile trailer table repair layer.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Journal filter tile trailer table repair layer.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 2
+  },
+  {
+   "id": 22,
+   "kind": "listItem",
+   "page": 3,
+   "text": "Policy cache invalidate baseline document schedule latency.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Policy cache invalidate baseline document schedule latency.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 3
+  },
+  {
+   "id": 23,
+   "kind": "footer",
+   "page": 3,
+   "text": "Slide 4 of 8",
+   "size": 8
+  },
+  {
+   "id": 24,
+   "kind": "heading",
+   "page": 4,
+   "level": 1,
+   "text": "A picture slide",
+   "size": 26,
+   "runs": [
+    {
+     "text": "A picture slide",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "kind": "picture",
+   "page": 4,
+   "name": "Slide",
+   "object": 6,
+   "width": 200,
+   "height": 150,
+   "encodedSha256": "b2f2d10e471eea7d0b02952fce069548c4bb48efc230de2f2b86dbdac407ffd3",
+   "box": [
+    220,
+    110.0,
+    500,
+    320
+   ]
+  },
+  {
+   "id": 26,
+   "kind": "footer",
+   "page": 4,
+   "text": "Slide 5 of 8",
+   "size": 8
+  },
+  {
+   "id": 27,
+   "kind": "heading",
+   "page": 5,
+   "level": 1,
+   "text": "Numbers",
+   "size": 26,
+   "runs": [
+    {
+     "text": "Numbers",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "kind": "table",
+   "page": 5,
+   "ruled": true,
+   "rows": 3,
+   "columns": 3,
+   "box": [
+    60,
+    208,
+    520,
+    310
+   ],
+   "cells": [
+    {
+     "row": 0,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Output",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Before",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "After",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Scan",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "200",
+     "bold": false,
+     "number": 200.0
+    },
+    {
+     "row": 1,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "41",
+     "bold": false,
+     "number": 41.0
+    },
+    {
+     "row": 2,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Report",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "3.4",
+     "bold": false,
+     "number": 3.4
+    },
+    {
+     "row": 2,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1.1",
+     "bold": false,
+     "number": 1.1
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "kind": "footer",
+   "page": 5,
+   "text": "Slide 6 of 8",
+   "size": 8
+  },
+  {
+   "id": 30,
+   "kind": "heading",
+   "page": 6,
+   "level": 1,
+   "text": "Two columns",
+   "size": 26,
+   "runs": [
+    {
+     "text": "Two columns",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 31,
+   "kind": "listItem",
+   "page": 6,
+   "text": "Left one",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Left one",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 32,
+   "kind": "listItem",
+   "page": 6,
+   "text": "Left two",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Left two",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 33,
+   "kind": "listItem",
+   "page": 6,
+   "text": "Left three",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Left three",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 2
+  },
+  {
+   "id": 34,
+   "kind": "listItem",
+   "page": 6,
+   "text": "Right one",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Right one",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 35,
+   "kind": "listItem",
+   "page": 6,
+   "text": "Right two",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Right two",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 36,
+   "kind": "footer",
+   "page": 6,
+   "text": "Slide 7 of 8",
+   "size": 8
+  },
+  {
+   "id": 37,
+   "kind": "heading",
+   "page": 7,
+   "level": 1,
+   "text": "Questions",
+   "size": 26,
+   "runs": [
+    {
+     "text": "Questions",
+     "bold": true,
+     "italic": false,
+     "size": 26
+    }
+   ]
+  },
+  {
+   "id": 38,
+   "kind": "listItem",
+   "page": 7,
+   "text": "Layer resolution monitor logical stream annotation scaling.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Layer resolution monitor logical stream annotation scaling.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 0
+  },
+  {
+   "id": 39,
+   "kind": "listItem",
+   "page": 7,
+   "text": "Logical render policy permission interface budget worker.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Logical render policy permission interface budget worker.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 1
+  },
+  {
+   "id": 40,
+   "kind": "listItem",
+   "page": 7,
+   "text": "Typeface logical thread revision permission tag offset.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Typeface logical thread revision permission tag offset.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 2
+  },
+  {
+   "id": 41,
+   "kind": "listItem",
+   "page": 7,
+   "text": "Trailer glyph kerning boundary incremental report logical.",
+   "size": 18,
+   "runs": [
+    {
+     "text": "Trailer glyph kerning boundary incremental report logical.",
+     "bold": false,
+     "italic": false,
+     "size": 18
+    }
+   ],
+   "ordered": false,
+   "marker": "-",
+   "position": 3
+  },
+  {
+   "id": 42,
+   "kind": "footer",
+   "page": 7,
+   "text": "Slide 8 of 8",
+   "size": 8
+  }
+ ],
+ "readingOrder": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  6,
+  7,
+  8,
+  9,
+  10,
+  12,
+  13,
+  14,
+  15,
+  16,
+  18,
+  19,
+  20,
+  21,
+  22,
+  24,
+  25,
+  27,
+  28,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  37,
+  38,
+  39,
+  40,
+  41
+ ],
+ "slideSize": [
+  720,
+  405
+ ]
+}

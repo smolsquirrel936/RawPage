@@ -1,0 +1,437 @@
+{
+ "file": "export/dead-weight.pdf",
+ "generator": "corpus/make-export.py",
+ "size": 23993,
+ "rule": "an object is its bytes from `N G obj` to the line end after `endobj`; every other byte is the file's structure; the sum is the file's size",
+ "categories": {
+  "annotations": 583,
+  "attachments": 440,
+  "colourProfiles": 2434,
+  "fonts": 5089,
+  "formFields": 503,
+  "images": 5825,
+  "metadata": 1385,
+  "navigation": 199,
+  "other": 1997,
+  "pageContent": 1218,
+  "scripts": 386,
+  "structure": 190,
+  "structureOfTheFile": 1596,
+  "superseded": 368,
+  "thumbnails": 677,
+  "unreachable": 1103
+ },
+ "objects": [
+  {
+   "object": 1,
+   "offset": 15,
+   "length": 97,
+   "category": "fonts"
+  },
+  {
+   "object": 2,
+   "offset": 112,
+   "length": 3951,
+   "category": "fonts"
+  },
+  {
+   "object": 3,
+   "offset": 4063,
+   "length": 192,
+   "category": "fonts"
+  },
+  {
+   "object": 4,
+   "offset": 4255,
+   "length": 458,
+   "category": "fonts"
+  },
+  {
+   "object": 5,
+   "offset": 4713,
+   "length": 391,
+   "category": "fonts"
+  },
+  {
+   "object": 6,
+   "offset": 5104,
+   "length": 2399,
+   "category": "colourProfiles"
+  },
+  {
+   "object": 7,
+   "offset": 7503,
+   "length": 35,
+   "category": "colourProfiles"
+  },
+  {
+   "object": 8,
+   "offset": 7538,
+   "length": 469,
+   "category": "images"
+  },
+  {
+   "object": 9,
+   "offset": 8007,
+   "length": 5356,
+   "category": "images"
+  },
+  {
+   "object": 10,
+   "offset": 13363,
+   "length": 442,
+   "category": "other"
+  },
+  {
+   "object": 11,
+   "offset": 13805,
+   "length": 410,
+   "category": "other"
+  },
+  {
+   "object": 12,
+   "offset": 14215,
+   "length": 188,
+   "category": "other"
+  },
+  {
+   "object": 13,
+   "offset": 14403,
+   "length": 188,
+   "category": "other"
+  },
+  {
+   "object": 14,
+   "offset": 14591,
+   "length": 188,
+   "category": "other"
+  },
+  {
+   "object": 15,
+   "offset": 14779,
+   "length": 188,
+   "category": "other"
+  },
+  {
+   "object": 16,
+   "offset": 14967,
+   "length": 68,
+   "category": "other"
+  },
+  {
+   "object": 17,
+   "offset": 15035,
+   "length": 83,
+   "category": "other"
+  },
+  {
+   "object": 18,
+   "offset": 15118,
+   "length": 83,
+   "category": "other"
+  },
+  {
+   "object": 19,
+   "offset": 15201,
+   "length": 83,
+   "category": "other"
+  },
+  {
+   "object": 20,
+   "offset": 15284,
+   "length": 76,
+   "category": "other"
+  },
+  {
+   "object": 21,
+   "offset": 15360,
+   "length": 73,
+   "category": "structure"
+  },
+  {
+   "object": 22,
+   "offset": 15433,
+   "length": 72,
+   "category": "structure"
+  },
+  {
+   "object": 23,
+   "offset": 15505,
+   "length": 81,
+   "category": "scripts"
+  },
+  {
+   "object": 24,
+   "offset": 15586,
+   "length": 64,
+   "category": "scripts"
+  },
+  {
+   "object": 25,
+   "offset": 15650,
+   "length": 64,
+   "category": "scripts"
+  },
+  {
+   "object": 26,
+   "offset": 15714,
+   "length": 65,
+   "category": "scripts"
+  },
+  {
+   "object": 27,
+   "offset": 15779,
+   "length": 64,
+   "category": "scripts"
+  },
+  {
+   "object": 28,
+   "offset": 15843,
+   "length": 560,
+   "category": "pageContent"
+  },
+  {
+   "object": 29,
+   "offset": 16403,
+   "length": 217,
+   "category": "pageContent"
+  },
+  {
+   "object": 30,
+   "offset": 16620,
+   "length": 147,
+   "category": "pageContent"
+  },
+  {
+   "object": 31,
+   "offset": 16767,
+   "length": 147,
+   "category": "pageContent"
+  },
+  {
+   "object": 32,
+   "offset": 16914,
+   "length": 147,
+   "category": "pageContent"
+  },
+  {
+   "object": 33,
+   "offset": 17061,
+   "length": 677,
+   "category": "thumbnails"
+  },
+  {
+   "object": 34,
+   "offset": 17738,
+   "length": 147,
+   "category": "annotations"
+  },
+  {
+   "object": 35,
+   "offset": 17885,
+   "length": 182,
+   "category": "superseded"
+  },
+  {
+   "object": 36,
+   "offset": 18067,
+   "length": 118,
+   "category": "annotations"
+  },
+  {
+   "object": 37,
+   "offset": 18185,
+   "length": 131,
+   "category": "annotations"
+  },
+  {
+   "object": 38,
+   "offset": 18316,
+   "length": 220,
+   "category": "formFields"
+  },
+  {
+   "object": 39,
+   "offset": 18536,
+   "length": 186,
+   "category": "formFields"
+  },
+  {
+   "object": 40,
+   "offset": 18722,
+   "length": 97,
+   "category": "formFields"
+  },
+  {
+   "object": 41,
+   "offset": 18819,
+   "length": 79,
+   "category": "navigation"
+  },
+  {
+   "object": 42,
+   "offset": 18898,
+   "length": 74,
+   "category": "navigation"
+  },
+  {
+   "object": 43,
+   "offset": 18972,
+   "length": 46,
+   "category": "navigation"
+  },
+  {
+   "object": 44,
+   "offset": 19018,
+   "length": 45,
+   "category": "structure"
+  },
+  {
+   "object": 45,
+   "offset": 19063,
+   "length": 1110,
+   "category": "metadata"
+  },
+  {
+   "object": 46,
+   "offset": 20173,
+   "length": 351,
+   "category": "attachments"
+  },
+  {
+   "object": 47,
+   "offset": 20524,
+   "length": 89,
+   "category": "attachments"
+  },
+  {
+   "object": 48,
+   "offset": 20613,
+   "length": 48,
+   "category": "scripts"
+  },
+  {
+   "object": 49,
+   "offset": 20661,
+   "length": 1042,
+   "category": "unreachable"
+  },
+  {
+   "object": 50,
+   "offset": 21703,
+   "length": 61,
+   "category": "unreachable"
+  },
+  {
+   "object": 51,
+   "offset": 21764,
+   "length": 275,
+   "category": "metadata"
+  },
+  {
+   "object": 35,
+   "offset": 23238,
+   "length": 186,
+   "category": "superseded"
+  },
+  {
+   "object": 35,
+   "offset": 23615,
+   "length": 187,
+   "category": "annotations"
+  }
+ ],
+ "revisions": 3,
+ "discard": {
+  "formFields": [
+   39,
+   40
+  ],
+  "scripts": [
+   23,
+   48,
+   24,
+   25,
+   26,
+   27
+  ],
+  "thumbnails": [
+   33
+  ],
+  "alternateImages": [
+   8
+  ],
+  "links": [
+   36,
+   37
+  ],
+  "comments": [
+   35
+  ],
+  "bookmarks": [
+   42,
+   41
+  ],
+  "metadata": [
+   45,
+   51
+  ],
+  "attachments": [
+   46,
+   47
+  ],
+  "privateData": {
+   "pages": [
+    11
+   ],
+   "catalog": 10
+  },
+  "structureTree": [
+   21,
+   22,
+   44
+  ]
+ },
+ "cleanUp": {
+  "unreachable": [
+   49,
+   50
+  ],
+  "superseded": {
+   "object": 35,
+   "count": 2
+  },
+  "pageTree": {
+   "depth": 5,
+   "nodes": [
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "pages": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "wastefulStreams": [
+   {
+    "object": 9,
+    "filters": [
+     "ASCII85Decode",
+     "LZWDecode"
+    ]
+   },
+   {
+    "object": 29,
+    "filters": [
+     "ASCIIHexDecode"
+    ]
+   }
+  ]
+ }
+}

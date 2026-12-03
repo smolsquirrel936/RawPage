@@ -227,11 +227,12 @@ def encode(width, height, samples, components):
     """Encode a baseline JPEG.
 
     `samples` is a flat list of ints, row-major, `components` values per pixel: 1 for grayscale,
-    3 for RGB (converted to YCbCr here, which is what a JPEG in a PDF with /DeviceRGB means).
+    3 for RGB (converted to YCbCr here, which is what a JPEG in a PDF with /DeviceRGB means), and 4
+    for CMYK, stored as given (Stage 8 T1).
     Returns the complete JFIF byte stream, SOI through EOI.
     """
-    if components not in (1, 3):
-        raise ValueError("only 1- and 3-component baseline JPEG is implemented")
+    if components not in (1, 3, 4):
+        raise ValueError("only 1-, 3- and 4-component baseline JPEG is implemented")
     if len(samples) != width * height * components:
         raise ValueError("sample count does not match width*height*components")
 
@@ -249,6 +250,10 @@ def encode(width, height, samples, components):
         for plane in planes:
             for index, value in enumerate(plane):
                 plane[index] = 0 if value < 0 else (255 if value > 255 else value)
+    elif components == 4:
+        # Stage 8 T1: CMYK, four planes as they are -- no colour transform, no Adobe APP14 marker and no
+        # inversion, which is what /DeviceCMYK with no /Decode means (ISO 32000-1 7.4.8).
+        planes = [list(samples[index::4]) for index in range(4)]
     else:
         planes = [list(samples)]
 
@@ -268,7 +273,7 @@ def encode(width, height, samples, components):
     for component in range(components):
         sof.append(component + 1)                                 # component id
         sof.append(0x11)                                          # 1x1 sampling -- 4:4:4
-        sof.append(0 if component == 0 else 1)                    # quantization table selector
+        sof.append(0 if component == 0 or components == 4 else 1)  # quantization table selector
     out += _segment(0xC0, bytes(sof))
 
     out += _segment(0xC4, bytes([0x00]) + bytes(_DC_LUMA_BITS) + bytes(_DC_LUMA_VALUES))
@@ -280,7 +285,7 @@ def encode(width, height, samples, components):
     sos = bytearray([components])
     for component in range(components):
         sos.append(component + 1)
-        sos.append(0x00 if component == 0 else 0x11)              # DC/AC table selectors
+        sos.append(0x00 if component == 0 or components == 4 else 0x11)   # DC/AC table selectors
     sos += bytes([0x00, 0x3F, 0x00])                              # Ss, Se, Ah/Al -- baseline
     out += _segment(0xDA, bytes(sos))
 
@@ -305,9 +310,10 @@ def encode(width, height, samples, components):
                     for x in range(8):
                         source_x = min(block_x * 8 + x, width - 1)
                         block[y * 8 + x] = plane[source_y * width + source_x] - 128
-                quant = _QUANT_LUMA if component == 0 else _QUANT_CHROMA
-                dc_table = dc_luma if component == 0 else dc_chroma
-                ac_table = ac_luma if component == 0 else ac_chroma
+                luma = component == 0 or components == 4
+                quant = _QUANT_LUMA if luma else _QUANT_CHROMA
+                dc_table = dc_luma if luma else dc_chroma
+                ac_table = ac_luma if luma else ac_chroma
                 previous[component] = _encode_block(
                     writer, block, quant, dc_table, ac_table, previous[component])
     out += writer.flush()
@@ -333,7 +339,11 @@ def selfcheck(width, height, samples, components, blob, tolerance=24):
     image = Image.open(io.BytesIO(blob))
     if image.size != (width, height):
         raise AssertionError("jpeg decoded to %r, expected %r" % (image.size, (width, height)))
-    decoded = list(image.convert("RGB" if components == 3 else "L").tobytes())
+    decoded = list(image.convert({1: "L", 3: "RGB", 4: "CMYK"}[components]).tobytes())
+    if components == 4:
+        # Pillow inverts every CMYK JPEG ("assume adobe conventions"), marker or none; undone here,
+        # because this stream has no marker and its samples mean what they say.
+        decoded = [255 - value for value in decoded]
     worst = 0
     for index, value in enumerate(decoded):
         worst = max(worst, abs(value - samples[index]))

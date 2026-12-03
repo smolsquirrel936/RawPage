@@ -1,0 +1,429 @@
+{
+ "file": "export/fonts-unused.pdf",
+ "generator": "corpus/make-export.py",
+ "faces": [
+  {
+   "font": 7,
+   "program": 4,
+   "baseFont": "RawPageCorpusBlockTT",
+   "form": "TrueType",
+   "programBytes": 75876,
+   "programSha256": "1c96dba23043b6130414b476b37dd7676bebe79861726c9b94b726998b810d6f",
+   "glyphsInProgram": 201,
+   "shown": {
+    "page": [
+     {
+      "glyph": 1,
+      "code": 65,
+      "text": "A"
+     },
+     {
+      "glyph": 2,
+      "code": 66,
+      "text": "B"
+     },
+     {
+      "glyph": 3,
+      "code": 67,
+      "text": "C"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     },
+     {
+      "glyph": 5,
+      "code": 69,
+      "text": "E"
+     },
+     {
+      "glyph": 6,
+      "code": 70,
+      "text": "F"
+     },
+     {
+      "glyph": 7,
+      "code": 71,
+      "text": "G"
+     },
+     {
+      "glyph": 8,
+      "code": 72,
+      "text": "H"
+     },
+     {
+      "glyph": 9,
+      "code": 73,
+      "text": "I"
+     }
+    ],
+    "pattern": [
+     {
+      "glyph": 24,
+      "code": 88,
+      "text": "X"
+     }
+    ],
+    "appearance": [
+     {
+      "glyph": 25,
+      "code": 89,
+      "text": "Y"
+     }
+    ],
+    "form": [
+     {
+      "glyph": 26,
+      "code": 90,
+      "text": "Z"
+     }
+    ]
+   },
+   "glyphsShown": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    24,
+    25,
+    26
+   ],
+   "pageIndex": 0
+  },
+  {
+   "font": 17,
+   "program": 14,
+   "baseFont": "RawPageCorpusBlockC",
+   "form": "Type1C",
+   "programBytes": 29881,
+   "programSha256": "f83592b6c4dc926b29519d11d358411d1e5e9fe845b28aaed63a0dce95dc4579",
+   "glyphsInProgram": 201,
+   "shown": {
+    "page": [
+     {
+      "glyph": 10,
+      "code": 74,
+      "text": "J"
+     },
+     {
+      "glyph": 11,
+      "code": 75,
+      "text": "K"
+     },
+     {
+      "glyph": 12,
+      "code": 76,
+      "text": "L"
+     },
+     {
+      "glyph": 13,
+      "code": 77,
+      "text": "M"
+     },
+     {
+      "glyph": 14,
+      "code": 78,
+      "text": "N"
+     },
+     {
+      "glyph": 15,
+      "code": 79,
+      "text": "O"
+     },
+     {
+      "glyph": 43,
+      "code": 161,
+      "text": "043"
+     },
+     {
+      "glyph": 44,
+      "code": 162,
+      "text": "044"
+     },
+     {
+      "glyph": 45,
+      "code": 163,
+      "text": "045"
+     }
+    ],
+    "pattern": [
+     {
+      "glyph": 83,
+      "code": 201,
+      "text": "083"
+     }
+    ],
+    "appearance": [
+     {
+      "glyph": 84,
+      "code": 202,
+      "text": "084"
+     }
+    ],
+    "form": [
+     {
+      "glyph": 85,
+      "code": 203,
+      "text": "085"
+     }
+    ]
+   },
+   "glyphsShown": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    43,
+    44,
+    45,
+    83,
+    84,
+    85
+   ],
+   "pageIndex": 1
+  },
+  {
+   "font": 28,
+   "program": 24,
+   "baseFont": "RawPageCorpusBlockCidTT",
+   "form": "CIDFontType2",
+   "programBytes": 75896,
+   "programSha256": "9eb41754cdbb148ce7bb376aab86afece9e5d46d769c5b1c5b27ff4b43756874",
+   "glyphsInProgram": 201,
+   "shown": {
+    "page": [
+     {
+      "glyph": 101,
+      "code": 101,
+      "text": "101"
+     },
+     {
+      "glyph": 102,
+      "code": 102,
+      "text": "102"
+     },
+     {
+      "glyph": 103,
+      "code": 103,
+      "text": "103"
+     },
+     {
+      "glyph": 104,
+      "code": 104,
+      "text": "104"
+     },
+     {
+      "glyph": 105,
+      "code": 105,
+      "text": "105"
+     },
+     {
+      "glyph": 106,
+      "code": 106,
+      "text": "106"
+     },
+     {
+      "glyph": 107,
+      "code": 107,
+      "text": "107"
+     },
+     {
+      "glyph": 108,
+      "code": 108,
+      "text": "108"
+     },
+     {
+      "glyph": 109,
+      "code": 109,
+      "text": "109"
+     }
+    ],
+    "pattern": [
+     {
+      "glyph": 150,
+      "code": 150,
+      "text": "150"
+     }
+    ],
+    "appearance": [
+     {
+      "glyph": 151,
+      "code": 151,
+      "text": "151"
+     }
+    ],
+    "form": [
+     {
+      "glyph": 152,
+      "code": 152,
+      "text": "152"
+     }
+    ]
+   },
+   "glyphsShown": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    150,
+    151,
+    152
+   ],
+   "pageIndex": 2
+  },
+  {
+   "font": 39,
+   "program": 35,
+   "baseFont": "RawPageCorpusBlockCidC",
+   "form": "CIDFontType0",
+   "programBytes": 28605,
+   "programSha256": "3bc6cd8e3519e2379765190e80d438d8a0b391058e0d735ddca6623c4ba803c0",
+   "glyphsInProgram": 201,
+   "shown": {
+    "page": [
+     {
+      "glyph": 181,
+      "code": 181,
+      "text": "181"
+     },
+     {
+      "glyph": 182,
+      "code": 182,
+      "text": "182"
+     },
+     {
+      "glyph": 183,
+      "code": 183,
+      "text": "183"
+     },
+     {
+      "glyph": 184,
+      "code": 184,
+      "text": "184"
+     },
+     {
+      "glyph": 185,
+      "code": 185,
+      "text": "185"
+     },
+     {
+      "glyph": 186,
+      "code": 186,
+      "text": "186"
+     },
+     {
+      "glyph": 187,
+      "code": 187,
+      "text": "187"
+     },
+     {
+      "glyph": 188,
+      "code": 188,
+      "text": "188"
+     },
+     {
+      "glyph": 189,
+      "code": 189,
+      "text": "189"
+     }
+    ],
+    "pattern": [
+     {
+      "glyph": 198,
+      "code": 198,
+      "text": "198"
+     }
+    ],
+    "appearance": [
+     {
+      "glyph": 199,
+      "code": 199,
+      "text": "199"
+     }
+    ],
+    "form": [
+     {
+      "glyph": 200,
+      "code": 200,
+      "text": "200"
+     }
+    ]
+   },
+   "glyphsShown": [
+    181,
+    182,
+    183,
+    184,
+    185,
+    186,
+    187,
+    188,
+    189,
+    198,
+    199,
+    200
+   ],
+   "pageIndex": 3
+  },
+  {
+   "font": 49,
+   "program": 46,
+   "baseFont": "RawPageCorpusBlockForm",
+   "form": "TrueType",
+   "programBytes": 75888,
+   "programSha256": "c40d1501224be28e68cfe0dfbe5bc6b22bb85b5cf76086d0acb60f105408444a",
+   "glyphsInProgram": 201,
+   "shown": {
+    "widget": [
+     {
+      "glyph": 6,
+      "code": 70,
+      "text": "F"
+     },
+     {
+      "glyph": 9,
+      "code": 73,
+      "text": "I"
+     },
+     {
+      "glyph": 5,
+      "code": 69,
+      "text": "E"
+     },
+     {
+      "glyph": 12,
+      "code": 76,
+      "text": "L"
+     },
+     {
+      "glyph": 4,
+      "code": 68,
+      "text": "D"
+     }
+    ]
+   },
+   "glyphsShown": [
+    4,
+    5,
+    6,
+    9,
+    12
+   ],
+   "keepWhole": "named by /AcroForm /DR and by a widget's /DA",
+   "pageIndex": 4
+  }
+ ]
+}

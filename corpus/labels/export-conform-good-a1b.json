@@ -1,0 +1,7 @@
+{
+ "file": "export/conform/good-a1b.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "violations": [],
+ "judge": "veraPDF, in CI"
+}

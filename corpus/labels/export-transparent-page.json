@@ -1,0 +1,138 @@
+{
+ "file": "export/transparent-page.pdf",
+ "generator": "corpus/make-export.py",
+ "pages": [
+  {
+   "index": 0,
+   "usesTransparency": false,
+   "lines": [
+    {
+     "text": "Page one draws nothing transparent",
+     "x": 48,
+     "baseline": 780,
+     "size": 13
+    },
+    {
+     "text": "percentile throughput repair boundary resolution typeface signature stream policy permission",
+     "x": 48,
+     "baseline": 740,
+     "size": 11
+    },
+    {
+     "text": "interface offset object journal filter physical outline table frame boundary incremental typeface",
+     "x": 48,
+     "baseline": 724,
+     "size": 11
+    },
+    {
+     "text": "viewport stream revision permission tag baseline document schedule filter tile outline glyph repair",
+     "x": 48,
+     "baseline": 708,
+     "size": 11
+    },
+    {
+     "text": "layer resolution report viewport render annotation permission interface budget worker journal",
+     "x": 48,
+     "baseline": 692,
+     "size": 11
+    },
+    {
+     "text": "raster physical trailer table frame layer incremental report signature stream annotation permission",
+     "x": 48,
+     "baseline": 676,
+     "size": 11
+    },
+    {
+     "text": "tag budget",
+     "x": 48,
+     "baseline": 660,
+     "size": 11
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "usesTransparency": true,
+   "lines": [
+    {
+     "text": "Page two multiplies and masks over its words",
+     "x": 48,
+     "baseline": 780,
+     "size": 13
+    },
+    {
+     "text": "render annotation permission tag offset object facade raster tile outline glyph kerning scope",
+     "x": 48,
+     "baseline": 740,
+     "size": 11
+    },
+    {
+     "text": "incremental typeface signature render policy scaling interface budget document journal filter",
+     "x": 48,
+     "baseline": 724,
+     "size": 11
+    },
+    {
+     "text": "physical trailer table repair boundary resolution monitor logical render annotation cache interface",
+     "x": 48,
+     "baseline": 708,
+     "size": 11
+    },
+    {
+     "text": "budget object journal latency tile outline table frame scope page report logical thread policy",
+     "x": 48,
+     "baseline": 692,
+     "size": 11
+    },
+    {
+     "text": "permission invalidate budget worker facade latency tile percentile throughput kerning",
+     "x": 48,
+     "baseline": 676,
+     "size": 11
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "usesTransparency": false,
+   "lines": [
+    {
+     "text": "Page three draws nothing transparent either",
+     "x": 48,
+     "baseline": 780,
+     "size": 13
+    },
+    {
+     "text": "interface budget object schedule filter tile outline glyph frame scope incremental monitor signature",
+     "x": 48,
+     "baseline": 740,
+     "size": 11
+    },
+    {
+     "text": "stream policy scaling interface budget object journal filter physical trailer table frame scope page",
+     "x": 48,
+     "baseline": 724,
+     "size": 11
+    },
+    {
+     "text": "report signature render annotation permission tag baseline document facade latency physical",
+     "x": 48,
+     "baseline": 708,
+     "size": 11
+    },
+    {
+     "text": "outline table repair scope page typeface viewport thread annotation cache tag baseline worker",
+     "x": 48,
+     "baseline": 692,
+     "size": 11
+    },
+    {
+     "text": "facade raster append trailer table frame boundary resolution typeface",
+     "x": 48,
+     "baseline": 676,
+     "size": 11
+    }
+   ]
+  }
+ ]
+}

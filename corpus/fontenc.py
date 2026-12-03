@@ -186,11 +186,18 @@ def _name_table(family):
     return header + bytes(entries) + bytes(strings)
 
 
-def build(glyphs, family, notdef_width=500):
+def build(glyphs, family, notdef_width=500, advances=None, bearings=False):
     """Assemble a TrueType font.
 
     `glyphs` is a list of (character, rectangles). Glyph 0 is .notdef and is added here. Returns
     (font bytes, {codepoint: glyph index}, [advance widths]).
+
+    Stage 8 T1 added the last two parameters, and both defaults write the bytes Stages 2 and 5 wrote.
+    `advances` gives each glyph's advance instead of deriving it from the outline -- one per entry of
+    `glyphs` -- for `export/fonts-standard.pdf`, whose point is an advance that is, or is not, the
+    standard face's. `bearings` writes each glyph's true left side bearing into `hmtx`: the earlier
+    fonts write 0 there, which shifts every outline left by its own margin and which a PDF/A file has
+    no reason to carry.
     """
     entries = [("", [(60, 0, 140, 700), (60, 620, 560, 700), (480, 0, 560, 700),
                      (60, 0, 560, 80)])] + list(glyphs)
@@ -203,6 +210,8 @@ def build(glyphs, family, notdef_width=500):
         offsets.append(len(glyph_data))
         if index == 0:
             widths.append(notdef_width)
+        elif advances is not None:
+            widths.append(advances[index - 1])
         elif rectangles:
             widths.append(max(rect[2] for rect in rectangles) + 100)
         else:
@@ -210,7 +219,10 @@ def build(glyphs, family, notdef_width=500):
     mapping = {ord(character): index for index, (character, _) in enumerate(entries) if character}
 
     loca = b"".join(struct.pack(">I", offset) for offset in offsets)
-    hmtx = b"".join(struct.pack(">Hh", widths[index], 0) for index in range(len(entries)))
+    def bearing(rectangles):
+        return min(rect[0] for rect in rectangles) if bearings and rectangles else 0
+    hmtx = b"".join(struct.pack(">Hh", widths[index], bearing(entries[index][1]))
+                    for index in range(len(entries)))
 
     all_rects = [rect for _, rectangles in entries for rect in rectangles]
     x_min = min(rect[0] for rect in all_rects)
@@ -317,6 +329,90 @@ def hebrew_font():
     return build(HEBREW_GLYPHS, "RawPage Corpus Hebrew")
 
 
+# ---------------------------------------------------------------------------------------------
+# The block face -- Stage 8 T1 (`Stage8-SaveExport-Plan.md` section 5.2)
+# ---------------------------------------------------------------------------------------------
+# Every corpus font before it was too small to subset: seven capitals, nine hanzi. This one has 200
+# glyphs. The first 42 are capitals, digits and punctuation on a 5 x 7 grid, so a PDF/A fixture can
+# show words in a font it embeds; every glyph after them draws ITS OWN GLYPH NUMBER, so a glyph a
+# subsetter dropped, or drew in another's place, is named by the page it is missing from.
+
+BLOCK_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,-:/"
+
+_BLOCK_5X7 = {
+    "A": "01110 10001 10001 11111 10001 10001 10001", "B": "11110 10001 10001 11110 10001 10001 11110",
+    "C": "01110 10001 10000 10000 10000 10001 01110", "D": "11110 10001 10001 10001 10001 10001 11110",
+    "E": "11111 10000 10000 11110 10000 10000 11111", "F": "11111 10000 10000 11110 10000 10000 10000",
+    "G": "01110 10001 10000 10111 10001 10001 01111", "H": "10001 10001 10001 11111 10001 10001 10001",
+    "I": "01110 00100 00100 00100 00100 00100 01110", "J": "00111 00010 00010 00010 00010 10010 01100",
+    "K": "10001 10010 10100 11000 10100 10010 10001", "L": "10000 10000 10000 10000 10000 10000 11111",
+    "M": "10001 11011 10101 10101 10001 10001 10001", "N": "10001 11001 10101 10011 10001 10001 10001",
+    "O": "01110 10001 10001 10001 10001 10001 01110", "P": "11110 10001 10001 11110 10000 10000 10000",
+    "Q": "01110 10001 10001 10001 10101 10010 01101", "R": "11110 10001 10001 11110 10100 10010 10001",
+    "S": "01111 10000 10000 01110 00001 00001 11110", "T": "11111 00100 00100 00100 00100 00100 00100",
+    "U": "10001 10001 10001 10001 10001 10001 01110", "V": "10001 10001 10001 10001 10001 01010 00100",
+    "W": "10001 10001 10001 10101 10101 11011 10001", "X": "10001 10001 01010 00100 01010 10001 10001",
+    "Y": "10001 10001 01010 00100 00100 00100 00100", "Z": "11111 00001 00010 00100 01000 10000 11111",
+    "0": "01110 10001 10011 10101 11001 10001 01110", "1": "00100 01100 00100 00100 00100 00100 01110",
+    "2": "01110 10001 00001 00110 01000 10000 11111", "3": "01110 10001 00001 00110 00001 10001 01110",
+    "4": "00010 00110 01010 10010 11111 00010 00010", "5": "11111 10000 11110 00001 00001 10001 01110",
+    "6": "01110 10000 10000 11110 10001 10001 01110", "7": "11111 00001 00010 00100 01000 01000 01000",
+    "8": "01110 10001 10001 01110 10001 10001 01110", "9": "01110 10001 10001 01111 00001 00001 01110",
+    " ": "00000 00000 00000 00000 00000 00000 00000", ".": "00000 00000 00000 00000 00000 01100 01100",
+    ",": "00000 00000 00000 00000 01100 00100 01000", "-": "00000 00000 00000 11111 00000 00000 00000",
+    ":": "00000 01100 01100 00000 01100 01100 00000", "/": "00001 00001 00010 00100 01000 10000 10000",
+}
+_DIGIT_3X5 = ["111 101 101 101 111", "010 110 010 010 111", "111 001 111 100 111", "111 001 111 001 111",
+              "101 101 111 001 001", "111 100 111 001 111", "111 100 111 101 111", "111 001 010 010 010",
+              "111 101 111 101 111", "111 101 111 001 111"]
+
+BLOCK_GLYPHS = 200          # glyphs after .notdef
+BLOCK_ADVANCE = 600         # every glyph's, the number glyphs' included
+
+
+def _grid(rows, x0, y0, cell_w, cell_h):
+    """Horizontal runs of set cells as rectangles, the first row at the top."""
+    out = []
+    for row, bits in enumerate(rows):
+        top = y0 + (len(rows) - row) * cell_h
+        column = 0
+        while column < len(bits):
+            if bits[column] == "0":
+                column += 1
+                continue
+            start = column
+            while column < len(bits) and bits[column] == "1":
+                column += 1
+            out.append((x0 + start * cell_w, top - cell_h, x0 + column * cell_w, top))
+    return out
+
+
+def block_number(value):
+    """Three digits on a 3 x 5 grid: what a number glyph draws."""
+    out = []
+    for position, digit in enumerate("%03d" % value):
+        out += _grid(_DIGIT_3X5[int(digit)].split(), 30 + position * 184, 120, 48, 90)
+    return out
+
+
+def block_glyphs():
+    """[(character, rectangles)] for glyphs 1 ... 200. A number glyph's character is U+E000 plus its
+    glyph number -- Private Use, so no encoding reaches it by accident and a /ToUnicode has to say
+    what it means."""
+    out = [(character, _grid(_BLOCK_5X7[character].split(), 50, 0, 100, 100))
+           for character in BLOCK_CHARACTERS]
+    for glyph in range(len(out) + 1, BLOCK_GLYPHS + 1):
+        out.append((chr(0xE000 + glyph), block_number(glyph)))
+    return out
+
+
+def block_font(family="RawPage Corpus Block", advances=None):
+    """The 200-glyph block face as a TrueType font."""
+    glyphs = block_glyphs()
+    return build(glyphs, family, notdef_width=BLOCK_ADVANCE,
+                 advances=advances or [BLOCK_ADVANCE] * len(glyphs), bearings=True)
+
+
 def selfcheck(font, mapping):
     """Parse the font back with FreeType through Pillow, when it is importable, and confirm the
     glyphs are reachable. Opportunistic -- its absence is reported, never silently skipped."""
@@ -339,7 +435,7 @@ def selfcheck(font, mapping):
 
 
 if __name__ == "__main__":
-    for maker in (cjk_font, latin_font, hebrew_font):
+    for maker in (cjk_font, latin_font, hebrew_font, block_font):
         font, mapping, widths = maker()
         assert (font, mapping, widths) == maker(), "not deterministic"
         print("%-6s %5d bytes, %d glyphs; %s" % (

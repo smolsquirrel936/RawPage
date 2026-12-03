@@ -1,0 +1,1184 @@
+{
+ "file": "export/operators.pdf",
+ "generator": "corpus/make-export.py",
+ "pages": [
+  {
+   "index": 0,
+   "streams": [
+    4,
+    5
+   ],
+   "splitInsideOperandsOf": "c",
+   "tokens": [
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "w",
+     "operands": [
+      "1.5"
+     ]
+    },
+    {
+     "op": "J",
+     "operands": [
+      "1"
+     ]
+    },
+    {
+     "op": "j",
+     "operands": [
+      "1"
+     ]
+    },
+    {
+     "op": "M",
+     "operands": [
+      "4"
+     ]
+    },
+    {
+     "op": "d",
+     "operands": [
+      "[ 6 3 ]",
+      "0"
+     ]
+    },
+    {
+     "op": "ri",
+     "operands": [
+      "/Perceptual"
+     ]
+    },
+    {
+     "op": "i",
+     "operands": [
+      "1"
+     ]
+    },
+    {
+     "op": "gs",
+     "operands": [
+      "/Gs0"
+     ]
+    },
+    {
+     "op": "m",
+     "operands": [
+      "48",
+      "700"
+     ]
+    },
+    {
+     "op": "l",
+     "operands": [
+      "140",
+      "740"
+     ]
+    },
+    {
+     "op": "c",
+     "operands": [
+      "160",
+      "760",
+      "200",
+      "760",
+      "220",
+      "700"
+     ]
+    },
+    {
+     "op": "v",
+     "operands": [
+      "260",
+      "740",
+      "300",
+      "700"
+     ]
+    },
+    {
+     "op": "y",
+     "operands": [
+      "320",
+      "660",
+      "340",
+      "700"
+     ]
+    },
+    {
+     "op": "h",
+     "operands": []
+    },
+    {
+     "op": "S",
+     "operands": []
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "cm",
+     "operands": [
+      "1",
+      "0",
+      "0",
+      "1",
+      "0",
+      "-70"
+     ]
+    },
+    {
+     "op": "RG",
+     "operands": [
+      "0.1",
+      "0.3",
+      "0.7"
+     ]
+    },
+    {
+     "op": "rg",
+     "operands": [
+      "0.9",
+      "0.8",
+      "0.2"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "48",
+      "700",
+      "40",
+      "30"
+     ]
+    },
+    {
+     "op": "B",
+     "operands": []
+    },
+    {
+     "op": "G",
+     "operands": [
+      "0.2"
+     ]
+    },
+    {
+     "op": "g",
+     "operands": [
+      "0.7"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "100",
+      "700",
+      "40",
+      "30"
+     ]
+    },
+    {
+     "op": "B*",
+     "operands": []
+    },
+    {
+     "op": "K",
+     "operands": [
+      "0",
+      "1",
+      "1",
+      "0"
+     ]
+    },
+    {
+     "op": "k",
+     "operands": [
+      "1",
+      "0",
+      "0",
+      "0"
+     ]
+    },
+    {
+     "op": "m",
+     "operands": [
+      "152",
+      "700"
+     ]
+    },
+    {
+     "op": "l",
+     "operands": [
+      "192",
+      "700"
+     ]
+    },
+    {
+     "op": "l",
+     "operands": [
+      "172",
+      "730"
+     ]
+    },
+    {
+     "op": "b",
+     "operands": []
+    },
+    {
+     "op": "m",
+     "operands": [
+      "204",
+      "700"
+     ]
+    },
+    {
+     "op": "l",
+     "operands": [
+      "244",
+      "700"
+     ]
+    },
+    {
+     "op": "l",
+     "operands": [
+      "224",
+      "730"
+     ]
+    },
+    {
+     "op": "b*",
+     "operands": []
+    },
+    {
+     "op": "re",
+     "operands": [
+      "256",
+      "700",
+      "40",
+      "30"
+     ]
+    },
+    {
+     "op": "f",
+     "operands": []
+    },
+    {
+     "op": "re",
+     "operands": [
+      "308",
+      "700",
+      "40",
+      "30"
+     ]
+    },
+    {
+     "op": "F",
+     "operands": []
+    },
+    {
+     "op": "re",
+     "operands": [
+      "360",
+      "700",
+      "40",
+      "30"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "370",
+      "708",
+      "20",
+      "14"
+     ]
+    },
+    {
+     "op": "f*",
+     "operands": []
+    },
+    {
+     "op": "m",
+     "operands": [
+      "412",
+      "700"
+     ]
+    },
+    {
+     "op": "l",
+     "operands": [
+      "452",
+      "700"
+     ]
+    },
+    {
+     "op": "l",
+     "operands": [
+      "432",
+      "730"
+     ]
+    },
+    {
+     "op": "s",
+     "operands": []
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "re",
+     "operands": [
+      "48",
+      "560",
+      "120",
+      "40"
+     ]
+    },
+    {
+     "op": "W",
+     "operands": []
+    },
+    {
+     "op": "n",
+     "operands": []
+    },
+    {
+     "op": "sh",
+     "operands": [
+      "/Sh0"
+     ]
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "re",
+     "operands": [
+      "180",
+      "560",
+      "60",
+      "40"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "190",
+      "568",
+      "40",
+      "24"
+     ]
+    },
+    {
+     "op": "W*",
+     "operands": []
+    },
+    {
+     "op": "n",
+     "operands": []
+    },
+    {
+     "op": "CS",
+     "operands": [
+      "/Cs0"
+     ]
+    },
+    {
+     "op": "SC",
+     "operands": [
+      "0.1",
+      "0.6",
+      "0.4"
+     ]
+    },
+    {
+     "op": "cs",
+     "operands": [
+      "/Cs0"
+     ]
+    },
+    {
+     "op": "sc",
+     "operands": [
+      "0.2",
+      "0.4",
+      "0.8"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "180",
+      "560",
+      "60",
+      "40"
+     ]
+    },
+    {
+     "op": "f",
+     "operands": []
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "CS",
+     "operands": [
+      "/Pattern"
+     ]
+    },
+    {
+     "op": "SCN",
+     "operands": [
+      "/Pt0"
+     ]
+    },
+    {
+     "op": "cs",
+     "operands": [
+      "/Pattern"
+     ]
+    },
+    {
+     "op": "scn",
+     "operands": [
+      "/Pt0"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "252",
+      "560",
+      "80",
+      "40"
+     ]
+    },
+    {
+     "op": "B",
+     "operands": []
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "BT",
+     "operands": []
+    },
+    {
+     "op": "Tf",
+     "operands": [
+      "/F1",
+      "12"
+     ]
+    },
+    {
+     "op": "Tc",
+     "operands": [
+      "0.2"
+     ]
+    },
+    {
+     "op": "Tw",
+     "operands": [
+      "1"
+     ]
+    },
+    {
+     "op": "Tz",
+     "operands": [
+      "95"
+     ]
+    },
+    {
+     "op": "TL",
+     "operands": [
+      "15"
+     ]
+    },
+    {
+     "op": "Ts",
+     "operands": [
+      "0"
+     ]
+    },
+    {
+     "op": "Tr",
+     "operands": [
+      "0"
+     ]
+    },
+    {
+     "op": "Td",
+     "operands": [
+      "48",
+      "520"
+     ]
+    },
+    {
+     "op": "Tj",
+     "operands": [
+      "(Tj with an escaped \\) and \\101)"
+     ]
+    },
+    {
+     "op": "TD",
+     "operands": [
+      "0",
+      "-16"
+     ]
+    },
+    {
+     "op": "TJ",
+     "operands": [
+      "[ (T) -120 (J) 60 ( kerned) ]"
+     ]
+    },
+    {
+     "op": "T*",
+     "operands": []
+    },
+    {
+     "op": "'",
+     "operands": [
+      "(quote)"
+     ]
+    },
+    {
+     "op": "\"",
+     "operands": [
+      "2",
+      "0.1",
+      "(double quote)"
+     ]
+    },
+    {
+     "op": "Tm",
+     "operands": [
+      "1",
+      "0",
+      "0.2",
+      "1",
+      "48",
+      "420"
+     ]
+    },
+    {
+     "op": "Tj",
+     "operands": [
+      "<48657820737472696E67>"
+     ]
+    },
+    {
+     "op": "ET",
+     "operands": []
+    },
+    {
+     "op": "BMC",
+     "operands": [
+      "/Span"
+     ]
+    },
+    {
+     "op": "EMC",
+     "operands": []
+    },
+    {
+     "op": "BDC",
+     "operands": [
+      "/Span",
+      "<< /Lang (en-GB) >>"
+     ]
+    },
+    {
+     "op": "EMC",
+     "operands": []
+    },
+    {
+     "op": "BDC",
+     "operands": [
+      "/Span",
+      "/Pr0"
+     ]
+    },
+    {
+     "op": "EMC",
+     "operands": []
+    },
+    {
+     "op": "MP",
+     "operands": [
+      "/Mark"
+     ]
+    },
+    {
+     "op": "DP",
+     "operands": [
+      "/Mark",
+      "<< /N 1 >>"
+     ]
+    },
+    {
+     "op": "BX",
+     "operands": []
+    },
+    {
+     "op": "EX",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "cm",
+     "operands": [
+      "60",
+      "0",
+      "0",
+      "60",
+      "360",
+      "540"
+     ]
+    },
+    {
+     "op": "Do",
+     "operands": [
+      "/Im0"
+     ]
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "cm",
+     "operands": [
+      "1",
+      "0",
+      "0",
+      "1",
+      "440",
+      "540"
+     ]
+    },
+    {
+     "op": "Do",
+     "operands": [
+      "/Fx0"
+     ]
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "cm",
+     "operands": [
+      "60",
+      "0",
+      "0",
+      "30",
+      "360",
+      "480"
+     ]
+    },
+    {
+     "op": "BI",
+     "operands": [
+      "/W",
+      "8",
+      "/H",
+      "4",
+      "/CS",
+      "/G",
+      "/BPC",
+      "8"
+     ],
+     "dataLength": 32,
+     "dataSha256": "44bea3b55c2203f95820ab807133a409540d2ad12e5c1fe5333edc0b3f650e3d"
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "BT",
+     "operands": []
+    },
+    {
+     "op": "Tf",
+     "operands": [
+      "/T3",
+      "30"
+     ]
+    },
+    {
+     "op": "Td",
+     "operands": [
+      "48",
+      "370"
+     ]
+    },
+    {
+     "op": "Tj",
+     "operands": [
+      "(ab)"
+     ]
+    },
+    {
+     "op": "ET",
+     "operands": []
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "streams": [
+    14
+   ],
+   "tokens": [
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "rg",
+     "operands": [
+      "0.2",
+      "0.5",
+      "0.8"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "48",
+      "700",
+      "100",
+      "40"
+     ]
+    },
+    {
+     "op": "f",
+     "operands": []
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "xyzzy",
+     "operands": [
+      "1",
+      "(two)",
+      "/three"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "160",
+      "700",
+      "100",
+      "40"
+     ]
+    },
+    {
+     "op": "f",
+     "operands": []
+    },
+    {
+     "op": "rg",
+     "operands": [
+      "0.5"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "272",
+      "700",
+      "100",
+      "40"
+     ]
+    },
+    {
+     "op": "f",
+     "operands": []
+    },
+    {
+     "op": "BT",
+     "operands": []
+    },
+    {
+     "op": "Tf",
+     "operands": [
+      "/F1",
+      "12"
+     ]
+    },
+    {
+     "op": "Td",
+     "operands": [
+      "48",
+      "660"
+     ]
+    },
+    {
+     "op": "Tj",
+     "operands": [
+      "(read on past the damage above)"
+     ]
+    },
+    {
+     "op": "ET",
+     "operands": []
+    },
+    {
+     "op": "BT",
+     "operands": []
+    },
+    {
+     "op": "Tf",
+     "operands": [
+      "/F1",
+      "12"
+     ]
+    },
+    {
+     "op": "Td",
+     "operands": [
+      "48",
+      "640"
+     ]
+    }
+   ],
+   "damage": [
+    {
+     "kind": "unbalancedQ",
+     "count": 2
+    },
+    {
+     "kind": "unknownOperator",
+     "op": "xyzzy"
+    },
+    {
+     "kind": "tooFewOperands",
+     "op": "rg"
+    },
+    {
+     "kind": "unterminatedString"
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "tokens": [
+    {
+     "op": "BT",
+     "operands": []
+    },
+    {
+     "op": "Tf",
+     "operands": [
+      "/F1",
+      "9"
+     ]
+    },
+    {
+     "op": "Td",
+     "operands": [
+      "48",
+      "760"
+     ]
+    },
+    {
+     "op": "Tj",
+     "operands": [
+      "(a form that draws itself, and two that draw each other)"
+     ]
+    },
+    {
+     "op": "ET",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "cm",
+     "operands": [
+      "1",
+      "0",
+      "0",
+      "1",
+      "48",
+      "640"
+     ]
+    },
+    {
+     "op": "Do",
+     "operands": [
+      "/Loop"
+     ]
+    },
+    {
+     "op": "Q",
+     "operands": []
+    },
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "cm",
+     "operands": [
+      "1",
+      "0",
+      "0",
+      "1",
+      "160",
+      "640"
+     ]
+    },
+    {
+     "op": "Do",
+     "operands": [
+      "/Ping"
+     ]
+    },
+    {
+     "op": "Q",
+     "operands": []
+    }
+   ],
+   "selfDrawing": [
+    16
+   ],
+   "mutual": [
+    17,
+    18
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "object": 9,
+   "tokens": [
+    {
+     "op": "q",
+     "operands": []
+    },
+    {
+     "op": "rg",
+     "operands": [
+      "0.3",
+      "0.7",
+      "0.3"
+     ]
+    },
+    {
+     "op": "re",
+     "operands": [
+      "0",
+      "0",
+      "60",
+      "60"
+     ]
+    },
+    {
+     "op": "f",
+     "operands": []
+    },
+    {
+     "op": "Q",
+     "operands": []
+    }
+   ]
+  }
+ ],
+ "type3": {
+  "font": 12,
+  "procs": [
+   {
+    "object": 10,
+    "code": 97,
+    "tokens": [
+     {
+      "op": "d0",
+      "operands": [
+       "800",
+       "0"
+      ]
+     },
+     {
+      "op": "rg",
+      "operands": [
+       "0.8",
+       "0.1",
+       "0.1"
+      ]
+     },
+     {
+      "op": "re",
+      "operands": [
+       "0",
+       "0",
+       "600",
+       "700"
+      ]
+     },
+     {
+      "op": "f",
+      "operands": []
+     }
+    ]
+   },
+   {
+    "object": 11,
+    "code": 98,
+    "tokens": [
+     {
+      "op": "d1",
+      "operands": [
+       "800",
+       "0",
+       "0",
+       "0",
+       "600",
+       "700"
+      ]
+     },
+     {
+      "op": "re",
+      "operands": [
+       "0",
+       "0",
+       "600",
+       "350"
+      ]
+     },
+     {
+      "op": "f",
+      "operands": []
+     }
+    ]
+   }
+  ]
+ },
+ "operatorsCovered": [
+  "\"",
+  "'",
+  "B",
+  "B*",
+  "BDC",
+  "BI",
+  "BMC",
+  "BT",
+  "BX",
+  "CS",
+  "DP",
+  "Do",
+  "EI",
+  "EMC",
+  "ET",
+  "EX",
+  "F",
+  "G",
+  "ID",
+  "J",
+  "K",
+  "M",
+  "MP",
+  "Q",
+  "RG",
+  "S",
+  "SC",
+  "SCN",
+  "T*",
+  "TD",
+  "TJ",
+  "TL",
+  "Tc",
+  "Td",
+  "Tf",
+  "Tj",
+  "Tm",
+  "Tr",
+  "Ts",
+  "Tw",
+  "Tz",
+  "W",
+  "W*",
+  "b",
+  "b*",
+  "c",
+  "cm",
+  "cs",
+  "d",
+  "d0",
+  "d1",
+  "f",
+  "f*",
+  "g",
+  "gs",
+  "h",
+  "i",
+  "j",
+  "k",
+  "l",
+  "m",
+  "n",
+  "q",
+  "re",
+  "rg",
+  "ri",
+  "s",
+  "sc",
+  "scn",
+  "sh",
+  "v",
+  "w",
+  "y"
+ ]
+}

@@ -4,7 +4,7 @@
     python corpus/make-corpus.py                  # write every file
     python corpus/make-corpus.py --verify         # regenerate in memory, compare against disk
     python corpus/make-corpus.py --check-provenance
-    python corpus/make-corpus.py --check-faults    # the Stage 5, 6 and 7 fixtures carry what they claim
+    python corpus/make-corpus.py --check-faults    # the Stage 5, 6, 7 and 8 fixtures carry what they claim
     python corpus/make-corpus.py --list
 
 WHY `--verify` IS THE POINT OF THIS FILE. D2-11 (`Stage2-Rendering-Plan.md` section 3) makes every
@@ -66,7 +66,7 @@ def build_all():
     files["minimal.pdf"] = _load("make-minimal.py").build()
     files["a2-text-page.pdf"] = _load("make-a2-text-page.py").build()
     for script in ("make-ordinary.py", "make-malformed.py", "make-encrypted.py", "make-signed.py",
-                   "make-text.py", "make-compare.py", "make-annots.py", "make-assembly.py"):
+                   "make-text.py", "make-compare.py", "make-annots.py", "make-assembly.py", "make-export.py"):
         files.update(_load(script).generate())
     return files
 
@@ -185,12 +185,14 @@ def check_sidecars(files, labelled=None):
     gone is ground truth for nothing, and a text fixture with no label is one nobody can grade.
     Stage 6 T1 adds the annotation fixtures, whose labels are `labels/annots-<name>.json`, and the
     migration label, which names a revised document as well. Stage 7 T1 adds `assembly/`, whose
-    labels are `labels/assembly-<name>.json` -- every fixture there but the one that is not a PDF."""
+    labels are `labels/assembly-<name>.json` -- every fixture there but the one that is not a PDF.
+    Stage 8 T1 adds `export/`, whose labels are `labels/export-<name>.json`, a folder in a name a hyphen."""
     problems = []
     if labelled is None:
         labelled = ["ordinary/" + name for name in _load("make-text.py").FILES]
         labelled += ["ordinary/" + name for name in _load("make-annots.py").FILES]
         labelled += ["assembly/" + name for name in _load("make-assembly.py").FILES]
+        labelled += ["export/" + name for name in _load("make-export.py").FILES]
     for relative, data in files.items():
         if relative.startswith("labels/"):
             body = json.loads(data.decode("utf-8"))
@@ -207,10 +209,13 @@ def check_sidecars(files, labelled=None):
                                     % (relative, key, record.get(key)))
     annots = _load("make-annots.py")
     assembly = _load("make-assembly.py")
+    export = _load("make-export.py")
     for fixture in labelled:
         name = fixture.split("/")[-1]
         if fixture.startswith("assembly/"):
             label = assembly.label_name(name)
+        elif fixture.startswith("export/"):
+            label = export.label_name(fixture[len("export/"):])
         elif name in annots.FILES:
             label = annots.label_name(name)
         else:
@@ -233,8 +238,8 @@ def self_test(files):
     has had to re-examine. So each detection gets an input that must trigger it -- the five of Stage
     2 T4, the five Stage 5 T1 added for labels, comparison records and fixture faults, the four
     Stage 6 T1 added for the annotation fixtures, their labels and the exchange files, Stage 6's two
-    for Acrobat's exchange shapes, and the three Stage 7 T1 added for the assembly fixtures -- and a
-    detection that stays quiet fails this test.
+    for Acrobat's exchange shapes, the three Stage 7 T1 added for the assembly fixtures, and the six Stage 8 T1
+    added for the export ones -- and a detection that stays quiet fails this test.
 
     Nothing here touches the corpus on disk: the stand-in tree and the stand-in row list are
     built in memory, so an interrupted run cannot leave the real files damaged.
@@ -334,6 +339,44 @@ def self_test(files):
     control("assembly fixture, no label", check_sidecars(no_assembly_label),
             "UNLABELLED assembly/layers.pdf")
 
+    # Stage 8 T1 (Stage8-SaveExport-Testing-Guide.md A-14, A-15): a label with one wrong size, a hidden
+    # glyph shown on the page as well, one operator changed, a byte moved between two categories, an XMP packet
+    # that no longer disagrees, and an export fixture with no label.
+    def relabel(path, change):
+        out = dict(clean)
+        body = json.loads(clean[path].decode("utf-8"))
+        change(body)
+        out[path] = json.dumps(body).encode("utf-8")
+        return out
+    control("a wrong size in an export label is FAULT",
+            check_faults(relabel("labels/export-images-every-kind.json",
+                                 lambda b: b["images"][0].update(width=241))),
+            "FAULT     export/images-every-kind.pdf -- image DctRgb is another size")
+
+    def show_everywhere(body):
+        shown = body["faces"][0]["shown"]
+        shown["page"] = shown["page"] + shown["pattern"]
+    control("a glyph claimed on the page too is FAULT",
+            check_faults(relabel("labels/export-fonts-unused.json", show_everywhere)),
+            "FAULT     export/fonts-unused.pdf -- font")
+    changed = dict(clean)
+    changed["export/operators.pdf"] = clean["export/operators.pdf"].replace(b"/Perceptual ri", b"/Perceptual rx", 1)
+    control("an operator changed is FAULT", check_faults(changed),
+            "FAULT     export/operators.pdf -- page 1's tokens")
+
+    def move_a_byte(body):
+        body["categories"]["images"] -= 1
+        body["categories"]["fonts"] += 1
+    control("a byte in another category is FAULT",
+            check_faults(relabel("labels/export-dead-weight.json", move_a_byte)),
+            "FAULT     export/dead-weight.pdf -- the objects' categories")
+    agreeing = relabel("labels/export-meta-disagree.json", lambda b: b.update(disagree=[]))
+    control("a disagreement unclaimed is FAULT", check_faults(agreeing),
+            "FAULT     export/meta-disagree.pdf -- they disagree in")
+    no_export_label = {k: v for k, v in clean.items() if k != "labels/export-conform-good-a1b.json"}
+    control("export fixture, no label", check_sidecars(no_export_label),
+            "UNLABELLED export/conform/good-a1b.pdf")
+
     for name, fired, sample in results:
         print("  %-32s %s%s" % (name, "detected" if fired else "NOT DETECTED",
                                 ("  <- " + sample[0]) if fired and sample else ""))
@@ -351,7 +394,7 @@ def main():
     parser.add_argument("--check-provenance", action="store_true",
                         help="every file has a PROVENANCE.md row and every row has a file")
     parser.add_argument("--check-faults", action="store_true",
-                        help="the Stage 5, 6 and 7 fixtures carry the fault or feature each claims")
+                        help="the Stage 5, 6, 7 and 8 fixtures carry the fault or feature each claims")
     parser.add_argument("--self-test", action="store_true",
                         help="the negative controls: prove each --verify failure path fires")
     parser.add_argument("--list", action="store_true",
@@ -397,7 +440,7 @@ def main():
             sum(1 for k in files if k.startswith("labels/")),
             sum(1 for k in files if k.startswith("compare/") and k.endswith(".json"))))
     if arguments.check_faults:
-        checked.append("every Stage 5, 6 and 7 fixture carries what its row claims")
+        checked.append("every Stage 5, 6, 7 and 8 fixture carries what its row claims")
     if checked:
         print("corpus check ok: " + "; ".join(checked))
     return 0

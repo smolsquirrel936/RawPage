@@ -127,3 +127,9 @@
   shows it, framed at its CropBox; `16up-bar` -- C17-0001 ... 0016 across, the registration marks and the colour bar;
   `6up-landscape` -- C07-0001 ... 0006 in 3 x 2 and the label. Additions only: no corpus, appearance or earlier
   decoration baseline regenerated.
+
+## 2026-12-03T08:29:17Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 135 (filtered on `export/`)
+- **Reason** Stage 8 T1 (D8-34, guide A-14): first capture of the twenty-seven export fixtures, every page looked at in a scratch root before it was kept; additions only

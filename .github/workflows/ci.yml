@@ -503,6 +503,42 @@ jobs:
               --source assembly-malformed-=corpus/malformed \
               build/portable-asan/written/*.pdf
 
+      # Stage 8 T1, guide case A-16 (D8-5): the judge of linearized files, shown its controls before any file is ours.
+      # A reader that has the whole file ignores its hint tables, so only qpdf's own check of them can say they are right.
+      # Nothing here writes a linearized file until Stage 8 T4, whose outputs join this command; until then the script
+      # says that no file was judged.
+      - name: A-16 -- qpdf's linearization check is shown its controls
+        run: |
+          python3 tests/gates/check-linearization.py --qpdf qpdf --control corpus/assembly/refs-every-kind.pdf
+
+      # Stage 8 T1, guide case A-16 (D8-19, D8-34, the plan's P-4): veraPDF judges what claims to be PDF/A, after two
+      # one-byte controls a file that must be refused. A VERIFICATION tool, as qpdf and OpenSSL are: pinned by version
+      # and hash, run here, never linked and never shipped -- it is dual-licensed GPL-3.0-or-later / MPL-2.0-or-later.
+      # The stage's own PDF/A copies join the list at T11.
+      - name: A-16 -- veraPDF judges the corpus's PDF/A files
+        run: |
+          version=1.30.4
+          curl -fsSL --retry 3 -o verapdf.zip "https://software.verapdf.org/releases/1.30/verapdf-greenfield-$version-installer.zip"
+          echo "04415ef3f149526a3048b9889723e81320ddf013bd891bcc7f0f297f3eadcc23  verapdf.zip" | sha256sum --check
+          mkdir verapdf-installer && unzip -q verapdf.zip -d verapdf-installer
+          cat > verapdf-install.xml <<EOF
+          <AutomatedInstallation langpack="eng">
+            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+            <com.izforge.izpack.panels.target.TargetPanel id="install_dir"><installpath>$PWD/verapdf</installpath></com.izforge.izpack.panels.target.TargetPanel>
+            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+              <pack index="0" name="veraPDF GUI" selected="true"/>
+              <pack index="1" name="veraPDF CLI" selected="true"/>
+              <pack index="2" name="veraPDF Documentation" selected="false"/>
+              <pack index="3" name="veraPDF Sample Plugins" selected="false"/>
+            </com.izforge.izpack.panels.packs.PacksPanel>
+            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+          </AutomatedInstallation>
+          EOF
+          java -jar verapdf-installer/verapdf-greenfield-$version/verapdf-izpack-installer-$version.jar verapdf-install.xml
+          python3 tests/gates/check-verapdf.py --verapdf verapdf/verapdf \
+              1b=corpus/export/conform/good-a1b.pdf 2b=corpus/export/conform/good-a2b.pdf 3b=corpus/export/conform/good-a3b.pdf
+
   # =====================================================================================
   # 4. libFuzzer over the COS reader (guide cases A-25 and A-26). Stage 2 T18.
   #

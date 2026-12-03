@@ -1,0 +1,1025 @@
+{
+ "file": "export/flatten-annots.pdf",
+ "generator": "corpus/make-export.py",
+ "annots": [
+  {
+   "name": "r0-highlight",
+   "subtype": "Highlight",
+   "rect": [
+    60,
+    696,
+    273.178,
+    712
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a multiply blend over text, its /BBox stretched to its /Rect",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 6,
+   "bbox": [
+    0,
+    0,
+    100,
+    16
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    2.132,
+    0.0,
+    0.0,
+    1.0,
+    60.0,
+    696.0
+   ],
+   "object": 7,
+   "page": 0
+  },
+  {
+   "name": "r0-offset",
+   "subtype": "Stamp",
+   "rect": [
+    60,
+    560,
+    160,
+    610
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /BBox that does not start at the origin",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 8,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    50.0,
+    540.0
+   ],
+   "object": 9,
+   "page": 0
+  },
+  {
+   "name": "r0-turned",
+   "subtype": "Stamp",
+   "rect": [
+    200,
+    550,
+    250,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it a quarter",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 10,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0,
+    1,
+    -1,
+    0,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    0.0,
+    1.0,
+    -1.0,
+    0.0,
+    270.0,
+    540.0
+   ],
+   "object": 11,
+   "page": 0
+  },
+  {
+   "name": "r0-slanted",
+   "subtype": "Stamp",
+   "rect": [
+    300,
+    550,
+    420,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it 45 degrees and moves it, fitted to a /Rect of another shape",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 12,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0.707,
+    0.707,
+    -0.707,
+    0.707,
+    5,
+    -7
+   ],
+   "drawnUnder": [
+    0.8,
+    0.667,
+    -0.8,
+    0.667,
+    348.0,
+    530.0
+   ],
+   "object": 13,
+   "page": 0
+  },
+  {
+   "name": "hidden",
+   "subtype": "Square",
+   "rect": [
+    60,
+    460,
+    100,
+    500
+   ],
+   "flags": 6,
+   "onScreen": false,
+   "printed": false,
+   "hasAppearance": true,
+   "role": "/F Hidden: drawn nowhere, removed only when asked",
+   "engineOnScreen": false,
+   "enginePrinted": false,
+   "appearance": 14,
+   "bbox": [
+    0,
+    0,
+    40,
+    40
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    60.0,
+    460.0
+   ],
+   "object": 15,
+   "page": 0
+  },
+  {
+   "name": "no-view",
+   "subtype": "Square",
+   "rect": [
+    120,
+    460,
+    160,
+    500
+   ],
+   "flags": 36,
+   "onScreen": false,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "/F NoView and Print: on paper only",
+   "engineOnScreen": false,
+   "enginePrinted": true,
+   "appearance": 16,
+   "bbox": [
+    0,
+    0,
+    40,
+    40
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    120.0,
+    460.0
+   ],
+   "object": 17,
+   "page": 0
+  },
+  {
+   "name": "no-print",
+   "subtype": "Square",
+   "rect": [
+    180,
+    460,
+    220,
+    500
+   ],
+   "flags": 0,
+   "onScreen": true,
+   "printed": false,
+   "hasAppearance": true,
+   "role": "/F without Print: on screen only",
+   "engineOnScreen": true,
+   "enginePrinted": false,
+   "appearance": 18,
+   "bbox": [
+    0,
+    0,
+    40,
+    40
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    180.0,
+    460.0
+   ],
+   "object": 19,
+   "page": 0
+  },
+  {
+   "name": "layer-off",
+   "subtype": "Square",
+   "rect": [
+    240,
+    460,
+    280,
+    500
+   ],
+   "flags": 4,
+   "onScreen": false,
+   "printed": false,
+   "hasAppearance": true,
+   "role": "/OC a layer that is off: drawn nowhere",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 20,
+   "bbox": [
+    0,
+    0,
+    40,
+    40
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    240.0,
+    460.0
+   ],
+   "object": 21,
+   "page": 0
+  },
+  {
+   "name": "no-appearance",
+   "subtype": "Square",
+   "rect": [
+    300,
+    460,
+    340,
+    500
+   ],
+   "flags": 4,
+   "onScreen": false,
+   "printed": false,
+   "hasAppearance": false,
+   "role": "no /AP: nothing of its own to bake; what a reader draws for it is the reader's",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "object": 22,
+   "page": 0
+  },
+  {
+   "name": "link",
+   "subtype": "Link",
+   "rect": [
+    60,
+    400,
+    200,
+    416
+   ],
+   "flags": 4,
+   "onScreen": false,
+   "printed": false,
+   "hasAppearance": false,
+   "role": "a link stays a link",
+   "engineOnScreen": false,
+   "enginePrinted": false,
+   "object": 23,
+   "page": 0
+  },
+  {
+   "name": "note",
+   "subtype": "Text",
+   "rect": [
+    480,
+    700,
+    500,
+    720
+   ],
+   "flags": 28,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a note with a pop-up and two replies",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 24,
+   "bbox": [
+    0,
+    0,
+    20,
+    20
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    480.0,
+    700.0
+   ],
+   "object": 25,
+   "page": 0
+  },
+  {
+   "name": "note-popup",
+   "object": 26,
+   "subtype": "Popup",
+   "page": 0,
+   "parent": 25,
+   "onScreen": false,
+   "printed": false,
+   "hasAppearance": false,
+   "role": "goes with its note"
+  },
+  {
+   "name": "reply-1",
+   "subtype": "Text",
+   "rect": [
+    480,
+    700,
+    500,
+    720
+   ],
+   "flags": 28,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a reply: its words leave the document when its note is flattened",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 27,
+   "bbox": [
+    0,
+    0,
+    20,
+    20
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    480.0,
+    700.0
+   ],
+   "object": 28,
+   "page": 0
+  },
+  {
+   "name": "reply-2",
+   "subtype": "Text",
+   "rect": [
+    480,
+    700,
+    500,
+    720
+   ],
+   "flags": 28,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a reply to the reply",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 29,
+   "bbox": [
+    0,
+    0,
+    20,
+    20
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    480.0,
+    700.0
+   ],
+   "object": 30,
+   "page": 0
+  },
+  {
+   "name": "r90-highlight",
+   "subtype": "Highlight",
+   "rect": [
+    60,
+    696,
+    273.178,
+    712
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a multiply blend over text, its /BBox stretched to its /Rect",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 33,
+   "bbox": [
+    0,
+    0,
+    100,
+    16
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    2.132,
+    0.0,
+    0.0,
+    1.0,
+    60.0,
+    696.0
+   ],
+   "object": 34,
+   "page": 1
+  },
+  {
+   "name": "r90-offset",
+   "subtype": "Stamp",
+   "rect": [
+    60,
+    560,
+    160,
+    610
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /BBox that does not start at the origin",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 35,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    50.0,
+    540.0
+   ],
+   "object": 36,
+   "page": 1
+  },
+  {
+   "name": "r90-turned",
+   "subtype": "Stamp",
+   "rect": [
+    200,
+    550,
+    250,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it a quarter",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 37,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0,
+    1,
+    -1,
+    0,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    0.0,
+    1.0,
+    -1.0,
+    0.0,
+    270.0,
+    540.0
+   ],
+   "object": 38,
+   "page": 1
+  },
+  {
+   "name": "r90-slanted",
+   "subtype": "Stamp",
+   "rect": [
+    300,
+    550,
+    420,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it 45 degrees and moves it, fitted to a /Rect of another shape",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 39,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0.707,
+    0.707,
+    -0.707,
+    0.707,
+    5,
+    -7
+   ],
+   "drawnUnder": [
+    0.8,
+    0.667,
+    -0.8,
+    0.667,
+    348.0,
+    530.0
+   ],
+   "object": 40,
+   "page": 1
+  },
+  {
+   "name": "r180-highlight",
+   "subtype": "Highlight",
+   "rect": [
+    60,
+    696,
+    273.178,
+    712
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a multiply blend over text, its /BBox stretched to its /Rect",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 43,
+   "bbox": [
+    0,
+    0,
+    100,
+    16
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    2.132,
+    0.0,
+    0.0,
+    1.0,
+    60.0,
+    696.0
+   ],
+   "object": 44,
+   "page": 2
+  },
+  {
+   "name": "r180-offset",
+   "subtype": "Stamp",
+   "rect": [
+    60,
+    560,
+    160,
+    610
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /BBox that does not start at the origin",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 45,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    50.0,
+    540.0
+   ],
+   "object": 46,
+   "page": 2
+  },
+  {
+   "name": "r180-turned",
+   "subtype": "Stamp",
+   "rect": [
+    200,
+    550,
+    250,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it a quarter",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 47,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0,
+    1,
+    -1,
+    0,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    0.0,
+    1.0,
+    -1.0,
+    0.0,
+    270.0,
+    540.0
+   ],
+   "object": 48,
+   "page": 2
+  },
+  {
+   "name": "r180-slanted",
+   "subtype": "Stamp",
+   "rect": [
+    300,
+    550,
+    420,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it 45 degrees and moves it, fitted to a /Rect of another shape",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 49,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0.707,
+    0.707,
+    -0.707,
+    0.707,
+    5,
+    -7
+   ],
+   "drawnUnder": [
+    0.8,
+    0.667,
+    -0.8,
+    0.667,
+    348.0,
+    530.0
+   ],
+   "object": 50,
+   "page": 2
+  },
+  {
+   "name": "r270-highlight",
+   "subtype": "Highlight",
+   "rect": [
+    60,
+    696,
+    273.178,
+    712
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a multiply blend over text, its /BBox stretched to its /Rect",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 53,
+   "bbox": [
+    0,
+    0,
+    100,
+    16
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    2.132,
+    0.0,
+    0.0,
+    1.0,
+    60.0,
+    696.0
+   ],
+   "object": 54,
+   "page": 3
+  },
+  {
+   "name": "r270-offset",
+   "subtype": "Stamp",
+   "rect": [
+    60,
+    560,
+    160,
+    610
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /BBox that does not start at the origin",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 55,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    50.0,
+    540.0
+   ],
+   "object": 56,
+   "page": 3
+  },
+  {
+   "name": "r270-turned",
+   "subtype": "Stamp",
+   "rect": [
+    200,
+    550,
+    250,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it a quarter",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 57,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0,
+    1,
+    -1,
+    0,
+    0,
+    0
+   ],
+   "drawnUnder": [
+    0.0,
+    1.0,
+    -1.0,
+    0.0,
+    270.0,
+    540.0
+   ],
+   "object": 58,
+   "page": 3
+  },
+  {
+   "name": "r270-slanted",
+   "subtype": "Stamp",
+   "rect": [
+    300,
+    550,
+    420,
+    650
+   ],
+   "flags": 4,
+   "onScreen": true,
+   "printed": true,
+   "hasAppearance": true,
+   "role": "a /Matrix that turns it 45 degrees and moves it, fitted to a /Rect of another shape",
+   "engineOnScreen": true,
+   "enginePrinted": true,
+   "appearance": 59,
+   "bbox": [
+    10,
+    20,
+    110,
+    70
+   ],
+   "matrix": [
+    0.707,
+    0.707,
+    -0.707,
+    0.707,
+    5,
+    -7
+   ],
+   "drawnUnder": [
+    0.8,
+    0.667,
+    -0.8,
+    0.667,
+    348.0,
+    530.0
+   ],
+   "object": 60,
+   "page": 3
+  }
+ ],
+ "repliesTo": {
+  "note": 2
+ },
+ "layerOff": 4
+}

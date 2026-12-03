@@ -1,14 +1,15 @@
 # `golden/` — reference rasters
 
-**468 PNGs, 124 corpus files, 156 pages, three resolutions, one rasterizer.** Produced by
+**603 PNGs, 151 corpus files, 201 pages, three resolutions, one rasterizer.** Produced by
 `tools/golden-update` — 198 at Stage 2 T17, 24 more at Stage 3 T1 for the six corpus files that
 task added, 9 more at Stage 4 T1 for its three, 84 more at Stage 5 T1 for its twenty-seven, 54
-more at Stage 6 T1 for its eleven annotated PDFs, and 99 more at Stage 7 T1 for its twenty-one
-assembly PDFs (captured after Stage 7 guide I-01's fix; the twenty-second file is not a PDF) — each
+more at Stage 6 T1 for its eleven annotated PDFs, 99 more at Stage 7 T1 for its twenty-one
+assembly PDFs (captured after Stage 7 guide I-01's fix; the twenty-second file is not a PDF), and 135 more at Stage 8 T1
+for its twenty-seven export PDFs — each
 one filtered capture that regenerated none of the baselines before it — and compared on every `ctest` run by `tests/golden`
 (`render.golden.*`). **Beside them, since Stage 6 T8, APPEARANCE baselines** -- 31 at T8, 39 since T10's eight stamps, 40 since T11's file attachments, 42 since T12's two measurement cases -- under `golden/appearance/` -- see
 *Appearance baselines* below -- and **since Stage 7 T14, DECORATION baselines** under `golden/decoration/` (nine at T14, seventeen since T15's eight watermarks, twenty-five since T16's eight imposition sheets) -- see
-*Decoration baselines* below; neither family is corpus pages and neither is counted in the 468. This directory is **data, not code** — nothing links it, and
+*Decoration baselines* below; neither family is corpus pages and neither is counted in the 603. This directory is **data, not code** — nothing links it, and
 `Tech-Stack-Plan.md` §4.1 lists it beside `i18n/`, `res/` and `corpus/`.
 
 ## What a green golden run claims — and what it does not
@@ -176,6 +177,7 @@ one of its three files that carries colour — and **279 of 315** at Stage 5 T1,
 three RGB, `search-classes.pdf`'s yellow note — and **279 of 369** at Stage 6 T1, whose 54 are all
 RGB, every one of its fixtures carrying coloured annotations (re-counted 2026-10-05; 30.6 MB in all) —
 and **360 of 468** at Stage 7 T1, whose 99 are 81 grey and eighteen RGB (re-counted 2026-10-29; 33.1 MB) —
+and **405 of 603** at Stage 8 T1, whose 135 are 45 grey and ninety RGB (re-counted 2026-12-03; 37.9 MB) —
 and expanded back to RGB
 on read, which is lossless in both directions and took the T17 tree from 30.5 MB to 13.1 MB. The comparison reads the three colour bytes on both sides, so the encoding is
 invisible above `readPng`.

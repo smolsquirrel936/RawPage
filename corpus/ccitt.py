@@ -15,6 +15,10 @@ THE TWO CODINGS, and why both are present rather than just G4:
              and its decoder is a different piece of code from the G3 one -- a corpus with only
              one of them leaves the other untested.
 
+  * K > 0  -- Group 3 TWO-dimensional (Modified READ), added at Stage 8 T1 for Stage 2's issue I-06: a
+             reader implements it and nothing in the corpus reached it. Every row starts with an EOL and
+             a tag bit; every K-th row is coded as a Group 3 row is, the others relative to the row above.
+
 DETERMINISM. Integer arithmetic and fixed tables throughout. There is no arithmetic coder and no
 floating point anywhere in this module.
 
@@ -76,6 +80,7 @@ _EXT_MAKEUP = {
 }
 
 # T.6 Table 4: the two-dimensional mode codes.
+_EOL = (12, 0x1)                 # 000000000001, then the tag bit, when K > 0
 _MODE_PASS = (4, 0x1)            # 0001
 _MODE_HORIZONTAL = (3, 0x1)      # 001
 _MODE_V0 = (1, 0x1)              # 1
@@ -190,15 +195,19 @@ def encode(bitmap, width, height, k=-1, black_is_1=False):
     """
     if len(bitmap) != width * height:
         raise ValueError("bitmap is %d pixels, expected %d" % (len(bitmap), width * height))
-    if k not in (-1, 0):
-        raise ValueError("only K=-1 (G4) and K=0 (G3 1D) are implemented")
+    if k < -1:
+        raise ValueError("K is -1 (G4), 0 (G3 1D) or positive (G3 2D)")
 
     writer = _BitWriter()
     reference = []
     for y in range(height):
         row = bitmap[y * width:(y + 1) * width]
         current = _changes(row, width)
-        if k == 0:
+        one_dimensional = k == 0 or (k > 0 and y % k == 0)
+        if k > 0:
+            writer.put(_EOL)
+            writer.put((1, 1 if one_dimensional else 0))
+        if one_dimensional:
             # One-dimensional: alternating runs, always starting with a white one. A row that
             # begins with a black pixel therefore emits a ZERO-LENGTH white run first -- the
             # decoder is counting on the alternation, not looking at the colours.
@@ -249,7 +258,7 @@ def encode(bitmap, width, height, k=-1, black_is_1=False):
                     for code in _run_codes(a2 - a1, colour != 0):
                         writer.put(code)
                     a0 = a2
-            reference = current
+        reference = current            # whichever way the row was coded: the next one is relative to it
 
     coded = writer.finish()
     restored = decode(coded, width, height, k)
@@ -321,7 +330,12 @@ def decode(data, width, height, k=-1):
     reference = []
     for _ in range(height):
         row = [0] * width
-        if k == 0:
+        one_dimensional = k == 0
+        if k > 0:
+            if [reader.bit() for _ in range(12)] != [0] * 11 + [1]:
+                raise ValueError("no EOL before a row")
+            one_dimensional = reader.bit() == 1
+        if one_dimensional:
             position = 0
             white = True
             while position < width:
@@ -362,9 +376,37 @@ def decode(data, width, height, k=-1):
                             row[x] = 1
                     a0 = a1
                     colour ^= 1
-            reference = _changes(row, width)
+        reference = _changes(row, width)
         out.extend(row)
     return out
+
+
+def selfcheck(data, bitmap, width, height, k):
+    """Decode with libtiff through Pillow when it is importable: the decoder above was written beside the
+    encoder, and at Stage 8 T1 the two agreed on a K > 0 stream every other reader drew wrongly -- both
+    left the reference line alone after a one-dimensional row. K = 0 is not asked of it: libtiff wants
+    the EOLs a PDF stream may omit."""
+    if k == 0:
+        return "not asked of libtiff (no EOLs)"
+    try:
+        import io
+        import struct
+
+        from PIL import Image
+    except ImportError:
+        return "SKIPPED (Pillow not importable)"
+    tags = [(256, 4, width), (257, 4, height), (258, 3, 1), (259, 3, 4 if k < 0 else 3), (262, 3, 0),
+            (273, 4, 8 + 2 + 12 * 10 + 4), (277, 3, 1), (278, 4, height), (279, 4, len(data)),
+            (293 if k < 0 else 292, 4, 0 if k < 0 else 1)]
+    directory = struct.pack("<H", len(tags)) + b"".join(
+        struct.pack("<HHI", tag, kind, 1) + (struct.pack("<HH", value, 0) if kind == 3
+                                             else struct.pack("<I", value)) for tag, kind, value in tags)
+    tiff = b"II*\x00" + struct.pack("<I", 8) + directory + bytes(4) + data
+    pixels = Image.open(io.BytesIO(tiff)).convert("L").tobytes()
+    wrong = sum((0 if bit else 255) != value for bit, value in zip(bitmap, pixels))
+    if wrong:
+        raise AssertionError("libtiff decodes %d pixels otherwise (K=%d)" % (wrong, k))
+    return "ok (libtiff decodes every pixel)"
 
 
 if __name__ == "__main__":
@@ -378,8 +420,9 @@ if __name__ == "__main__":
             stripe = 1 if ((x + y) // 6) % 2 == 0 else 0
             box = 1 if (20 <= x < 60 and 30 <= y < 50) else 0
             bits.append(stripe ^ box)
-    for k in (-1, 0):
+    for k in (-1, 0, 4):
         blob = encode(bits, W, H, k)
         assert blob == encode(bits, W, H, k)
         assert decode(blob, W, H, k) == bits
-        print("K=%-3d %5d bytes for %dx%d  (self-check ok)" % (k, len(blob), W, H))
+        print("K=%-3d %5d bytes for %dx%d  self-check ok; %s" % (k, len(blob), W, H,
+                                                                  selfcheck(blob, bits, W, H, k)))

@@ -1,0 +1,22 @@
+{
+ "file": "export/meta-malformed.pdf",
+ "generator": "corpus/make-export.py",
+ "note": "An XMP packet that does not parse: shown as malformed and never rewritten by an edit.",
+ "infoObject": 8,
+ "metadataObject": 6,
+ "info": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "D:20260831000000Z",
+  "modificationDate": "D:20260831000000Z"
+ },
+ "customInfo": {},
+ "packetSha256": "658a3541644d3008465f20bb725afc5f2fe2b82346512e68c956316a0d55df1d",
+ "xmp": null,
+ "malformed": true,
+ "disagree": []
+}

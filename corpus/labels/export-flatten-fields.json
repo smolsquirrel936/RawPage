@@ -1,0 +1,165 @@
+{
+ "file": "export/flatten-fields.pdf",
+ "generator": "corpus/make-export.py",
+ "fields": [
+  {
+   "field": "name",
+   "kind": "text",
+   "widget": 7,
+   "rect": [
+    200,
+    700,
+    420,
+    722
+   ],
+   "appearance": 6,
+   "flatten": "bake",
+   "note": null
+  },
+  {
+   "field": "country",
+   "kind": "combo box",
+   "widget": 9,
+   "rect": [
+    200,
+    660,
+    420,
+    682
+   ],
+   "appearance": 8,
+   "flatten": "bake",
+   "note": null
+  },
+  {
+   "field": "days",
+   "kind": "list box",
+   "widget": 11,
+   "rect": [
+    200,
+    590,
+    420,
+    646
+   ],
+   "appearance": 10,
+   "flatten": "bake",
+   "note": null
+  },
+  {
+   "field": "agree",
+   "kind": "check box",
+   "widget": 14,
+   "rect": [
+    200,
+    550,
+    218,
+    568
+   ],
+   "appearance": 12,
+   "flatten": "bake",
+   "note": null
+  },
+  {
+   "field": "news",
+   "kind": "check box",
+   "widget": 17,
+   "rect": [
+    260,
+    550,
+    278,
+    568
+   ],
+   "appearance": 16,
+   "flatten": "bake",
+   "note": "off: its /Off appearance is what is baked"
+  },
+  {
+   "field": "pay",
+   "kind": "radio button",
+   "widget": 21,
+   "rect": [
+    200,
+    510,
+    218,
+    528
+   ],
+   "appearance": 19,
+   "flatten": "bake",
+   "note": null
+  },
+  {
+   "field": "pay",
+   "kind": "radio button",
+   "widget": 24,
+   "rect": [
+    260,
+    510,
+    278,
+    528
+   ],
+   "appearance": 23,
+   "flatten": "bake",
+   "note": null
+  },
+  {
+   "field": "send",
+   "kind": "push button",
+   "widget": 26,
+   "rect": [
+    200,
+    470,
+    290,
+    492
+   ],
+   "appearance": 25,
+   "flatten": "bake",
+   "note": null
+  },
+  {
+   "field": "total",
+   "kind": "text",
+   "widget": 28,
+   "rect": [
+    200,
+    430,
+    320,
+    452
+   ],
+   "appearance": 27,
+   "flatten": "bake",
+   "note": "in /CO: its calculation leaves with it"
+  },
+  {
+   "field": "bare",
+   "kind": "text",
+   "widget": 29,
+   "rect": [
+    200,
+    390,
+    420,
+    412
+   ],
+   "appearance": null,
+   "flatten": "refuse",
+   "note": "no /AP: refused by name until Stage 9 builds appearances"
+  },
+  {
+   "field": "approval",
+   "kind": "signature",
+   "widget": 31,
+   "rect": [
+    200,
+    330,
+    420,
+    374
+   ],
+   "appearance": 30,
+   "flatten": "leave",
+   "note": "never flattened (D8-11)"
+  }
+ ],
+ "needAppearances": false,
+ "calculationOrder": [
+  28
+ ],
+ "radioParent": 18
+}

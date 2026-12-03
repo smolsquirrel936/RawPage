@@ -1,0 +1,23 @@
+{
+ "file": "export/meta-entity.pdf",
+ "generator": "corpus/make-export.py",
+ "note": "An XMP packet that declares an external entity and uses it.",
+ "infoObject": 8,
+ "metadataObject": 6,
+ "info": {
+  "title": "Métadonnées",
+  "author": "Ana Lima",
+  "subject": "What a reader is told",
+  "keywords": "corpus, metadata",
+  "creator": "RawPage corpus",
+  "producer": "RawPage corpus generator",
+  "creationDate": "D:20260831000000Z",
+  "modificationDate": "D:20260831000000Z"
+ },
+ "customInfo": {},
+ "packetSha256": "8bae5b7d5baaf9eb5b83a1ad12559aad48a30a9828b728411a9daa5d82288a55",
+ "xmp": null,
+ "malformed": true,
+ "entity": "rawpageprobe",
+ "disagree": []
+}

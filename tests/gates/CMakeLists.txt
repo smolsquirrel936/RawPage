@@ -983,11 +983,13 @@ if(Python3_Interpreter_FOUND)
     # I-27's and I-28's two (a <contents> put back in threads-acrobat26.xfdf, an /IRT reference
     # in threads-acrobat26.fdf), and Stage 7 T1's three (a wrong identity in an assembly label,
     # /Resources planted on an inheriting page of inherit-resources.pdf, an assembly fixture with no
-    # label), each matched to the FILE it damaged so it cannot fire for another file's reason
-    # (convention 7).
+    # label), and Stage 8 T1's six (a wrong size in an export label, a glyph claimed on the page as well as
+    # in its pattern, an operator changed, a byte moved between two categories, a disagreement unclaimed, an
+    # export fixture with no label), each matched to the FILE it damaged so it cannot fire for another file's
+    # reason (convention 7).
     rawpage_add_gate_test(NAME gates.corpus.self_test
         COMMAND ${Python3_EXECUTABLE} ${CORPUS_DRIVER} --self-test
-        EXPECT_EXIT 0 EXPECT_MATCH "19 of 19 controls fired")
+        EXPECT_EXIT 0 EXPECT_MATCH "25 of 25 controls fired")
 
     # Stage 5 T1 (Stage5-TextSearch-Testing-Guide.md A-14): each text fixture carries the fault or
     # feature its PROVENANCE.md row claims, read from its bytes with every stream decoded -- a
@@ -998,10 +1000,46 @@ if(Python3_Interpreter_FOUND)
     # fixtures, the exchange files and the stamp images, and holds every labels/annots-*.json
     # entry to the object it names. Stage 7 T1 (Stage7-Assembly-Testing-Guide.md A-15) adds the
     # assembly fixtures: every labels/assembly-*.json claim -- the page tree's order, the identity
-    # each page shows, each reference's form and target -- held to the bytes.
+    # each page shows, each reference's form and target -- held to the bytes. Stage 8 T1
+    # (Stage8-SaveExport-Testing-Guide.md A-15) adds corpus/exportcheck.py for the export fixtures.
     rawpage_add_gate_test(NAME gates.corpus.faults
         COMMAND ${Python3_EXECUTABLE} ${CORPUS_DRIVER} --check-faults
-        EXPECT_EXIT 0 EXPECT_MATCH "every Stage 5, 6 and 7 fixture carries what its row claims")
+        EXPECT_EXIT 0 EXPECT_MATCH "every Stage 5, 6, 7 and 8 fixture carries what its row claims")
+
+    # Stage 8 T1 (Stage8-SaveExport-Testing-Guide.md A-16): the two scripts that ask an OUTSIDE judge -- veraPDF and
+    # `qpdf --check-linearization`, both in ci.yml's portable-asan job, neither on a developer's machine. These cases are
+    # controls on the SCRIPTS, as corpus.signed_*_validator's are: a judge that agrees with everything is stopped at the
+    # first control, one that refuses everything fails, and no file to judge is a failure (veraPDF's) or is said (qpdf's).
+    set(STAND_IN "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/judges/stand-in.py")
+    set(GOOD_A1B "1b=${CMAKE_SOURCE_DIR}/corpus/export/conform/good-a1b.pdf")
+    set(CHECK_VERAPDF ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check-verapdf.py --verapdf ${Python3_EXECUTABLE}
+        --prefix=${STAND_IN})
+    rawpage_add_gate_test(NAME gates.judges.verapdf_agreeing_judge_stops
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-yes ${GOOD_A1B}
+        EXPECT_EXIT 1 EXPECT_MATCH "CALLED COMPLIANT" EXPECT_NOT_MATCH "judge     ")
+    rawpage_add_gate_test(NAME gates.judges.verapdf_refusing_judge_fails
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-no ${GOOD_A1B}
+        EXPECT_EXIT 1 EXPECT_MATCH "2 of 2 controls rejected, 0 of 1 files compliant")
+    rawpage_add_gate_test(NAME gates.judges.verapdf_silent_judge_stops
+        COMMAND ${CHECK_VERAPDF} --prefix=silent ${GOOD_A1B}
+        EXPECT_EXIT 1 EXPECT_MATCH "NO VERDICT" EXPECT_NOT_MATCH "files compliant")
+    # One that reads the bytes the controls change: the script's own path from damage to verdict, end to end.
+    rawpage_add_gate_test(NAME gates.judges.verapdf_reading_judge_passes
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B}
+                2b=${CMAKE_SOURCE_DIR}/corpus/export/conform/good-a2b.pdf 3b=${CMAKE_SOURCE_DIR}/corpus/export/conform/good-a3b.pdf
+        EXPECT_EXIT 0 EXPECT_MATCH "6 of 6 controls rejected, 3 of 3 files compliant")
+    rawpage_add_gate_test(NAME gates.judges.verapdf_no_files_fails
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads
+        EXPECT_EXIT 1 EXPECT_MATCH "nothing was checked")
+
+    set(CHECK_LINEARIZATION ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check-linearization.py
+        --control ${CMAKE_SOURCE_DIR}/corpus/assembly/refs-every-kind.pdf)
+    rawpage_add_gate_test(NAME gates.judges.linearization_agreeing_judge_stops
+        COMMAND ${CHECK_LINEARIZATION} --qpdf ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/judges/stand-in.py --interpreter ${Python3_EXECUTABLE} --mode qpdf-yes
+        EXPECT_EXIT 1 EXPECT_MATCH "CALLED SOUND" EXPECT_NOT_MATCH "judge     ")
+    rawpage_add_gate_test(NAME gates.judges.linearization_refusing_judge_stops
+        COMMAND ${CHECK_LINEARIZATION} --qpdf ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/judges/stand-in.py --interpreter ${Python3_EXECUTABLE} --mode qpdf-no
+        EXPECT_EXIT 1 EXPECT_MATCH "linearized copy was REFUSED")
 
     # Stage 5 T1 (A-15): every comparison record re-derives its revised document from its base, by
     # code that shares nothing with the edits, and each kind of pair keeps its promise about words.

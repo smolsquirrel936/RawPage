@@ -1,0 +1,1115 @@
+{
+ "file": "export/invoice.pdf",
+ "generator": "corpus/make-export.py",
+ "units": "PDF points, page space",
+ "media": [
+  595.276,
+  841.89
+ ],
+ "pages": [
+  {
+   "index": 0,
+   "lines": [
+    {
+     "text": "Invoice 2026-0831",
+     "x0": 56,
+     "x1": 226.1,
+     "baseline": 770,
+     "size": 20,
+     "item": 0
+    },
+    {
+     "text": "Issued",
+     "x0": 61,
+     "x1": 88.987,
+     "baseline": 731.175,
+     "size": 9.5,
+     "item": 1
+    },
+    {
+     "text": "31 August 2026",
+     "x0": 151,
+     "x1": 217.548,
+     "baseline": 731.175,
+     "size": 9.5,
+     "item": 1
+    },
+    {
+     "text": "Due",
+     "x0": 61,
+     "x1": 78.423,
+     "baseline": 716.175,
+     "size": 9.5,
+     "item": 1
+    },
+    {
+     "text": "30 September 2026",
+     "x0": 151,
+     "x1": 234.439,
+     "baseline": 716.175,
+     "size": 9.5,
+     "item": 1
+    },
+    {
+     "text": "Customer",
+     "x0": 61,
+     "x1": 102.173,
+     "baseline": 701.175,
+     "size": 9.5,
+     "item": 1
+    },
+    {
+     "text": "Example and Sons",
+     "x0": 151,
+     "x1": 230.733,
+     "baseline": 701.175,
+     "size": 9.5,
+     "item": 1
+    },
+    {
+     "text": "Items",
+     "x0": 56,
+     "x1": 95.18,
+     "baseline": 660,
+     "size": 15,
+     "item": 2
+    },
+    {
+     "text": "Code",
+     "x0": 61,
+     "x1": 84.75,
+     "baseline": 624.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Description",
+     "x0": 121,
+     "x1": 173.26,
+     "baseline": 624.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Quantity",
+     "x0": 311,
+     "x1": 349.532,
+     "baseline": 624.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Price",
+     "x0": 381,
+     "x1": 404.237,
+     "baseline": 624.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "each",
+     "x0": 381,
+     "x1": 401.596,
+     "baseline": 606.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "total",
+     "x0": 461,
+     "x1": 478.955,
+     "baseline": 606.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "P-100",
+     "x0": 61,
+     "x1": 86.346,
+     "baseline": 588.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Paper, white, A4",
+     "x0": 121,
+     "x1": 190.702,
+     "baseline": 588.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "500",
+     "x0": 355.154,
+     "x1": 371.0,
+     "baseline": 588.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "0.02",
+     "x0": 432.513,
+     "x1": 451.0,
+     "baseline": 588.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "10.00",
+     "x0": 517.231,
+     "x1": 541.0,
+     "baseline": 588.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "T-200",
+     "x0": 61,
+     "x1": 85.814,
+     "baseline": 570.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Toner, black",
+     "x0": 121,
+     "x1": 173.269,
+     "baseline": 570.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "2",
+     "x0": 365.718,
+     "x1": 371.0,
+     "baseline": 570.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "64.50",
+     "x0": 427.231,
+     "x1": 451.0,
+     "baseline": 570.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "129.00",
+     "x0": 511.949,
+     "x1": 541.0,
+     "baseline": 570.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Services",
+     "x0": 61,
+     "x1": 97.423,
+     "baseline": 543.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Installation",
+     "x0": 121,
+     "x1": 166.41,
+     "baseline": 552.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "1",
+     "x0": 365.718,
+     "x1": 371.0,
+     "baseline": 552.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "80.00",
+     "x0": 427.231,
+     "x1": 451.0,
+     "baseline": 552.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "80.00",
+     "x0": 517.231,
+     "x1": 541.0,
+     "baseline": 552.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Training, =1+1 days",
+     "x0": 121,
+     "x1": 204.961,
+     "baseline": 534.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "2",
+     "x0": 365.718,
+     "x1": 371.0,
+     "baseline": 534.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "120.00",
+     "x0": 421.949,
+     "x1": 451.0,
+     "baseline": 534.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "240.00",
+     "x0": 511.949,
+     "x1": 541.0,
+     "baseline": 534.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "F-1",
+     "x0": 61,
+     "x1": 75.25,
+     "baseline": 516.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "=1+1",
+     "x0": 121,
+     "x1": 142.66,
+     "baseline": 516.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "1",
+     "x0": 365.718,
+     "x1": 371.0,
+     "baseline": 516.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "0.00",
+     "x0": 432.513,
+     "x1": 451.0,
+     "baseline": 516.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "0.00",
+     "x0": 522.513,
+     "x1": 541.0,
+     "baseline": 516.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Total",
+     "x0": 61,
+     "x1": 82.118,
+     "baseline": 498.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "459.00",
+     "x0": 511.949,
+     "x1": 541.0,
+     "baseline": 498.675,
+     "size": 9.5,
+     "item": 3
+    },
+    {
+     "text": "Payment by transfer. A cell above reads like a formula and is a product name.",
+     "x0": 56,
+     "x1": 417.242,
+     "baseline": 469.0,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "Hours by month, set without rules",
+     "x0": 56,
+     "x1": 298.535,
+     "baseline": 423.0,
+     "size": 15,
+     "item": 5
+    },
+    {
+     "text": "Month",
+     "x0": 61,
+     "x1": 89.49,
+     "baseline": 388.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "Design",
+     "x0": 209.327,
+     "x1": 241.0,
+     "baseline": 388.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "Build",
+     "x0": 297.25,
+     "x1": 321.0,
+     "baseline": 388.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "Review",
+     "x0": 368.263,
+     "x1": 401.0,
+     "baseline": 388.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "June",
+     "x0": 61,
+     "x1": 81.596,
+     "baseline": 372.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "12",
+     "x0": 230.436,
+     "x1": 241.0,
+     "baseline": 372.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "40",
+     "x0": 310.436,
+     "x1": 321.0,
+     "baseline": 372.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "8",
+     "x0": 395.718,
+     "x1": 401.0,
+     "baseline": 372.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "July",
+     "x0": 61,
+     "x1": 77.891,
+     "baseline": 356.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "6",
+     "x0": 235.718,
+     "x1": 241.0,
+     "baseline": 356.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "55.5",
+     "x0": 302.513,
+     "x1": 321.0,
+     "baseline": 356.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "10",
+     "x0": 390.436,
+     "x1": 401.0,
+     "baseline": 356.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "August",
+     "x0": 61,
+     "x1": 90.573,
+     "baseline": 340.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "2",
+     "x0": 235.718,
+     "x1": 241.0,
+     "baseline": 340.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "61",
+     "x0": 310.436,
+     "x1": 321.0,
+     "baseline": 340.675,
+     "size": 9.5,
+     "item": 6
+    },
+    {
+     "text": "14",
+     "x0": 390.436,
+     "x1": 401.0,
+     "baseline": 340.675,
+     "size": 9.5,
+     "item": 6
+    }
+   ]
+  }
+ ],
+ "flow": [
+  {
+   "id": 0,
+   "kind": "heading",
+   "page": 0,
+   "level": 1,
+   "text": "Invoice 2026-0831",
+   "size": 20,
+   "runs": [
+    {
+     "text": "Invoice 2026-0831",
+     "bold": true,
+     "italic": false,
+     "size": 20
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "kind": "table",
+   "page": 0,
+   "ruled": false,
+   "rows": 3,
+   "columns": 2,
+   "box": [
+    56,
+    697,
+    326,
+    742
+   ],
+   "cells": [
+    {
+     "row": 0,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Issued",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "31 August 2026",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Due",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "30 September 2026",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Customer",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Example and Sons",
+     "bold": false,
+     "number": null
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "kind": "heading",
+   "page": 0,
+   "level": 2,
+   "text": "Items",
+   "size": 15,
+   "runs": [
+    {
+     "text": "Items",
+     "bold": true,
+     "italic": false,
+     "size": 15
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "kind": "table",
+   "page": 0,
+   "ruled": true,
+   "rows": 8,
+   "columns": 5,
+   "box": [
+    56,
+    493.0,
+    546,
+    637
+   ],
+   "cells": [
+    {
+     "row": 0,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Code",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Description",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Quantity",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 2,
+     "text": "Price",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "each",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 4,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "total",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "P-100",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Paper, white, A4",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "500",
+     "bold": false,
+     "number": 500.0
+    },
+    {
+     "row": 2,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "0.02",
+     "bold": false,
+     "number": 0.02
+    },
+    {
+     "row": 2,
+     "column": 4,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "10.00",
+     "bold": false,
+     "number": 10.0
+    },
+    {
+     "row": 3,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "T-200",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 3,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Toner, black",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 3,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "2",
+     "bold": false,
+     "number": 2.0
+    },
+    {
+     "row": 3,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "64.50",
+     "bold": false,
+     "number": 64.5
+    },
+    {
+     "row": 3,
+     "column": 4,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "129.00",
+     "bold": false,
+     "number": 129.0
+    },
+    {
+     "row": 4,
+     "column": 0,
+     "rowSpan": 2,
+     "columnSpan": 1,
+     "text": "Services",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 4,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Installation",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 4,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1",
+     "bold": false,
+     "number": 1.0
+    },
+    {
+     "row": 4,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "80.00",
+     "bold": false,
+     "number": 80.0
+    },
+    {
+     "row": 4,
+     "column": 4,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "80.00",
+     "bold": false,
+     "number": 80.0
+    },
+    {
+     "row": 5,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Training, =1+1 days",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 5,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "2",
+     "bold": false,
+     "number": 2.0
+    },
+    {
+     "row": 5,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "120.00",
+     "bold": false,
+     "number": 120.0
+    },
+    {
+     "row": 5,
+     "column": 4,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "240.00",
+     "bold": false,
+     "number": 240.0
+    },
+    {
+     "row": 6,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "F-1",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 6,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "=1+1",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 6,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "1",
+     "bold": false,
+     "number": 1.0
+    },
+    {
+     "row": 6,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "0.00",
+     "bold": false,
+     "number": 0.0
+    },
+    {
+     "row": 6,
+     "column": 4,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "0.00",
+     "bold": false,
+     "number": 0.0
+    },
+    {
+     "row": 7,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 4,
+     "text": "Total",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 7,
+     "column": 4,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "459.00",
+     "bold": false,
+     "number": 459.0
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "kind": "paragraph",
+   "page": 0,
+   "text": "Payment by transfer. A cell above reads like a formula and is a product name.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Payment by transfer. A cell above reads like a formula and is a product name.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "kind": "heading",
+   "page": 0,
+   "level": 2,
+   "text": "Hours by month, set without rules",
+   "size": 15,
+   "runs": [
+    {
+     "text": "Hours by month, set without rules",
+     "bold": true,
+     "italic": false,
+     "size": 15
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "kind": "table",
+   "page": 0,
+   "ruled": false,
+   "rows": 4,
+   "columns": 4,
+   "box": [
+    56,
+    336.0,
+    406,
+    400.0
+   ],
+   "cells": [
+    {
+     "row": 0,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Month",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Design",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Build",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 0,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "Review",
+     "bold": true,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "June",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 1,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "12",
+     "bold": false,
+     "number": 12.0
+    },
+    {
+     "row": 1,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "40",
+     "bold": false,
+     "number": 40.0
+    },
+    {
+     "row": 1,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "8",
+     "bold": false,
+     "number": 8.0
+    },
+    {
+     "row": 2,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "July",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 2,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "6",
+     "bold": false,
+     "number": 6.0
+    },
+    {
+     "row": 2,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "55.5",
+     "bold": false,
+     "number": 55.5
+    },
+    {
+     "row": 2,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "10",
+     "bold": false,
+     "number": 10.0
+    },
+    {
+     "row": 3,
+     "column": 0,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "August",
+     "bold": false,
+     "number": null
+    },
+    {
+     "row": 3,
+     "column": 1,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "2",
+     "bold": false,
+     "number": 2.0
+    },
+    {
+     "row": 3,
+     "column": 2,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "61",
+     "bold": false,
+     "number": 61.0
+    },
+    {
+     "row": 3,
+     "column": 3,
+     "rowSpan": 1,
+     "columnSpan": 1,
+     "text": "14",
+     "bold": false,
+     "number": 14.0
+    }
+   ]
+  }
+ ],
+ "readingOrder": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+ ]
+}

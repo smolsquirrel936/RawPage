@@ -1,0 +1,137 @@
+{
+ "file": "export/flatten-need-appearances.pdf",
+ "generator": "corpus/make-export.py",
+ "fields": [
+  {
+   "field": "name",
+   "kind": "text",
+   "widget": 7,
+   "rect": [
+    200,
+    700,
+    420,
+    722
+   ],
+   "appearance": 6,
+   "flatten": "refuse",
+   "note": null
+  },
+  {
+   "field": "country",
+   "kind": "combo box",
+   "widget": 9,
+   "rect": [
+    200,
+    660,
+    420,
+    682
+   ],
+   "appearance": 8,
+   "flatten": "refuse",
+   "note": null
+  },
+  {
+   "field": "days",
+   "kind": "list box",
+   "widget": 11,
+   "rect": [
+    200,
+    590,
+    420,
+    646
+   ],
+   "appearance": 10,
+   "flatten": "refuse",
+   "note": null
+  },
+  {
+   "field": "agree",
+   "kind": "check box",
+   "widget": 14,
+   "rect": [
+    200,
+    550,
+    218,
+    568
+   ],
+   "appearance": 12,
+   "flatten": "refuse",
+   "note": null
+  },
+  {
+   "field": "news",
+   "kind": "check box",
+   "widget": 17,
+   "rect": [
+    260,
+    550,
+    278,
+    568
+   ],
+   "appearance": 16,
+   "flatten": "refuse",
+   "note": "off: its /Off appearance is what is baked"
+  },
+  {
+   "field": "pay",
+   "kind": "radio button",
+   "widget": 21,
+   "rect": [
+    200,
+    510,
+    218,
+    528
+   ],
+   "appearance": 19,
+   "flatten": "refuse",
+   "note": null
+  },
+  {
+   "field": "pay",
+   "kind": "radio button",
+   "widget": 24,
+   "rect": [
+    260,
+    510,
+    278,
+    528
+   ],
+   "appearance": 23,
+   "flatten": "refuse",
+   "note": null
+  },
+  {
+   "field": "send",
+   "kind": "push button",
+   "widget": 26,
+   "rect": [
+    200,
+    470,
+    290,
+    492
+   ],
+   "appearance": 25,
+   "flatten": "refuse",
+   "note": null
+  },
+  {
+   "field": "total",
+   "kind": "text",
+   "widget": 28,
+   "rect": [
+    200,
+    430,
+    320,
+    452
+   ],
+   "appearance": 27,
+   "flatten": "refuse",
+   "note": "in /CO: its calculation leaves with it"
+  }
+ ],
+ "needAppearances": true,
+ "calculationOrder": [
+  28
+ ],
+ "radioParent": 18
+}

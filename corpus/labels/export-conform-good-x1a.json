@@ -1,0 +1,7 @@
+{
+ "file": "export/conform/good-x1a.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/X-1a",
+ "violations": [],
+ "judge": "nothing: no free PDF/X validator exists (Stage8-SaveExport-Plan.md P-5)"
+}
