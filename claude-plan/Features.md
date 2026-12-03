@@ -456,7 +456,7 @@ still resolves. `platform::ISpeech`, `platform/win/WinSpeech` and `ui/shell/Read
 - Save a Copy without switching the open document to the new path.
 - Save As Optimized, applying a size-reduction profile.
 - Save As with a target PDF version.
-- Save As a conformance target: PDF/A-1b, PDF/A-2b, PDF/A-3b, PDF/X-1a, PDF/X-4.
+- Save As a conformance target: PDF/A-1b, PDF/A-2b, PDF/A-3b; and PDF/X-1a or PDF/X-4 where no colour has to be converted.
 - Validate conformance and report every violation with its page and object.
 - Revert to the last saved state.
 - Automatic recovery of unsaved work after a crash.
@@ -470,7 +470,7 @@ still resolves. `platform::ISpeech`, `platform/win/WinSpeech` and `ui/shell/Read
 - Export to HTML, single-file or with a companion asset folder.
 - Export pages as PNG, JPEG, BMP, or TIFF.
 - Export all pages into one multi-page TIFF.
-- Choose export DPI, colour space, and anti-aliasing.
+- Choose export DPI, colour space (sRGB, greyscale, or black and white), and anti-aliasing.
 - Export a page range or the current selection only.
 - Export every embedded image at its native resolution.
 - Export the annotation summary as a PDF or a CSV.

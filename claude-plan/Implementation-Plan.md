@@ -415,9 +415,10 @@ guide case A-62's own *"report not applicable explicitly rather than pass vacuou
 ## 3. Stage dependency order
 
 ```
-0 ─▶ 1 ─▶ 2 ─▶ 3 ─▶ 4 ─▶ 5 ─▶ ┬─▶ 6 ──┬─▶ 8 ─▶ ┬─▶  9 ─┬─▶ 11 ─▶ 12 ─▶ 13 ─▶ 14 ─▶ 15 ─▶ 16
-                              └─▶ 7a ─┘         └─▶ 10 ─┘
-                                   └─▶ 7b ────────────▶ 10
+0 ─▶ 1 ─▶ 2 ─▶ 3 ─▶ 4 ─▶ 5 ─▶ ┬─▶ 6 ──┬─▶ 8a ─┬─▶  9 ─┬─▶ 11 ─┬─▶ 12 ─▶ 13 ─▶ 14 ─▶ 15 ─▶ 16
+                              └─▶ 7a ─┘       ├─▶ 10 ─┘       │
+                                   │          └─▶ 8b ─────────┘
+                                   └─▶ 7b ─▶ (10, beside 8a)
 ```
 
 - **0 → 1 → 2 → 3** is strictly sequential and is [the first milestone](./Tech-Stack-Plan.md#7-recommended-first-milestone-foundation-vertical-slice). Nothing parallelizes here; each proves a decision the next one builds on.
@@ -426,8 +427,12 @@ guide case A-62's own *"report not applicable explicitly rather than pass vacuou
   pages, copying, `FullWriter`, new documents, the thumbnails pane, merge, bookmarks, links), and **7b** (T14 … T19 —
   decorations, imposition, layers, tags) may run beside 8; **10 depends on 7b**, whose `LayerTree` and `TagTree`
   the content-rewriting capabilities Q2 moved to Stage 10 extend.
-- **9 and 10** may run in parallel after 8.
-- **11** needs 10 (encryption re-keying shares `pdf/cos` crypt code) and 8 (incremental save of a signature dictionary).
+- **8 is signed off in two halves** (`Stage8-SaveExport-Plan.md` Q6, 2026-12-03): **9 and 10 depend on 8a** (T1 … T13 — content
+  reading, the writer's options, metadata, flattening, optimizing, conformance, pictures, printing), and **8b** (T14 … T20 — text, HTML,
+  RTF and Office export, the comment summary, the comparison's documents, dragging out) may run beside them; **12 depends on 8b** for
+  the Office bridge and O1.
+- **9 and 10** may run in parallel after 8a.
+- **11** needs 10 (encryption re-keying shares `pdf/cos` crypt code) and 8a (the save path a signature dictionary is written through).
 - **13** is the largest stage and depends on 5's `LayoutAnalyzer`; it may be split 13a/13b and its two halves parallelized after 13a's model lands.
 - **16** is post-v1 and its items are independent of each other.
 
@@ -1883,17 +1888,23 @@ D6-7's fonts; every other script is `DW-3` (`Deferred-Work.md`).
 
 ### Stage 8 — Save, export, and optimize
 
-**Status:** ⚪ **Not started.** This is the stage that makes the product's output *shippable* — up to
-here every path has been incremental-save only. **It may start once Stage 7a is signed off**
-(`Stage7-Assembly-Plan.md` Q3, 2026-10-29), and **Save As that rewrites is already Stage 7's** (D7-25). **Found
-answering Q3, for this stage's plan to settle:** two §2.5 items — *flatten layers into a single visible layer*
-and *discard hidden layer content* — rewrite content streams, which `pdf/cos/ContentStreamParser` (Stage 10)
-does, and read Stage 7b's `LayerTree`; as listed here they cannot be built before Stage 10.
+**Status:** ⚪ **Not started; planned 2026-12-03** — [`Stage8-SaveExport-Plan.md`](./Stage8-SaveExport-Plan.md) (D8-1 … D8-35,
+T1 … T20) and [`Stage8-SaveExport-Testing-Guide.md`](./Stage8-SaveExport-Testing-Guide.md) (110 automated, 11 manual, no
+case with a result), written before any Stage 8 code; **the plan's §0 answered the same day, all eight questions approved as
+proposed, and this entry amended to them.** **Next: T1**, the corpus. **The stage is signed off in two halves** (Q6): **8a**,
+T1 … T13 — content reading, the writer's options, metadata, flattening, optimizing, conformance, pictures, printing — after
+which Stages 9 and 10 may start; and **8b**, T14 … T20 — text, HTML, RTF and Office, the two reports, dragging out, the
+re-measurement — which may run beside them. **P-3, a printer that prints on paper, is open** (the plan's §7) and 8a's
+last walk needs it. This is the stage that makes the product's output *shippable*: until here a document is saved, and
+since Stage 7 rewritten on Save As (`Stage7-Assembly-Plan.md` D7-25), and what else leaves it is more PDFs and its comments,
+bookmarks and tags as data. **Two §2.5 items
+found while answering Stage 7's Q3 — *flatten layers into a single visible layer* and *discard hidden layer content* — are
+Stage 10's by Q2**: both rewrite content streams.
 
 **Objectives.** All of [`Features.md` §2.5](./Features.md#25-save-and-export) **except** Save As's rewrite and
 compaction, Save a Copy and the bookmark and tag-tree exports, Stage 7's since 2026-10-29 (`Stage7-Assembly-Plan.md`
-D7-25): dense renumbering and object-stream packing on Save-As, version and conformance targets, export to every listed format, content reuse, optimization, and
-flattening — **and the two PDF outputs of [`Features.md` §1.5](./Features.md#15-document-comparison-)'s
+D7-25) **and except five items that have another owner**: *flatten layers* and *discard hidden layer content* (Stage 10, by this stage's Q2), *export form data* (Stage 9, which lists it under §6.5), *copy a page as a vector image* (`DW-2`, by Q5) and *apply an optimization profile in batch* (Stage 14). That leaves packed, renumbered, versioned, linearized and conforming **copies**, revert, export to every listed format, dragging content out, optimization and
+flattening — **and [`Features.md` §3.2](./Features.md#32-review-mode-editing)'s two metadata lines** (document information, custom properties and XMP edited), which Stage 3's D3-8 and Stage 4's D4-4 passed on — **and the two PDF outputs of [`Features.md` §1.5](./Features.md#15-document-comparison-)'s
 comparison**, taken from Stage 5 on 2026-09-29 (below) — **and [`Features.md` §5.9](./Features.md#59-imposition)'s
 *impose only at print time***, taken from Stage 7 on 2026-10-29 by the user's answer to `Stage7-Assembly-Plan.md`
 Q5(b): imposition is printed through this stage's `PrintDialog`, and Stage 7 produces imposed documents — **and [`Features.md` §4.2](./Features.md#42-comment-management)'s
@@ -1906,15 +1917,22 @@ comments summary in its four layouts and printing with comments**, taken from St
   **built at Stage 7 for its first half** (D7-25, the same day): the rewrite that drops unreachable objects and
   superseded revisions while every surviving object keeps its number, Save a Copy, and the writing of every
   new document `pdf/ops/DocumentAssembler` builds. **This stage adds** dense renumbering, object-stream
-  packing, version targets and what conformance needs.
+  packing, version targets and what conformance needs, **as options for the copies** (D8-2, D8-4): the default output,
+  Save As's, does not change by a byte.
 - `pdf/cos/Linearizer`.
+- `pdf/cos/ContentStreamParser`, **its READING half** — operators, operands, inline images, graphics state — **taken from Stage 10 on
+  2026-12-03** (`Stage8-SaveExport-Plan.md` Q2, D8-6): the font subsetter, the image optimizer and the conformance checker all
+  have to know what a page shows. It brings its fuzz target.
+- `core/doc/Metadata` — XMP read, and both halves edited so that they agree (D8-8); a save writes its modification date (Q8, D8-9).
 - `pdf/ops/OptimizeOps` — `Result<Savings> optimize(Document&, const OptimizeProfile&)`,
   `SpaceAudit audit(const Document&) const`.
-- `pdf/ops/FlattenOps` — `void flatten(FlattenTargets, Range)`.
+- `pdf/ops/FlattenOps` — `void flatten(FlattenTargets, Range)`: annotations and fields in the open document, a page's
+  transparency in copies (D8-11, D8-12). Layers are Stage 10's (Q2).
 - `pdf/ops/ExportOps` — `Result<void> exportPages(const ExportSpec&)`,
   `Result<void> exportOffice(Format, const QString& path)`.
 - `pdf/ops/ConformanceChecker` — `Report check(const Document&, Conformance) const`.
-- `platform/win/WinPrinting`, `platform/win/WinOfficeBridge` (export path).
+- `platform/win/WinPrinting`, `platform/win/WinOfficeBridge` (export path). **Printing sends PIXELS** through `QPrinter`, in bands at
+  up to 600 dpi (Q5, D8-24); `IPrinting` answers trays, duplex and margins, and loses its `submit`. Vector printing is `DW-2`.
 - **The comparison's PDF outputs — *generate a difference summary page* and *export the comparison as an
   annotated PDF report*** (`Features.md` §1.5). **Taken from Stage 5 on 2026-09-29** by the user's answer
   to its plan's Q4 (`Stage5-TextSearch-Plan.md` D5-17): both write a new PDF from Stage 5's
@@ -1937,7 +1955,7 @@ comments summary in its four layouts and printing with comments**, taken from St
 **Data / settings keys.** `convertFrom/exportFormat`, `convertFrom/exportDpi`,
 `convertFrom/exportColourSpace`, `convertFrom/textLayoutPreserving`,
 `convertFrom/officeEngine` (firstParty | officeBridge), `documents/optimizeProfile`,
-`documents/targetPdfVersion`, `documents/conformanceTarget`, `documents/linearizeOnSave`,
+`documents/targetPdfVersion`, `documents/conformanceTarget`, `documents/linearizeOnSave` (the copies, Q1),
 `documents/flattenTargets`. ~~`documents/saveMode`~~ (incremental | full) — moved here from Stage 3
 (`Stage3-Mutation-Plan.md` D3-9), because `full` is `FullWriter`'s, and **on to Stage 7 with `FullWriter` on
 2026-10-29** (`Stage7-Assembly-Plan.md` D7-25). **`Ctrl+Shift+S` is registered
@@ -1945,18 +1963,21 @@ from Stage 3**, where Save-As copies and appends (D3-16); Stage 7 changes what i
 whether it exists. **`commenting/summaryLayout` and `commenting/printComments`** — moved here from
 Stage 6 on 2026-10-04 (its plan's Q4), with the summary and printing they configure.
 
-**Cross-cutting additions.** Commands: `OptimizeDocument`, `FlattenContent`,
-`ConvertPdfVersion` — all document mutations and therefore commands. Export and print are **not**
-commands (they do not change the document) — a distinction `mutation-lint` does not police, so it is
-stated here. i18n: `export.*`, `optimize.*`, `conformance.*`, `print.*`.
+**Cross-cutting additions.** Commands: `FlattenContent` and `EditMetadata`. ~~`OptimizeDocument`~~ and
+~~`ConvertPdfVersion`~~ — **not commands since 2026-12-03** (`Stage8-SaveExport-Plan.md` Q1, D8-1, D8-2): each writes a COPY and changes no
+open document, because an output that renumbers objects would take the undo history, the recovery journal and the
+annotations' identities with it. Export, print and revert are **not** commands either — a distinction `mutation-lint` does not police, so it is
+stated here. **Every save that writes something also writes the modification date** (Q8, D8-9). i18n: `exports.*`, `optimize.*`,
+`conformance.*`, `printing.*`, `flatten.*` — not `export.*`, which the `export.word` … action ids spell.
 
 **Algorithms & notes.**
-- Save-As renumbers objects, drops unreachable ones, packs object streams, and is the **only** path
-  that discards revision history — which is exactly why "Save" and "Save As" must never be silently
+- Save-As drops unreachable objects and **keeps every surviving object's number** (Stage 7 D7-25); dense renumbering, object
+  streams and linearization are the copies' (Q1), and the open tab never moves onto one. Save-As is the **only** path
+  that discards the open document's revision history — which is exactly why "Save" and "Save As" must never be silently
   interchanged.
 - Office export quality is a product-defining bar and settles risk **R3** here on measured fidelity:
   a first-party writer versus round-tripping through `IOfficeBridge`, chosen per format, not
-  globally. The decision and its measurements are recorded in this stage's status block.
+  globally, **by a scale and a rule fixed before either is run** (Q7; the guide's §3.2). The decision and its measurements are recorded in this stage's status block.
 - Conformance checking reports **per object with a page reference**; "this file is not PDF/A" without
   a location is not actionable.
 - The space audit attributes every byte to a category, which is what makes size reduction
@@ -1969,23 +1990,28 @@ profile reduces size without visual change — verified by golden compare), `tst
 output renders identically to the unflattened original), `tst_export_raster` (DPI and colour space),
 `tst_conformance` (known-good and known-bad PDF/A and PDF/X files), `tst_export_office` (fidelity
 score against a labelled corpus, tracked as a number over time).
-*Manual:* → queued **`Stage8-SaveExport-Testing-Guide.md`**. Emphasis: export to Word and open in
+*Manual:* → **[`Stage8-SaveExport-Testing-Guide.md`](./Stage8-SaveExport-Testing-Guide.md)** §6. Emphasis: export to Word and open in
 real Word; print to a physical printer; validate PDF/A output in an external validator; optimize a
 200 MB scanned file.
 
-**Exit criteria.** Save-As produces a smaller, semantically identical file; every export format
+**Exit criteria.** Save-As produces a smaller, semantically identical file (Stage 7 T6 built it; here the copies too); every export format
 opens correctly in its native application; PDF/A output validates externally; flattening changes
 nothing visually; **comment summaries generate in all four layouts** (Stage 6's criterion, moved here
 2026-10-04 by its plan's Q4); the space audit's numbers match reality; **R3 has a recorded decision with
 fidelity measurements**.
 
-**Deferrals.** PDF/X output profiles beyond X-1a and X-4. EPUB. Batch export (Stage 14).
+**Deferrals.** PDF/X output profiles beyond X-1a and X-4. EPUB. Batch export (Stage 14). **By the answers of 2026-12-03:** a
+PDF/X copy of a document whose colours would have to be rewritten, and CMYK pictures (Q4 — not planned; each needs a
+colour-management library); vector printing and a page copied as a vector image (Q5 — `DW-2`, `Deferred-Work.md`);
+flattening layers and discarding hidden layer content (Q2 — Stage 10).
 
 ---
 
 ### Stage 9 — Forms
 
-**Status:** ⚪ **Not started.** May run in parallel with Stage 10.
+**Status:** ⚪ **Not started.** **May start once Stage 8a is signed off** (`Stage8-SaveExport-Plan.md` Q6,
+2026-12-03) and may run in parallel with Stage 10 and with 8b. **`FlattenForm` extends Stage 8's
+`FlattenContent`**, which flattens a field from the appearance it has and refuses one without (D8-11).
 
 **Objectives.** All of [`Features.md` §6](./Features.md#6-forms): field creation and properties for
 all eight types, tab order, format/validate/calculate, filling, and data exchange.
@@ -2053,7 +2079,8 @@ generation-only this stage. Reader-extension rights (a licensing question, not a
 
 ### Stage 10 — Security, permissions, redaction, sanitize
 
-**Status:** ⚪ **Not started.** May run in parallel with Stage 9. `pdf/ops/RedactionOps` is the one
+**Status:** ⚪ **Not started.** **May start once Stages 7b and 8a are signed off** (7b was, 2026-11-30;
+`Stage8-SaveExport-Plan.md` Q6, 2026-12-03) and may run in parallel with Stage 9 and with 8b. `pdf/ops/RedactionOps` is the one
 operation in the product whose correctness is a **security** property — a redaction that leaves the
 text recoverable is a data breach, not a bug.
 
@@ -2061,7 +2088,9 @@ text recoverable is a data breach, not a bug.
 certificate encryption, security schemes, redaction, hidden-content removal, and the trust manager —
 **and seven capabilities of [`Features.md` §5.5 and §5.6](./Features.md#55-tags-and-document-structure)**: *flatten all layers*, *delete a layer and its content*, *assign selected content to a layer*, *auto-tag an untagged document*, *mark content as an artifact* and *set a language on a run*, **taken from Stage 7 on 2026-10-29** by the user's answer to
 `Stage7-Assembly-Plan.md` Q2, because each rewrites marked content inside existing streams and this stage builds the parser that
-can. Stage 7's `LayerTree`, `TagTree` and their panes are what they extend.
+can. Stage 7's `LayerTree`, `TagTree` and their panes are what they extend. **And two items of [`Features.md` §2.5](./Features.md#25-save-and-export)**,
+*flatten layers into a single visible layer* and *discard hidden layer content* (a box in Stage 8's optimizer), **taken from Stage 8 on
+2026-12-03** by the user's answer to `Stage8-SaveExport-Plan.md` Q2, for the same reason.
 
 **Components & responsibilities.**
 - `core/doc/Permissions` — `bool may(Operation) const`.
@@ -2071,10 +2100,10 @@ can. Stage 7's `LayerTree`, `TagTree` and their panes are what they extend.
   the commands the other five capabilities need — over `ContentStreamParser`. **Taken from Stage 7 on
   2026-10-29** (`Stage7-Assembly-Plan.md` Q2).
 - `pdf/cos/{StandardSecurityHandler,PublicKeySecurityHandler}`.
-- `pdf/cos/ContentStreamParser` — content-stream operators into a token stream with graphics-state
-  tracking, which `RedactionOps` needs to find and rewrite what a mark covers. **Moved here from Stage 5
-  on 2026-09-29** (`Stage5-TextSearch-Plan.md` D5-19), because this is its first product caller; it is
-  portable `pdf/cos/` code and brings a fuzz target with it.
+- `pdf/cos/ContentStreamParser`, **its REWRITING half** — the edited token stream written back, which `RedactionOps`
+  needs to remove what a mark covers. The parser was **moved here from Stage 5 on 2026-09-29**
+  (`Stage5-TextSearch-Plan.md` D5-19), and its **reading half, with its fuzz target, taken by Stage 8 on 2026-12-03**
+  (`Stage8-SaveExport-Plan.md` Q2, D8-6), whose optimizer and conformance checker are its first product callers.
 - `pdf/ops/{EncryptionOps,RedactionOps,SanitizeOps}` —
   `RedactionOps::Result apply(const RedactionPlan&)` returns what it removed, per page.
 - `platform/win/WinProcessSandbox`, `platform/win/WinCertificateStore` (recipient lookup).
@@ -2132,7 +2161,7 @@ Stage 11's signing. The security audit log lands with Stage 14's logging work.
 
 ### Stage 11 — Digital IDs and signatures
 
-**Status:** ⚪ **Not started.** Needs Stage 10 (shared `pdf/cos` crypt code) and Stage 8.
+**Status:** ⚪ **Not started.** Needs Stage 10 (shared `pdf/cos` crypt code) and Stage 8a.
 
 **Objectives.** [`Features.md` §7.5–§7.8](./Features.md#75-digital-ids-and-trust): digital ID
 management, trusted identities, signing, appearances, long-term validation, validation, and secure
@@ -2193,7 +2222,8 @@ the offline state reports honestly.
 
 ### Stage 12 — Create and import
 
-**Status:** ⚪ **Not started.**
+**Status:** ⚪ **Not started.** Needs **Stage 8b** as well as Stage 11 (`Stage8-SaveExport-Plan.md` Q6, 2026-12-03): the Office bridge
+and the decision on O1 are built and made there.
 
 **Objectives.** The v1 subset of [`Features.md` §2.1](./Features.md#21-create-a-pdf): blank PDF,
 from one or many files, from the clipboard, from a screen-region capture, and from an open document's
@@ -2520,7 +2550,7 @@ Each guide carries **two sections**, per §2:
 Stages whose surface is entirely headless still get a guide — its manual section is short or empty,
 and that is a finding worth recording rather than a reason to skip the file. **Stages 0, 1, 2, 3 and 4 have theirs**, each
 written from its plan before its code — Stage 4's on 2026-09-18, the day Stage 3 was signed off — **and Stage 5's** (2026-09-29, with its plan, before
-any Stage 5 code), **and Stage 6's** (2026-10-04, with its plan, before any Stage 6 code), **and Stage 7's** (2026-10-28, drafted with its plan before any Stage 7 code, the plan's §0 answered 2026-10-29); every
+any Stage 5 code), **and Stage 6's** (2026-10-04, with its plan, before any Stage 6 code), **and Stage 7's** (2026-10-28, drafted with its plan before any Stage 7 code, the plan's §0 answered 2026-10-29), **and Stage 8's** (2026-12-03, with its plan, before any Stage 8 code, the plan's §0 answered the same day); every
 other row below is a schedule, not a backlog of missing documents.
 
 **A stage's §4 entry may also be expanded into a `Stage<N>-<Area>-Plan.md` execution document** when
@@ -2530,8 +2560,9 @@ its task-level detail would swamp this file — [`Stage0-Toolchain-Plan.md`](./S
 [`Stage3-Mutation-Plan.md`](./Stage3-Mutation-Plan.md),
 [`Stage4-ViewingSurface-Plan.md`](./Stage4-ViewingSurface-Plan.md),
 [`Stage5-TextSearch-Plan.md`](./Stage5-TextSearch-Plan.md),
-[`Stage6-Annotations-Plan.md`](./Stage6-Annotations-Plan.md) and
-[`Stage7-Assembly-Plan.md`](./Stage7-Assembly-Plan.md) (its §0 answered 2026-10-29) are the eight
+[`Stage6-Annotations-Plan.md`](./Stage6-Annotations-Plan.md),
+[`Stage7-Assembly-Plan.md`](./Stage7-Assembly-Plan.md) (its §0 answered 2026-10-29) and
+[`Stage8-SaveExport-Plan.md`](./Stage8-SaveExport-Plan.md) (its §0 answered 2026-12-03) are the nine
 that exist. Such a document
 owns **only** that stage's
 task ordering and its stage-local design choices; the objectives, components, and exit criteria stay
@@ -2549,7 +2580,7 @@ guide.**
 | 5 — Text, selection, search | [`Stage5-TextSearch-Testing-Guide.md`](./Stage5-TextSearch-Testing-Guide.md) | ✅ **Written 2026-09-29** from [`Stage5-TextSearch-Plan.md`](./Stage5-TextSearch-Plan.md), **before any Stage 5 code**, and its plan's §0 answered the same day; **the stage signed off by the user on 2026-10-04** · **automated half run — every case carries a result (all 114 by T14, 2026-10-02, and A-115 … A-123 on 2026-10-03 and A-124 … A-129 on 2026-10-04); the manual half fully walked — M-01 and M-02 passed, 2026-10-02, M-03, M-04, M-05, M-06 and M-07 on 2026-10-03 (M-06's one finding, guide I-17, the walker's machine; M-07's three, I-18 … I-20, closed after it), M-08 and M-09 on 2026-10-04 (I-24 raised while preparing M-08, closed before its walk; A-129 asked for in M-09's); the guide's status line is authoritative.** **129 automated** (A-01…A-129 — A-114 added with the answer to Q3, A-115 and A-116 with the user's requests for the rulers' corner box and a narrower find field, A-117 … A-119 with the fixes to I-18 … I-20, A-120 … A-122 with I-21's and I-22's and the user's design for `Enter` in Advanced Search, A-123 with the user's request for the pane's edge, A-124 with the user's request for the sidebar's and the log pane's, A-125 with I-23's fix, found by the nightly fuzz soak, A-126 with the user's request for the Compare dialog to remember each older file's newer one, A-127 with I-24's fix, the overlay's zoom and scroll, A-128 with the user's request for a continuous overlay, A-129 with the user's request in M-09's walk for `Ctrl`+wheel in Reflow view), **9 manual** (M-01…M-09). Carries the **A2-at-Stage-5** verdict, the **layout baseline** evidence for R1, and **O7**'s revisit, each with its scale fixed in the guide's §3 before the measurement. The manual half walks **generated documents** — the user's decision of 2026-09-29 (plan D5-23), so every Stage 5 claim, manual included, is bounded to the generated corpus — with Word and Excel from Office LTSC Professional Plus 2024 for the paste (plan §7, P-1 … P-5, **all answered**) |
 | 6 — Annotations | [`Stage6-Annotations-Testing-Guide.md`](./Stage6-Annotations-Testing-Guide.md) | ✅ **Written 2026-10-04** from [`Stage6-Annotations-Plan.md`](./Stage6-Annotations-Plan.md), **before any Stage 6 code**, and its plan's §0 answered the same day, all eight · **automated half run** — every automated case carries its result since T15 (2026-10-20), its two owed halves since made (A-04's log over T15's push, read 2026-10-20; A-101's by-hand recording run, 2026-10-28); fifty-one issues, I-01 … I-51, all closed -- I-48 and I-49 (S3) raised and closed while preparing M-09, I-50 (S2) by M-13's first walk and I-51 (S3) by I-35's walk, 2026-10-28; **M-01 … M-04 passed and signed off by the user 2026-10-20** (M-04 on its second walk, after I-27 … I-29), **M-05 passed and signed off 2026-10-22** (on its second walk, after I-30 and I-31) -- and its steps 4 to 6, added the same day for I-32 … I-34, passed and signed off the same day -- **M-07 passed and signed off 2026-10-27, M-06, M-08, M-09, M-10, M-11, M-12 and M-13 2026-10-28** (M-13 on its second walk, after I-50) -- all thirteen walked and signed off; **the stage signed off by the user 2026-10-28**. The guide's status line is authoritative. **108 automated** (A-01 … A-108), **13 manual** (M-01 … M-13); every case written against a §0 proposal re-read against its answer (A-78 and M-07 rewritten by Q7's). Carries **A2 at Stage 6** (D6-2's display path, graded before any tool) and **A4's product half**, carried from Stage 3 |
 | 7 — Assembly | [`Stage7-Assembly-Testing-Guide.md`](./Stage7-Assembly-Testing-Guide.md) | ✅ **Written 2026-10-28** from [`Stage7-Assembly-Plan.md`](./Stage7-Assembly-Plan.md)'s draft, **before any Stage 7 code**, its §0 fully answered 2026-10-29 · **Stage 7a's automated half run** — T1 … T13's cases carry their results (T13 on 2026-11-13; the last owed Linux halves, A-25's and A-47's `qpdf`, read from run 43555926975's log 2026-11-15), and the whole-stage cases 7a's reading from its closing run, 2026-11-22; **7a's manual half walked and signed off by the user** (M-01 … M-03, M-05, M-06, M-08 and M-12 … M-14, the last on 2026-11-22); **§9 read ✅ for 7a, and Stage 7a signed off by the user 2026-11-22**; 7b's automated cases run task by task for T14 … T18, and T19's (A-114) and the whole-stage cases' whole reading at T19's close, 2026-11-29 -- §9 ✅ for 7b but item 3; 7b's manual half: **M-07 signed off by the user 2026-11-29** (steps 1 to 4, then steps 5 and 6 for I-36 and I-37) and **M-09 the same day**; M-10 begun the same day, stopped by I-38 (S2, fixed the same day, closed by CI run 46238670634) and walked again on the fix, **steps 1 to 5 signed off by the user 2026-11-29** and step 6, D7-47(m)'s, added, walked and signed off the same day; **M-11 signed off by the user the same day**, Acrobat Pro's Tags panel and Reading Order not walked; M-04 (P-3) not walked -- **the user has no printer to hand (2026-11-29), so M-04 waits for one, and the guide's §9 item 3 with it**; **Stage 7b signed off by the user 2026-11-30** with M-04 left open. The guide's status line is authoritative for its counts and issues. Carries **A2 at Stage 7** and the roadmap's *imposition correct on paper*, which **needs a duplex printer (the plan's P-3, open: none on this machine, 2026-10-28)** |
-| 8 — Save & export | `Stage8-SaveExport-Testing-Guide.md` | ⚪ Queued |
+| 8 — Save & export | [`Stage8-SaveExport-Testing-Guide.md`](./Stage8-SaveExport-Testing-Guide.md) | ⚪ **Written 2026-12-03** from [`Stage8-SaveExport-Plan.md`](./Stage8-SaveExport-Plan.md), **before any Stage 8 code**, the plan's §0 answered the same day and every case re-read against it — **110 automated** (A-01 … A-110), **11 manual** (M-01 … M-11), no case with a result. Carries **A2 at Stage 8**, **R3 and O1** (the Office engines, by a scale and a rule fixed before either is run) and the closing of Stage 2's **I-06**. **Needs a printer that prints on paper (the plan's P-3, open)**, real Word, Excel and PowerPoint (here), and veraPDF in CI (P-4) |
 | 9 — Forms | `Stage9-Forms-Testing-Guide.md` | ⚪ Queued |
 | 10 — Security | `Stage10-Security-Testing-Guide.md` | ⚪ Queued — **needs an independent extraction tool and a hex editor in the rig** |
 | 11 — Signatures | `Stage11-Signatures-Testing-Guide.md` | ⚪ Queued — **needs a physical smart card or USB token** |
@@ -2591,9 +2622,9 @@ guide.**
 | §2.2 PDF Portfolios | 16 |
 | §2.3 Batch conversion | 12 (profiles), 14 (batch engine, CLI, watched folders) |
 | §2.4 Office & printer integration | 16 |
-| §2.5 Save and export | 3 (incremental save), 7 (Save As rewritten and compacted, Save a Copy, bookmark and tag-tree export — `Stage7-Assembly-Plan.md` D7-25, 2026-10-29), 8 (dense renumbering, object streams, versions, linearization, export, optimize, flatten, conformance) |
+| §2.5 Save and export | 3 (incremental save), 7 (Save As rewritten and compacted, Save a Copy, bookmark and tag-tree export — `Stage7-Assembly-Plan.md` D7-25, 2026-10-29), 8 (copies packed, renumbered, versioned, linearized, optimized or conforming; revert; export; flatten comments, fields and transparency), 9 (form data exported), 10 (flatten layers, discard hidden layer content — `Stage8-SaveExport-Plan.md` Q2, 2026-12-03), 14 (a profile applied in batch) — **except *copy a page as a vector image***, which no stage carries: `DW-2` in [`Deferred-Work.md`](./Deferred-Work.md) |
 | §3.1 Dual-mode model | 13 |
-| §3.2 Review-mode editing | 6 (typewriter), 13 (text, objects, article threads), 3 (metadata) |
+| §3.2 Review-mode editing | 6 (typewriter), 8 (metadata and XMP — passed on by Stage 3's D3-8 and Stage 4's D4-4; this row said 3 until 2026-12-03), 13 (text, objects, article threads) |
 | §3.3 Write-mode editing | 13a (text, paragraph, styles, page layout, spelling), 13b (tables, illustrations, TOC, revisions) |
 | §3.4 Rich media and 3D | 16 |
 | §4.1 Annotation tools | 6 (all but one), 7 (a custom stamp from a PDF page — Stage 6's Q7, 2026-10-04), 10 (redaction marks' apply path) |
@@ -2633,7 +2664,7 @@ guide.**
 
 | # | Decision | Owner stage | Why it is not decided now |
 |---|---|---|---|
-| O1 | Office export/import engine: first-party writers, `IOfficeBridge` through the installed suite, or a commercial component for that subsystem only. (Risk R3.) | 8, confirmed in 12 | Should be decided on **measured** fidelity against a labelled corpus, not on preference. |
+| O1 | Office export/import engine: first-party writers, `IOfficeBridge` through the installed suite, or a commercial component for that subsystem only. (Risk R3.) | 8, confirmed in 12 | Should be decided on **measured** fidelity against a labelled corpus, not on preference. **How it will be decided was settled 2026-12-03** (`Stage8-SaveExport-Plan.md` Q7, D8-27), and the decision itself was not: **per format**, between first-party writers and — for Word and RTF, the two Office can make from a PDF — Word's own conversion through `IOfficeBridge`, on the scale and by the rule of `Stage8-SaveExport-Testing-Guide.md` §3.2, fixed before either is run; recorded at that stage's T15 and T16. A commercial component is **not evaluated there** and stays the fallback for a format neither candidate does well enough. |
 | ~~O2~~ | ~~Whether the Write-mode reflow model is persisted between sessions.~~ **Resolved: reconstruct on each *Convert to Writable*, and make `ReflowToFixedComposer` emit a structure tree** so the model's *structure* persists as **standard PDF tags** rather than as a private stream. | ✅ **Resolved 2026-08-20** | Persisting the model **inside** the PDF was rejected on security grounds: it would carry deleted text and reviewer identity in a container that Stage 10's sanitize/redaction path — which ships **three stages earlier** — knows nothing about, so *redact → save* would leave the redacted text recoverable. A **local cache** was rejected because the same file would then reconstruct differently depending on whether an invisible cache survived, and inconsistent results are harder to support than consistent slowness. Tag emission recovers most of the benefit interoperably: [flow H](./Architecture-FileMap.md#h-convert-to-writable--crossing-into-the-second-document-model) already consults `TagTree` for *"much better fidelity"*, so a second conversion reads our tags instead of re-guessing from glyphs. *(It also used to advance PDF/UA; that benefit lapsed with the 2026-08-23 accessibility removal, and the round-trip fidelity argument — always the primary one — is unaffected.)* **Accepted cost:** tracked changes have no PDF representation, so they cannot survive a close or be shared. If shareable Write-mode review is ever required, that is a **new** decision, not a reopening of O2. **13a still owes the convergence measurement** — see its status block. |
 | O3 | Whether dynamic XFA gets more than honest reporting. (Risk R4.) | post-13 | Effectively a second document format; needs demand evidence before the investment. |
 | O4 | AI assistant provider and whether an on-device model is offered. | 16 | Product and privacy decision; the interface keeps it open. |

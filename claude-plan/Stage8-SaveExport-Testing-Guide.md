@@ -1,0 +1,1053 @@
+# Stage 8 — Save, Export, and Optimize · Testing Guide
+
+> **Authoritative verification document for Stage 8.** Written from
+> [`Stage8-SaveExport-Plan.md`](./Stage8-SaveExport-Plan.md) and
+> [`Implementation-Plan.md` § Stage 8](./Implementation-Plan.md#stage-8--save-export-and-optimize),
+> **before any Stage 8 code exists** — which is the point: verification written afterwards only ever
+> confirms whatever got built, including the parts built wrong.
+>
+> **Status:** ⚪ **Written 2026-12-03 from the plan's draft, before any Stage 8 code. The plan's §0 was ANSWERED the same
+> day, all eight approved as proposed, and every case written against a proposal re-read against its answer: all stand as
+> written**, and none was moved or struck. Two were sharpened by the re-reading: A-55 says where the face's bytes come
+> from, and §3.2's rule 4 names the fallback Q7 keeps. **No case has a result.** Cases that rest on an answer name it
+> (**Q*n*** ✅). **P-3, a printer that prints on paper, is open**, and **P-5, a PDF/X validator that is not ours, has no
+> owner** (the plan's §7).
+> **110 automated** (A-01 … A-110) and **11 manual** (M-01 … M-11).
+>
+> **Two halves, per [`CLAUDE.md`](../CLAUDE.md): [§5 Automated](#5-automated-verification--i-run-this)**
+> — I run it and report the actual output — and **[§6 Manual](#6-manual-verification--you-run-this)** —
+> you walk it on real hardware, and **I never mark a manual case passed on your behalf.**
+>
+> **What the manual half is for at this stage.** Whether a copy lost something is arithmetic: every page is compared
+> with its source. Whether a file is valid PDF/A is veraPDF's to say, and whether a package is well formed is
+> Python's. What no assertion here answers is **whether a Word file is one you would edit**, **whether the printed
+> sheet is right in your hand**, **whether a smaller scan still reads well**, and **what Acrobat and Firefox make of
+> all of it**. **Anything in §6 that could have been automated is a defect in this guide — say so and I will move it.**
+>
+> **Label scoping.** `A-nn`, `M-nn` and `I-nn` here are **this guide's**; Stages 0 to 7 have their own,
+> and this guide cites theirs with the stage named — *"Stage 2's I-06"*. `A2` (no hyphen) and `R3` are
+> **risks** in `Tech-Stack-Plan.md` §3.3 and §10; `O1` is an open decision in `Implementation-Plan.md` §8.
+> `T1`…`T20` are **Stage 8** tasks, `D8-n` Stage 8 decisions and `Q1`…`Q8` the plan's questions, answered 2026-12-03, all in
+> `Stage8-SaveExport-Plan.md` (§6, §3 and §0).
+
+---
+
+## 1. Scope
+
+### In scope — must pass for sign-off
+
+- **A copy loses nothing it did not say it would lose** — packed, renumbered, linearized, optimized or converted
+  (plan D8-3, D8-4, D8-14 … D8-16).
+- **The open document is untouched by every output**: its file, its undo history and its unsaved state (D8-2, Q1 ✅).
+- **Metadata is edited in both places it lives**, and what we do not understand survives (D8-8); **a save writes its
+  date** (D8-9, Q8 ✅); **Revert** works (D8-10).
+- **Flattening changes nothing visually**, and undoes exactly (D8-11).
+- **The space audit's numbers match reality** (D8-13).
+- **PDF/A output validates externally**, and no file claims what it is not (D8-18, D8-19, Q4 ✅).
+- **Pages export as pictures, and embedded images as they are** (D8-22, D8-23).
+- **The product prints**, with comments and with imposition (D8-24, Q5 ✅), and honours an encrypted file's print and
+  copy permissions (D8-25).
+- **Every Office, HTML, RTF and text export opens in its own program**, and **R3 has a recorded decision with its
+  figures** (D8-26 … D8-28, Q7 ✅).
+- **Comment summaries in all four layouts**, and the comparison's two documents (D8-29, D8-30).
+- **The A2-at-Stage-8 verdict is recorded** (D8-21).
+- **No regression** in any Stage 0 to 7 case, on **both** presets.
+
+### Out of scope — do NOT file these as bugs
+
+Planned absences, itemized in [`Stage8-SaveExport-Plan.md` §11](./Stage8-SaveExport-Plan.md#11-explicitly-out-of-scope).
+
+| Not a bug this stage | Arrives at |
+|---|---|
+| **The tab stays on its own file after *Save As Optimized* or *Save As PDF/A*** (Q1 ✅) | by design (D8-2) |
+| **Layers cannot be flattened, nor hidden layer content discarded** (Q2 ✅) | Stage 10 |
+| **A field with no appearance cannot be flattened**; form data does not export | Stage 9 |
+| **An encrypted document cannot be optimized, converted or flattened** — it prints and exports as it permits | Stage 10 |
+| **A signature does not survive into a copy** — the copy says so and carries none (D8-35) | not planned |
+| **A PDF/X copy of an RGB document is refused, with the list** (Q4 ✅) | not planned |
+| **No CMYK pictures** (Q4 ✅) | not planned |
+| **A PDF/A-1b copy of a page with transparency is a picture with hidden text** (D8-12) | by design |
+| **Printing sends pixels; a page cannot be copied as a vector picture** (Q5 ✅) | `DW-2` |
+| **Many files cannot be optimized at once** | Stage 14 |
+| **Excel and PowerPoint exports never use the installed Office** (Q7 ✅) | they cannot open a PDF |
+| **A Cyrillic letter in a summary is drawn as `‹U+0416›`** (D8-29) | `DW-3` |
+| **No EPUB, no XML** | the roadmap's deferral |
+
+### What this evidence cannot tell us
+
+- **Every automated claim is about our own generated corpus.** Its scans are drawn, its fonts have 200 invented
+  glyphs, its reports are ours. Real documents are met only in the walks, on what you bring (the plan's P-7).
+- **A fidelity score is a score against our labels**, over seventeen pages and three
+  documents. It ranks two engines; it does not say a
+  person would be pleased. M-06 says that.
+- **PDF/X is judged by our checker alone** (P-5). Wherever a PDF/X result is quoted, that is said with it.
+- **One Word, one Excel, one PowerPoint** — 16.0.20625 — on one machine, and none in CI.
+- **`ui/` and `platform/win/` are outside every sanitizer this project has** (O10): the dialogs, the printer and the
+  Office bridge.
+- **PDFium is not a sanitized dependency**, and HarfBuzz's own code is sanitized only on Linux.
+- **The print path's automated half writes a PDF.** What a driver does to it, and the edge of the paper, are M-07's.
+
+### Case anatomy
+
+Every case is **ID · Goal · Steps · Expect · If it fails**, with a `☐` changed to ✅ or ❌. A case
+either passes or yields a **specific** failure — "looks fine" is not a result.
+
+### The rules this guide is written under
+
+**Rule 1 — assert the EFFECT, not the intent** (Stage 2's I-28, convention 19). A pass that ran is not a smaller
+file; a claim in XMP is not a conforming file; a `.docx` on disk is not one Word opens.
+
+**Rule 2 — a repaired case is re-walked from step 1** (Stage 1's I-45).
+
+**Rule 3 — a green tick is not a clean run** (Stage 2's I-38). Linux-only halves — `portable-asan`,
+`portable-fuzz`, `qpdf`, veraPDF — are read from the CI job's **log**.
+
+**Rule 4 — a widget case drives layout itself, and asserts a non-zero visible count first** (convention 12).
+
+**Rule 5 — a new mechanism gets a control written from what must NOT happen** (convention 22). A default save must
+not change; a font that a form names must not be subset; an image that would grow must not be rewritten; a violation
+left must leave no claim; a cancel must leave no file; an export must not mark the document changed.
+
+**Rule 6 — the oracle for GEOMETRY is the rendered ink** (Stage 4's I-10): a flattened appearance, a printed page's
+place on its sheet, a summary's connector.
+
+**Rule 7 — the oracle for a PAGE'S IDENTITY is what the page shows** (Stage 7's rule 7): printed sheets and copies
+are graded on the assembly fixtures' identity text.
+
+**Rule 8 — the oracle for an OUTPUT is never the code that wrote it** (plan D8-34): `qpdf`, veraPDF, PDFium's raster,
+Python's `zipfile`, `xml.etree` and image reading, Word, Acrobat, Firefox. **A case that reads our output with our
+reader says it proves agreement and nothing else.**
+
+**Rule 9 — EVERY page, not page one.** A copy is compared on every page of the document. The glyph an optimizer
+loses is on page 9, in a pattern.
+
+**Rule 10 — both presets, and the UI binary whole** (Stage 4's I-09 and I-28).
+
+### Severity
+
+| Sev | Meaning |
+|---|---|
+| **S1** | **A copy has lost or changed something its report does not name** — a glyph, a mask, a page, a comment, a field value. **A file claims a conformance it does not have.** **The open document, its file or its undo history changed because something was exported, printed or optimized.** **A file was overwritten without being asked.** Metadata we did not understand was lost. A print or copy permission was ignored. A crash on a corpus file |
+| **S2** | A documented behaviour is wrong in a way a later stage builds on — an Office file needing repair, a flattened comment a pixel off, a violation reported on the wrong page, an audit that does not add up, a page printed in the wrong place, the viewport outside its budget while exporting |
+| **S3** | A message is unclear, a report misstates a count, an estimate is stale and does not say so |
+| **S4** | Polish nobody outside the team would notice |
+
+**The S1 that is new at this stage is *the file that is quietly less*.** Every earlier stage's faults showed on the
+screen of the document being edited. This one's are in a second file, opened later, by somebody else.
+
+---
+
+## 2. Build, launch, environment
+
+`cmake`, `ninja` and `g++` are **not on this machine's `PATH`**. Every command assumes
+`scripts\env.ps1` has been dot-sourced first.
+
+```powershell
+. .\scripts\env.ps1
+cmake --preset x64-release
+cmake --build --preset x64-release --target checks      # four gates; mutation-lint names 45 commands at T20
+cmake --build --preset x64-release
+ctest --preset x64-release --output-on-failure
+ctest --preset x64-release -R "contentstream|linearize|rewriter|xmp|flatten|optimize|fontsubset|conformance"
+ctest --preset x64-release -R "export|print|flowdocument|office|summary|comparison_report"
+.\build\x64-release\bin\rawpage_bench_pipeline.exe --stage8 > bench-stage8.txt   # T2's A2 figure — to a FILE
+python corpus/make-scan.py --megabytes 200 tests\manual\M-03\scan-200.pdf        # never committed
+.\scripts\run.ps1 tests\manual\M-03\scan-200.pdf       # a walk's launch: waits, so the log stays readable
+```
+
+The `-R` names are the plan's §5.4 suites; **a case's own test names are written into its result when it is run**,
+because a name guessed here would select nothing and read as a pass (`CLAUDE.md` → *Traps → Planted controls*).
+
+**Notes carried from `CLAUDE.md`** because they still cost time: launch a walk with `scripts\run.ps1`,
+never `Start-Process -NoNewWindow`; PowerShell's pipeline captures none of `rawpage.exe`'s output; a
+running `rawpage.exe` blocks the release link; a failing run's output survives only until the next run,
+in `build\<preset>\Testing\Temporary\LastTest.log`; a bench whose pipeline is cut short keeps running. **New here:**
+a `WINWORD.EXE` left behind by a failed bridge case holds its file open — look for one before re-running.
+
+**Where things are written**, so a walker can look:
+
+| What | Where |
+|---|---|
+| An optimized, conforming, versioned or linearized copy | Where you put it; **never over the open document's own file** (D8-2) |
+| Exported pictures and embedded images | The folder you choose — for a walk, `tests\manual\<case>\out\` |
+| An Office, HTML, RTF or text file | Where you put it; HTML's folder beside it when you choose that form |
+| A comment summary, a comparison report | **An untitled tab** — nothing on disk until you Save As |
+| Optimizer profiles | Beside Stage 7's, one kind (plan D8-17) |
+| The Office bridge's scratch copy | A folder of its own under `%TEMP%`, removed afterwards |
+| Settings | `%APPDATA%\RawPage\settings.ini` |
+| A manual walk's own files | `tests\manual\<case>`, and nowhere else (`CLAUDE.md`) — a **copy** of the corpus file, never the corpus file itself |
+
+### Settings keys that affect these cases
+
+**Defaults are owned by `core/settings/SettingsKeys.def`** — **re-read the `.def` rather than this
+table** (Stage 2's I-26). The twelve rows are plan D8-33's.
+
+| Key | Affects |
+|---|---|
+| `documents/optimizeProfile`, `documents/targetPdfVersion`, `documents/linearizeOnSave` | A-26, A-27, A-57 … A-59, M-02, M-03 |
+| `documents/conformanceTarget` | A-64, A-65, M-04 |
+| `documents/flattenTargets` | A-41, M-05 |
+| `convertFrom/exportFormat`, `convertFrom/exportDpi`, `convertFrom/exportColourSpace` | A-70, M-08 |
+| `convertFrom/textLayoutPreserving` | A-84 |
+| `convertFrom/officeEngine` | A-88, A-89, M-06 |
+| `commenting/summaryLayout`, `commenting/printComments` | A-78, A-94, A-98, M-07, M-09 |
+
+### Test rig
+
+| | |
+|---|---|
+| **Word, Excel, PowerPoint** | **P-1** ✅ **16.0.20625** (read 2026-12-03); activated and past first-run — confirm before T15. A-88 … A-93, M-06 |
+| **Acrobat and Firefox** | **P-2** ✅ **26.3.22110** and **161.0** (read 2026-12-03). No Preflight. M-01 … M-05, M-09, M-10 |
+| **A printer on paper** | **P-3** ❌ **OPEN** (`Get-Printer`, 2026-12-03: none). M-07 |
+| **veraPDF, `qpdf`** | **P-4** ⚪ — CI's `portable-asan` job, not this machine. A-27, A-63, A-65 |
+| **A PDF/X validator** | **P-5** ❌ none |
+| **Corpus** | **130 PDFs before T1** (2026-12-03); T1 adds plan §5.2's fixtures, T10 the `bad-<rule>` set |
+
+---
+
+## 3. Verdicts this guide must produce
+
+A stage that is green but has no verdict is not signed off. **Every scale below is fixed here, before
+the measurement**, so nothing is graded against whatever it happened to achieve.
+
+### 3.1 A2 at Stage 8
+
+| Verdict | Assembled from | Recorded in |
+|---|---|---|
+| Does the frame budget hold while another document exports or prints (D8-20)? | **Bench (T2):** A-19. **Product (T13, T20):** A-103. **Judgement:** M-08 | [`Tech-Stack-Plan.md` §3.3](./Tech-Stack-Plan.md#33-assumptions-that-are-not-yet-verified), labelled **Stage 8's workload** |
+
+The graded quantity is **the viewport's queued latency** — the same as Stage 2 T18's product figure and Stages 4 to 7.
+The workload: a viewport scrolling at Stage 4's D4-16 rate on `pages-900.pdf`, then on `text-900.pdf`, while **another**
+document (`image-dct-rgb.pdf` and `transparency-groups.pdf`, repeated) exports at **300 dpi**, then at **600 dpi**, 30 s
+each. One band's engine time and the export's pages per minute, with the viewer idle and scrolling, are reported and
+**not** graded.
+
+| Result | Means |
+|---|---|
+| **go** | On both files and at both resolutions the viewport's p95 stays **inside 16.667 ms** at the shipped cache cap and its maximum **≤ 100 ms**, **and** the export is never stopped for more than **5 s** while the viewer scrolls |
+| **go, with named custom work** | A figure leaves its bound only under a named, reachable condition, and a change to the band size, the lane or the number in flight brings it back. **The work is named in the verdict and done in the stage** |
+| **no-go** | No scheduling change recovers it. **D8-20 changes** — a new decision recorded before T12 |
+
+### 3.2 Office fidelity — R3 and O1 (D8-27, Q7 ✅)
+
+**The files, fixed**: Stage 5's seventeen labelled text pages, and `report.pdf`, `invoice.pdf` and `slides.pdf`.
+**The scorer, fixed**: `tools/export-fidelity/`, which reads the output package with Python's standard library and the
+label, and shares no code with either engine. **Every engine is run on every file before any figure is looked at.**
+
+| Quantity | How | Bar |
+|---|---|---|
+| **Text** | Character F1 of the output's text against the label's, in the label's order | **≥ 0.99** |
+| **Paragraphs** | F1 of paragraph boundaries | **≥ 0.90** |
+| **Reading order** | Kendall's τ over labelled blocks | **≥ 0.98** |
+| **Tables** | Labelled cells whose text, row, column and span are all right | **≥ 0.95** |
+| **Runs** | Characters whose weight, slant and size (± 0.5 pt) are right | **≥ 0.95** |
+| **Headings and lists** | F1 of heading level and list membership | **≥ 0.90** |
+| **Pictures** | Labelled pictures present at their native pixels | **1.00** |
+| **Excel** *(its own)* | Labelled tables found, each grid exact, numbers stored as numbers | cells **≥ 0.98**, grids **≥ 0.95** |
+| **PowerPoint** *(its own)* | Slide size equal; each text box within **3 pt** of its labelled line; text as above | **≥ 0.95** of boxes |
+
+**The rule for choosing, per format, fixed now:**
+
+1. A file either engine cannot open, cannot finish inside 60 s, or that its own program opens **with a repair
+   prompt**, scores **0 on every row** for that file.
+2. **The first-party writer is the default when it meets every bar.**
+3. Otherwise the engine that meets **more** bars is; on a tie, the one with the higher mean over the rows.
+4. If neither meets the *Text* bar, **that format ships off by default and says why**, and R3 stays open for it with
+   the figures — a commercial component, `Tech-Stack-Plan.md`'s documented fallback, is then yours to consider (Q7 ✅).
+5. The figures of **both** engines are recorded whichever is chosen. **Overturning the rule's answer is yours**, and
+   is recorded as yours.
+
+### 3.3 A copy loses nothing (D8-3, D8-4)
+
+For **every editable corpus file**, copied packed, renumbered and linearized, alone and together, with no pass that
+discards:
+
+| Quantity | Pass bar |
+|---|---|
+| Every page against the source | **0 differing pixels** at 72 and 144 dpi, comments and fields drawn |
+| Every reference | Graded as Stage 7's guide §3.2 |
+| Bookmarks, destinations, labels, layers, tags, attachments, fields, metadata | Equal in value, read first-party and by PDFium where PDFium reads them |
+| Opening it | PDFium with **no repair**; `qpdf --check` clean; linearized, `qpdf --check-linearization` clean — from the **log** |
+| The open document | Its file's bytes, undo depth, dirty state and journal **unchanged** |
+
+### 3.4 Optimizing: the numbers, and the pictures (D8-13, D8-14)
+
+| Quantity | Pass bar |
+|---|---|
+| **The audit** | The sum of its categories **equals the file's size, to the byte**, for every corpus file; `dead-weight.pdf`'s categories equal its label's |
+| ***Lossless*** | Every page of every editable file **0 differing pixels**; the size **≤ Stage 7's Save As rewrite** of the same file, or over it by at most 1 KB, printed |
+| ***Standard*** | Every page at 96 dpi: mean absolute difference **≤ 3** per channel of 255, and **≤ 1 %** of pixels off by more than 32. Text and vector pages — those that draw no image — **0** |
+| ***Smallest*** | The same, with **≤ 6** and **≤ 3 %** |
+| **Order** | On every fixture that holds images: *Smallest* ≤ *Standard* ≤ *Lossless* ≤ source |
+| **The estimate** | Equal to the written file's size, **to the byte** (D8-17) |
+
+### 3.5 Flattening changes nothing visually (D8-11)
+
+Every page of every annotated and form fixture, flattened *as on screen* and *as printed*, against the same page
+unflattened drawn the same way: **0 differing pixels** at 72 and 144 dpi. Where the engine's own blending of an
+annotation over the page cannot be reproduced by placing its appearance, **the case names the fixture and the figure,
+the plan's D8-11 is amended, and the bar is not moved quietly**.
+
+### 3.6 Conformance (D8-18, D8-19)
+
+| Quantity | Pass bar |
+|---|---|
+| Each `bad-<rule>.pdf` | Its rule reported, on the labelled object and page — **and no other rule** |
+| Each `good-*.pdf` | **0** violations |
+| **Agreement with veraPDF** on every PDF/A fixture, and on every editable corpus file checked as each of 1b, 2b, 3b | veraPDF *fails* and ours *passes*: **0 files**. Ours *fails* and veraPDF *passes*: each one listed, with its rule, and settled before T11 |
+| **Every file the suite writes that CLAIMS PDF/A** | **veraPDF: passes. 0 exceptions** |
+| A copy with one violation left | **Carries no identifier** |
+| PDF/X | Our fixtures alone; **no external tool** (P-5) |
+
+### 3.7 Pictures (D8-22, D8-23)
+
+PNG, TIFF and BMP, read back by Python: **pixel for pixel** the product's own raster of that page whole, at that
+resolution; JPEG at quality 90: mean absolute difference **≤ 3**. The recorded resolution equal to the one asked.
+Black-and-white by threshold equal to the threshold of the grey. An embedded JPEG: **byte for byte** the stream in the
+file.
+
+### 3.8 A 200 MB scan
+
+`make-scan.py`'s file, *Standard*, on this machine, `x64-release`:
+
+| Quantity | Bound |
+|---|---|
+| Wall time, *Estimate* to its figure | **≤ 5 min** |
+| Live-heap peak (Stage 4's measure, convention 23) | **≤ 1 GiB** |
+| Cancel to stopped | **≤ 1 s**, no file left behind |
+| The UI thread | No gap between processed events **> 100 ms** |
+
+### 3.9 On the sheet (D8-24)
+
+For every row of `tst_printplan`'s tables, printed by the product into a PDF: each page's identity inside its planned
+rectangle on its planned side and sheet, upright or turned as planned, and its ink within **one pixel at the print
+resolution** of where the plan puts it. **Paper is M-07.**
+
+---
+
+## 4. Traceability — exit criterion → case
+
+| Exit criterion (`Implementation-Plan.md` § Stage 8) or plan decision | Cases |
+|---|---|
+| *Save-As produces a smaller, semantically identical file* (built at Stage 7; kept, and the copies) | A-24 … A-26, §3.3, M-02 |
+| *Every export format opens correctly in its native application* | A-70, A-84 … A-86, A-90 … A-93, M-06 |
+| *PDF/A output validates externally* | A-61 … A-69, §3.6, M-04 |
+| *Flattening changes nothing visually* | A-40 … A-44, §3.5, M-05 |
+| *Comment summaries generate in all four layouts* | A-94 … A-98, M-09 |
+| *The space audit's numbers match reality* | A-45, A-46, §3.4 |
+| *R3 has a recorded decision with fidelity measurements* | A-83, A-87 … A-93, §3.2, M-06 |
+| D8-3, D8-32, D8-34, D8-35 — the one pipeline, its fuzz target, the corpus and its judges, what is refused | A-13 … A-16, A-29 … A-31 |
+| D8-2 — the tab never moves (Q1 ✅) | A-28, A-59, M-02 |
+| D8-5 — linearization | A-27 |
+| D8-6 — reading content (Q2 ✅) | A-20 … A-23 |
+| D8-8 … D8-10 — metadata, the date (Q8 ✅), revert | A-32 … A-39, M-01 |
+| D8-14 … D8-17 — optimizing; **Stage 2's I-06** | A-47 … A-60, §3.4, §3.8, M-03 |
+| D8-20, D8-21 — bands; **A2 at Stage 8** | A-17 … A-19, A-103, §3.1, M-08 |
+| D8-22, D8-23 — pictures | A-70 … A-75, §3.7 |
+| D8-24 — printing (Q5 ✅); Stage 7's print-time imposition; Stage 6's printing with comments | A-76 … A-82, A-98, §3.9, M-07 |
+| D8-25 — print and copy permissions | A-74, A-80 |
+| D8-30 — the comparison's two documents | A-99, A-100, M-10 |
+| D8-31 — dragging out | A-101, A-102, M-11 |
+| *Cross-cutting*: reversibility, round trip, recovery for both commands | A-35, A-43, A-108 … A-110 |
+| No regression | A-01 … A-12, A-104 … A-107 |
+
+---
+
+## 5. Automated verification — I run this
+
+Every case names its command and its pass condition. I report the **actual** output; a failing case is
+reported as failing, with that output, and is never declared fixed without a re-run. **When a case is
+ticked it carries the evidence it was ticked on** (Stage 1's I-32). Every *"byte-unchanged"* diff below is taken
+against **`37f67bc`**, the tree at Stage 7's sign-off. Each heading names the task that first runs the case; a case
+run again by a later task says so in its result.
+
+### 5.1 Build, boundary, environment
+
+**A-01 · Configure and build, both presets, from clean** ☐ *T13, T20*
+**Steps** `cmake --preset x64-debug`, `--preset x64-release`; `cmake --build --preset <p> --clean-first` for each, the log kept.
+**Expect** Exit 0 on all four; **0 `warning:` and 0 `error:` lines in either log**, `ui/` included. Object counts re-derived from the logs. **If it fails** S1.
+
+**A-02 · The `ui/` warning grace list is still empty** ☐ *T13, T20*
+**Steps** Read `RAWPAGE_UI_WARNING_GRACE` in `cmake/RawPageWarnings.cmake`.
+**Expect** Empty. **If it fails** S3, and the entry's reason is recorded in the status block.
+
+**A-03 · The headless suite is still headless** ☐ *T2, T13, T20*
+**Goal** The print plan, the export plan, the flow document and every Office writer are `core/`, which links no display and no engine.
+**Steps** `ctest -R "gates.headless_assert"`; configure both presets.
+**Expect** Every case as before, the negative controls still caught; `rawpage_tests` configures with every Stage 8 `core/` file in it. **If it fails** S1.
+
+**A-04 · `portable-asan` runs every Stage 8 suite in `core/`, `pdf/cos/` and `pdf/ops/`** ☐ *each task's push; whole at T20*
+**Steps** The `portable-asan` CI job; **read the log, not the tick** (rule 3).
+**Expect** Every case of the plan's §5.4 `rawpage_tests` row present **by name**; **0 `runtime error:`, 0 `ERROR: AddressSanitizer`, 0 `LeakSanitizer` lines** — HarfBuzz, libpng and libtiff reached through our calls included. **What it does not cover:** PDFium, the printer, Word, and every `ui/` surface. **If it fails** S1 for a sanitizer finding; S2 if a suite is absent.
+
+**A-05 · The product starts, and every new key resolves** ☐ *T13, T20*
+**Steps** `$env:QT_QPA_PLATFORM="offscreen"`; `rawpage.exe --dump-ui-strings`, `--lang zh-TW --dump-ui-strings` and `--list-actions`, **through `cmd` redirection**.
+**Expect** Exit 0; every key of `exports.`, `optimize.`, `conformance.`, `printing.`, `flatten.` and every minted `action.*` resolves in `en` and `zh-TW` and **none to itself**; the log says the platform is **7 of 18** after T13 and **8 of 18** after T15. **If it fails** S2.
+
+**A-06 · Stage 8's `core/` uses only the Qt the portable presets have** ☐ *each task's push*
+**Goal** Convention 24: CI builds `core/`, `pdf/cos/` and `pdf/ops/` against Ubuntu's Qt **6.4**.
+**Steps** The `portable-asan` job's build log.
+**Expect** Every Stage 8 file of those layers listed in its build, the job green. **If it fails** S2.
+
+**A-07 · What ships beside the executable, and what does not** ☐ *T8, T13*
+**Steps** `objdump -p` on `rawpage.exe` and each DLL it loads; `license-audit`'s module line.
+**Expect** `Qt6PrintSupport.dll` and HarfBuzz's subsetter present with what they need and **no FreeType, ICU or libiconv** brought in by them; **no `Qt6Charts`**; six Qt modules. **If it fails** S1 for a licence breach; S2 otherwise.
+
+### 5.2 The gates — and the numbers that must and must not move
+
+**A-08 · `checks` clean, and `mutation-lint` names exactly two commands more** ☐ *every task; whole at T20* *(Q1 ✅)*
+**Steps** `cmake --build --preset x64-release --target checks`; `mutation-lint.exe --root . --explain`.
+**Expect** Exit 0; four gates; **the 43 commands of Stage 7's sign-off and `EditMetadataCommand` and `FlattenContentCommand` — 45** — each with its row and its `[serialize:]` and `[revert:]` cases. **No `OptimizeDocument`, no `ConvertPdfVersion`.** **If it fails** S1 for an unlisted command; S2 for a missing test.
+
+**A-09 · `layer-lint`: no new waiver, no new edge** ☐ *every task; whole at T20*
+**Steps** `layer-lint.exe --root . --explain`.
+**Expect** Clean; **15 escapes**, the same fifteen. **The control:** a planted `QFile::open(WriteOnly)` in `core/export/ExportRunner.cpp` is refused. **If it fails** S1 for an unwaived write; S2 for a new waiver.
+
+**A-10 · `i18n-lint`: five families, none spelled like an action** ☐ *every task; whole at T20*
+**Steps** `i18n-lint.exe --root . --explain`; `checks`.
+**Expect** Clean, **0 literal waivers**; the five families in `en` and `zh-TW`; `wrong-context` clean; no family named `export` (the plan's §2). **If it fails** S2.
+
+**A-11 · `license-audit` over the closure with HarfBuzz in it** ☐ *T8; whole at T20* *(Q3 ✅)*
+**Steps** `checks`' `license-audit` line; the port's own licence file read and quoted in the result.
+**Expect** Clean with `harfbuzz` mapped to **what its port says**, the allowlist widened only with a written reason if it must be; `lcms` absent. **The control:** the map's row removed fails the gate. **If it fails** S1.
+
+**A-12 · The fuzz count is eight, and both new targets run** ☐ *T3 (seven), T4 (eight)*
+**Steps** `cmake --build --preset gates`; `ctest --preset gates -R "fuzz_count|fuzz_workflows"`.
+**Expect** Green at each count with the target in **both** workflows (Stage 7's I-09); a case where one fewer fails configure. **If it fails** S2.
+
+### 5.3 The corpus this stage is judged on (T1)
+
+**A-13 · The corpus regenerates byte-identically, and nothing old moved** ☐ *T1; again at T10*
+**Steps** `python corpus/make-corpus.py --verify`; `git diff --stat 37f67bc -- corpus/` excluding the new files.
+**Expect** Every file byte-identical; **every file that existed at `37f67bc` byte-unchanged**; `make-scan.py`'s output ignored by git. **If it fails** S1.
+
+**A-14 · Provenance both ways, and the self-test fires** ☐ *T1; again at T10*
+**Steps** `--check-provenance`; `--self-test`; `golden-update.exe --check-manifest`.
+**Expect** A row for every file and a file for every row; each detection fires on its planted fault; every new file a golden case or excluded with a reason. **If it fails** S3.
+
+**A-15 · Each fixture carries what its row claims** ☐ *T1*
+**Goal** Every later oracle stands on these labels.
+**Steps** `python corpus/make-corpus.py --check-faults` for the export fixtures; the render suite's label case over them.
+**Expect** Read from the bytes: each image's kind, size and drawn size; each font's glyph count, and **the three glyphs shown only in a pattern, an appearance and a form**; the JBIG2 stream decoded by PDFium to the same pixels as its Group 4 twin; `dead-weight.pdf`'s objects of each category; each metadata file's agreement or disagreement. **The control:** a label with one wrong size fails. **If it fails** S2.
+
+**A-16 · The external judges judge** ☐ *T1* — **P-4**
+**Steps** The `portable-asan` job's veraPDF and `qpdf --check-linearization` steps; **read the log**.
+**Expect** veraPDF, its version printed, **passes** `good-a1b`, `good-a2b` and `good-a3b` each at its own level, and **fails** each with one byte-level fault planted; the same planted fault in a linearized file's hint table fails `qpdf`. **A judge that has not been seen to fail is not a judge** (convention 7). **If it fails** S2.
+
+### 5.4 How a page leaves at 600 dpi — A2 at Stage 8 (T2)
+
+**A-17 · Bands make the page** ☐ *T2*
+**Steps** The raster-job suite over every golden corpus page at 144, 300 and 600 dpi, at each rotation.
+**Expect** The assembled bands equal the same page rendered whole: **0 differing pixels**, seams included. Where a page is too large to render whole, at 144 dpi. **The control:** a planted one-pixel overlap fails. **If it fails** S1.
+
+**A-18 · A job is never longer than a band, and stops inside one** ☐ *T2*
+**Steps** The scheduler suite with a recording engine.
+**Expect** Every request at `Background` with `CachePolicy::Bypass`, none larger than the stated band; at most two in flight; a visible tile asked for mid-page goes **before** the next band; **0** insertions in the tile cache; after a cancel, at most the band in progress completes. **If it fails** S2.
+
+**A-19 · A2 at Stage 8, the bench** ☐ *T2* — a **VERDICT**, §3.1
+**Steps** `rawpage_bench_pipeline.exe --stage8 > bench-stage8.txt`, three runs; read the dpi and viewport it reports first.
+**Expect** §3.1's table decides; the figures in `Tech-Stack-Plan.md` §3.3 as *Stage 8's workload*. **If it fails** — a *no-go* is a result, not a failure: D8-20 changes before T12.
+
+### 5.5 Reading content streams (T3) — Q2 ✅
+
+**A-20 · Every operator, every operand, every ugly corner** ☐ *T3*
+**Steps** `ctest -R contentstream` over `operators.pdf` and the corpus.
+**Expect** The token list equals the label's; operands split across two streams joined; the inline image whose data contains `EI` ended where it ends; unbalanced `Q`, a truncated string and an unknown operator reported, the rest still read. **If it fails** S1.
+
+**A-21 · The walker's codes are the page's text** ☐ *T3*
+**Goal** The subsetter believes this walk; PDFium is the independent reading.
+**Steps** The walker suite in the render tests: every page of every corpus file; each shown code through the font's `/ToUnicode` or encoding, against PDFium's extraction as a multiset.
+**Expect** Every character PDFium extracts is accounted for by a code the walker reported; codes PDFium drops (unmapped) are listed. `fonts-unused.pdf`'s three hidden glyphs reported. **The control:** following of tiling patterns planted out fails on that file and no other. **If it fails** S1.
+
+**A-22 · What a page draws, and how large** ☐ *T3*
+**Steps** The same suite over `images-every-kind.pdf`, `transparent-page.pdf`, the shading and group fixtures.
+**Expect** Each image's largest drawn size as labelled, within 0.1 %; colour spaces and transparency as labelled, and transparency agreeing with `FPDFPage_HasTransparency` page by page, each disagreement named; the form that draws itself stops. **If it fails** S1.
+
+**A-23 · `fuzz_content_stream`, replayed here and run on Linux** ☐ *T3; the soak's log at T20*
+**Steps** The body over the corpus on Windows; the `portable-fuzz` job's log; the soak's.
+**Expect** No crash, no hang beyond the body's bound; 60 s and ten minutes with no finding, from the **logs**. **If it fails** S1; each finding gets a regression case.
+
+### 5.6 The writer's options, and linearization (T4)
+
+**A-24 · Packed, renumbered, linearized: nothing lost** ☐ *T4; with the passes at T9* — §3.3
+**Steps** The rewriter suites over every editable corpus file, each option alone and together; `qpdf`'s log.
+**Expect** §3.3's table, every row. **The control:** a planted packer that puts an object with a non-zero generation in a stream fails. **If it fails** S1.
+
+**A-25 · Stage 7's Save As is the same file it was** ☐ *T4* *(Q1 ✅)*
+**Goal** Options that leak into the default writer would reopen a signed-off stage.
+**Steps** Every editable corpus file through `FullWriter`'s default path at `37f67bc` (hashes captured **before** T4 touches the writer, checked in as a baseline) and at T4.
+**Expect** **Every SHA-256 equal.** After T5 the same comparison with the clock fixed differs in the date's objects **only**, each listed (A-36). **If it fails** S1.
+
+**A-26 · A version target is true or is not written** ☐ *T4*
+**Steps** The version cases: each corpus file to 1.4, 1.5, 1.6, 1.7.
+**Expect** At 1.4 no object or cross-reference stream; a file using something later keeps its header, and the report names the object and what needs the version; PDFium reads back the header written. **If it fails** S2.
+
+**A-27 · Linearized, by a judge that reads hints** ☐ *T4; the log read at the push*
+**Steps** Every linearized output through `qpdf --check-linearization` in `portable-asan`; **read the log**.
+**Expect** Clean for every file, the count re-derived; a one-page file, `pages-900.pdf` and a file whose `/PageMode` opens the outline among them; a later `Ctrl+S` on one appends normally. **If it fails** S2.
+
+**A-28 · The tab stays where it was** ☐ *T4; through the surfaces at T9 and T11* *(Q1 ✅)*
+**Steps** A document with two unsaved commands and two undone; a copy made each way.
+**Expect** Its path, title, dirty state, undo and redo depth, journal bytes and **file bytes** unchanged; every undo and redo afterwards as before; a copy aimed at its own file, or at a file another tab holds, **refused by key** with nothing written. **If it fails** S1.
+
+**A-29 · Nothing half-written is left** ☐ *T4*
+**Steps** A planted verify failure; a write refused by the file system; a cancel in each phase.
+**Expect** The target as it was or absent, no temporary file, the reason by key. **If it fails** S1.
+
+**A-30 · Signed, encrypted, repaired, disagreeing** ☐ *T4* *(D8-35)*
+**Steps** A copy of each `corpus/signed/`, `corpus/encrypted/` and `corpus/malformed/` file, and one whose two readings disagree.
+**Expect** Signed: the report names each signature, the copy holds **no** signature value and is not called signed by PDFium; encrypted: refused by key; repaired: copied from the repaired reading and opening clean; disagreeing: refused. **If it fails** S1.
+
+**A-31 · `fuzz_rewrite`, replayed here and run on Linux** ☐ *T4; extended at T7, T8; the soak's log at T20*
+**Steps** As A-23, the body composing, rewriting with every engine-free pass, and re-reading.
+**Expect** As A-23, and **every output its own verify accepted re-reads clean**. **If it fails** S1.
+
+### 5.7 Metadata, the date, revert (T5)
+
+**A-32 · Both halves read, and a disagreement shown** ☐ *T5*
+**Steps** `ctest -R "metadata|xmp"` over the `meta-*` fixtures.
+**Expect** Each field from `/Info`, from XMP, or both, exactly as labelled; where they differ, both shown and neither chosen. **If it fails** S2.
+
+**A-33 · An edit writes both, and only both** ☐ *T5*
+**Steps** `EditMetadata` on each fixture; save; reopen; Python's XML parser reads the packet.
+**Expect** The two agree; the update holds the `/Info` object, the metadata stream and nothing else (and what A-36 adds); a file without XMP gains none. **If it fails** S1.
+
+**A-34 · What we do not understand survives, byte for byte** ☐ *T5*
+**Steps** The unknown-schema and custom-key fixtures: change the title; compare the packets.
+**Expect** **Outside the spans of the changed elements the packet is identical**; custom `/Info` keys equal. **The control:** a planted writer that regenerates the packet from the model fails. **If it fails** S1.
+
+**A-35 · Serialize, revert, reversibility for `EditMetadataCommand`** ☐ *T5*
+**Steps** `[serialize:EditMetadataCommand]`, `[revert:EditMetadataCommand]`, `ctest -R reversibility`.
+**Expect** Round-trips any Unicode; the structural hash restored over every editable file. **If it fails** S1.
+
+**A-36 · A save writes its date, beside a change and never instead of one** ☐ *T5* *(Q8 ✅)*
+**Steps** A save after a change with a fixed clock, with and without an XMP packet; `Ctrl+S` with nothing changed; a change undone before a save; the same through Save As and Save a Copy.
+**Expect** `/ModDate`, and `xmp:ModifyDate` and `xmp:MetadataDate` where there is a packet, equal to the clock, in the one update; **nothing changed, or changed and undone: nothing written**; signed ranges intact under OpenSSL. **The result lists every earlier case whose expectation the date changed, by name, with what it now expects.** **If it fails** S1.
+
+**A-37 · *Document Properties* edits** ☐ *T5*
+**Steps** The dialog's cases.
+**Expect** Title, author, subject, keywords, custom keys and the packet as text; one `EditMetadata` for one *OK*, none when nothing changed; a packet that does not parse refused in place; read-only documents' fields read-only and saying why. **If it fails** S2.
+
+**A-38 · Revert** ☐ *T5*
+**Steps** `file.revert` after ten mixed commands; on an untitled tab; on a file changed on disk; on one deleted.
+**Expect** Asked first; afterwards every page 0 px against a fresh open, no undo, no recovery files, page and zoom kept; untitled: disabled; changed or gone: said **before** the question. Answering *No* changes nothing. **If it fails** S1.
+
+**A-39 · Hostile XMP** ☐ *T5*
+**Steps** The malformed and entity fixtures; a 50 MB packet.
+**Expect** Entities never expanded and no file read (a planted entity names a scratch file); malformed shown as malformed and **not rewritten** by an edit; bounded. **If it fails** S1.
+
+### 5.8 Flattening (T6)
+
+**A-40 · The same picture** ☐ *T6* — §3.5
+**Steps** The flatten raster suite over every `annots-*`, `flatten-*` and form fixture, both readings.
+**Expect** §3.5's bar. **The control:** the matrix planted as `/Rect`'s translation alone fails on the rotated and offset fixtures. **If it fails** S1.
+
+**A-41 · Who goes, who stays, and what is said** ☐ *T6*
+**Steps** Flag by flag over `flatten-annots.pdf`, for each target set and a page range.
+**Expect** Shown ones baked and gone with their pop-ups and replies, **the replies counted in the report**; hidden ones untouched unless asked; links left; pages outside the range untouched. **If it fails** S1.
+
+**A-42 · Fields** ☐ *T6*
+**Steps** `flatten-fields.pdf`, and a form whose `/NeedAppearances` is true.
+**Expect** Each field with an appearance baked and removed from `/Fields` and `/CO`; one without, and the whole form when `/NeedAppearances` is true, **refused by name** with nothing changed; the signature field left. **If it fails** S1.
+
+**A-43 · Undo, replay, revert** ☐ *T6*
+**Steps** `[serialize:FlattenContentCommand]`, `[revert:FlattenContentCommand]`, `reversibility`; a kill and a recovery.
+**Expect** Undo brings back every annotation with its identity, thread and status; the hash restored; the replay equal. **If it fails** S1.
+
+**A-44 · Shown is saved, and others can read it** ☐ *T6*
+**Steps** `ctest -R "composition"` with a flatten through its dialog; `qpdf`'s log.
+**Expect** 0 px between the screen and the saved file reopened; clean. **If it fails** S1.
+
+### 5.9 Where the bytes are, and images (T7)
+
+**A-45 · The audit adds up** ☐ *T7* — §3.4
+**Steps** `ctest -R spaceaudit` over every corpus file, the malformed ones included.
+**Expect** The sum equals the file's size **to the byte**, each time. **If it fails** S2.
+
+**A-46 · Each byte where it belongs** ☐ *T7*
+**Steps** `dead-weight.pdf`, `objstm-xrefstream.pdf`, `incremental-3gen.pdf` against their labels.
+**Expect** Each category equal; superseded revisions and unreachable objects counted as such. **The control:** one image planted as *other* fails the label and not the sum — which is why both cases exist. **If it fails** S2.
+
+**A-47 · Each image treated as its label says** ☐ *T7*
+**Steps** `ctest -R optimize` over `images-every-kind.pdf` with each profile.
+**Expect** Downsampled, recompressed, or left and **listed with its reason**, as labelled; the image drawn small and then full-page kept at the large size's resolution; masks matching their image; **none larger than it was**. **If it fails** S1 for a picture damaged; S2 otherwise.
+
+**A-48 · And it still looks like itself** ☐ *T7* — §3.4
+**Steps** Every page of every editable file, each profile, against the source.
+**Expect** §3.4's bars, the worst page and its figure printed. **If it fails** S1.
+
+**A-49 · The two encoders** ☐ *T7*
+**Steps** Group 4: random, blank, one-pixel-wide and the corpus's images through our encoder and Stage 2's decoder, and through **libtiff's** decoder; JPEG: read back by libjpeg-turbo and by PDFium.
+**Expect** Group 4 exact by both; JPEG's size, components and quality as asked. **If it fails** S1.
+
+**A-50 · JBIG2, and CCITT with `K > 0`** ☐ *T7* — **Stage 2's I-06**
+**Steps** `image-jbig2.pdf` and the `K > 0` image through the optimizer.
+**Expect** JBIG2 decoded by the engine, its pixels equal to its twin's, **left as it is when Group 4 is larger**; `K > 0` decoded by our filter to the labelled pixels. Stage 2's I-06 closed in its own log with this result. **If it fails** S2.
+
+**A-51 · Each thing discarded, and nothing beside it** ☐ *T7*
+**Steps** `dead-weight.pdf`, one box at a time.
+**Expect** That category absent from the output — searched for in its decoded objects — and **every other category equal in value**; every page 0 px unless the box names something drawn; no reference dangling; the dialog's words say this is not sanitizing. **If it fails** S1.
+
+### 5.10 Fonts (T8) — Q3 ✅
+
+**A-52 · No glyph lost** ☐ *T8*
+**Steps** Every editable corpus file subset; every page at 72 and 144 dpi.
+**Expect** **0 differing pixels on every page**, `fonts-unused.pdf`'s three hidden glyphs drawn; each font smaller and re-read by HarfBuzz and by PDFium; text extracted as before. **The control:** the walk of appearances planted out loses exactly the glyph hidden there. **If it fails** S1.
+
+**A-53 · Fonts that must stay whole do** ☐ *T8*
+**Steps** A font named by `/DR`, one by a widget's `/DA`, a Type 3 font, one HarfBuzz refuses, one already subset.
+**Expect** Byte-identical programs, each listed with its reason. **If it fails** S1.
+
+**A-54 · Unembedding by name and by width** ☐ *T8*
+**Steps** `fonts-standard.pdf`.
+**Expect** Only the font with a standard name **and** that face's widths loses its program; the wrong-width one keeps it. **If it fails** S1.
+
+**A-55 · Embedding, when the face allows it** ☐ *T8; used at T11*
+**Steps** `font-not-embedded.pdf`; a stand-in for the callback that hands `pdf/ops/` a face's bytes (plan §5.1), answering a face whose `fsType` forbids embedding, one whose advances differ, and none.
+**Expect** Allowed and matching: embedded, subset, drawn within `golden/README.md`'s thresholds; each other: **refused by name, nothing embedded**. **If it fails** S1 for a forbidden face embedded.
+
+**A-56 · Subset text is still text** ☐ *T8*
+**Steps** Search, selection and copy over subset copies, against the source's.
+**Expect** Equal, page by page. **If it fails** S1.
+
+### 5.11 The optimizer, as a person meets it (T9)
+
+**A-57 · The estimate is the result** ☐ *T9* — §3.4
+**Steps** Each profile over ten files: the figure shown, then the file written; then an option changed.
+**Expect** Equal **to the byte**; after the change the figure is marked stale and *Save* runs again. **If it fails** S2.
+
+**A-58 · Profiles** ☐ *T9*
+**Steps** Save, rename, choose, delete; a second process.
+**Expect** Every option round-trips; a case's profile root is a scratch directory; `documents/optimizeProfile` names the one *Reduce Size* uses. **If it fails** S2.
+
+**A-59 · The dialog and *Reduce Size*** ☐ *T9* *(Q1 ✅)*
+**Steps** The UI cases, with a document holding unsaved changes.
+**Expect** The audit shown per category before and after; progress and cancel; the copy holds the unsaved changes; **A-28's bar through the surface**; the bar offers the new file; with nobody to ask, disabled or refused by key. **If it fails** S1 for A-28's bar.
+
+**A-60 · 200 MB** ☐ *T9* — §3.8
+**Steps** `make-scan.py`'s file through the shipped runner (`[run-serial]`), once on each push to this stage's close, not on every run.
+**Expect** §3.8's bounds, each printed. **If it fails** S2.
+
+### 5.12 Checking conformance (T10)
+
+**A-61 · Every rule has been seen to fire, alone** ☐ *T10* — §3.6
+**Steps** `ctest -R conformance` over the `bad-<rule>` set; a case that walks `ConformanceRules.def`.
+**Expect** Each rule on its file, object and page, **and no other**; **a rule with no bad file fails the walk**. **If it fails** S2.
+
+**A-62 · The good files are good, and what is not checked is said** ☐ *T10*
+**Steps** The `good-*` set; the report over any file.
+**Expect** 0 violations; the report lists what we do not check as *not checked*. **If it fails** S2.
+
+**A-63 · Agreement with veraPDF** ☐ *T10; the log read at the push* — §3.6
+**Steps** veraPDF over every fixture and editable corpus file at 1b, 2b and 3b in CI; our verdicts beside its.
+**Expect** **0** files it fails and we pass; each of the other kind listed and settled. **If it fails** S1.
+
+**A-64 · A violation leads to its place** ☐ *T10*
+**Steps** The report dialog's cases.
+**Expect** Choosing a row shows its page, and its box where it has one; the report copies as text; the five targets offered, `documents/conformanceTarget` first. **If it fails** S3.
+
+### 5.13 A conforming copy (T11) — Q4 ✅
+
+**A-65 · Every claim validates** ☐ *T11; the log read at the push* — §3.6
+**Steps** Every editable corpus file to 1b, 2b and 3b; veraPDF over **every file that carries an identifier**.
+**Expect** **All pass.** How many of the corpus reached each level is printed, with the reasons of those that did not. **If it fails** S1.
+
+**A-66 · No claim with a violation left** ☐ *T11*
+**Steps** A repair planted out in turn, for each repair.
+**Expect** No identifier, the violation in the report; keeping it as an ordinary PDF writes a file that claims nothing. **If it fails** S1.
+
+**A-67 · A transparent page becomes a picture that still reads** ☐ *T11* *(Q4(d) ✅)*
+**Steps** `transparent-page.pdf` to 1b at 300 dpi, and to 2b.
+**Expect** 1b: page 2 within §3.4's *Standard* bar, its text **found by search at its place** and copied as before; pages 1 and 3 still vector and 0 px; the report names page 2. **2b: page 2 untouched.** **If it fails** S1.
+
+**A-68 · PDF/X** ☐ *T11* *(Q4(c) ✅; no external judge, P-5)*
+**Steps** A CMYK document and an RGB one to X-1a and X-4.
+**Expect** The first made, our checker clean; the second refused with each colour's object and page. **What this proves is agreement with our own rules.** **If it fails** S2.
+
+**A-69 · Nothing else changed** ☐ *T11*
+**Steps** Every converted file against its source: raster, text, links, bookmarks, comments.
+**Expect** 0 px outside the pages the report names and the fonts it embedded; everything removed is in the report. **If it fails** S1.
+
+### 5.14 Pictures out (T12)
+
+**A-70 · Every format, resolution and colour, read back by something else** ☐ *T12* — §3.7
+**Steps** The image-writer suites; a gate case reading the files with Python.
+**Expect** §3.7's bars for PNG, JPEG, BMP and TIFF at 72, 150, 300 and 600 dpi in sRGB, grey and black-and-white, anti-aliased and not; a multi-page TIFF of the right pages in order, its pages of different sizes. **If it fails** S2.
+
+**A-71 · The pages asked for, or the selection** ☐ *T12*
+**Steps** `ctest -R exportplan`; the UI cases.
+**Expect** A range, the selected thumbnails, the current page, a text selection's and a dragged rectangle's picture — each by identity (rule 7) and, for a rectangle, on the ink. **If it fails** S2.
+
+**A-72 · Embedded images as they are** ☐ *T12* — §3.7
+**Steps** `images-every-kind.pdf`, `image-jbig2.pdf`.
+**Expect** JPEG and JPEG 2000 byte for byte; the rest at native size as labelled, masks as alpha; each object **once**; the inline image included; what the engine decoded named. **If it fails** S2.
+
+**A-73 · No file overwritten, no name lost** ☐ *T12*
+**Steps** A folder holding one of the names; a pattern that gives two pages one name; a page label holding `/` and `:`; a cancel half-way.
+**Expect** Asked, or refused before anything is written; names legal on Windows and distinct; the files finished before a cancel kept and **counted in what is said**, none half-written. **If it fails** S1.
+
+**A-74 · *Copy not allowed* is honoured everywhere** ☐ *T12*
+**Steps** Encrypted files opened with the user password, copy forbidden: every export; **Stage 5's copy and Stage 5's snapshot too**; then the owner password.
+**Expect** Every export refused by key; with the owner password allowed. **If Stage 5's two ignore it, that is an issue raised here with its own severity, not an expectation bent.** **If it fails** S1.
+
+**A-75 · 900 pages do not pile up in memory** ☐ *T12*
+**Steps** `text-900.pdf` to a multi-page TIFF at 300 dpi; live heap sampled (`[run-serial]`).
+**Expect** The peak over the start **≤ 128 MiB**, and the same at page 100 as at page 800. **If it fails** S2.
+
+### 5.15 Printing (T13) — Q5 ✅
+
+**A-76 · Which page, where, on which side** ☐ *T13*
+**Steps** `ctest -R printplan`.
+**Expect** Every combination in the hand-written tables: range, odd, even, reversed, copies collated and not, each scaling, portrait and landscape, centring, duplex on either edge, a page larger than the paper, mixed sizes. **If it fails** S2.
+
+**A-77 · The sheet says what the plan said** ☐ *T13* — §3.9
+**Steps** The product's print path into a PDF, offscreen; the sheets' identities and ink read back.
+**Expect** §3.9's bar; **the document not changed**; never above 600 dpi. **If it fails** S2.
+
+**A-78 · Printed content is what printing shows** ☐ *T13*
+**Steps** Print-only and screen-only watermarks; comments *none* and *as printed*; a hidden layer; greyscale; a form with and without its values.
+**Expect** Each present or absent as its print usage says, 0 px against `RenderFlags::Printing`'s raster; the unsaved changes on the sheet. **If it fails** S2.
+
+**A-79 · The preview is the plan** ☐ *T13*
+**Steps** The dialog's cases.
+**Expect** The preview's sheets drawn from **the same plan object** the printer gets, compared on the raster at a small scale; `commenting/printComments` first; printers, trays and duplex as `IPrinting` says, duplex disabled where the printer has none. **If it fails** S2.
+
+**A-80 · `Ctrl+P`, and when it must not** ☐ *T13*
+**Steps** The chord from the page, a pane and a text field; offscreen with nobody to ask; an encrypted file that forbids printing, and one that allows low quality.
+**Expect** `file.print` registered and reached from each; disabled with nobody to ask (convention 16); refused by key; 150 dpi at most, and the dialog says so. **If it fails** S1 for a permission ignored.
+
+**A-81 · `IPrinting` against this machine** ☐ *T13*
+**Steps** `ctest -R "platform.*printing"`.
+**Expect** Every installed printer listed as Windows lists it, with its default, duplex, colour, trays and unprintable margins; no job sent. **If it fails** S2.
+
+**A-82 · Imposed at print time** ☐ *T13* *(Stage 7's Q5(b))*
+**Steps** 2-up, 4-up and a booklet of `odd-count-17.pdf` printed into a PDF.
+**Expect** The cells of Stage 7's A-102 tables, by identity; no tab opened and no document made. **If it fails** S2.
+
+### 5.16 Text, HTML and RTF (T14)
+
+**A-83 · The flow document against the labels** ☐ *T14* — §3.2's shared rows
+**Steps** `ctest -R flowdocument`, and the scorer over its dump.
+**Expect** Every figure recorded per file; a figure below its bar is **recorded, not tuned to its file**; an unmapped glyph is a counted placeholder. **If it fails** S2.
+
+**A-84 · Plain text, both ways** ☐ *T14*
+**Steps** Both modes over the labelled pages.
+**Expect** Reading order as labelled; with layout kept, each labelled column's left edge at one character column; UTF-8, CJK and right-to-left text intact. **If it fails** S2.
+
+**A-85 · HTML that stands by itself** ☐ *T14*
+**Steps** Both forms, parsed by Python's `html.parser` and checked against its own links; a document whose text is `<script>`.
+**Expect** Every tag closed, every picture and link resolving, no script, **the text shown as text**; opened in Firefox headless where CI has it, else at M-06. **If it fails** S1 for a script; S2 otherwise.
+
+**A-86 · RTF** ☐ *T14; opened in Word at T15*
+**Steps** The scorer over the RTF; a byte check.
+**Expect** 7-bit, groups balanced, every non-ASCII character escaped and read back; scored as §3.2. **If it fails** S2.
+
+### 5.17 Word — the verdict (T15) — Q7 ✅
+
+**A-87 · The first-party `.docx`, scored** ☐ *T15* — §3.2
+**Steps** Every fixed file through `DocxWriter`; `tools/export-fidelity/`.
+**Expect** §3.2's rows, per file and in all. **If it fails** — a missed bar is a result.
+
+**A-88 · Word's own conversion, scored the same way** ☐ *T15* — **by hand on this machine; skips by name in CI**
+**Steps** The same files through `WinOfficeBridge`; the same scorer.
+**Expect** The same rows; **the source PDF unchanged**; no `WINWORD.EXE` left after success, failure or the deadline; a planted hang ended by the deadline and reported by key. **If it fails** S1 for a source changed; S2 otherwise.
+
+**A-89 · R3 and O1 for Word and RTF** ☐ *T15* — a **VERDICT**
+**Steps** §3.2's rule, applied to A-86 … A-88's recorded figures.
+**Expect** The choice, both engines' figures, and the rule that chose, in `Implementation-Plan.md` §8 (O1), `Tech-Stack-Plan.md` §10 (R3) and the status block; `convertFrom/officeEngine`'s default follows. **If it fails** — *neither meets the Text bar* is a result.
+
+**A-90 · Real Word opens ours, and asks nothing** ☐ *T15* — **by hand on this machine**
+**Steps** Every `.docx` and `.rtf` opened by COM in the real Word with repair refused; saved to PDF from there.
+**Expect** **0** repairs, **0** that do not open; the page count against the source's printed, not graded. **If it fails** S2.
+
+**A-91 · The package is exactly a package** ☐ *T15; T16*
+**Steps** A `gates.` case in Python: `zipfile` and `xml.etree` over each `.docx`, `.xlsx`, `.pptx`.
+**Expect** Every part typed and well formed, every relationship resolving, no macro, no external target but the document's own links; the same document exported twice byte-identical. **If it fails** S2.
+
+### 5.18 Excel and PowerPoint (T16) — Q7 ✅
+
+**A-92 · Tables as tables** ☐ *T16* — §3.2
+**Steps** `invoice.pdf` and the table fixtures: one sheet per table, one per page; opened in the real Excel by COM.
+**Expect** §3.2's Excel row; spans merged; numbers as numbers, **and `=1+1` in a cell shown, never evaluated**; opened with no repair. **If it fails** S1 for a formula run; S2 otherwise.
+
+**A-93 · One slide per page** ☐ *T16* — §3.2
+**Steps** `slides.pdf`, and a rotated and a mixed-size document; opened in the real PowerPoint by COM.
+**Expect** §3.2's PowerPoint row; the picture behind holds **no text that a box also holds**; opened with no repair. **R3 and O1 then whole**, recorded as A-89. **If it fails** S2.
+
+### 5.19 The comments summary (T17)
+
+**A-94 · Four layouts, every comment** ☐ *T17*
+**Steps** `ctest -R commentsummary` over `comments-many.pdf` and `annots-threads.pdf`, each layout, each filter.
+**Expect** Every comment the pane shows under that filter and order, and no other, read back by PDFium; threads and statuses in order; pages placed by identity; the two reports' pages golden, **looked at** before kept. **If it fails** S1 for a comment missing; S2 otherwise.
+
+**A-95 · A connector ends on its comment** ☐ *T17*
+**Steps** The raster of the connector layout (rule 6); eight comments on one page; a rotated page.
+**Expect** Each line from its row to its annotation's rectangle within 2 px at 144 dpi; none crossing another's text. **If it fails** S2.
+
+**A-96 · What cannot be drawn is shown as what it is** ☐ *T17*
+**Steps** The Cyrillic comment.
+**Expect** Its other characters drawn, each undrawable one as its code point, counted on the summary's first page; nothing refused. **If it fails** S2.
+
+**A-97 · The CSV** ☐ *T17*
+**Steps** Read back by Python's `csv`; a comment beginning `=HYPERLINK(`; the search export with the same text.
+**Expect** Every field equal, any script; **the formula shown as text by Excel, in both exports** (the plan's D8-29 — an issue is raised for the search export's half). **If it fails** S1 for a formula run.
+
+**A-98 · Printed with its comments, or with the summary after** ☐ *T17*
+**Steps** A-77's path with each value of `commenting/printComments`.
+**Expect** As planned, sheet by sheet; the summary's layout from `commenting/summaryLayout`; no tab opened. **If it fails** S2.
+
+### 5.20 The comparison's two documents (T18)
+
+**A-99 · Every labelled change, on its page, in both** ☐ *T18*
+**Steps** `ctest -R comparison_report` over every pair of `corpus/compare/`.
+**Expect** Each labelled change in the summary with its kind, pages and words, and in the report as an annotation on the right page covering the change's ink; none invented; each link landing by identity; `qpdf` clean. **If it fails** S1 for a change missing.
+
+**A-100 · Neither input is touched** ☐ *T18*
+**Steps** Both files' hashes, tabs and undo before and after; `compare.showReport` from the comparison window.
+**Expect** Unchanged; the report an untitled tab whose comments Stage 6's pane lists under *RawPage comparison*. **If it fails** S1.
+
+### 5.21 Dragging out (T19)
+
+**A-101 · What is dragged is what would be copied** ☐ *T19*
+**Steps** The payload of a text, column, table, rectangle and thumbnails drag, against the clipboard's for the same selection.
+**Expect** Equal flavour by flavour; the thumbnails' PDF made only when asked for, opening clean with the right identities; **a copy, never a move**; a document that forbids copying starts no drag. **If it fails** S1 for a document changed; S2 otherwise.
+
+**A-102 · A selection is still a selection** ☐ *T19*
+**Steps** Press inside a selection and release; press and move one pixel; press outside and move; a Shift+click.
+**Expect** Stage 5's behaviour in each; a drag only past the platform's distance from inside a selection. **If it fails** S2.
+
+### 5.22 The stage-wide sweeps (8a's at T13, the whole at T20)
+
+**A-103 · A2 at Stage 8, through the shipped surfaces** ☐ *T13 (print), T20 (export)* — §3.1
+**Steps** `rawpage_bench_surface.exe --stage8`: the real page view scrolling while the shipped export and print runners work on another tab, three 30-second runs each; read the dpi and viewport it reports first. **Stage 7's I-39 is read for in each run.**
+**Expect** Graded on §3.1 and recorded beside A-19's. **If it fails** — a figure outside §3.1 is a result, reported with the verdict.
+
+**A-104 · The census** ☐ *T13, T20*
+**Steps** `rawpage.exe --list-actions` through `cmd`; the census cases.
+**Expect** The plan §2's fourteen ids registered and each minted one; `export.epub`, `export.xml`, `form.flatten`, `layer.flatten` and `convert.*` **not**; the counts re-derived, the cases agreeing. **If it fails** S2.
+
+**A-105 · The whole suite, both presets, every earlier case by name** ☐ *T13, T20*
+**Steps** `ctest --preset x64-release`, `--preset x64-debug`, `--preset gates`; names compared with Stage 7's sign-off, whose list T1 checks in.
+**Expect** Green; every Stage 0–7 case present by name, any rename said. **If it fails** S1.
+
+**A-106 · The golden suite, every existing baseline unchanged** ☐ *T13, T20*
+**Steps** `ctest -R "render.golden"`; `git diff 37f67bc -- golden/`.
+**Expect** Green; only additions. **If it fails** S1.
+
+**A-107 · The UI binary whole** ☐ *T13, T20*
+**Steps** `rawpage_ui_tests.exe` whole, eight times, each seed printed.
+**Expect** Green eight times; `ProcessStateGuard` silent. **If it fails** S2, reproduced with its seed.
+
+**A-108 · Reversibility** ☐ *T13, T20*
+**Steps** `ctest -R reversibility`.
+**Expect** All 45 commands swept over every corpus file they apply to; the hash restored. **If it fails** S1.
+
+**A-109 · Open, change, save, reopen** ☐ *T13, T20*
+**Steps** `ctest -R roundtrip`; then every kind of copy of the changed document.
+**Expect** Each command present after a save and in each copy; untouched objects identical, the date apart. **If it fails** S1.
+
+**A-110 · Killed while working** ☐ *T13, T20*
+**Steps** `ctest -R "platform.recovery.kill" -V` with both commands in the rotation, **and a `TerminateProcess` while a copy, an export and a print run**.
+**Expect** The replay equals the document before the kill; **the output absent or complete, never half a file under its final name**; the source file unchanged. Where each kill landed is printed. **If it fails** S1.
+
+---
+
+## 6. Manual verification — you run this
+
+Eleven cases, **each on copies** in `tests\manual\<case>\`, each asking for a
+judgement no assertion makes. **Walk each at the task that makes it walkable**, not at the end:
+
+| Walk at | Cases |
+|---|---|
+| **T5** | M-01 |
+| **T6** | M-05 |
+| **T9** | M-02, M-03 |
+| **T11** | M-04 |
+| **T12** | M-08 |
+| **T13** | M-07 (**P-3 open**) — **closes 8a** |
+| **T15, T16** | M-06, the Word half first |
+| **T17** | M-09 |
+| **T18** | M-10 |
+| **T19** | M-11 |
+
+Three things about the state you will be walking, so a planned absence is not reported as a defect:
+
+- **An optimized or PDF/A copy is a second file; your tab stays on the first** (Q1 ✅).
+- **The steps name controls by what they do.** The labels are read from `res/ribbon.json` and the catalog and
+  written in when a walk is handed over, not guessed here.
+- **Bring your own files** where a case says so (P-7). They stay in `tests\manual\`, which is not in the history.
+  **Before any walk that uses a chord, its chords are swept for system-wide hotkeys** (`CLAUDE.md` → *Traps*) —
+  `Ctrl+P`, `Ctrl+D` and `Ctrl+Shift+S` here.
+
+---
+
+**M-01 · Metadata and Revert** ☐
+- **Goal** What you type is what other programs show.
+- **Pre** T5. Copies of `meta-disagree.pdf` and one of your own PDFs in `tests\manual\M-01`; P-2.
+- **Steps**
+  1. `Ctrl+D` on the first; read how the two disagreeing titles are shown. Change the title and the keywords; save.
+  2. Open it in Acrobat (File › Properties) and look at Explorer's *Details*.
+  3. On your own file, change the author only; save; compare in Acrobat everything else that was there.
+  4. Move three pages, then revert.
+- **Expect** The disagreement is plain before the edit and gone after it; Acrobat shows your values and a modification date of the save; nothing else in your file's properties changed; revert asks, and the pages are back where the file has them.
+- **If it fails** Note the field and the program; a field lost from your own file is S1.
+
+**M-02 · The copies in other readers** ☐
+- **Goal** D8-34's last oracle: files we packed, renumbered and linearized, in readers that are not PDFium.
+- **Pre** T9. Copies of `refs-every-kind.pdf`, `merge-a.pdf`, `layers.pdf` and two of your own in `tests\manual\M-02`; P-2.
+- **Steps**
+  1. Save each optimized with *Lossless*, linearized; make one unsaved change first and undo it afterwards in the tab.
+  2. Open each copy in **Acrobat** and **Firefox**; follow bookmarks and links, open the layers and fields.
+  3. In Acrobat, look at *Fast Web View* in the properties.
+- **Expect** No repair message anywhere; everything works as in the original; *Fast Web View: Yes*; the tab kept its name, its undo and its own file.
+- **If it fails** Note the reader, the file and what is missing; anything missing is S1.
+
+**M-03 · A 200 MB scan made smaller** ☐
+- **Goal** The roadmap's emphasis: whether what is left is still worth reading.
+- **Pre** T9. `make-scan.py`'s file **and a real scan of yours** in `tests\manual\M-03`.
+- **Steps**
+  1. Look at the audit; does it say what you would have guessed?
+  2. Estimate with each profile; keep working in another tab meanwhile; cancel once.
+  3. Save *Standard* and *Smallest*; read a page of each at 100 % and 200 % beside the original.
+- **Expect** The estimate is the size you get; the window never stalls; *Standard* reads as the original does at 100 %; *Smallest* is visibly softer and still legible.
+- **If it fails** Note the page and the profile; a page that no longer reads at *Standard* is S2.
+
+**M-04 · A PDF/A copy** ☐
+- **Goal** What an archive's reader says of it, and whether the report is one you could act on.
+- **Pre** T11. Copies of `report.pdf`, `transparent-page.pdf` and two of your own in `tests\manual\M-04`; P-2. **If you can reach Acrobat Pro or another validator, its Preflight is step 4** (P-5).
+- **Steps**
+  1. Check each against PDF/A-2b; choose violations in the list.
+  2. Save each as PDF/A-2b and as 1b; read what each report says it changed.
+  3. Open the copies in Acrobat; look for its notice that the file claims PDF/A.
+  4. *(With a validator)* Validate the PDF/A copies, and an X-1a copy of a CMYK document.
+- **Expect** Each violation takes you to its place and says what is wrong in words; a copy with a claim is recognized by Acrobat; a file that could not be made conforming says why and claims nothing; the page of `transparent-page.pdf` turned into a picture is named, reads well and can be searched.
+- **If it fails** Note the file and the rule; a claim a validator rejects is S1.
+
+**M-05 · Flattened comments and fields** ☐
+- **Goal** That a flattened page is the same page, in readers that draw comments their own way.
+- **Pre** T6. Copies of `annots-mixed.pdf`, `flatten-fields.pdf` and a commented file of yours in `tests\manual\M-05`; P-2.
+- **Steps**
+  1. Open each in Acrobat first, unflattened, and look.
+  2. Flatten the comments in RawPage; undo; redo; flatten the fields; save.
+  3. Open in Acrobat and Firefox: is it the picture from step 1? Does the comment list show none?
+- **Expect** The same picture; nothing left to click but links; undo brought every comment and its replies back; the report said how many replies went.
+- **If it fails** Note the comment and the reader; one that vanished instead of being baked is S1.
+
+**M-06 · In Word, Excel and PowerPoint** ☐ — the judgement half of §3.2
+- **Goal** Whether you would rather edit this than retype it.
+- **Pre** T15 for Word, T16 for the rest. `report.pdf`, `invoice.pdf`, `slides.pdf` and **two real documents of yours** in `tests\manual\M-06`; P-1.
+- **Steps**
+  1. Export each to Word with each engine; open both; edit a paragraph, add a row to a table, change a heading's style.
+  2. Export the invoice to Excel; sum a column.
+  3. Export the slides to PowerPoint; move and retype a text box.
+  4. Export one to HTML and open it in Firefox; one to RTF and open it in Word.
+- **Expect** No program offers a repair; text flows when you edit it; tables are tables; the column sums; no doubled text behind a moved box. **Say which Word engine you would choose for each file, before I tell you the scores.**
+- **If it fails** Note the file, the engine and the program; a repair prompt is S2.
+
+**M-07 · On paper** ☐ — **needs P-3**
+- **Goal** The roadmap's *print to a physical printer*.
+- **Pre** T13 (step 5 after T17); **a printer, duplex if possible (P-3)**. Copies of `refs-every-kind.pdf`, `boxes.pdf`, `odd-count-17.pdf` and a commented file in `tests\manual\M-07`.
+- **Steps**
+  1. `Ctrl+P`; print pages 2 to 4, *actual size*; measure something on the sheet with a ruler.
+  2. Print *fit* and *shrink only* of a page larger than the paper; look at the edges.
+  3. Duplex, both edges; a tray other than the default.
+  4. Print `odd-count-17.pdf` as a booklet at print time; fold it. **If it is duplex, walk Stage 7's M-04 with the same paper.**
+  5. Print with comments; with the summary after.
+- **Expect** The ruler agrees within 1 mm; nothing cut off at *fit*; the sides turn the right way; the booklet reads in order; what came out is what the preview showed; the text is as sharp as you expect from this printer.
+- **If it fails** Photograph the sheet beside the preview; a wrong order or side is S2.
+
+**M-08 · Reading while it exports** ☐ — the judgement half of §3.1
+- **Goal** A2 at Stage 8 judged by the person scrolling.
+- **Pre** T12. `text-900.pdf` and `pages-900.pdf` in `tests\manual\M-08`; the 150 % monitor.
+- **Steps**
+  1. Export all of `text-900.pdf` to PNG at 600 dpi; meanwhile scroll, zoom and search `pages-900.pdf`.
+  2. Cancel; look in the folder.
+- **Expect** Scrolling feels as it does with nothing running; the progress keeps moving; cancel is immediate and says how many files it made.
+- **If it fails** Note when it stalled; A-103's figures are recorded beside your judgement.
+
+**M-09 · The comments summary** ☐
+- **Goal** Whether you could send it to someone.
+- **Pre** T17. `comments-many.pdf` and a reviewed file of yours in `tests\manual\M-09`; P-2.
+- **Steps**
+  1. Filter the Comments pane to one author; make each of the four layouts.
+  2. Follow ten connector lines by eye. Read the crowded page.
+  3. Save one; open in Acrobat. Open the CSV in Excel.
+- **Expect** The filter is respected; each line leads to its comment; the crowded page is still readable; Acrobat shows it the same; the CSV's rows are whole.
+- **If it fails** Note the layout and the page; a comment missing is S1.
+
+**M-10 · The comparison report** ☐
+- **Goal** Whether the report tells someone who did not run the comparison what changed.
+- **Pre** T18. The report pair of `corpus/compare/` and two versions of a document of yours in `tests\manual\M-10`; P-2.
+- **Steps**
+  1. Compare; make the summary page and the annotated report; follow five links.
+  2. Save the report; open it in Acrobat; look at its comment list.
+- **Expect** Each change is where the report says, in words you would have used; Acrobat lists them as comments by *RawPage comparison*; neither input changed.
+- **If it fails** Note the change; one missed on the corpus pair is S1.
+
+**M-11 · Dragging out** ☐
+- **Goal** Dropping into other programs, which the harness cannot do.
+- **Pre** T19. `table-ruled.pdf` and `text-a4.pdf` in `tests\manual\M-11`; P-1.
+- **Steps**
+  1. Select a paragraph; drag it into Word. Select the table; drag it into Excel.
+  2. Drag a snapshot rectangle into PowerPoint. Drag three thumbnails onto the desktop's folder `tests\manual\M-11\out`.
+  3. Select text by dragging, ten times, starting inside an old selection and outside one.
+- **Expect** Formatted text, cells, a picture, and a PDF of three pages; the document never asks to be saved; selecting never turns into dragging when you did not mean it.
+- **If it fails** Note the program; a document changed is S1.
+
+---
+
+## 7. Known caveats — verify, do not assume broken
+
+Behaviours that look like defects and are not. **A wrong row here is worse than a missing one.**
+
+| Looks broken | Is |
+|---|---|
+| **The tab still shows the old file after *Save As Optimized*** | Correct — D8-2 (Q1 ✅) |
+| **`Ctrl+S` makes a file slightly larger than the change** | Correct: the date (D8-9, Q8 ✅), and Save appends unless `documents/saveMode` is `full` |
+| **An optimized copy of a small file is hardly smaller** | Correct — nothing to take; the audit says where its bytes are |
+| **An image was left alone although it is large** | Read the report's reason: its colour space, or it would have grown (D8-14) |
+| **A font kept its full program** | A form names it, and somebody may type in that form (D8-15) |
+| **A PDF/A-1b page cannot be zoomed sharply** | Correct — that page used transparency, and the report names it (D8-12) |
+| **A file is refused a PDF/A claim over one font** | Correct — its licence forbids embedding, or no installed face matches (D8-15) |
+| **The signed contract's copy has no signature** | Correct — no rewrite can keep one (D8-35) |
+| **Word's conversion differs from run to run or is not offered** | It is Word's; and it needs Word installed |
+| **Printing a 900-page document takes a while to reach the printer** | Correct — it is pixels (Q5 ✅), sent as they are made |
+| **Chrome and Edge show the copies exactly as RawPage does** | Not evidence — both are PDFium |
+| **`Ctrl+P` does nothing** | Another program may hold it as a system-wide hotkey (Stage 5's I-17) — try `RegisterHotKey` on it |
+
+---
+
+## 8. Issue log
+
+Numbered `I-nn`, **this stage's own namespace**. Each entry carries its mechanism, why the suite
+missed it, and the control that was run red before the fix — the shape every earlier stage's log uses.
+
+| # | Sev | Title | State |
+|---|---|---|---|
+| — | — | *No issue raised yet* | — |
+
+---
+
+## 9. Sign-off criteria
+
+Stage 8 is done when **all** of these hold — [`Stage8-SaveExport-Plan.md` §13](./Stage8-SaveExport-Plan.md#13-definition-of-done-for-stage-8)
+restated as a checklist. **Q6 was approved on 2026-12-03, so the same list is applied twice**: to T1 … T13 and the cases and walks they
+own (**Stage 8a**, after which Stages 9 and 10 may start), then to the rest (**Stage 8b**).
+
+1. ✅ **2026-12-03.** The plan's §0 answered — all eight approved as proposed — and every case written against a
+   proposal re-read against its answer: all stand as written.
+2. ☐ Every automated case carries a result, recorded against it rather than summarized (Stage 1's
+   I-32), the Linux halves read from the job's **log**, the by-hand halves (A-88, A-90, A-92, A-93) run on this machine.
+3. ☐ M-01 … M-11 walked and signed off **by you** (M-07 once P-3 is cleared). I do not mark a manual case.
+4. ☐ `checks` clean — `mutation-lint` naming 45 commands (A-08), **15** waivers (A-09), the licence closure with
+   HarfBuzz in it (A-11).
+5. ☐ `ctest` green on **both** presets and the `gates` preset, every earlier case present by name
+   (A-105); the UI binary green whole (A-107).
+6. ☐ `portable-asan` clean over every Stage 8 suite (A-04); `portable-fuzz` and the soak clean on
+   **eight** targets (A-23, A-31); `qpdf --check`, `--check-linearization` and veraPDF clean (A-24, A-27, A-65).
+7. ☐ The golden suite green with every existing baseline unchanged (A-106).
+8. ☐ **A2 at Stage 8** recorded, bench and product (A-19, A-103); **R3 and O1** recorded with both engines' figures
+   (A-89, A-93); **Stage 2's I-06** closed (A-50).
+9. ☐ No open S1 or S2 in §8.
+10. ☐ `Architecture-FileMap.md` rows flipped with their files; the plan's §10 debt paid;
+    `Implementation-Plan.md`'s Stage 8 block updated to reality, deviations included.

@@ -34,7 +34,7 @@ takes it.
 | # | Item | Raised by | State | Owner |
 |---|---|---|---|---|
 | **DW-1** | **Substitute page colours** — the second half of `Features.md` §1.2's *"invert / substitute page colors for high-contrast reading"* | `Stage4-ViewingSurface-Testing-Guide.md` §8 **I-07** (S4), Stage 4 T8, 2026-09-21 | ⚪ **Deferred** by the user, 2026-09-27 | **Unassigned** — no stage's plan names it |
-| **DW-2** | **A vector snapshot** — `Features.md` §8's `S` (*"copy a dragged region as an image"*) as a vector metafile that stays sharp when scaled, rather than a bitmap | `Stage5-TextSearch-Plan.md` §0 **Q3** and **D5-10**, written 2026-09-29 before any Stage 5 code | ⚪ **Deferred** by the user, 2026-09-29 (option B of three) | **Unassigned** — no stage's plan names it |
+| **DW-2** | **Page content as VECTORS for Windows** — a vector snapshot: `Features.md` §8's `S` (*"copy a dragged region as an image"*) as a vector metafile that stays sharp when scaled, rather than a bitmap; **and, since 2026-12-03, §2.5's *copy a page as a vector image*, and printing a page as vectors rather than pixels** (`Stage8-SaveExport-Plan.md` §0 **Q5**) | `Stage5-TextSearch-Plan.md` §0 **Q3** and **D5-10**, written 2026-09-29 before any Stage 5 code | ⚪ **Deferred** by the user, 2026-09-29 (option B of three); **widened** by the user, 2026-12-03 | **Unassigned** — no stage's plan names it |
 | **DW-3** | **Typed comments in scripts outside WinAnsi and the four CJK collections** — `Features.md` §4.1's text box, callout, typewriter and dynamic stamp showing Cyrillic, Greek, Hebrew, Arabic, Thai, Devanagari and every other script a font must be embedded for — **and, since 2026-10-29, the text Stage 7 draws on pages**: headers, footers, watermarks, Bates prefixes and suffixes, the table-of-contents page (`Stage7-Assembly-Plan.md` §0 **Q5(e)**) | `Stage6-Annotations-Plan.md` §0 **Q3** and **D6-7**, written 2026-10-04 before any Stage 6 code | ⚪ **Deferred** by the user, 2026-10-04 (Q3 approved as proposed) | **Unassigned** — no stage's plan names it |
 | **DW-4** | **An annotation burst inside A2's frame budget** -- `Stage6-Annotations-Testing-Guide.md` §3.1's scale for *A2 at Stage 6*, which neither T4's bench nor T15's product reading met | `Stage6-Annotations-Plan.md` **D6-24**, Stage 6 T4 (2026-10-05) and T15 (guide **A-104**), 2026-10-20 | ⚪ **Deferred** by the user, 2026-10-20 (the first of three options); **split 2026-10-29** | **Cause (2), the show step: taken by Stage 7** -- `Stage7-Assembly-Plan.md` §0 **Q4**, task **T4** (approved by the user 2026-10-29); **BUILT at T4, 2026-10-31** (D7-26, D7-27), its verdict -- `Stage7-Assembly-Testing-Guide.md` §3.7 -- read at T5 and T11 by the user's choice -- **both halves NOT TAKEN**: T5's (2026-10-31: +20.9 … +23.8 ms after ~3,600 copied objects) and T11's (2026-11-10: a bookmark rename +16.8 … +18.5 ms), one cause, the inserted pages' dictionaries built again by every compose -- no plan owns that work. **Read again at Stage 7 T14 (2026-11-23), the same cause for decorations** (`Stage7-Assembly-Plan.md` D7-44(j)): with a header on all 900 pages of `pages-900.pdf` NOT yet saved, a rotation's run and compose 16.5 … 18.1 ms against 0.77 with none, the decorations built again by every compose; once saved, 0.78 ms -- a save lets go of every page whose layers the file lists. Measured headless, by a probe not kept. **And at T15 (2026-11-23), for watermarks** (`Stage7-Assembly-Plan.md` D7-45(k)): a text watermark on all 900 pages NOT yet saved, 18.4 … 19.0 ms a later rotation's run and compose, the same cause; saved, 0.85 ms (always shown) and 0.78 ms (print-only) -- the latter after the task read each saved page's watermark groups once a revision instead of every compose (11.84 ms before). Measured headless, by a probe not kept. **Cause (1), the annotated page's tile: unassigned** -- no stage's plan names it |
 | **DW-5** | **Form fields with pages inserted into an open document** -- `Features.md` §5.2's insert and replace, and §5.3's *preserve form fields* for every page command that brings pages from another file, not only a merge | `Stage7-Assembly-Plan.md` **D7-4** as amended at T5 (*the fields come with D7-16 at T10, for merge and insert together*), Stage 7 T10, 2026-11-09 | ⚪ **Deferred** by the user, 2026-11-09 (*merge only*, the first of two options) | **Unassigned** -- no stage's plan names it |
@@ -86,7 +86,9 @@ the grid colour, or how it combines with the inversion — the stage that takes 
 **The capability.** The Snapshot tool (`S`, `Features.md` §8's Viewer table) copies a dragged region to the
 clipboard. As a **bitmap** it is Stage 5's; as a **vector metafile** — which Word and PowerPoint keep sharp at
 any size and print from — it is this entry. `Architecture-FileMap.md`'s `WinRichClipboard` row once promised
-it among *"bitmap, vector-metafile, and HTML clipboard flavours"*.
+it among *"bitmap, vector-metafile, and HTML clipboard flavours"*. **Widened 2026-12-03** by the user's answer to
+`Stage8-SaveExport-Plan.md` Q5 to the two other things that need the same missing producer: **a whole page copied as a
+vector image** (`Features.md` §2.5), and **vector printing** — Stage 8 prints pixels, at up to 600 dpi (its D8-24).
 
 **Why it was deferred.** Qt already publishes plain text, HTML (as CF_HTML) and bitmaps to the Windows
 clipboard, which is everything Stage 5's copy and snapshot need. What Qt cannot do is turn **PDF content**
@@ -99,7 +101,8 @@ user chose B**, which removes most of the practical cost, a blurry print, with o
 
 **What exists today** (checked 2026-09-29, before any Stage 5 code; **re-checked 2026-10-01 after Stage 5
 T5** — every line below still holds, and text copy now goes through `QClipboard` with its HTML measured
-reaching Windows as CF_HTML, `Stage5-TextSearch-Testing-Guide.md` A-50):
+reaching Windows as CF_HTML, `Stage5-TextSearch-Testing-Guide.md` A-50; **re-checked 2026-12-03** — nothing under `pdf/`,
+`platform/`, `core/` or `ui/` calls `FPDF_RenderPage`, and no file under `platform/win/` implements `IRichClipboard`):
 
 - `platform/platform.h` declares **`IRichClipboard`** — `setVectorMetafile`, `setHtml`, `vectorMetafile()`,
   `html()` — and **nothing implements it**; the platform census is **6 of 18**.
@@ -107,7 +110,7 @@ reaching Windows as CF_HTML, `Stage5-TextSearch-Testing-Guide.md` A-50):
   `_WIN32` in `third_party/pdfium/include/fpdfview.h`, and nothing calls it.
 - `Implementation-Plan.md` § Stage 12 lists `platform/win/WinRichClipboard` for its **paste** path —
   *reading* the clipboard to create a PDF. That is not this item, and does not make Stage 12 its owner.
-- Stage 5's snapshot is **planned** as a bitmap at `pageDisplay/snapshotDpi`; it is not built yet.
+- Stage 5's snapshot is **built** (its T10, 2026-10-01), a bitmap at `pageDisplay/snapshotDpi`.
 
 **What is absent:** any producer of vector page content for the clipboard; a sanctioned place for an
 engine call that takes a Windows device context; and any measurement of what PDFium's `HDC` path emits for
