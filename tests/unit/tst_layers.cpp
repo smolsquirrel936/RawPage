@@ -18,10 +18,13 @@
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/Watermark.h"
 #include "core/doc/LayerTree.h"
+#include "pdf/cos/Parser.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/cos/XrefTable.h"
+#include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/PageOps.h"
+#include "tests/render/LayeredPdf.h"
 
 #include <QDir>
 #include <QFile>
@@ -43,6 +46,7 @@ using core::LayerProperties;
 using core::LayerTree;
 using core::LayerUsage;
 using pdf::cos::CosObject;
+using pdf::ops::LayerOps;
 
 namespace {
 
@@ -917,4 +921,132 @@ TEST_CASE("layers.view_state: a view composed after the document writes nothing 
     // Saved: the edit, and the document's own default -- French and Print only off -- not the view's.
     CHECK(saved->layers.find(notes)->name == QStringLiteral("Edited"));
     CHECK(saved->listed(saved->defaults().get("OFF")) == std::set<long long>{idOf(groups.at("fr")).object, print.object});
+}
+
+// =====================================================================================================================
+// Stage 8 guide I-01 -- an annotation on a layer: what the membership says, and what the view section writes
+// =====================================================================================================================
+
+TEST_CASE("unit.layers: a membership is judged by its expression or its policy and a hostile one ends", "[layers][S8-I-01][A-111]")
+{
+    const QByteArray bytes = layered_pdf::build();
+    auto opened = pdf::cos::openWithRepair(std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    REQUIRE(opened);
+    pdf::cos::XrefTable& table = opened.value().table;
+    const auto ref = [](long long number) { return CosObject::makeReference(number, 0); };
+    const auto name = [](const char* text) { return CosObject::makeName(text); };
+    const auto array = [](std::vector<CosObject> items) { return CosObject::makeArray(std::move(items)); };
+    const auto membership = [&name](std::vector<CosObject::Entry> entries) {
+        entries.insert(entries.begin(), CosObject::Entry{"Type", name("OCMD")});
+        return CosObject::makeDictionary(std::move(entries));
+    };
+    const CosObject on = ref(layered_pdf::kOn), gone = ref(layered_pdf::kOff);
+    const std::set<long long> off{layered_pdf::kOff};
+    const auto shows = [&](const CosObject& oc) { return LayerOps::shows(table, oc, off); };
+
+    CHECK(shows(on));
+    CHECK_FALSE(shows(gone));
+    // IT SAYS NOTHING: no groups, an empty list, only what names no object -- shown, whatever the policy.
+    for (const char* policy : {"AllOn", "AnyOn", "AnyOff", "AllOff"}) {
+        INFO(policy);
+        CHECK(shows(membership({{"P", name(policy)}})));
+        CHECK(shows(membership({{"OCGs", array({})}, {"P", name(policy)}})));
+        CHECK(shows(membership({{"OCGs", array({CosObject::makeNull(), ref(99999)})}, {"P", name(policy)}})));
+    }
+    CHECK(shows(CosObject::makeNull()));
+    CHECK(shows(CosObject::makeInteger(4)));
+    // A null entry beside a group changes nothing; an unknown policy is the default.
+    CHECK_FALSE(shows(membership({{"OCGs", array({CosObject::makeNull(), gone})}, {"P", name("AllOn")}})));
+    CHECK(shows(membership({{"OCGs", array({gone, on})}, {"P", name("Sometimes")}})));
+    // THE EXPRESSION WINS over the policy; one that says nothing leaves the policy to decide.
+    CHECK(shows(membership({{"OCGs", gone}, {"VE", array({name("Not"), gone})}})));
+    CHECK_FALSE(shows(membership({{"OCGs", gone}, {"VE", array({name("Xor"), gone})}})));
+    CHECK_FALSE(shows(membership({{"OCGs", gone}, {"VE", array({})}})));
+
+    // DEEPER THAN IS READ, and WIDER: each ends, and what is past the bound says nothing. Nested here as deep as a file's
+    // direct arrays come (`cos::Parser::kMaxDepth`); deeper still is a chain of objects, the next case's.
+    CosObject deep = array({name("Not"), gone});
+    for (int level = 0; level < pdf::cos::Parser::kMaxDepth - 2; ++level) deep = array({name("And"), std::move(deep)});
+    CHECK(shows(membership({{"VE", deep}})));
+    std::vector<CosObject> wide{name("Or")};
+    for (int at = 0; at < 200000; ++at) wide.push_back(gone);
+    CHECK_FALSE(shows(membership({{"VE", array(std::move(wide))}})));
+}
+
+TEST_CASE("unit.layers: an expression through five thousand objects or itself ends", "[layers][S8-I-01][A-111]")
+{
+    {
+        // Each object the `/And` of the next; the last says the group is off, and is past what is read.
+        std::string chain = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+                            "4 0 obj\n<< /Type /OCG /Name (x) >>\nendobj\n8 0 obj\n<< /Type /OCMD /VE 10 0 R >>\nendobj\n"
+                            "9 0 obj\n<< /Type /OCMD /VE 5009 0 R >>\nendobj\n";
+        for (int at = 10; at < 5010; ++at)
+            chain += std::to_string(at) + " 0 obj\n[/And " + (at < 5009 ? std::to_string(at + 1) : std::string("4")) + " 0 R]\nendobj\n";
+        chain += "trailer\n<< /Size 5010 /Root 1 0 R >>\n%%EOF\n";
+        auto opened = pdf::cos::openWithRepair(chain);
+        REQUIRE(opened);
+        REQUIRE(opened.value().table.fetch(5009));
+        CHECK(LayerOps::shows(opened.value().table, CosObject::makeReference(8, 0), {4}));
+        // The control: the same last object, reached at once, hides.
+        CHECK_FALSE(LayerOps::shows(opened.value().table, CosObject::makeReference(9, 0), {4}));
+    }
+    // Object 9 is `/Or` of ITSELF, twice: a walk with a depth bound alone would visit 2^32 terms.
+    const std::string file = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+                             "8 0 obj\n<< /Type /OCMD /VE 9 0 R /OCGs [4 0 R] >>\nendobj\n9 0 obj\n[/Or 9 0 R 9 0 R]\nendobj\n"
+                             "4 0 obj\n<< /Type /OCG /Name (x) >>\nendobj\ntrailer\n<< /Size 10 /Root 1 0 R >>\n%%EOF\n";
+    auto opened = pdf::cos::openWithRepair(file);
+    REQUIRE(opened);
+    // It says nothing in the end, so the policy over its one group, which is off, decides.
+    CHECK_FALSE(LayerOps::shows(opened.value().table, CosObject::makeReference(8, 0), {4}));
+    CHECK(LayerOps::shows(opened.value().table, CosObject::makeReference(8, 0), {}));
+}
+
+TEST_CASE("unit.layers: the view section writes an annotation's flags and nothing else of it", "[layers][S8-I-01][A-111]")
+{
+    const QByteArray bytes = layered_pdf::build();
+    const std::string_view file(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+    const auto annotationsOf = [](const QByteArray& of) {
+        auto opened = pdf::cos::openWithRepair(std::string_view(of.constData(), static_cast<std::size_t>(of.size())));
+        REQUIRE(opened);
+        auto walked = pdf::ops::PageOps::walk(opened.value().table);
+        REQUIRE(walked);
+        return pdf::ops::AnnotationReader::read(opened.value().table, walked.value()).annotations;
+    };
+    // THE FILE'S OWN VIEW: no configuration written, only annotations.
+    auto own = LayerOps::viewSection(file, std::nullopt, true, true);
+    REQUIRE(own);
+    REQUIRE_FALSE(own.value().bytes.isEmpty());
+    CHECK_FALSE(own.value().bytes.contains("/BaseState"));
+    // Every annotation listed, by place: the second page's direct ones and the third page's, which are the first's again.
+    std::map<int, int> perPage;
+    for (const core::AnnotationPlacement& at : own.value().offScreen) ++perPage[at.page];
+    CHECK(perPage.size() == 3);
+    CHECK(perPage[0] == perPage[1]);
+    CHECK(perPage[0] == perPage[2]);
+    CHECK(perPage[0] > 4);
+
+    const std::vector<core::Annotation> before = annotationsOf(bytes);
+    const std::vector<core::Annotation> after = annotationsOf(bytes + own.value().bytes);
+    REQUIRE(before.size() == after.size());
+    int changed = 0, unprinted = 0;
+    for (std::size_t at = 0; at < before.size(); ++at) {
+        core::Annotation same = after[at];
+        CHECK((same.flags & ~(core::AnnotationFlag::NoView | core::AnnotationFlag::Print)) == 0u);
+        changed += same.hasFlag(core::AnnotationFlag::NoView) ? 1 : 0;
+        unprinted += same.hasFlag(core::AnnotationFlag::Print) ? 0 : 1;
+        same.flags = before[at].flags;
+        CHECK(same == before[at]);
+    }
+    CHECK(changed > 8);
+    CHECK(unprinted > 8);
+
+    // NOTHING TO SAY, NOTHING WRITTEN: not asked to look, or a document with no annotation on a layer.
+    auto unasked = LayerOps::viewSection(file, std::nullopt, false, true);
+    REQUIRE(unasked);
+    CHECK(unasked.value().bytes.isEmpty());
+    CHECK(unasked.value().offScreen.empty());
+    const QByteArray plain = tests::readAllBytes(tests::corpusFile("assembly/layers.pdf"));
+    auto none = LayerOps::viewSection(std::string_view(plain.constData(), static_cast<std::size_t>(plain.size())), std::nullopt, true, true);
+    REQUIRE(none);
+    CHECK(none.value().bytes.isEmpty());
 }

@@ -411,11 +411,18 @@ public:
         }
         std::string composed(entry->bytes.constData(), static_cast<std::size_t>(entry->bytes.size()));
         composed.append(entry->shown.constData(), static_cast<std::size_t>(entry->shown.size()));
-        auto view = pdf::ops::LayerOps::viewSection(composed, numbers, entry->shown.isEmpty());
+        auto view = pdf::ops::LayerOps::viewSection(composed, numbers, true, entry->shown.isEmpty());
         if (!view) return view.error();
-        entry->view = std::move(view).value();
+        entry->view = std::move(view.value().bytes);
+        entry->offScreen = std::move(view.value().offScreen);
         ++layerViews_;
         return {};
+    }
+    // S8 guide I-01: of the view `showLayers` composed -- never of the file's own, which no engine here draws.
+    std::vector<core::AnnotationPlacement> annotationsOffScreen(core::DocumentHandle handle) const override
+    {
+        const auto* entry = find(handle);
+        return entry ? entry->offScreen : std::vector<core::AnnotationPlacement>{};
     }
     QByteArray shownView(core::DocumentHandle handle) const
     {
@@ -615,6 +622,7 @@ private:
         core::LayerTree layers = core::LayerTree::refused(
             core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});   // S7 T17
         QByteArray view;                       // S7 T17: the view section the last `showLayers` composed
+        std::vector<core::AnnotationPlacement> offScreen;   // S8 guide I-01: and what it hides
         QByteArray bytes;
         core::PageTree tree;
         core::RepairReport repair;

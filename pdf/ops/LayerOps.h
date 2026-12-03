@@ -38,11 +38,20 @@
 // `/BaseState /ON`, `/OFF` the hidden groups and no `/ON`, and every `/AS` application of the `View` event taken out --
 // which would otherwise put a print-only group back off however a person showed it. PDFium draws optional content from
 // the default configuration and nothing else (no public API names a group), so this is the one way to say it.
+//
+// AND AN ANNOTATION ON A LAYER, WHICH PDFIUM DRAWS WHATEVER ITS LAYER SAYS (Stage 8 guide I-01). ISO 32000-1 12.5.2 has
+// an annotation name a group or a membership in `/OC` and not be shown while that is off; PDFium 153 never reads the
+// key, and nothing in its API lets a caller say it. So the section says it in the one thing the engine does read, `/F`:
+// an annotation whose layer is off on screen is written again with `NoView`, and one whose layer is off in print
+// without `Print`. The two are judged apart because one engine draws both (`RenderFlags::Printing`), and by the rule
+// PDFium judges CONTENT by: a group's own print usage first, else its state on screen. With no view handed the screen's
+// states are the file's own (`LayerView::atOpen`), and the section then holds these annotations and nothing else.
 
 #ifndef RAWPAGE_PDF_OPS_LAYEROPS_H
 #define RAWPAGE_PDF_OPS_LAYEROPS_H
 
 #include "core/Result.h"
+#include "core/doc/Annotation.h"
 #include "core/doc/LayerTree.h"
 #include "pdf/cos/CosObject.h"
 #include "pdf/cos/XrefTable.h"
@@ -88,11 +97,24 @@ public:
     // file; the groups' own dictionaries and the `/OCProperties` objects are left out (the compose writes those).
     static std::set<long long> referencing(cos::XrefTable& table, const std::set<long long>& groups);
 
+    // WHETHER WHAT `/OC` NAMES IS SHOWN while the groups `off` are off: a group by its own state, a membership dictionary
+    // by its `/VE` expression, else by its `/P` policy over its `/OCGs` (ISO 32000-1 8.11.2.2). Shown for anything that says
+    // nothing -- no groups, only null ones, not a dictionary. An expression is read `core::kMaxLayerDepth` deep and no
+    // further, and to a bounded number of terms, so one that contains itself ends.
+    static bool shows(cos::XrefTable& table, const cos::CosObject& membership, const std::set<long long>& off);
+
     // THE VIEW SECTION (see the header) appended to `composed` -- the newest file on disk followed by its update. `hidden`
-    // are object numbers in that file; one it does not list is skipped. `protect` re-writes what an append could change
-    // the meaning of (`IncrementalWriter::protectOriginal`), needed only when `composed` ends with the file's own bytes.
-    // Empty for a document with no `/OCProperties`.
-    static core::Result<QByteArray> viewSection(std::string_view composed, const std::vector<long long>& hidden, bool protect);
+    // are object numbers in that file, one it does not list skipped; NONE is the file's own view, whose configuration is
+    // left alone. `annotations` looks for annotations on layers, a walk of every page: false where the caller knows there
+    // are none. `protect` re-writes what an append could change the meaning of (`IncrementalWriter::protectOriginal`),
+    // needed only when `composed` ends with the file's own bytes.
+    struct ViewSection {
+        QByteArray bytes;   // empty: nothing to say -- no `/OCProperties`, or the file's own view with nothing to correct
+        // Where each annotation the view hides ON SCREEN is listed, as `composed` lists its pages.
+        std::vector<core::AnnotationPlacement> offScreen;
+    };
+    static core::Result<ViewSection> viewSection(std::string_view composed, const std::optional<std::vector<long long>>& hidden,
+                                                 bool annotations, bool protect);
 };
 
 } // namespace rawpage::pdf::ops

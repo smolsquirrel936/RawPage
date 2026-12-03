@@ -105,6 +105,7 @@ public:
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "showLayers");
     }
+    std::vector<core::AnnotationPlacement> annotationsOffScreen(core::DocumentHandle) const override { return {}; }
     const core::Metadata* metadata(core::DocumentHandle) const override { return &metadata_; }
 
     // S4 T10 (D4-12): empty, which is the ordinary answer -- almost no document carries one.

@@ -306,6 +306,10 @@ struct DocumentBackendImpl::Open {
     // where the walk read nothing.
     core::TagTree tags;
     std::optional<std::vector<core::LayerId>> hiddenLayers;
+    // S8 guide I-01: whether any annotation may be on a layer -- as read at open, or since a command wrote an `/OC` -- and
+    // the ones the view last handed hides. Never unset again: a document that had one is looked through.
+    bool annotationsOnLayers = false;
+    std::vector<core::AnnotationPlacement> offScreen;
     QByteArray shownBase;
     QByteArray shownUpdate;
     std::shared_ptr<render::ShowGate> shownGate;
@@ -606,8 +610,9 @@ core::Result<core::DocumentHandle> DocumentBackendImpl::assemble(Opening& openin
     // S6 T2 (D6-3): the annotations, first-party, and their agreement with the engine page by page.
     // A page whose /Annots the two read differently is read-only for annotations, and says which.
     if (sink) {
-        entry->annotations = core::AnnotationStore::fromReading(
-            ops::AnnotationReader::read(sink.value()->table(), sink.value()->pages()));
+        core::AnnotationStore::Reading annotationReading = ops::AnnotationReader::read(sink.value()->table(), sink.value()->pages());
+        entry->annotationsOnLayers = annotationReading.onLayers;
+        entry->annotations = core::AnnotationStore::fromReading(std::move(annotationReading));
         entry->permissions.assessAnnotations(entry->document->annotationFacts(),
                                              entry->annotations.listingFacts());
         logAnnotationReading(path, entry->annotations, entry->permissions);
@@ -701,6 +706,12 @@ core::Result<core::DocumentHandle> DocumentBackendImpl::assemble(Opening& openin
             core::Error{core::ErrorCode::PermissionDenied,
                         reading == core::CosReading::Encrypted ? QLatin1String("error.edit.encrypted") : QLatin1String("error.edit.noPageMap"),
                         QString()});
+    }
+    // S8 guide I-01: AN ANNOTATION ON A LAYER THE FILE HIDES is not drawn from the first tile on -- the one thing a document
+    // opened and not touched is shown with. Nothing to show, and no reload, for a document with none.
+    if (entry->annotationsOnLayers) {
+        if (const QByteArray corrected = viewOf(*entry, entry->document->bytes(), QByteArray()); !corrected.isEmpty())
+            entry->document->show(entry->document->bytes(), corrected);
     }
     // S6 T11: a document from bytes is never edited -- its permissions say so by key -- and keeps its sink all the
     // same, so a Save As writes it, unchanged, to a file of its own (`RevisionWriter`: a save of an unchanged file
@@ -1242,6 +1253,9 @@ core::Status DocumentBackendImpl::showEdits(core::DocumentHandle document,
         target->shownUpdate = update;
         target->shownGate = gate;
         target->createdLayerNumbers = entry->sink->createdLayerNumbers();
+        // A page inserted may bring an annotation on a layer. Told by the key as `CosWriter` spells it -- an XObject's `/OC`
+        // too, which costs a look and changes nothing.
+        target->annotationsOnLayers = target->annotationsOnLayers || update.contains("/OC ");
         target->document->show(entry->bytes, update + viewOf(*target, entry->bytes, update), from, gate, facts);
         gated.push_back(handle);
     }
@@ -1463,28 +1477,33 @@ const core::LayerTree* DocumentBackendImpl::layers(core::DocumentHandle document
 // THE VIEW SECTION (S7 T17, D7-9): `base` and `update` as one file, and the view `target` has set over them -- each hidden
 // group by the number it has in that file. A view that cannot be made is logged and the engine draws without it: what
 // fails here is the screen's choice of layers, never the document.
-QByteArray DocumentBackendImpl::viewOf(const Open& target, const QByteArray& base, const QByteArray& update)
+QByteArray DocumentBackendImpl::viewOf(Open& target, const QByteArray& base, const QByteArray& update)
 {
-    if (!target.hiddenLayers) return QByteArray();
-    std::vector<long long> numbers;
-    for (const core::LayerId& id : *target.hiddenLayers) {
-        if (!id.isCreated()) {
-            numbers.push_back(id.object);
-        } else if (const auto found = target.createdLayerNumbers.find(id.created); found != target.createdLayerNumbers.end()) {
-            numbers.push_back(found->second);
+    target.offScreen.clear();
+    if (!target.hiddenLayers && !target.annotationsOnLayers) return QByteArray();
+    std::optional<std::vector<long long>> numbers;   // none: the file's own view, and only its annotations to correct
+    if (target.hiddenLayers) {
+        numbers.emplace();
+        for (const core::LayerId& id : *target.hiddenLayers) {
+            if (!id.isCreated()) {
+                numbers->push_back(id.object);
+            } else if (const auto found = target.createdLayerNumbers.find(id.created); found != target.createdLayerNumbers.end()) {
+                numbers->push_back(found->second);
+            }
         }
     }
     std::string composed;
     composed.reserve(static_cast<std::size_t>(base.size() + update.size()));
     composed.append(base.constData(), static_cast<std::size_t>(base.size()));
     composed.append(update.constData(), static_cast<std::size_t>(update.size()));
-    auto section = ops::LayerOps::viewSection(composed, numbers, update.isEmpty());
+    auto section = ops::LayerOps::viewSection(composed, numbers, target.annotationsOnLayers, update.isEmpty());
     if (!section) {
         RAWPAGE_LOG_WARNING(core::LogSubsystem::Render)
             << "backend: the layer view could not be drawn --" << section.error().messageKey << section.error().context;
         return QByteArray();
     }
-    return std::move(section).value();
+    target.offScreen = std::move(section.value().offScreen);
+    return std::move(section.value().bytes);
 }
 
 core::Status DocumentBackendImpl::showLayers(core::DocumentHandle document, const std::vector<core::LayerId>& hidden)
@@ -1510,6 +1529,13 @@ core::Status DocumentBackendImpl::showLayers(core::DocumentHandle document, cons
         return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.layer.viewNotShown"), QStringLiteral("compose")};
     entry->document->show(base, entry->shownUpdate + view, entry->drawnFrom, entry->shownGate, entry->drawnFacts);
     return core::Status{};
+}
+
+std::vector<core::AnnotationPlacement> DocumentBackendImpl::annotationsOffScreen(core::DocumentHandle document) const
+{
+    const std::lock_guard<std::mutex> guard(mutex_);
+    const Open* entry = find(document);
+    return entry != nullptr ? entry->offScreen : std::vector<core::AnnotationPlacement>{};
 }
 
 const core::Metadata* DocumentBackendImpl::metadata(core::DocumentHandle document) const

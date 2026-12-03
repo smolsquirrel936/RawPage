@@ -955,6 +955,11 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
         updateLayersPane(document);
         if (actionFactory_) actionFactory_->refresh();
     });
+    // S8 guide I-01: and the comments on them -- the Comments pane says which are hidden.
+    connect(document, &DocumentWindow::offScreenAnnotationsChanged, this, [this, document] {
+        if (document == currentDocument() && comments_ && document->annotations())
+            comments_->setOffScreen(document->annotations()->offScreen());
+    });
     // S7 T18 (D7-48): the order overlay turned on or off -- the chrome re-asks `tag.orderOverlay`'s state.
     connect(document, &DocumentWindow::orderOverlayChanged, this, [this, document] {
         if (document != currentDocument()) return;
@@ -2886,6 +2891,8 @@ void MainWindow::updateDocumentPanes()
                                        return tab->journal()->run(std::move(command));
                                    },
                                    std::move(boxes), std::move(rotations));
+            comments_->setOffScreen(current->annotations() != nullptr ? current->annotations()->offScreen()
+                                                                      : std::set<core::AnnotationId>{});
         } else {
             comments_->setDocument(nullptr, {}, {}, {});
         }

@@ -5,6 +5,7 @@
 #include "pdf/ops/AnnotationOps.h"
 #include "pdf/ops/DecorationOps.h"
 #include "pdf/ops/EmbeddedFileReader.h"
+#include "pdf/ops/PageOps.h"
 
 #include <algorithm>
 
@@ -534,72 +535,200 @@ std::set<long long> LayerOps::referencing(cos::XrefTable& table, const std::set<
 // View
 // =====================================================================================================================
 
-core::Result<QByteArray> LayerOps::viewSection(std::string_view composed, const std::vector<long long>& hidden, bool protect)
+namespace {
+
+// A VISIBILITY EXPRESSION (ISO 32000-1 8.11.2.2): a group, or `[/And ...]`, `[/Or ...]`, `[/Not one]`. Unset for a term that
+// says nothing -- null, not a group, past the bounds -- which its operator then leaves out.
+std::optional<bool> evaluated(cos::XrefTable& table, const CosObject& term, const std::set<long long>& off, int depth, int& terms)
 {
+    if (depth > core::kMaxLayerDepth || --terms < 0) return std::nullopt;
+    const CosObject value = resolved(table, term);
+    if (value.isDictionary()) return !term.isReference() || off.count(term.reference().number) == 0;
+    if (!value.isArray() || value.items().empty() || !value.items().front().isName()) return std::nullopt;
+    const std::string op = value.items().front().text();
+    if (op != "And" && op != "Or" && op != "Not") return std::nullopt;
+    std::optional<bool> out;
+    for (std::size_t at = 1; at < value.items().size(); ++at) {
+        const std::optional<bool> one = evaluated(table, value.items()[at], off, depth + 1, terms);
+        if (!one) continue;
+        if (op == "Not") return !*one;
+        out = op == "And" ? out.value_or(true) && *one : out.value_or(false) || *one;
+    }
+    return out;
+}
+
+constexpr int kMaxExpressionTerms = 10000;
+
+// `dictionary`'s `/F` as the view needs it: not viewed where its layer is off on screen, not printed where it is off in
+// print. Nullopt when its flags already say so, or its layer hides it nowhere.
+std::optional<CosObject> underView(const CosObject& dictionary, bool onScreen, bool printed)
+{
+    const long long flags = dictionary.get("F").integerValue(0);
+    long long next = flags;
+    if (!onScreen) next |= core::AnnotationFlag::NoView;
+    if (!printed) next &= ~static_cast<long long>(core::AnnotationFlag::Print);
+    if (next == flags) return std::nullopt;
+    return AnnotationOps::withEntry(dictionary, "F", CosObject::makeInteger(next));
+}
+
+} // namespace
+
+bool LayerOps::shows(cos::XrefTable& table, const CosObject& membership, const std::set<long long>& off)
+{
+    if (membership.isReference() && off.count(membership.reference().number) != 0) return false;
+    const CosObject value = resolved(table, membership);
+    if (!value.isDictionary()) return true;
+    const CosObject& type = value.get("Type");
+    if (!type.isName() || type.text() != "OCMD") return true;   // a group, and not one that is off
+    if (value.find("VE") != nullptr) {
+        int terms = kMaxExpressionTerms;
+        if (const std::optional<bool> shown = evaluated(table, value.get("VE"), off, 0, terms)) return *shown;
+    }
+    // THE POLICY over the groups: one, or an array -- null entries and deleted groups left out, and no group at all says
+    // nothing of visibility.
+    const CosObject& named = value.get("OCGs");
+    const CosObject groups = resolved(table, named);
+    std::vector<CosObject> members;
+    if (groups.isDictionary()) members.push_back(named);
+    else members = groups.items();
+    if (members.size() > core::kMaxLayers) members.resize(core::kMaxLayers);
+    std::size_t on = 0, counted = 0;
+    for (const CosObject& member : members) {
+        if (!member.isReference() || !resolved(table, member).isDictionary()) continue;
+        ++counted;
+        on += off.count(member.reference().number) == 0 ? 1 : 0;
+    }
+    if (counted == 0) return true;
+    const CosObject& p = value.get("P");
+    const std::string policy = p.isName() ? p.text() : std::string("AnyOn");
+    if (policy == "AllOn") return on == counted;
+    if (policy == "AnyOff") return on < counted;
+    if (policy == "AllOff") return on == 0;
+    return on > 0;
+}
+
+core::Result<LayerOps::ViewSection> LayerOps::viewSection(std::string_view composed, const std::optional<std::vector<long long>>& hidden,
+                                                          bool annotations, bool protect)
+{
+    ViewSection out;
     auto opened = cos::openWithRepair(composed);
     if (!opened) return opened.error();
     cos::XrefTable& table = opened.value().table;
     const CosObject& root = table.trailer().get("Root");
-    if (!root.isReference()) return QByteArray();
+    if (!root.isReference()) return out;
     const CosObject catalog = resolved(table, root);
-    if (!catalog.isDictionary()) return QByteArray();
+    if (!catalog.isDictionary()) return out;
     const CosObject* held = catalog.find("OCProperties");
-    if (held == nullptr) return QByteArray();
+    if (held == nullptr) return out;
     const CosObject properties = resolved(table, *held);
-    if (!properties.isDictionary()) return QByteArray();
+    if (!properties.isDictionary()) return out;
 
     // Only groups the file lists, each by the reference it is listed with.
     std::map<long long, CosObject> listed;
     for (const CosObject& item : itemsOf(table, properties.get("OCGs"))) {
         if (item.isReference()) listed.emplace(item.reference().number, item);
     }
-    std::vector<CosObject> off;
-    for (const long long number : hidden) {
-        if (const auto ref = listed.find(number); ref != listed.end()) off.push_back(ref->second);
-    }
-    CosObject d = resolved(table, properties.get("D"));
-    if (!d.isDictionary()) d = CosObject::makeDictionary({});
-    d = AnnotationOps::withEntry(d, "BaseState", CosObject::makeName("ON"));
-    d = AnnotationOps::withoutEntry(d, "ON");
-    d = withList(d, "OFF", std::move(off));
-    std::vector<CosObject> applications;
-    for (const CosObject& entry : itemsOf(table, d.get("AS"))) {
-        const CosObject application = resolved(table, entry);
-        const CosObject& event = application.get("Event");
-        if (event.isName() && event.text() == "View") continue;
-        applications.push_back(entry);
-    }
-    d = withList(d, "AS", std::move(applications));
-
+    std::set<long long> off;
     cos::ObjectDelta delta(table);
+    if (hidden) {
+        std::vector<CosObject> offRefs;
+        for (const long long number : *hidden) {
+            const auto ref = listed.find(number);
+            if (ref == listed.end() || !off.insert(number).second) continue;
+            offRefs.push_back(ref->second);
+        }
+        CosObject d = resolved(table, properties.get("D"));
+        if (!d.isDictionary()) d = CosObject::makeDictionary({});
+        d = AnnotationOps::withEntry(d, "BaseState", CosObject::makeName("ON"));
+        d = AnnotationOps::withoutEntry(d, "ON");
+        d = withList(d, "OFF", std::move(offRefs));
+        std::vector<CosObject> applications;
+        for (const CosObject& entry : itemsOf(table, d.get("AS"))) {
+            const CosObject application = resolved(table, entry);
+            const CosObject& event = application.get("Event");
+            if (event.isName() && event.text() == "View") continue;
+            applications.push_back(entry);
+        }
+        d = withList(d, "AS", std::move(applications));
+
+        // A GROUP'S OWN SCREEN STATE GOES TOO. PDFium reads a group's `/Usage /View /ViewState` BEFORE the configuration --
+        // whether or not `/AS` applies it (measured at T17: a print-only group shown through `/D` alone stayed undrawn) -- so
+        // a group that declares one is written again in this section without it, and the configuration above decides.
+        for (const auto& [number, ref] : listed) {
+            const CosObject group = resolved(table, ref);
+            const CosObject usage = resolved(table, group.get("Usage"));
+            if (!usage.isDictionary() || usage.find("View") == nullptr) continue;
+            if (delta.touches(number)) continue;
+            const CosObject rest = AnnotationOps::withoutEntry(usage, "View");
+            delta.replace(number, rest.entries().empty() ? AnnotationOps::withoutEntry(group, "Usage") : AnnotationOps::withEntry(group, "Usage", rest));
+        }
+        const CosObject& dHeld = properties.get("D");
+        if (dHeld.isReference()) {
+            if (delta.touches(dHeld.reference().number)) return out;
+            delta.replace(dHeld.reference().number, std::move(d));
+        } else if (held->isReference()) {
+            if (delta.touches(held->reference().number)) return out;
+            delta.replace(held->reference().number, AnnotationOps::withEntry(properties, "D", std::move(d)));
+        } else {
+            CosObject next = AnnotationOps::withEntry(catalog, "OCProperties", AnnotationOps::withEntry(properties, "D", std::move(d)));
+            if (delta.touches(root.reference().number)) return out;
+            delta.replace(root.reference().number, std::move(next));
+        }
+    } else if (annotations) {
+        for (const LayerId& id : core::LayerView::atOpen(read(table))) off.insert(id.object);
+    }
+
+    if (annotations) {
+        std::set<long long> offInPrint;
+        for (const auto& [number, ref] : listed) {
+            const LayerUsage print = usageIn(table, resolved(table, ref).get("Usage"), "Print", "PrintState");
+            if (print == LayerUsage::Off || (print == LayerUsage::Unset && off.count(number) != 0)) offInPrint.insert(number);
+        }
+        auto walked = PageOps::walk(table);
+        if (!walked) return walked.error();
+        const std::vector<PageEntry>& pages = walked.value().pages;
+        for (std::size_t page = 0; page < pages.size(); ++page) {
+            auto fetched = table.fetch(pages[page].number);
+            if (!fetched || !fetched.value().object.isDictionary()) continue;
+            const CosObject* listing = fetched.value().object.find("Annots");
+            if (listing == nullptr) continue;
+            std::vector<CosObject> entries = itemsOf(table, *listing);
+            bool direct = false;   // a direct dictionary changed: the array that holds it is written again
+            for (std::size_t position = 0; position < entries.size(); ++position) {
+                const CosObject& entry = entries[position];
+                const CosObject annotation = resolved(table, entry);
+                if (!annotation.isDictionary()) continue;
+                const CosObject* layer = annotation.find("OC");
+                if (layer == nullptr) continue;
+                const bool onScreen = shows(table, *layer, off);
+                if (!onScreen) out.offScreen.push_back({static_cast<int>(page), static_cast<int>(position)});
+                std::optional<CosObject> next = underView(annotation, onScreen, shows(table, *layer, offInPrint));
+                if (!next) continue;
+                if (!entry.isReference()) {
+                    entries[position] = std::move(*next);
+                    direct = true;
+                } else if (!delta.touches(entry.reference().number)) {   // one several pages list is written once
+                    delta.replace(entry.reference().number, std::move(*next));
+                }
+            }
+            if (!direct) continue;
+            CosObject array = CosObject::makeArray(std::move(entries));
+            const long long holder = listing->isReference() ? listing->reference().number : pages[page].number;
+            if (delta.touches(holder)) continue;
+            delta.replace(holder, listing->isReference() ? std::move(array)
+                                                         : AnnotationOps::withEntry(resolved(table, CosObject::makeReference(holder, 0)), "Annots",
+                                                                                    std::move(array)));
+        }
+    }
+
+    if (delta.isEmpty()) return out;
+    // LAST, so a value the view gives an object wins over the one re-written to protect it (`IncrementalWriter::protect`).
     if (protect) cos::IncrementalWriter::protectOriginal(table, delta);
-    // A GROUP'S OWN SCREEN STATE GOES TOO. PDFium reads a group's `/Usage /View /ViewState` BEFORE the configuration --
-    // whether or not `/AS` applies it (measured at T17: a print-only group shown through `/D` alone stayed undrawn) -- so
-    // a group that declares one is written again in this section without it, and the configuration above decides.
-    for (const auto& [number, ref] : listed) {
-        const CosObject group = resolved(table, ref);
-        const CosObject usage = resolved(table, group.get("Usage"));
-        if (!usage.isDictionary() || usage.find("View") == nullptr) continue;
-        if (delta.touches(number)) continue;
-        const CosObject rest = AnnotationOps::withoutEntry(usage, "View");
-        delta.replace(number, rest.entries().empty() ? AnnotationOps::withoutEntry(group, "Usage") : AnnotationOps::withEntry(group, "Usage", rest));
-    }
-    const CosObject& dHeld = properties.get("D");
-    if (dHeld.isReference()) {
-        if (delta.touches(dHeld.reference().number)) return QByteArray();
-        delta.replace(dHeld.reference().number, std::move(d));
-    } else if (held->isReference()) {
-        if (delta.touches(held->reference().number)) return QByteArray();
-        delta.replace(held->reference().number, AnnotationOps::withEntry(properties, "D", std::move(d)));
-    } else {
-        CosObject next = AnnotationOps::withEntry(catalog, "OCProperties", AnnotationOps::withEntry(properties, "D", std::move(d)));
-        if (delta.touches(root.reference().number)) return QByteArray();
-        delta.replace(root.reference().number, std::move(next));
-    }
     auto written = opened.value().usedOriginalXref ? cos::IncrementalWriter::append(composed, table, delta)
                                                      : cos::IncrementalWriter::appendComplete(composed, table, delta);
     if (!written) return written.error();
-    return QByteArray(written.value().bytes.data(), static_cast<qsizetype>(written.value().bytes.size()));
+    out.bytes = QByteArray(written.value().bytes.data(), static_cast<qsizetype>(written.value().bytes.size()));
+    return out;
 }
 
 } // namespace rawpage::pdf::ops

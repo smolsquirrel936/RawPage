@@ -107,6 +107,8 @@ add_executable(rawpage_render_tests
                                   #   page and each saved edit as the first-party reader does; the overlay's boxes on the ink
     tst_layersengine.cpp          # Stage 7 T17 -- guide A-105 ... A-107's engine halves (D7-9): the default view, a view shown
                                   #   and hidden drawn with no byte written, a delete's orphan and a merge as PDFium draws them
+    tst_layerannots.cpp           # Stage 8 guide I-01 -- A-111: an annotation on a layer drawn as the content on it, under every
+                                  #   view, on screen and in print, through page and layer commands and an insert
     tst_watermarkengine.cpp       # Stage 7 T15 -- guide A-99 ... A-101's raster halves (D7-45): print-only and screen-only under
                                   #   PDFium's print flag and without it; behind hidden by opaque content and in front not;
                                   #   opacity on the raster; a page as the source; an image page; 0 px after apply-remove

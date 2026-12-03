@@ -442,6 +442,8 @@ signals:
     void activeViewChanged(PageView* view);
     // S7 T17: the layers the screen hides changed -- the thumbnails and the Layers pane follow.
     void layerViewChanged();
+    // The annotations the layers' view hides are others than they were (S8 guide I-01).
+    void offScreenAnnotationsChanged();
     // S7 T18: the order overlay was turned on or off, or its boxes measured again.
     void orderOverlayChanged();
 
@@ -507,6 +509,8 @@ private:
     // every command, undo and redo -- a command can hide a parent (its default or its usage) or move a group under one.
     // Returns whether the view changed.
     bool refreshLayerView();
+    // S8 guide I-01: the overlay told which annotations the view the engine was last handed hides.
+    void refreshOffScreenAnnotations();
     core::Status handLayerView(const std::set<core::LayerId>& drawn);
     // S7 T3 (D7-3): every page index this window holds, carried through a page command's map.
     void remapPages(const core::PageMap& map, bool wasSearching);

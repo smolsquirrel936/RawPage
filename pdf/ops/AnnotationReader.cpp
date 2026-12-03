@@ -477,6 +477,7 @@ core::AnnotationStore::Reading AnnotationReader::read(cos::XrefTable& table, con
                     continue;
                 }
                 ParsedEntry parsed = parse(table, object.value().object);
+                reading.onLayers = reading.onLayers || object.value().object.find("OC") != nullptr;
                 parsed.annotation.id = core::AnnotationId::ofObject(number);
                 parsed.annotation.page = page;
                 if (parsed.nonFiniteRect) note(AnnotationNoteKind::NonFiniteRect, page, number);
@@ -491,6 +492,7 @@ core::AnnotationStore::Reading AnnotationReader::read(cos::XrefTable& table, con
                 reading.annotations.push_back(std::move(parsed.annotation));
             } else if (entry.isDictionary()) {
                 ParsedEntry parsed = parse(table, entry);
+                reading.onLayers = reading.onLayers || entry.find("OC") != nullptr;
                 parsed.annotation.id = core::AnnotationId::ofDirect(page, static_cast<int>(position));
                 parsed.annotation.page = page;
                 if (parsed.nonFiniteRect) note(AnnotationNoteKind::NonFiniteRect, page, -1);

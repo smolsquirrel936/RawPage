@@ -334,7 +334,8 @@ private:
             if (n.index < numbers.size() && numbers[n.index] > 0)
                 text = catalog::translate(catalog::key::CommentsNumbered).arg(numbers[n.index]).arg(text);
             // Listed, and said to be hidden (D6-27): not drawn on the page, so the list is where it is found.
-            if (a.hasFlag(core::AnnotationFlag::Hidden) || a.hasFlag(core::AnnotationFlag::NoView))
+            if (a.hasFlag(core::AnnotationFlag::Hidden) || a.hasFlag(core::AnnotationFlag::NoView)
+                || pane_.offScreen().count(a.id) != 0)
                 text += QLatin1Char(' ') + catalog::translate(catalog::key::CommentsHidden);
             return text;
         }
@@ -821,6 +822,13 @@ void CommentsPane::clearFilter()
     if (!search_->text().isEmpty()) search_->clear();   // which rebuilds
     text_.clear();
     rebuild();
+}
+
+void CommentsPane::setOffScreen(std::set<AnnotationId> ids)
+{
+    if (offScreen_ == ids) return;
+    offScreen_ = std::move(ids);
+    view_->viewport()->update();   // each row asks as it is painted; none comes or goes
 }
 
 void CommentsPane::setNumbering(bool on)

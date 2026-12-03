@@ -1055,9 +1055,7 @@ std::vector<core::SnapEdge> PageView::annotationEdges(int page) const
     for (const std::size_t index : store->onPage(page)) {
         const core::Annotation& a = store->at(index);
         // What is DRAWN on the page: a pop-up is a window, and a hidden annotation is not there to aim at.
-        if (a.subtype == core::AnnotationSubtype::Popup || a.hasFlag(core::AnnotationFlag::Hidden)
-            || a.hasFlag(core::AnnotationFlag::NoView) || !a.rectFinite)
-            continue;
+        if (a.subtype == core::AnnotationSubtype::Popup || !annotations_->isOnScreen(a) || !a.rectFinite) continue;
         edges.push_back(core::SnapEdge{core::SnapAxis::X, a.rect.left()});
         edges.push_back(core::SnapEdge{core::SnapAxis::X, a.rect.right()});
         edges.push_back(core::SnapEdge{core::SnapAxis::Y, a.rect.bottom()});

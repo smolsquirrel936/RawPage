@@ -77,6 +77,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <vector>
 
 class QComboBox;
@@ -119,6 +120,9 @@ public:
     // rotations they are shown at (the reading order numbers follow).
     void setDocument(const core::AnnotationStore* store, Runner runner, std::vector<core::PdfRect> pageBoxes,
                      std::vector<int> rotations);
+    // The comments whose layer the screen hides (S8 guide I-01): listed, and said to be hidden, as one its flags hide is.
+    void setOffScreen(std::set<core::AnnotationId> ids);
+    const std::set<core::AnnotationId>& offScreen() const noexcept { return offScreen_; }
     // The same pages after a change -- an unsaved rotation turns the reading order -- with no rebuild of its own.
     void setPages(std::vector<core::PdfRect> pageBoxes, std::vector<int> rotations);
     const core::AnnotationStore* store() const noexcept { return store_; }
@@ -253,6 +257,7 @@ private:
     core::Status toggleCheckmarkOf(std::size_t index);
 
     const core::AnnotationStore* store_ = nullptr;
+    std::set<core::AnnotationId> offScreen_;
     Runner runner_;
     Clock clock_;
     Identity identity_;

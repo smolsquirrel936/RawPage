@@ -985,6 +985,11 @@ public:
     // drew, for an unknown handle, a document with no layers, or a view the engine cannot be handed
     // (`error.layer.viewNotShown` with the reason). The caller keys its tiles by `LayerView::key` of the same set.
     virtual Status showLayers(DocumentHandle document, const std::vector<LayerId>& hidden) = 0;
+    // THE ANNOTATIONS THAT VIEW HIDES -- Stage 8 guide I-01: each that names a layer in `/OC` which is off on this
+    // handle's screen, by where the document as last shown lists it, which is where the model's store lists it. The engine
+    // does not draw them; nothing may be clicked, edited or aimed at there (D6-27's rule for a hidden annotation). Asked
+    // again after `showLayers` and after every command. Empty for a document with none, and for an unknown handle.
+    virtual std::vector<AnnotationPlacement> annotationsOffScreen(DocumentHandle document) const = 0;
 
     // The six, for a document this backend opened. Null when unimplemented; never a silent stub.
     virtual IPageRasterizer* rasterizer(DocumentHandle document) = 0;

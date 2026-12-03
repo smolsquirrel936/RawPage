@@ -192,7 +192,8 @@ TEST_CASE("export labels: a glyph shown only in a pattern, a form or an appearan
 TEST_CASE("export labels: what PDFium draws of each annotation to be flattened is what the label measured", "[render][export][A-15]")
 {
     // The label holds the standard's answer (`onScreen`, `printed`) and the engine's. Where they differ the DIFFERENCE is
-    // the fact this case pins: PDFium does not ask an annotation's /OC, and draws a Square with no appearance from its /C.
+    // the fact this case pins: PDFium draws a Square with no appearance from its /C. It does not ask an annotation's /OC
+    // either, which the shipped backend's view corrects (guide I-01, `tst_layerannots`).
     const QJsonObject label = loadLabel("export-flatten-annots");
     auto opened = openCorpus("export/flatten-annots.pdf");
     const double scale = 2.0;
@@ -216,7 +217,7 @@ TEST_CASE("export labels: what PDFium draws of each annotation to be flattened i
         ++checked;
     }
     CHECK(checked == 13);
-    CHECK(otherwise == std::set<std::string>{"layer-off", "no-appearance"});
+    CHECK(otherwise == std::set<std::string>{"no-appearance"});
 }
 
 TEST_CASE("export labels: the engine reads each Info dictionary as its label does", "[render][export][A-15]")

@@ -1054,8 +1054,8 @@ def flatten_annots():
                  "onScreen": shown and ops is not None, "printed": printed and ops is not None,
                  "hasAppearance": ops is not None, "role": role}
         # What PDFium 153 draws where that is not what the standard says (measured, 2026-12-03, and
-        # held by `render.export labels ...`): it never asks an annotation's /OC, and it draws a Square that has
-        # no appearance from its /C.
+        # held by `render.export labels ...`): it draws a Square that has no appearance
+        # from its /C. (PDFium never asks an annotation's /OC; the backend's view does, guide I-01.)
         entry["engineOnScreen"], entry["enginePrinted"] = engine or (entry["onScreen"], entry["printed"])
         if ops is not None:
             more = [(b"/Matrix", pb.array([pb.num(v) for v in matrix]))] if matrix != IDENTITY else []
@@ -1096,7 +1096,7 @@ def flatten_annots():
             annot(page, "no-print", "Square", (180, 460, 220, 500), 0, square, ops=box, printed=False,
                   role="/F without Print: on screen only")
             annot(page, "layer-off", "Square", (240, 460, 280, 500), 4, square, ops=box, shown=False, printed=False,
-                  extra=[(b"/OC", pb.ref(layer))], engine=(True, True), role="/OC a layer that is off: drawn nowhere")
+                  extra=[(b"/OC", pb.ref(layer))], role="/OC a layer that is off: drawn nowhere")
             annot(page, "no-appearance", "Square", (300, 460, 340, 500), 4, shown=False, printed=False,
                   extra=[(b"/C", b"[ 1 0 0 ]")], engine=(True, True),
                   role="no /AP: nothing of its own to bake; what a reader draws for it is the reader's")

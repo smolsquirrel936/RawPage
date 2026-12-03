@@ -228,7 +228,7 @@
       "note": "Stage 8 T1. Every content operator; damage a reader gets past; a form that draws itself -- what PDFium makes of the recursion is pinned, not claimed right" },
     { "file": "export/dead-weight.pdf", "pages": [0] },
     { "file": "export/flatten-annots.pdf", "pages": [0, 1, 2, 3],
-      "note": "Stage 8 T1. Page 0 pins two things PDFium does that the standard does not: it draws an annotation whose /OC layer is off, and a Square with no appearance" },
+      "note": "Stage 8 T1. Page 0 pins two things PDFium does that the standard does not: it draws an annotation whose /OC layer is off, and a Square with no appearance. The suite draws through the facade; the first is corrected above it, in the backend's view (Stage 8 guide I-01), so a person does not see it" },
     { "file": "export/flatten-fields.pdf", "pages": [0] },
     { "file": "export/flatten-need-appearances.pdf", "pages": [0],
       "note": "Stage 8 T1. /NeedAppearances true: PDFium draws its own appearances, not the file's" },

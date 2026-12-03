@@ -310,8 +310,8 @@
    "printed": false,
    "hasAppearance": true,
    "role": "/OC a layer that is off: drawn nowhere",
-   "engineOnScreen": true,
-   "enginePrinted": true,
+   "engineOnScreen": false,
+   "enginePrinted": false,
    "appearance": 20,
    "bbox": [
     0,

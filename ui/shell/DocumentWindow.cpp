@@ -593,6 +593,7 @@ void DocumentWindow::build(const Recovery* recovery)
     // AND HANDED BEFORE ANY TILE IS ASKED FOR (D7-47(m)): a group nested under one the document hides at open is hidden
     // too, which the engine's own rule would draw -- so the view is handed now when that is so.
     (void)refreshLayerView();
+    refreshOffScreenAnnotations();
 
     // The MODEL's pages for layout, the ENGINE's for the delta each tile carries (D3-15). EVERY
     // pane, because `adoptView` routes a pane a split adds back through the same two lines and a
@@ -706,6 +707,25 @@ core::Status DocumentWindow::handLayerView(const std::set<core::LayerId>& drawn)
     return {};
 }
 
+void DocumentWindow::refreshOffScreenAnnotations()
+{
+    // BY PLACEMENT, which the model and the document as shown share (`core/backend.h`): the entry the backend names is the
+    // entry the store lists, whatever a page command moved or a save renumbered.
+    if (annotations_ == nullptr || !journal_ || !handle_.isValid()) return;
+    const core::AnnotationStore& store = journal_->document().annotations();
+    std::set<core::AnnotationId> ids;
+    for (const core::AnnotationPlacement& at : services_.backend.annotationsOffScreen(handle_)) {
+        if (at.page < 0 || at.page >= store.pageCount()) continue;
+        const std::vector<core::AnnotationListingEntry>& listing = store.listing(at.page);
+        if (at.position < 0 || static_cast<std::size_t>(at.position) >= listing.size()) continue;
+        const core::AnnotationListingEntry& entry = listing[static_cast<std::size_t>(at.position)];
+        if (entry.annotation) ids.insert(store.at(*entry.annotation).id);
+    }
+    if (ids == annotations_->offScreen()) return;
+    annotations_->setOffScreen(std::move(ids));
+    emit offScreenAnnotationsChanged();
+}
+
 bool DocumentWindow::refreshLayerView()
 {
     // WHAT THE ENGINE DRAWS NOW: what it was last handed, else the file's own rule -- each group as the document as it
@@ -740,6 +760,7 @@ core::Status DocumentWindow::setLayerShown(const core::LayerId& id, bool shown)
     if (split_) {
         for (PageView* pane : split_->views()) pane->layerViewChanged();
     }
+    refreshOffScreenAnnotations();
     emit layerViewChanged();
     return {};
 }
@@ -1437,6 +1458,7 @@ void DocumentWindow::afterMutation()
     // THE LAYERS' VIEW FIRST (D7-47(m)): a command that hides a parent, or moves a group under a hidden one, changes what
     // the screen hides -- keyed and handed before any pane asks for a tile at the new revision.
     if (refreshLayerView()) emit layerViewChanged();
+    refreshOffScreenAnnotations();
     // EVERY PANE, AT THE SAME REVISION (S4 T9, guide case A-54). A pane that was not told would go
     // on showing the un-rotated page with no error and no failing test, because the revision is
     // part of every tile's key -- D2-12's argument, arriving at its third consumer after the

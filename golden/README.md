@@ -1,6 +1,7 @@
 # `golden/` — reference rasters
 
-**603 PNGs, 151 corpus files, 201 pages, three resolutions, one rasterizer.** Produced by
+**603 PNGs, 151 corpus files, 201 pages, three resolutions, one rasterizer.** The suite draws through `PdfiumDocument`, beneath the backend: what the product
+corrects above it -- an annotation on a hidden layer, Stage 8 guide I-01 -- is not in a baseline. Produced by
 `tools/golden-update` — 198 at Stage 2 T17, 24 more at Stage 3 T1 for the six corpus files that
 task added, 9 more at Stage 4 T1 for its three, 84 more at Stage 5 T1 for its twenty-seven, 54
 more at Stage 6 T1 for its eleven annotated PDFs, 99 more at Stage 7 T1 for its twenty-one

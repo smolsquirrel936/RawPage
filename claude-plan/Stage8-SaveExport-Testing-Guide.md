@@ -10,10 +10,11 @@
 > day, all eight approved as proposed, and every case written against a proposal re-read against its answer: all stand as
 > written**, and none was moved or struck. Two were sharpened by the re-reading: A-55 says where the face's bytes come
 > from, and §3.2's rule 4 names the fallback Q7 keeps. **T1 (the corpus) done 2026-12-03: A-13 … A-15 carry their
-> results; A-16's is CI's log, owed at the next push. One issue, I-01 (S2), open.** Cases that rest on an answer name it
+> results; A-16's is CI's log, owed at the next push. Two issues: I-01 (S2), closed the day it was found, with A-111 and A-112;
+> I-02 (S3) open.** Cases that rest on an answer name it
 > (**Q*n*** ✅). **P-3, a printer that prints on paper, is open**, and **P-5, a PDF/X validator that is not ours, has no
 > owner** (the plan's §7).
-> **110 automated** (A-01 … A-110) and **11 manual** (M-01 … M-11).
+> **112 automated** (A-01 … A-112) and **11 manual** (M-01 … M-11).
 >
 > **Two halves, per [`CLAUDE.md`](../CLAUDE.md): [§5 Automated](#5-automated-verification--i-run-this)**
 > — I run it and report the actual output — and **[§6 Manual](#6-manual-verification--you-run-this)** —
@@ -349,6 +350,7 @@ resolution** of where the plan puts it. **Paper is M-07.**
 | D8-25 — print and copy permissions | A-74, A-80 |
 | D8-30 — the comparison's two documents | A-99, A-100, M-10 |
 | D8-31 — dragging out | A-101, A-102, M-11 |
+| `Stage7-Assembly-Plan.md` D7-47(n) -- a comment on a layer (I-01) | A-111, A-112 |
 | *Cross-cutting*: reversibility, round trip, recovery for both commands | A-35, A-43, A-108 … A-110 |
 | No regression | A-01 … A-12, A-104 … A-107 |
 
@@ -855,6 +857,18 @@ run again by a later task says so in its result.
 **Steps** `ctest -R "platform.recovery.kill" -V` with both commands in the rotation, **and a `TerminateProcess` while a copy, an export and a print run**.
 **Expect** The replay equals the document before the kill; **the output absent or complete, never half a file under its final name**; the source file unchanged. Where each kill landed is printed. **If it fails** S1.
 
+### 5.23 A comment on a layer (I-01)
+
+**A-111 · Each annotation is drawn as the page content on its layer is** ✅ *2026-12-03*
+**Steps** `ctest -R "render.layers.annotations|unit.layers"`.
+**Expect** Over a page holding, for each of sixteen memberships -- a group on, off, print-only and screen-only; every policy; `Not`, `And` and `Or`; four form fields -- a box of content and an annotation on the same one: **the annotation drawn exactly when its box is**, on screen and under the print flag, in the file's own view and in each of the sixteen views four groups can be given, with the annotations listed by reference, held inline and listed by two pages. The same after a duplicate, a merge, a delete, a save reopened and an insert into a document with no layers. No byte of the file or of what Save would write changes. **The oracle is PDFium's own verdict on the content**; no rule of ours is asked. A hostile expression -- through 5,000 objects, 200,000 terms wide, containing itself -- ends. **If it fails** S2.
+**Result** Five `render.` cases and three `unit.` ones, 1,744 and 107 assertions. The first hostile case nested 5,000 levels in one object in memory, which no file can hand the reader (`cos::Parser::kMaxDepth`, 128) and which ended the debug test process; it goes through 5,000 objects now, as a file could. **What it does not cover:** a membership with no groups (the standard has it say nothing, PDFium hides content on it) and a group whose `/ViewState` no `/AS` applies (D7-47(b)), where the two rules differ by intent; the golden suite, which draws through the facade under the backend and so still pins the engine alone.
+
+**A-112 · A hidden comment is not there to click** ✅ *2026-12-03*
+**Steps** `ctest -R "a comment its layer hides"`.
+**Expect** Through the product's composition: the comment on the layer the file hides is not drawn, a click on its edge selects nothing, and the Comments pane lists it as hidden; its layer shown, it is drawn, selected and listed plainly; hidden again while selected, the selection lets it go. After a page move the same comments are hidden; after a duplicate the copies are too, and after its undo are not. **If it fails** S2.
+**Result** One `ui.composition.` case, 97 assertions. Without the duplicate it did not notice a window that never asked again after a command.
+
 ---
 
 ## 6. Manual verification — you run this
@@ -1029,7 +1043,8 @@ missed it, and the control that was run red before the fix — the shape every e
 
 | # | Sev | Title | State |
 |---|---|---|---|
-| **I-01** | S2 | **A comment on a hidden layer is still drawn.** An annotation may name an optional-content group or membership in `/OC`, and is not to be shown when that is off (ISO 32000-1 12.5.2). PDFium 153 never asks: `flatten-annots.pdf`'s `layer-off`, a Square whose layer is off in `/D /OFF` is drawn on screen and with the print flag by the shipped backend. **So in the product, hiding a layer in the Layers pane (Stage 7 T17, D7-9) hides its page content and leaves its comments**. **Why the suite missed it:** no corpus file had an annotation with `/OC` before Stage 8 T1; `assembly/layers.pdf`'s layers hold page content alone. **How it was found:** looking at the fixture's first render before keeping it; then measured, engine against engine, with annotations on and off. **What it touches next:** T6 — D8-11 bakes *what shows*, *"the flags and the annotation's layer read accordingly"*, and the engine that shows it does not read the layer. The label therefore holds both answers (`onScreen`, `engineOnScreen`), and `render.export labels: what PDFium draws of each annotation …` pins the engine's, so a PDFium that starts asking fails it. What Acrobat does has not been looked at | 🔴 **Open** — older than this stage; found at T1, 2026-12-03. Not fixed in T1: the engine offers no option for it, so a fix is the view-only update's (D7-9) — its own decision, and needed by T6 |
+| **I-01** | S2 | **A comment on a hidden layer was still drawn.** An annotation may name an optional-content group or membership in `/OC`, and is not to be shown when that is off (ISO 32000-1 12.5.2). PDFium 153 never reads the key and no API of its lets a caller say it, so hiding a layer in the Layers pane (Stage 7 T17, D7-9) hid its page content and left its comments, and a layer the file itself hides did the same from the first tile. **Why the suite missed it:** no corpus file had an annotation with `/OC` before Stage 8 T1; `assembly/layers.pdf`'s layers hold page content alone. **How it was found:** looking at `flatten-annots.pdf`'s first render before keeping it. **The fix** (`Stage7-Assembly-Plan.md` D7-47(n)): the view-only section the engine is handed, which Save never writes, also writes each annotation whose layer is off with `NoView`, and each whose layer is off in print without `Print` -- the one thing PDFium does read. The window then treats it as a comment its flags hide (D6-27): not clicked, no pop-up, not erased, let go if it was selected, and listed in the Comments pane as hidden. **Found inside the fix:** PDFium's form layer judges a FIELD by its screen flag even when printing, so a field on a print-only layer, which printed before, would have gone from paper; `PdfiumRasterizer` now lets each field's print flag decide while a page is drawn for paper. **Cost:** none in a document with no annotation on a layer. In one with any, every command and every show or hide walks each page's annotations on the UI thread: **82 ... 93 ms at 900 pages and 9,000 comments** (measured once, a build of `annots-900.pdf` with 1,000 of them on a hidden layer), against 1.2 ms for the section without the walk. Recorded, not fixed: no real document of that shape is known here. **Bounds:** an encrypted document is read by PDFium alone (D2-6), so its comments are drawn whatever their layer, as its layers cannot be shown or hidden either; what Acrobat does has not been looked at | ✅ **Closed 2026-12-03**, the day it was found -- the user's instruction. A-111, A-112; 15 planted faults, all caught, one only after its case was strengthened |
+| **I-02** | S3 | **Merging a layer is refused when an annotation written INLINE in its page's `/Annots` is on it.** The merge repoints every reference to the merged group, the inline annotation's `/OC` with them (D7-47(d)), and the verify then compares that page's listing with the entries as they were read -- an entry held by value is another value -- and refuses: `error.save.verifyFailed`, `annotations:<page>`. **The document is untouched**: the merge is taken back and the person is told. An annotation that is an object of its own, which is what producers write, is compared by its number and merges. Found by A-111's first run, whose second page holds its annotations inline; older than the stage (Stage 7 T17) | 🔴 **Open** -- no owner. The comparison is `MutationSinkImpl::reconcile`'s |
 
 ---
 

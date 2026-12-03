@@ -92,6 +92,9 @@ public:
         std::vector<Annotation> annotations;                     // each dictionary once
         std::vector<std::vector<AnnotationListingEntry>> pages;  // one listing per page
         std::vector<AnnotationNote> notes;
+        // An annotation names a layer in `/OC` (Stage 8 guide I-01): whether the view has annotations to look for. Which
+        // ones are hidden is the view's to say (`IDocumentBackend::annotationsOffScreen`), so the store keeps nothing.
+        bool onLayers = false;
     };
 
     // Unread: refused as not assessed, like a default `Permissions`.

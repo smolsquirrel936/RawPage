@@ -562,6 +562,9 @@ public:
         layerViews.emplace_back(document, hidden);
         return {};
     }
+    // S8 guide I-01: what a case says the view last handed hides.
+    std::vector<core::AnnotationPlacement> annotationsOffScreen(core::DocumentHandle) const override { return offScreen; }
+    std::vector<core::AnnotationPlacement> offScreen;
     std::vector<std::pair<core::DocumentHandle, std::vector<core::LayerId>>> layerViews;
     bool failLayerViews = false;
     // S5 T9: a file NAME may carry its own Info (`metadataByName`) -- the folder search's filter cases need

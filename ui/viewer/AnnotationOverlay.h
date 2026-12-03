@@ -100,6 +100,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <vector>
 
 class QPainter;
@@ -159,6 +160,13 @@ public:
     void setAuthor(Author author);
     QString author() const;
     const core::AnnotationStore* store() const noexcept { return store_; }
+    // THE ANNOTATIONS WHOSE LAYER THE SCREEN HIDES (S8 guide I-01) -- the window's, from the backend. Treated as one whose
+    // flags hide it (D6-27): not hit, not erased, no pop-up, not aimed at; and one hidden while it was selected, or its
+    // pop-up open, is let go.
+    void setOffScreen(std::set<core::AnnotationId> ids);
+    const std::set<core::AnnotationId>& offScreen() const noexcept { return offScreen_; }
+    // Whether `a` is on the page to be clicked: not hidden by its flags, nor by its layer.
+    bool isOnScreen(const core::Annotation& a) const;
     bool isActive() const noexcept { return store_ != nullptr && store_->status() && static_cast<bool>(runner_); }
 
     // ---- The selection ----------------------------------------------------------------------------
@@ -459,6 +467,7 @@ private:
     bool popupFor(const core::Annotation& a) const;
 
     const core::AnnotationStore* store_ = nullptr;
+    std::set<core::AnnotationId> offScreen_;
     Runner runner_;
     Clock clock_;
     FileChooser fileChooser_;   // S6 T11

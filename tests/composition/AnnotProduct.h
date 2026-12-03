@@ -129,6 +129,7 @@ struct Product {
         request.deviceScale = view->layoutEngine().layout().presentedScale();
         request.revision = view->revision();
         request.viewRotation = view->controller().viewRotation();
+        request.hiddenLayers = root->services().renderScheduler.layerView(view->document());   // S8 guide I-01: as the pane asks
         request.flags = annotations ? view->renderFlags()
                                     : static_cast<core::render::RenderFlags>(
                                           static_cast<std::uint32_t>(view->renderFlags())

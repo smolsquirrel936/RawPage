@@ -3,6 +3,7 @@
 #include "pdf/render/PdfiumDocument.h"
 #include "pdf/render/PdfiumInit.h"
 
+#include <fpdf_annot.h>
 #include <fpdf_edit.h>
 #include <fpdf_formfill.h>
 #include <fpdfview.h>
@@ -10,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 #include <mutex>
+#include <utility>
+#include <vector>
 
 namespace rawpage::pdf::render {
 namespace {
@@ -18,6 +21,45 @@ core::Error rasterError(core::ErrorCode code, const char* key, const QString& co
 {
     return core::Error{code, QLatin1String(key), context};
 }
+
+// A PAGE'S FIELDS AS PAPER SHOWS THEM, for as long as this lives (Stage 8 guide I-01). `FPDF_FFLDraw` draws a field by what
+// its flags say of the SCREEN and never asks whether it is printing: one that is not viewed and is printed stays off the
+// paper, and one viewed and not printed goes on it. `FPDF_RenderPageBitmap` reads the flags of every other annotation
+// rightly, the print flag being its. So while a page is drawn for paper each field's screen flag says what its print flag
+// says, and is put back after -- in the engine's own copy, which nothing writes.
+class FieldsForPaper {
+public:
+    FieldsForPaper(FPDF_PAGE page, bool printing) : page_(page)
+    {
+        if (!printing) return;
+        const int count = FPDFPage_GetAnnotCount(page_);
+        for (int index = 0; index < count; ++index) {
+            FPDF_ANNOTATION annotation = FPDFPage_GetAnnot(page_, index);
+            if (annotation == nullptr) continue;
+            if (FPDFAnnot_GetSubtype(annotation) == FPDF_ANNOT_WIDGET) {
+                const int flags = FPDFAnnot_GetFlags(annotation);
+                const int wanted = (flags & FPDF_ANNOT_FLAG_PRINT) != 0 ? flags & ~FPDF_ANNOT_FLAG_NOVIEW : flags | FPDF_ANNOT_FLAG_NOVIEW;
+                if (wanted != flags && FPDFAnnot_SetFlags(annotation, wanted)) changed_.emplace_back(index, flags);
+            }
+            FPDFPage_CloseAnnot(annotation);
+        }
+    }
+    ~FieldsForPaper()
+    {
+        for (const auto& [index, flags] : changed_) {
+            FPDF_ANNOTATION annotation = FPDFPage_GetAnnot(page_, index);
+            if (annotation == nullptr) continue;
+            (void)FPDFAnnot_SetFlags(annotation, flags);
+            FPDFPage_CloseAnnot(annotation);
+        }
+    }
+    FieldsForPaper(const FieldsForPaper&) = delete;
+    FieldsForPaper& operator=(const FieldsForPaper&) = delete;
+
+private:
+    FPDF_PAGE page_;
+    std::vector<std::pair<int, int>> changed_;
+};
 
 } // namespace
 
@@ -211,6 +253,7 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
             // right for drawing a `/AP` stream, which is what this is for, and it is the reason
             // nothing here is a foundation for interaction -- a field the user had focused or
             // typed into has nowhere to live across two tiles of the same page.
+            const FieldsForPaper paper(enginePage, (flags & FPDF_PRINTING) != 0);
             FORM_OnAfterLoadPage(enginePage, form);
             FPDF_FFLDraw(form, bitmap, enginePage, -request.tile.x, -request.tile.y, pageWidth,
                          pageHeight, rotate, flags);

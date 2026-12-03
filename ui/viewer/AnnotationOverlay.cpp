@@ -110,6 +110,18 @@ void AnnotationOverlay::setStore(const core::AnnotationStore* store)
     emit changed();
 }
 
+void AnnotationOverlay::setOffScreen(std::set<AnnotationId> ids)
+{
+    if (offScreen_ == ids) return;
+    offScreen_ = std::move(ids);
+    modelChanged();
+}
+
+bool AnnotationOverlay::isOnScreen(const Annotation& a) const
+{
+    return !a.hasFlag(core::AnnotationFlag::Hidden) && !a.hasFlag(core::AnnotationFlag::NoView) && offScreen_.count(a.id) == 0;
+}
+
 void AnnotationOverlay::setRunner(Runner runner)
 {
     runner_ = std::move(runner);
@@ -270,6 +282,7 @@ std::optional<AnnotationId> AnnotationOverlay::annotationAt(const Viewport& view
     for (auto it = listing.rbegin(); it != listing.rend(); ++it) {
         if (!it->annotation) continue;
         const Annotation& a = store_->at(*it->annotation);
+        if (!isOnScreen(a)) continue;
         if (a.hasFlag(core::AnnotationFlag::NoRotate)) {
             // Hit where it is DRAWN: the same annotation, carried into the box a reader keeps upright.
             const std::optional<core::PdfRect> drawn = drawnRect(view, a);
@@ -1075,9 +1088,7 @@ core::Status AnnotationOverlay::eraseInk(int page, const std::vector<double>& pa
     for (auto it = listing.rbegin(); it != listing.rend(); ++it) {
         if (!it->annotation) continue;
         const Annotation& a = store_->at(*it->annotation);
-        if (a.subtype != AnnotationSubtype::Ink || a.hasFlag(core::AnnotationFlag::Hidden)
-            || a.hasFlag(core::AnnotationFlag::NoView))
-            continue;
+        if (a.subtype != AnnotationSubtype::Ink || !isOnScreen(a)) continue;
         const core::ErasedInk erased = core::erasedStrokes(a.inkList, path, radius);
         if (!erased.changed) continue;
         if (erased.strokes.empty())
@@ -1136,7 +1147,7 @@ bool AnnotationOverlay::popupFor(const Annotation& a) const
 {
     // A COMMENT, but typed text -- its text is on the page -- and shown (D6-28, I-26, I-34).
     if (!core::isCommentSubtype(a.subtype) || a.subtype == AnnotationSubtype::FreeText) return false;
-    if (a.hasFlag(core::AnnotationFlag::Hidden) || a.hasFlag(core::AnnotationFlag::NoView)) return false;
+    if (!isOnScreen(a)) return false;
     if (!a.contents.trimmed().isEmpty()) return true;
     // NO TEXT OF ITS OWN: one still when a reply under it has some -- its pop-up is where the thread is read. Walked
     // iteratively over `replies`, which a cycle and a missing parent never reach, and bounded by the store's size.
@@ -1608,7 +1619,7 @@ void AnnotationOverlay::modelChanged()
 {
     std::vector<AnnotationId> kept;
     for (const AnnotationId& id : selection_) {
-        if (find(id) != nullptr) kept.push_back(id);
+        if (find(id) != nullptr && offScreen_.count(id) == 0) kept.push_back(id);
     }
     const bool selectionMoved = kept.size() != selection_.size();
     selection_ = std::move(kept);
