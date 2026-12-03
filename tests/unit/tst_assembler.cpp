@@ -234,8 +234,10 @@ TEST_CASE("assembler every corpus file assembled whole and in part is one revisi
                 // A document made from a file damaged ON PURPOSE keeps what the copy copies of its damage -- a stream's
                 // bytes as they are -- so it is named after its source, and `check-qpdf.py --source` accepts its failure
                 // only where qpdf refuses the source too (guide I-13's rule, carried).
-                const QString name = relative.rfind("malformed/", 0) == 0
-                                         ? QStringLiteral("assembly-malformed-%1").arg(QString::fromStdString(fs::path(relative).filename().string()))
+                // `export/` holds one such file, `operators.pdf`, among sound ones (Stage 8 guide I-06).
+                const std::string folder = fs::path(relative).parent_path().generic_string();
+                const QString name = folder == "malformed" || folder == "export"
+                                         ? QString::fromStdString("assembly-" + folder + "-" + fs::path(relative).filename().string())
                                          : QStringLiteral("assembly-%1.pdf").arg(kept + 1, 3, 10, QLatin1Char('0'));
                 keep(made.value().bytes, name);
                 ++kept;
