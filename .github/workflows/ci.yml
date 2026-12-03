@@ -485,6 +485,7 @@ jobs:
           echo "A-82/A-83: the portable subset is core/ + pdf/cos/ + pdf/ops/, with no display and no engine."
 
       - name: Run the headless suite under ASan+UBSan
+        id: suite
         run: ctest --preset portable-asan
 
       # Stage 6 guide case A-31 (plan Q8, D6-6): an INDEPENDENT reader of what our writer wrote. The
@@ -501,15 +502,22 @@ jobs:
         run: |
           sudo apt-get install -y qpdf
           python3 tests/gates/check-qpdf.py --qpdf qpdf --source rewrite-malformed-=corpus/malformed \
-              --source assembly-malformed-=corpus/malformed               --source rewrite-export-=corpus/export --source assembly-export-=corpus/export \
+              --source assembly-malformed-=corpus/malformed \
+              --source rewrite-export-=corpus/export --source assembly-export-=corpus/export \
               build/portable-asan/written/*.pdf
 
       # Stage 8 T1, guide case A-16 (D8-5): the judge of linearized files, shown its controls before any file is ours.
       # A reader that has the whole file ignores its hint tables, so only qpdf's own check of them can say they are right.
       # Nothing here writes a linearized file until Stage 8 T4, whose outputs join this command; until then the script
       # says that no file was judged.
+      # LIMITED, in memory and time (Stage 8 guide I-07): qpdf believes a hint table's counts and keeps a warning for every
+      # object it then cannot find, so one wrong number can use up the runner, and a lost runner leaves no log at all.
+      # The two steps of A-16 each run whatever the judge before them said: twice a step that stopped the job hid them.
       - name: A-16 -- qpdf's linearization check is shown its controls
+        if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
+        timeout-minutes: 5
         run: |
+          ulimit -v 4194304
           python3 tests/gates/check-linearization.py --qpdf qpdf --control corpus/assembly/refs-every-kind.pdf
 
       # Stage 8 T1, guide case A-16 (D8-19, D8-34, the plan's P-4): veraPDF judges what claims to be PDF/A, after two
@@ -517,6 +525,8 @@ jobs:
       # and hash, run here, never linked and never shipped -- it is dual-licensed GPL-3.0-or-later / MPL-2.0-or-later.
       # The stage's own PDF/A copies join the list at T11.
       - name: A-16 -- veraPDF judges the corpus's PDF/A files
+        if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
+        timeout-minutes: 10
         run: |
           version=1.30.4
           curl -fsSL --retry 3 -o verapdf.zip "https://software.verapdf.org/releases/1.30/verapdf-greenfield-$version-installer.zip"

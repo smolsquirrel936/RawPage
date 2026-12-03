@@ -11,12 +11,17 @@ THE CONTROL, first, made from SOURCE -- any sound, unlinearized PDF of several p
 
   1. SOURCE itself must be called NOT linearized, so a judge that says "no errors" of anything is stopped here.
   2. `qpdf --linearize` writes a copy, and the judge must accept it: a judge that refuses everything is stopped.
-  3. That copy with ONE hint bit changed -- the hint stream's first data byte, which holds the least number of objects
-     a page has -- must be refused. The stream is written uncompressed for it (`--stream-data=uncompress` leaves
-     the hint stream qpdf's own, so the byte is found by inflating, changing and storing it again at its length).
+  3. That copy with ONE hint bit changed -- the LOWEST bit of the hint stream's first number, the least number of
+     objects a page has -- must be refused. The copy is written with uncompressed streams, the hint stream among
+     them, so the bit is at a known place and no offset moves.
 
-`--interpreter PY --mode MODE` run the judge as `PY <qpdf> MODE ...`, for the two cases in tests/gates/CMakeLists.txt
-that hand this script a stand-in which accepts everything and one which accepts nothing.
+WHICH BIT MATTERS (Stage 8 guide I-07). That number is 32 bits, high byte first, and the first form of this control
+changed its first byte: 16,777,216 objects more in every page. qpdf believes the table and looks each one up, keeping
+a warning for every one it does not find, and CI's runner was lost in this step with no log. A table of OURS that is
+wrong could do the same, so ci.yml runs this script under a memory limit.
+
+`--interpreter PY --mode MODE` run the judge as `PY <qpdf> MODE ...`, for the three cases in tests/gates/CMakeLists.txt
+that hand this script a stand-in: one accepts everything, one nothing, and one reads the number the control changes.
 
 Then every FILE. With none, the controls alone are run and that is SAID: at Stage 8 T1 nothing of ours writes a
 linearized file yet (T4's does), and a run that judged nothing must not read as one that did.
@@ -28,7 +33,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import zlib
 
 
 def judge(qpdf, path):
@@ -47,25 +51,10 @@ def damage_hints(data):
     chunk = data[start:start + length]
     opened = re.search(rb"stream\r?\n", chunk)
     closed = chunk.rfind(b"endstream")
-    if opened is None or closed < 0:
-        return None
-    begin, end = opened.end(), closed
-    body = chunk[begin:end].rstrip(b"\r\n") if b"/FlateDecode" not in chunk[:begin] else chunk[begin:end]
-    if b"/FlateDecode" in chunk[:begin]:
-        unpacker = zlib.decompressobj()
-        hints = bytearray(unpacker.decompress(body))
-        used = len(body) - len(unpacker.unused_data)
-        for level in (9, 6, 1):
-            for at in range(4):                            # the least number of objects in a page, then its offset
-                changed = bytearray(hints)
-                changed[at] ^= 0x01
-                packed = zlib.compress(bytes(changed), level)
-                if len(packed) <= used:
-                    # Pad inside the stream: a decoder stops at the end of the deflate data.
-                    return data[:start + begin] + packed + bytes(used - len(packed)) + data[start + begin + used:]
+    if opened is None or closed < opened.end() + 4 or b"/Filter" in chunk[:opened.start()]:
         return None
     changed = bytearray(data)
-    changed[start + begin + 3] ^= 0x01
+    changed[start + opened.end() + 3] ^= 0x01              # the low byte of the first number: one object more or less
     return bytes(changed)
 
 
@@ -90,8 +79,8 @@ def main():
     print("control   %s: not linearized, and said so" % arguments.control.name)
     with tempfile.TemporaryDirectory() as scratch:
         good = pathlib.Path(scratch) / "linearized.pdf"
-        made = subprocess.run(qpdf + ["--linearize", "--object-streams=disable", str(arguments.control), str(good)],
-                              capture_output=True, text=True, errors="replace")
+        made = subprocess.run(qpdf + ["--linearize", "--object-streams=disable", "--compress-streams=n",
+                                      str(arguments.control), str(good)], capture_output=True, text=True, errors="replace")
         sound, output = judge(qpdf, good) if good.is_file() else (False, made.stdout + made.stderr)
         if not sound:
             print("control   qpdf's own linearized copy was REFUSED")
@@ -108,7 +97,8 @@ def main():
         if sound:
             print("control   one hint bit changed, and it was ACCEPTED -- nothing this judge says counts")
             return 1
-        print("control   one hint bit changed: refused (%s)" % (output.splitlines() or ["no words"])[-1][:120])
+        words = output.splitlines() or ["no words"]
+        print("control   one hint bit changed: refused (%s)" % next((w for w in words if "mismatch" in w), words[-1])[-160:])
 
     failed = 0
     for path in sorted(arguments.files):

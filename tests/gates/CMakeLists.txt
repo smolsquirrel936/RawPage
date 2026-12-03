@@ -1040,6 +1040,11 @@ if(Python3_Interpreter_FOUND)
     rawpage_add_gate_test(NAME gates.judges.linearization_refusing_judge_stops
         COMMAND ${CHECK_LINEARIZATION} --qpdf ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/judges/stand-in.py --interpreter ${Python3_EXECUTABLE} --mode qpdf-no
         EXPECT_EXIT 1 EXPECT_MATCH "linearized copy was REFUSED")
+    # Stage 8 guide I-07: the control moves the count by ONE. Its first form moved it by 16,777,216, and the real qpdf,
+    # which looks every one of those objects up, took CI's runner with it.
+    rawpage_add_gate_test(NAME gates.judges.linearization_control_is_off_by_one
+        COMMAND ${CHECK_LINEARIZATION} --qpdf ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/judges/stand-in.py --interpreter ${Python3_EXECUTABLE} --mode qpdf-reads
+        EXPECT_EXIT 0 EXPECT_MATCH "hint table = 2; computed = 3" EXPECT_MATCH "the 3 controls behaved; NO FILE WAS JUDGED")
 
     # Stage 5 T1 (A-15): every comparison record re-derives its revised document from its base, by
     # code that shares nothing with the edits, and each kind of pair keeps its promise about words.
