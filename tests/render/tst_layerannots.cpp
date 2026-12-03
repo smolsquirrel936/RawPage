@@ -251,29 +251,70 @@ TEST_CASE("render.layers.annotations: a duplicated page's annotations are on the
 
 TEST_CASE("render.layers.annotations: layer commands and a save keep each annotation with its layer", "[layers][S8-I-01][A-111]")
 {
-    // Every annotation by reference: a merge of a layer a DIRECT annotation is on is refused by the verify (guide I-02).
-    auto live = openLive(lp::build(false));
-    core::CommandJournal& journal = *live->journal;
+    // However the second page holds its annotations: a merge of a layer a DIRECT one is on was refused until guide I-02.
+    for (const lp::Second second : {lp::Second::Referenced, lp::Second::Direct, lp::Second::OwnArray, lp::Second::SharedArray}) {
+        INFO("the second page's annotations: " << static_cast<int>(second));
+        auto live = openLive(lp::build(second));
+        core::CommandJournal& journal = *live->journal;
 
-    // MERGED: what was on the hidden group is on the other, and goes with it. Deleted: a group no list names hides nothing.
-    REQUIRE(journal.run(std::make_unique<core::MergeLayersCommand>(ids({lp::kOff}), LayerId::ofObject(lp::kOn))));
-    REQUIRE(journal.settle());
-    CHECK(seen(live->backend, live->handle, 0, kScreen).annotations.count("off") == 1);
-    checkTwins(*live);
-    REQUIRE(live->backend.showLayers(live->handle, ids({lp::kOn})));
-    CHECK(seen(live->backend, live->handle, 0, kScreen).annotations.count("off") == 0);
-    checkTwins(*live);
-    REQUIRE(journal.undo());
-    REQUIRE(journal.run(std::make_unique<core::DeleteLayerCommand>(ids({lp::kOff}))));
-    CHECK(seen(live->backend, live->handle, 0, kScreen).annotations.count("off") == 1);
-    checkTwins(*live);
+        // MERGED: what was on the hidden group is on the other, and goes with it. Deleted: a group no list names hides nothing.
+        REQUIRE(journal.run(std::make_unique<core::MergeLayersCommand>(ids({lp::kOff}), LayerId::ofObject(lp::kOn))));
+        REQUIRE(journal.settle());
+        CHECK(seen(live->backend, live->handle, 1, kScreen).annotations.count("off") == 1);
+        checkTwins(*live);
+        REQUIRE(live->backend.showLayers(live->handle, ids({lp::kOn})));
+        CHECK(seen(live->backend, live->handle, 1, kScreen).annotations.count("off") == 0);
+        checkTwins(*live);
+        REQUIRE(journal.undo());
+        REQUIRE(journal.run(std::make_unique<core::DeleteLayerCommand>(ids({lp::kOff}))));
+        CHECK(seen(live->backend, live->handle, 1, kScreen).annotations.count("off") == 1);
+        checkTwins(*live);
 
-    // SAVED, opened fresh: the annotations' own flags as they were -- the view is in no byte -- and drawn as they are here.
-    REQUIRE(live->coordinator->save(journal, live->path));
-    checkTwins(*live);
-    auto fresh = openLive(fileBytes(live->path));
-    for (const core::Annotation& a : fresh->journal->document().annotations().all()) CHECK(a.flags == core::AnnotationFlag::Print);
-    checkTwins(*fresh);
+        // SAVED, opened fresh: the annotations' own flags as they were -- the view is in no byte -- and drawn as they are here.
+        REQUIRE(live->coordinator->save(journal, live->path));
+        checkTwins(*live);
+        auto fresh = openLive(fileBytes(live->path));
+        for (const core::Annotation& a : fresh->journal->document().annotations().all()) CHECK(a.flags == core::AnnotationFlag::Print);
+        checkTwins(*fresh);
+    }
+}
+
+TEST_CASE("render.layers.annotations: a duplicated and a turned page go with the layer a merge put them on", "[layers][S8-I-02][S8-I-03][A-114]")
+{
+    for (const bool mergeFirst : {true, false}) {
+        INFO((mergeFirst ? "merged first" : "merged last"));
+        auto live = openLive();
+        core::CommandJournal& journal = *live->journal;
+        const auto merge = [&] {
+            REQUIRE(journal.run(std::make_unique<core::MergeLayersCommand>(ids({lp::kOff}), LayerId::ofObject(lp::kOn))));
+        };
+        if (mergeFirst) merge();
+        REQUIRE(journal.run(std::make_unique<core::DuplicatePagesCommand>(std::vector<int>{1})));
+        REQUIRE(journal.run(std::make_unique<core::RotatePageCommand>(0, 180)));
+        if (!mergeFirst) merge();
+        REQUIRE(journal.settle());
+        // The copy is page 3, and draws what its source draws, content and comments both, whichever layer is hidden.
+        for (const bool hidden : {false, true}) {
+            INFO((hidden ? "the survivor hidden" : "the survivor shown"));
+            REQUIRE(live->backend.showLayers(live->handle, hidden ? ids({lp::kOn}) : ids({})));
+            const Seen source = seen(live->backend, live->handle, 1, kScreen);
+            const Seen copy = seen(live->backend, live->handle, 2, kScreen);
+            CHECK(source.content.count("off") == (hidden ? 0 : 1));
+            CHECK(source.annotations.count("off") == (hidden ? 0 : 1));
+            CHECK(copy.content == source.content);
+            CHECK(copy.annotations == without(source.annotations, fields()));   // a duplicate brings no field (D7-2)
+        }
+        REQUIRE(live->coordinator->save(journal, live->path));
+        auto fresh = openLive(fileBytes(live->path));
+        CHECK(fresh->backend.pages(fresh->handle)->at(0)->rotation() == core::PageRotation::Half);
+        REQUIRE(fresh->backend.showLayers(fresh->handle, ids({lp::kOn})));
+        for (const int page : {1, 2, 3}) {
+            INFO("page " << page);
+            const Seen now = seen(fresh->backend, fresh->handle, page, kScreen);
+            CHECK(now.content.count("off") == 0);
+            CHECK(now.annotations.count("off") == 0);
+        }
+    }
 }
 
 TEST_CASE("render.layers.annotations: a page inserted brings its comments' layers into a document with none", "[layers][S8-I-01][A-111]")

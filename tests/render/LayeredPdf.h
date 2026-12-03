@@ -53,10 +53,14 @@ inline constexpr double kPageHeight = 700.0;
 inline double rowBottom(int row) { return 640.0 - 40.0 * row; }
 inline constexpr double kContentLeft = 40.0, kAnnotLeft = 200.0, kBoxWidth = 30.0, kBoxHeight = 20.0;
 
-// Three pages with the same content: the first lists its annotations by reference; the second holds them as direct
-// dictionaries in `/Annots` -- the fields, which an AcroForm must name, aside -- or by reference too where `directPage` is false;
-// the third lists the first's again.
-inline QByteArray build(bool directPage = true)
+// How the SECOND page holds its annotations (Stage 8 guide I-02): by reference; as direct dictionaries in its own `/Annots`;
+// as direct dictionaries in an array object of its own; or in one the third page lists too. A field, which an AcroForm must
+// name, is by reference in every one of them.
+enum class Second { Referenced, Direct, OwnArray, SharedArray };
+
+// Three pages with the same content: the first lists its annotations by reference, the second holds them as `second` says,
+// and the third lists the first's again -- or the second's array.
+inline QByteArray build(Second second = Second::Direct)
 {
     const auto number = [](double v) { return std::to_string(static_cast<int>(v)); };
     std::vector<std::string> objects(1);   // [n] is object n
@@ -94,10 +98,15 @@ inline QByteArray build(bool directPage = true)
         if (row.widget) fields += reference;
     }
     const int contents = add(stream("", content));
+    const std::string inPage = "[" + byReference + "]";
+    const bool array = second == Second::OwnArray || second == Second::SharedArray;
+    const std::string held = second == Second::Referenced ? inPage
+                             : array                      ? std::to_string(add("[" + direct + "]")) + " 0 R"
+                                                          : "[" + direct + "]";
     std::string kids;
-    for (const std::string& annots : {byReference, directPage ? direct : byReference, byReference}) {
+    for (const std::string& annots : {inPage, held, second == Second::SharedArray ? held : inPage}) {
         kids += std::to_string(add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 700] /Contents " + std::to_string(contents)
-                                   + " 0 R /Resources << /Properties << " + memberships + ">> >> /Annots [" + annots + "] >>"))
+                                   + " 0 R /Resources << /Properties << " + memberships + ">> >> /Annots " + annots + " >>"))
                 + " 0 R ";
     }
     objects[1] = "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [" + fields + "] >> /OCProperties << /OCGs [3 0 R 4 0 R 5 0 R 6 0 R] "

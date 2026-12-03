@@ -594,6 +594,7 @@ core::Result<cos::ObjectDelta> MutationSinkImpl::delta()
         return annotations.error();
     if (core::Status files = composeFiles(delta, pageDictionaries); !files)   // Stage 6 T11
         return files.error();
+    composeMerges(delta, pageDictionaries);   // S8 guide I-02: last, so no step above writes a merged group back
 
     std::set<long long> reserved;   // S7 T2: a new page is DEFINED at the number its compose reserved
     for (const auto& [negative, given] : composeNumbers_) reserved.insert(given);
@@ -1184,7 +1185,7 @@ core::Status MutationSinkImpl::composeAnnotations(cos::ObjectDelta& delta,
             case ListedEntry::Kind::Value: {
                 const auto edit = entry.id ? edits_.find(*entry.id) : edits_.end();
                 if (edit == edits_.end()) {
-                    items.push_back(entry.value);
+                    items.push_back(onSurvivors(entry.value));   // S8 guide I-02
                     break;
                 }
                 // A direct dictionary first edited becomes an object (D6-4), and the page lists that.
@@ -1193,7 +1194,7 @@ core::Status MutationSinkImpl::composeAnnotations(cos::ObjectDelta& delta,
                     const std::string name = "promoted:" + nameOf(*entry.id);
                     auto dictionary = editedFrom(entry.value, edit->second, delta, written, shared, name);
                     if (!dictionary) return dictionary.error();
-                    number = promoted.emplace(*entry.id, delta.add(name, std::move(dictionary).value())).first;
+                    number = promoted.emplace(*entry.id, delta.add(name, onSurvivors(std::move(dictionary).value()))).first;
                 }
                 items.push_back(cos::CosObject::makeReference(number->second, 0));
                 break;
@@ -1208,7 +1209,7 @@ core::Status MutationSinkImpl::composeAnnotations(cos::ObjectDelta& delta,
                     // S7 T2: a copy on a duplicated page, from its source's dictionary (D7-2).
                     auto copied = copiedDictionary(entry.nm, pageRef, delta, written, shared);
                     if (!copied) return copied.error();
-                    if (!delta.define(number->second, std::move(copied).value()))
+                    if (!delta.define(number->second, onSurvivors(std::move(copied).value())))
                         return sinkError(core::ErrorCode::Corrupted, "error.pdf.annotationUnknown", page);
                 } else if (first) {
                     const core::Annotation* annotation = createdAnnotation(entry.nm);
@@ -1369,7 +1370,7 @@ core::Status MutationSinkImpl::composeAnnotations(cos::ObjectDelta& delta,
             shared.startRecording();
             auto dictionary = editedFrom(onDisk.value().object, edit->second, delta, written, shared, name);
             if (!dictionary) return dictionary.error();
-            delta.replace(target, std::move(dictionary).value());
+            delta.replace(target, onSurvivors(std::move(dictionary).value()));
             UnitObjects objects;
             objects.names = {std::string()};
             objects.numbers = {target};
@@ -1410,6 +1411,11 @@ core::Result<MutationSinkImpl::Reconciled> MutationSinkImpl::reconcile(cos::Xref
     out.listings = readListings(written, walk);
     if (out.listings.size() != disk_.size()) return listingMismatch(static_cast<int>(out.listings.size()));
 
+    // S8 guide I-02: a direct entry is its VALUE, and a merge writes one that was on the merged layer naming the survivor.
+    const auto sameEntry = [this](const ListedEntry& got, const ListedEntry& want) {
+        if (want.kind != ListedEntry::Kind::Value || mergedInto_.empty()) return got.sameEntry(want);
+        return got.kind == ListedEntry::Kind::Value && got.value == onSurvivors(want.value);
+    };
     const std::vector<int> rewrite = pagesToRewrite();
     for (std::size_t index = 0; index < out.listings.size(); ++index) {
         const int page = static_cast<int>(index);
@@ -1419,7 +1425,7 @@ core::Result<MutationSinkImpl::Reconciled> MutationSinkImpl::reconcile(cos::Xref
 
         if (!touched) {
             // A page this sink did not change: the same listing, whose entries keep their names.
-            if (!sameListing(actual, expected)) {
+            if (!std::equal(actual.begin(), actual.end(), expected.begin(), expected.end(), sameEntry)) {
                 if (strict) return listingMismatch(page);
                 continue;   // a file this sink did not compose: read as it is
             }
@@ -1438,7 +1444,7 @@ core::Result<MutationSinkImpl::Reconciled> MutationSinkImpl::reconcile(cos::Xref
                 continue;
             }
             if (want.kind != ListedEntry::Kind::Created) {
-                if (!got.sameEntry(want)) return listingMismatch(page);
+                if (!sameEntry(got, want)) return listingMismatch(page);
                 got.id = want.id;
                 continue;
             }
@@ -2231,6 +2237,7 @@ void MutationSinkImpl::revive(cos::ObjectDelta& delta)
         std::optional<std::string> data;
         if (value.isStream()) data = std::string(value.rawStreamData(table_.sourceOf(number)));
         value.clearSpansRecursively();
+        value = onSurvivors(std::move(value));   // S8 guide I-02: dropped before the merge, back after it
         referencesOf(value, pending);
         delta.replace(number, std::move(value), std::move(data));
         ++revivedLast_;
@@ -5444,7 +5451,11 @@ std::set<long long> MutationSinkImpl::removedLayers()
 core::Status MutationSinkImpl::composeLayerEdits(cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending)
 {
     layersComposed_.clear();
-    if (!layers_ || layers_->digest() == layerBaseline().digest()) return core::Status{};
+    mergesToWrite_ = layers_ && layers_->digest() != layerBaseline().digest();
+    if (!mergesToWrite_) {
+        resolveMerges();
+        return core::Status{};
+    }
     const core::LayerTree& model = *layers_;
     const auto current = [&](long long number) -> std::optional<cos::CosObject> {
         if (const auto held = pending.find(number); held != pending.end()) return held->second;
@@ -5471,38 +5482,8 @@ core::Status MutationSinkImpl::composeLayerEdits(cos::ObjectDelta& delta, std::m
             pending.insert_or_assign(*number, LayerOps::groupDictionary(layer, *dictionary));
     }
 
-    // 2. EACH MERGE: every object naming the merged group repointed at the one it went into -- followed to the last
-    //    merge, and only where that group has an object (one created and deleted unsaved has none: the content is then
-    //    left naming the merged group, orphaned with it).
-    std::map<long long, cos::CosObject> into;
-    if (!model.merges().empty()) {
-        std::map<core::LayerId, core::LayerId> next;
-        for (const auto& merge : model.merges()) next[merge.first] = merge.second;
-        for (const auto& merge : model.merges()) {
-            core::LayerId last = merge.second;
-            for (std::size_t steps = 0; next.count(last) != 0 && steps <= model.merges().size(); ++steps) last = next[last];
-            const std::optional<long long> fromNumber = layerNumber(merge.first);
-            const std::optional<long long> toNumber = layerNumber(last);
-            if (!fromNumber || !toNumber || *fromNumber == *toNumber) continue;
-            into.insert_or_assign(*fromNumber,
-                                  cos::CosObject::makeReference(*toNumber, last.isCreated() ? 0 : generationOf(table_, *toNumber)));
-        }
-    }
-    if (!into.empty()) {
-        if (!layerReferences_) {
-            std::set<long long> groups;
-            for (const core::Layer& layer : layerBaseline().layers()) {
-                if (const std::optional<long long> number = layerNumber(layer.id)) groups.insert(*number);
-            }
-            for (const auto& entry : into) groups.insert(entry.first);
-            layerReferences_ = LayerOps::referencing(table_, groups);
-        }
-        for (const long long number : *layerReferences_) {
-            const std::optional<cos::CosObject> value = current(number);
-            if (!value) continue;
-            if (std::optional<cos::CosObject> moved = LayerOps::repointed(*value, into)) pending.insert_or_assign(number, std::move(*moved));
-        }
-    }
+    // 2. EACH MERGE, worked out now that every group has its number; written last (`composeMerges`).
+    resolveMerges();
 
     // 3. `/OCProperties`: the model's lists, what it does not know kept, each part written where it is held.
     const cos::CosObject& root = table_.trailer().get("Root");
@@ -5544,6 +5525,61 @@ core::Status MutationSinkImpl::composeLayerEdits(cos::ObjectDelta& delta, std::m
     if (holder) pending.insert_or_assign(*holder, std::move(out));
     else pending.insert_or_assign(catalogNumber, AnnotationOps::withEntry(*catalog, "OCProperties", std::move(out)));
     return core::Status{};
+}
+
+void MutationSinkImpl::resolveMerges()
+{
+    // Followed to the last merge, and only where that group has an object (one created and deleted unsaved has none: the
+    // content is then left naming the merged group, orphaned with it).
+    std::map<long long, cos::CosObject> into;
+    if (layers_ && !layers_->merges().empty()) {
+        std::map<core::LayerId, core::LayerId> next;
+        for (const auto& merge : layers_->merges()) next[merge.first] = merge.second;
+        for (const auto& merge : layers_->merges()) {
+            core::LayerId last = merge.second;
+            for (std::size_t steps = 0; next.count(last) != 0 && steps <= layers_->merges().size(); ++steps) last = next[last];
+            const std::optional<long long> fromNumber = layerNumber(merge.first);
+            const std::optional<long long> toNumber = layerNumber(last);
+            if (!fromNumber || !toNumber || *fromNumber == *toNumber) continue;
+            into.insert_or_assign(*fromNumber,
+                                  cos::CosObject::makeReference(*toNumber, last.isCreated() ? 0 : generationOf(table_, *toNumber)));
+        }
+    }
+    if (into == mergedInto_) return;
+    mergedInto_ = std::move(into);
+    editUnits_.clear();
+    listingUnits_.clear();
+    block_ = AnnotationBlock{};
+}
+
+cos::CosObject MutationSinkImpl::onSurvivors(cos::CosObject value) const
+{
+    if (mergedInto_.empty()) return value;
+    std::optional<cos::CosObject> moved = LayerOps::repointed(value, mergedInto_);
+    return moved ? std::move(*moved) : value;
+}
+
+void MutationSinkImpl::composeMerges(const cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending)
+{
+    if (mergedInto_.empty()) return;
+    for (auto& [number, value] : pending) value = onSurvivors(std::move(value));
+    if (!mergesToWrite_) return;
+    if (!layerReferences_) {
+        std::set<long long> groups;
+        for (const core::Layer& layer : layerBaseline().layers()) {
+            if (const std::optional<long long> number = layerNumber(layer.id)) groups.insert(*number);
+        }
+        for (const auto& entry : mergedInto_) groups.insert(entry.first);
+        layerReferences_ = LayerOps::referencing(table_, groups);
+    }
+    for (const long long number : *layerReferences_) {
+        // What the annotations wrote into the delta themselves names no merged group already.
+        if (pending.count(number) != 0 || delta.touches(number)) continue;
+        auto fetched = table_.fetch(number);
+        if (!fetched) continue;
+        if (std::optional<cos::CosObject> moved = LayerOps::repointed(withoutSpans(fetched.value().object), mergedInto_))
+            pending.emplace(number, std::move(*moved));
+    }
 }
 
 core::Status MutationSinkImpl::reconcileLayers(cos::XrefTable& written) const

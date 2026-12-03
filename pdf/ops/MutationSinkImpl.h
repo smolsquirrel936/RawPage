@@ -170,8 +170,13 @@
 // the tree the disk holds as the model last knew it -- read at open, the desired one at a save (`layerBaseline_`) -- and
 // written only where they differ (`composeLayerEdits`, `LayerOps::compose`): a changed group's dictionary, a created one
 // new (numbered by name, `layer:<key>`, and keeping after a save the number the save gave it), `/OCProperties` with the
-// model's lists and every group it does not know kept, and for each merge every object naming the merged group
-// repointed -- found by one walk of the file per revision (`LayerOps::referencing`), and no content stream touched.
+// model's lists and every group it does not know kept. A MERGE IS WRITTEN LAST (`composeMerges`, Stage 8 guide I-02): every
+// object naming the merged group -- found by one walk of the file per revision (`LayerOps::referencing`), no content stream
+// touched -- AND every object the rest of the compose wrote, repointed at the group it went into. Composed first, as it was
+// until then, it was written over by each step that starts from the disk's value: a page's comments listed again, a
+// duplicate, a rotation. What an annotation command writes itself goes through `onSurvivors` as it is written, and the
+// listing check reads a direct entry the same way. A merge stays in force after the save that wrote it, because an undo can
+// still bring back what was taken out before it.
 //
 // THE TAG TREE -- Stage 7 T18 (D7-10, D7-48): the tree a structure command hands over, WHOLE (`setStructure`), compared at
 // the compose with the tree the disk holds as the model last knew it (`structureBaseline_`) in what a command can change
@@ -974,6 +979,11 @@ private:
 
     // --- The layers (Stage 7 T17) -- see the header ---------------------------------------------------------------------
     core::Status composeLayerEdits(cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending);
+    // S8 guide I-02: the merges, onto everything this compose writes -- see the header.
+    void composeMerges(const cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending);
+    // Works out `mergedInto_`; where it is not what the last compose's was, nothing composed under that one is written again.
+    void resolveMerges();
+    cos::CosObject onSurvivors(cos::CosObject value) const;   // `value`, naming no merged group
     const core::LayerTree& layerBaseline();
     // Every group number the desired tree no longer holds and the baseline did: deleted, or merged into another.
     std::set<long long> removedLayers();
@@ -982,6 +992,8 @@ private:
     std::map<QString, long long> layersComposed_;      // a created group -> the number the last compose gave it
     std::map<QString, long long> layersOnDisk_;        // a created group -> where a save put it
     std::optional<std::set<long long>> layerReferences_;   // objects naming a group, this revision (a merge's walk)
+    std::map<long long, cos::CosObject> mergedInto_;   // a merged group's number -> a reference to the one it went into
+    bool mergesToWrite_ = false;                       // the disk's objects may still name one: no save has written it
 
     // --- The tag tree (Stage 7 T18) -- see the header ------------------------------------------------------------------
     core::Status composeStructureEdits(std::map<long long, cos::CosObject>& pending);

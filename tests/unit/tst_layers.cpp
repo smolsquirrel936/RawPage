@@ -14,7 +14,9 @@
 #include "SaveSession.h"
 #include "TinyPdf.h"
 #include "core/cmd/CommandRegistry.h"
+#include "core/cmd/commands/AnnotationCommands.h"
 #include "core/cmd/commands/DecorationCommands.h"
+#include "core/cmd/commands/PageCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/Watermark.h"
 #include "core/doc/LayerTree.h"
@@ -24,6 +26,7 @@
 #include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/PageOps.h"
+#include "pdf/ops/RevisionWriter.h"
 #include "tests/render/LayeredPdf.h"
 
 #include <QDir>
@@ -33,6 +36,7 @@
 #include <QJsonObject>
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -1049,4 +1053,259 @@ TEST_CASE("unit.layers: the view section writes an annotation's flags and nothin
     auto none = LayerOps::viewSection(std::string_view(plain.constData(), static_cast<std::size_t>(plain.size())), std::nullopt, true, true);
     REQUIRE(none);
     CHECK(none.value().bytes.isEmpty());
+}
+
+// =====================================================================================================================
+// Stage 8 guide A-113 (I-02) -- a merge beside every other edit of a page's comments
+// =====================================================================================================================
+
+namespace {
+
+bool names(const CosObject& value, long long group)
+{
+    if (value.isReference()) return value.reference().number == group;
+    for (const CosObject& item : value.items()) {
+        if (names(item, group)) return true;
+    }
+    for (const CosObject::Entry& entry : value.entries()) {
+        if (names(entry.value, group)) return true;
+    }
+    return false;
+}
+
+// Every object of the file that names `group`, and every page's annotations: the text, and what its `/OC` names.
+struct OnLayers {
+    std::vector<long long> naming;
+    std::vector<std::multimap<std::string, long long>> pages;
+};
+OnLayers onLayers(Written& written, long long group)
+{
+    OnLayers out;
+    for (const auto& [number, entry] : written.table.entries()) {
+        if (entry.type == pdf::cos::XrefEntryType::Free) continue;
+        auto fetched = written.table.fetch(number);
+        if (fetched && names(fetched.value().object, group)) out.naming.push_back(number);
+    }
+    auto walk = pdf::ops::PageOps::walk(written.table);
+    REQUIRE(walk);
+    for (const pdf::ops::PageEntry& page : walk.value().pages) {
+        out.pages.emplace_back();
+        const CosObject listing = written.resolved(written.object(page.number).get("Annots"));
+        for (const CosObject& item : listing.items()) {
+            const CosObject annotation = written.resolved(item);
+            const CosObject& membership = annotation.get("OC");
+            out.pages.back().emplace(annotation.get("Contents").text(), membership.isReference() ? membership.reference().number : 0);
+        }
+    }
+    return out;
+}
+
+// The annotation of `page` whose text is `contents`, as the model names it.
+core::AnnotationId annotationNamed(tests::SaveSession& session, int page, const char* contents)
+{
+    const core::AnnotationStore& store = session.journal->document().annotations();
+    for (const auto& entry : store.listing(page)) {
+        if (entry.annotation && store.at(*entry.annotation).contents == QLatin1String(contents)) return store.at(*entry.annotation).id;
+    }
+    FAIL("no annotation " << contents << " on page " << page);
+    return {};
+}
+
+struct BesideAMerge {
+    const char* name;
+    std::function<std::unique_ptr<core::Command>(tests::SaveSession&)> make;
+};
+
+std::vector<BesideAMerge> editsBesideAMerge()
+{
+    const auto moved = [](int page, const char* contents) {
+        return [page, contents](tests::SaveSession& s) -> std::unique_ptr<core::Command> {
+            return std::make_unique<core::MoveAnnotationCommand>(std::vector<core::AnnotationId>{annotationNamed(s, page, contents)}, 40.0,
+                                                                 0.0, 1791504000);
+        };
+    };
+    const auto deleted = [](int page, const char* contents) {
+        return [page, contents](tests::SaveSession& s) -> std::unique_ptr<core::Command> {
+            return std::make_unique<core::DeleteAnnotationCommand>(std::vector<core::AnnotationId>{annotationNamed(s, page, contents)});
+        };
+    };
+    const auto duplicated = [](int page) {
+        return [page](tests::SaveSession&) -> std::unique_ptr<core::Command> {
+            return std::make_unique<core::DuplicatePagesCommand>(std::vector<int>{page}, QStringLiteral("a113"));
+        };
+    };
+    return {
+        {"nothing", {}},
+        {"a comment added", [](tests::SaveSession&) -> std::unique_ptr<core::Command> {
+             core::Annotation a = core::newAnnotation(core::AnnotationSubtype::Square, 1, QStringLiteral("A-113"), 1791504000);
+             a.rect = core::PdfRect{core::PdfPoint{300.0, 300.0}, core::PdfSize{40.0, 30.0}};
+             a.color = {0.0, 0.5, 0.0};
+             a.borderWidth = 1.0;
+             a.contents = QStringLiteral("added");
+             return std::make_unique<core::AddAnnotationCommand>(std::vector<core::Annotation>{a});
+         }},
+        {"one on the merged layer moved", moved(1, "off")},
+        {"another moved", moved(1, "on")},
+        {"one on the merged layer deleted", deleted(1, "off")},
+        {"another deleted", deleted(1, "on")},
+        {"one listed by reference moved", moved(0, "off")},
+        {"its page duplicated", duplicated(1)},
+        {"another page duplicated", duplicated(0)},
+        {"its page turned", [](tests::SaveSession&) -> std::unique_ptr<core::Command> { return std::make_unique<core::RotatePageCommand>(1, 90); }},
+        {"its page moved", [](tests::SaveSession&) -> std::unique_ptr<core::Command> {
+             return std::make_unique<core::MovePagesCommand>(std::vector<int>{1}, 0);
+         }},
+    };
+}
+
+} // namespace
+
+TEST_CASE("unit.layers.commands: a merge beside every edit of a page's comments leaves none on the merged layer", "[layers][S8-I-02][A-113]")
+{
+    using layered_pdf::Second;
+    int combinations = 0;
+    std::vector<std::string> failures;
+    for (const auto& [holding, second] : {std::pair{"by reference", Second::Referenced}, std::pair{"in the page", Second::Direct},
+                                          std::pair{"in an array of its own", Second::OwnArray}, std::pair{"in a shared array", Second::SharedArray}}) {
+        for (const BesideAMerge& beside : editsBesideAMerge()) {
+            for (const auto& [mergeFirst, rewritten] : {std::pair{true, false}, {false, false}, {true, true}, {false, true}}) {
+                if (!beside.make && !mergeFirst) continue;
+                const std::string label = std::string(holding) + ", " + beside.name + (mergeFirst ? " after the merge" : " before the merge")
+                                          + (rewritten ? ", saved whole" : "");
+                ++combinations;
+                const auto failed = [&failures, &label](const std::string& what) { failures.push_back(label + ": " + what); };
+                auto session = tests::openBuilt(QStringLiteral("layered.pdf"), layered_pdf::build(second).toStdString());
+                REQUIRE(session);
+                tests::SaveSession* self = session.get();
+                session->journal->setShowHandler([self](const core::Scope&) { return self->backend.showEdits(self->handle, {}); },
+                                                 [self] { return self->backend.settleEdits(self->handle); });
+                core::CommandJournal& journal = *session->journal;
+                const auto merge = [] {
+                    return std::make_unique<core::MergeLayersCommand>(std::vector<LayerId>{LayerId::ofObject(layered_pdf::kOff)},
+                                                                      LayerId::ofObject(layered_pdf::kOn));
+                };
+                const auto run = [&](bool merging) {
+                    if (!merging && !beside.make) return true;
+                    const core::Status ran = merging ? journal.run(merge()) : journal.run(beside.make(*session));
+                    if (!ran) failed(std::string(merging ? "the merge" : "the edit") + " refused: " + keyOf(ran) + " " + ran.error().context.toStdString());
+                    return static_cast<bool>(ran);
+                };
+                if (!run(mergeFirst) || !run(!mergeFirst)) continue;
+                // Undone to the start and done again: what each step shows is what a compose from nothing writes, both ways.
+                const auto composedAsCold = [&](const char* when) {
+                    const QByteArray shown = session->backend.shownUpdate(session->handle);
+                    session->sink()->forgetComposedForTesting();
+                    auto cold = pdf::ops::RevisionWriter::composeUpdate(*session->sink(), false);
+                    if (!cold) failed(std::string(when) + ": a compose failed");
+                    else if (tests::sha256(shown) != tests::sha256(cold.value().update)) failed(std::string(when) + ": a stale object is shown");
+                };
+                composedAsCold("both");
+                if (!journal.undo()) failed("the last undone: refused");
+                composedAsCold("the last undone");
+                if (!journal.redo()) failed("the last again: refused");
+                composedAsCold("the last again");
+                const core::AnnotationStore model = journal.document().annotations();
+                // Saved by an append, or -- the first time -- whole, as another file: what was taken out is then not in it, and an
+                // undo brings it back from the file before (D7-29).
+                const QString target = rewritten ? session->directory.filePath(QStringLiteral("whole.pdf")) : session->path;
+                if (const auto saved = rewritten ? session->coordinator->saveAs(journal, target) : session->coordinator->save(journal, target); !saved) {
+                    failed("the save refused: " + QString(saved.error().messageKey).toStdString() + " " + saved.error().context.toStdString());
+                    continue;
+                }
+                auto written = readBytes(tests::readAllBytes(target));
+                const OnLayers now = onLayers(*written, layered_pdf::kOff);
+                for (const long long number : now.naming) failed("object " + std::to_string(number) + " still names the merged layer");
+                // THE COMMENTS ARE ALL THERE: each page's as the model lists them, and every one that was on the merged layer
+                // is on the one it went into.
+                for (std::size_t page = 0; page < now.pages.size(); ++page) {
+                    std::multiset<std::string> listed, modelled;
+                    for (const auto& [contents, group] : now.pages[page]) {
+                        listed.insert(contents);
+                        if (contents == "off" && group != layered_pdf::kOn) failed("page " + std::to_string(page + 1) + ": on " + std::to_string(group));
+                    }
+                    for (const auto& entry : model.listing(static_cast<int>(page))) {
+                        if (entry.annotation) modelled.insert(model.at(*entry.annotation).contents.toStdString());
+                    }
+                    if (listed != modelled) failed("page " + std::to_string(page + 1) + ": not the comments the model lists");
+                }
+                // ACROSS THE SAVE: the last undone, saved, done again, saved. While the merge stands, what an undo brings back --
+                // a comment deleted after the merge, as the file held it BEFORE -- is on the survivor; and at the end all is.
+                // NOT ASKED HERE: where the content is once the MERGE is undone after a save (guide I-04, open).
+                if (rewritten && mergeFirst && second == Second::Referenced && std::string(beside.name).find("deleted") != std::string::npos) {
+                    // Guide I-05, OPEN and no merge's: a deleted comment that was an object of its own does not come back from a
+                    // file saved whole. Held here as it is, so the day it does this case says so.
+                    if (journal.undo()) failed("undone after the save: no longer refused -- guide I-05");
+                    continue;
+                }
+                if (!journal.undo()) failed("undone after the save: refused");
+                if (!session->coordinator->save(journal, target)) failed("undone after the save: not saved");
+                if (mergeFirst && beside.make) {   // undone alone, the last command is the merge
+                    auto undone = readBytes(tests::readAllBytes(target));
+                    if (!onLayers(*undone, layered_pdf::kOff).naming.empty()) failed("undone after the save: an object names the merged layer");
+                }
+                if (!journal.redo()) failed("done again after the save: refused");
+                if (!session->coordinator->save(journal, target)) failed("done again after the save: not saved");
+                auto again = readBytes(tests::readAllBytes(target));
+                if (!onLayers(*again, layered_pdf::kOff).naming.empty()) failed("done again after the save: an object names the merged layer");
+            }
+        }
+    }
+    CHECK(combinations == 168);
+    for (const std::string& failure : failures) UNSCOPED_INFO(failure);
+    CHECK(failures.empty());
+}
+
+TEST_CASE("unit.layers.commands: a page brought back from before a whole save goes with a merge made after", "[layers][S8-I-02][A-113]")
+{
+    // The first and third pages list the same comments, each an object of its own: both deleted and the file saved whole, none
+    // of them is in it. Undone, each is written back as the file BEFORE held it (D7-29) -- on the layer merged away since.
+    auto session = tests::openBuilt(QStringLiteral("layered.pdf"), layered_pdf::build().toStdString());
+    REQUIRE(session);
+    core::CommandJournal& journal = *session->journal;
+    REQUIRE(journal.run(std::make_unique<core::DeletePagesCommand>(std::vector<int>{0, 2})));
+    const QString target = session->directory.filePath(QStringLiteral("whole.pdf"));
+    REQUIRE(session->coordinator->saveAs(journal, target));
+    REQUIRE(journal.undo());
+    REQUIRE(journal.run(std::make_unique<core::MergeLayersCommand>(std::vector<LayerId>{LayerId::ofObject(layered_pdf::kOff)},
+                                                                   LayerId::ofObject(layered_pdf::kOn))));
+    REQUIRE(session->coordinator->save(journal, target));
+    auto written = readBytes(tests::readAllBytes(target));
+    const OnLayers now = onLayers(*written, layered_pdf::kOff);
+    CHECK(now.naming == std::vector<long long>{});
+    REQUIRE(now.pages.size() == 3);
+    for (const auto& page : now.pages) {
+        REQUIRE(page.count("off") == 1);
+        CHECK(page.find("off")->second == layered_pdf::kOn);
+    }
+}
+
+TEST_CASE("unit.layers.commands: the check of a merge's update refuses a comment it did not write so", "[layers][S8-I-02][A-113]")
+{
+    auto session = tests::openBuilt(QStringLiteral("layered.pdf"), layered_pdf::build().toStdString());
+    REQUIRE(session);
+    REQUIRE(session->journal->run(std::make_unique<core::MergeLayersCommand>(std::vector<LayerId>{LayerId::ofObject(layered_pdf::kOff)},
+                                                                             LayerId::ofObject(layered_pdf::kOn))));
+    auto composed = pdf::ops::RevisionWriter::composeUpdate(*session->sink(), false);
+    REQUIRE(composed);
+    const QByteArray update = composed.value().update;
+    const auto check = [&session](const QByteArray& appended) {
+        const QByteArray bytes = session->openedBytes + appended;   // held: the table reads the buffer it was loaded over
+        auto opened = pdf::cos::openWithRepair(std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+        REQUIRE(opened);
+        auto walk = pdf::ops::PageOps::walk(opened.value().table);
+        REQUIRE(walk);
+        auto read = session->sink()->reconcile(opened.value().table, walk.value(), true);
+        return read ? std::string("ok") : QString(read.error().messageKey).toStdString() + " " + read.error().context.toStdString();
+    };
+    CHECK(check(update) == "ok");
+    // The second page's comments are in the update, by value -- last, its page being the highest number written. One changed,
+    // its text and then its layer back, is refused. A comment that is an object of its own is checked by its number alone.
+    for (const auto& [was, now] : {std::pair{"(screen only)", "(screen 0nly)"}, std::pair{"/OC 3 0 R", "/OC 4 0 R"}}) {
+        INFO(was);
+        QByteArray wrong = update;
+        const qsizetype at = wrong.lastIndexOf(was);
+        REQUIRE(at >= 0);
+        wrong.replace(at, QByteArray(was).size(), now);
+        CHECK(check(wrong) == "error.save.verifyFailed annotations:2");
+    }
 }
