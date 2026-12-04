@@ -3258,6 +3258,18 @@
         <translation>無法繪製第 %1 頁。</translation>
     </message>
     <message>
+        <source>error.render.busy</source>
+        <translation>已有頁面正在為此繪製。</translation>
+    </message>
+    <message>
+        <source>error.render.cancelled</source>
+        <translation>已取消繪製頁面。</translation>
+    </message>
+    <message>
+        <source>error.render.pageChanged</source>
+        <translation>繪製第 %1 頁時，文件已變更。</translation>
+    </message>
+    <message>
         <source>error.text.extractFailed</source>
         <translation>無法讀取第 %1 頁的文字。</translation>
     </message>

@@ -131,11 +131,22 @@ RenderTicket RenderScheduler::enqueue(const RenderRequest& request, RenderPriori
     if (cachePolicy == CachePolicy::Bypass) ++stats_.enqueuedBypassingCache;
     const std::uint64_t ticket = nextTicketId_++;
 
-    const auto existing = byRequest_.find(request);
+    auto existing = byRequest_.find(request);
+    // NEVER ONTO A JOB THAT IS RUNNING FOR NOBODY (Stage 8 guide I-13): one cancelled while inside the engine is
+    // dropped when it ends, and a ticket that joined it would be dropped with it. `enqueueText` has had this since
+    // Stage 7 T3.
+    if (existing != byRequest_.end()) {
+        const auto held = jobs_.find(existing->second);
+        if (held == jobs_.end() || (held->second.started && held->second.cancelled)) {
+            byRequest_.erase(existing);
+            existing = byRequest_.end();
+        }
+    }
     if (existing != byRequest_.end()) {
         // COALESCED. Two viewports over one tile is one rasterization (plan 5.3's second property).
         Job& job = jobs_[existing->second];
         job.tickets.push_back(ticket);
+        if (cachePolicy == CachePolicy::Bypass) job.consumers.push_back(ticket);
         // One holder that wants the tile KEPT is enough to keep it.
         if (cachePolicy == CachePolicy::Use) job.cacheable = true;
         ticketToJob_[ticket] = existing->second;
@@ -154,6 +165,7 @@ RenderTicket RenderScheduler::enqueue(const RenderRequest& request, RenderPriori
 
     const std::uint64_t id = nextJobId_++;
     Job job;
+    if (cachePolicy == CachePolicy::Bypass) job.consumers.push_back(ticket);
     job.request = request;
     job.priority = priority;
     job.cacheable = cachePolicy == CachePolicy::Use;
@@ -306,6 +318,34 @@ DocumentHandle documentOf(const JobOrCompletion& item, bool isText, bool isTask)
 
 } // namespace
 
+bool RenderScheduler::loseLocked(std::vector<std::uint64_t>& consumers, ConsumedFate fate, const Error& error)
+{
+    if (consumers.empty()) return false;
+    Completion completion;
+    completion.kind = JobKind::Lost;
+    completion.usable = true;
+    completion.consumers = std::move(consumers);
+    completion.fate = fate;
+    completion.error = error;
+    consumers.clear();
+    completed_.push_back(std::move(completion));
+    return true;
+}
+
+template <typename Predicate>
+bool RenderScheduler::dropFinishedLocked(ConsumedFate fate, const Error& error, Predicate gone)
+{
+    std::vector<std::uint64_t> consumers;
+    completed_.erase(std::remove_if(completed_.begin(), completed_.end(),
+                                    [&](const Completion& completion) {
+                                        if (!gone(completion)) return false;
+                                        consumers.insert(consumers.end(), completion.consumers.begin(), completion.consumers.end());
+                                        return true;
+                                    }),
+                     completed_.end());
+    return loseLocked(consumers, fate, error);
+}
+
 bool RenderScheduler::textAwaitingDeliveryLocked(const TextRequest& request) const
 {
     if (const auto handing = delivering_.find(request); handing != delivering_.end() && handing->second > 0) return true;
@@ -340,7 +380,11 @@ void RenderScheduler::dropLowestPriorityLocked()
     if (worst == pending_.end()) return;
 
     const auto victim = jobs_.find(*worst);
-    if (victim != jobs_.end()) forgetJobLocked(victim);
+    if (victim != jobs_.end()) {
+        // Its consumer is told (Stage 8 T2) at the next delivery, and one is on its way: the queue is full.
+        (void)loseLocked(victim->second.consumers, ConsumedFate::Dropped);
+        forgetJobLocked(victim);
+    }
     pending_.erase(worst);
     ++stats_.droppedOverflow;
 }
@@ -359,6 +403,7 @@ void RenderScheduler::cancel(RenderTicket ticket)
     Job& job = jobIt->second;
     job.tickets.erase(std::remove(job.tickets.begin(), job.tickets.end(), ticket.id),
                       job.tickets.end());
+    job.consumers.erase(std::remove(job.consumers.begin(), job.consumers.end(), ticket.id), job.consumers.end());
     // ANOTHER CALLER STILL WANTS IT. Two viewports over one tile share a job, and one of them
     // scrolling away must not take the other's pixels with it.
     if (!job.tickets.empty()) return;
@@ -380,34 +425,47 @@ void RenderScheduler::cancel(RenderTicket ticket)
 
 void RenderScheduler::cancelAll()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
+    // Cancelled by nobody who holds a ticket, so a consumer is told (Stage 8 T2).
+    const Error stopped(ErrorCode::Cancelled, QLatin1String("error.render.cancelled"));
+    bool told = false;
     for (const std::uint64_t id : pending_) {
         const auto found = jobs_.find(id);
         if (found == jobs_.end()) continue;
+        told = loseLocked(found->second.consumers, ConsumedFate::Failed, stopped) || told;
         forgetJobLocked(found);
         ++stats_.cancelledBeforeStart;
     }
     pending_.clear();
     for (auto& [id, job] : jobs_) {
         (void)id;
-        if (job.started) job.cancelled = true;
+        if (!job.started) continue;
+        job.cancelled = true;
+        told = loseLocked(job.consumers, ConsumedFate::Failed, stopped) || told;
     }
     idle_.notify_all();
+    const WakeHandler wake = told ? wake_ : WakeHandler{};
+    lock.unlock();
+    if (wake) wake();
 }
 
 void RenderScheduler::cancelDocument(DocumentHandle document)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
+    const Error closed(ErrorCode::Unavailable, QLatin1String("error.render.documentClosed"),
+                       QString::number(static_cast<qulonglong>(document.id)));
+    bool told = false;
     std::vector<std::uint64_t> keep;
     keep.reserve(pending_.size());
     for (const std::uint64_t id : pending_) {
         const auto found = jobs_.find(id);
         if (found == jobs_.end()) continue;
-        const Job& job = found->second;
+        Job& job = found->second;
         if (documentOf(job, job.kind == JobKind::Text, job.kind == JobKind::Task) != document) {
             keep.push_back(id);
             continue;
         }
+        told = loseLocked(job.consumers, ConsumedFate::Failed, closed) || told;
         forgetJobLocked(found);
         ++stats_.cancelledBeforeStart;
     }
@@ -417,8 +475,9 @@ void RenderScheduler::cancelDocument(DocumentHandle document)
     // the engine on a document the close is about to destroy.
     for (auto& [id, job] : jobs_) {
         (void)id;
-        if (job.started && documentOf(job, job.kind == JobKind::Text, job.kind == JobKind::Task) == document)
-            job.cancelled = true;
+        if (!job.started || documentOf(job, job.kind == JobKind::Text, job.kind == JobKind::Task) != document) continue;
+        job.cancelled = true;
+        told = loseLocked(job.consumers, ConsumedFate::Failed, closed) || told;
     }
 
     // AND WHAT HAS ALREADY FINISHED. The two steps above cover a tile that is queued and a tile
@@ -427,20 +486,18 @@ void RenderScheduler::cancelDocument(DocumentHandle document)
     // `RenderCache::dropDocument()`, `close()` -- and the next `deliverReady()` then wrote these
     // completions into the cache under a handle nothing would ask for again, where they held the
     // memory budget until eviction. Measured in the product at ~4 MB per round of ten documents.
-    completed_.erase(std::remove_if(completed_.begin(), completed_.end(),
-                                    [this, document](const Completion& completion) {
-                                        if (documentOf(completion, completion.kind == JobKind::Text,
-                                                       completion.kind == JobKind::Task)
-                                            != document)
-                                            return false;
-                                        // A cache hit was never rasterized, so it is not a
-                                        // finished job being dropped -- `droppedCancelled` stays
-                                        // a count of work the engine did for nothing.
-                                        if (!completion.fromCache) ++stats_.droppedCancelled;
-                                        return true;
-                                    }),
-                     completed_.end());
+    const bool finishedTold = dropFinishedLocked(ConsumedFate::Failed, closed, [this, document](const Completion& completion) {
+        // An answer already queued and a call for the pump are of no document, so neither is taken.
+        if (documentOf(completion, completion.kind == JobKind::Text, completion.kind == JobKind::Task) != document) return false;
+        // A cache hit was never rasterized, so it is not a finished job being dropped -- `droppedCancelled` stays a count
+        // of work the engine did for nothing.
+        if (!completion.fromCache) ++stats_.droppedCancelled;
+        return true;
+    });
     idle_.notify_all();
+    const WakeHandler wake = told || finishedTold ? wake_ : WakeHandler{};
+    lock.unlock();
+    if (wake) wake();
 }
 
 bool RenderScheduler::rekeyLocked(std::unordered_map<std::uint64_t, Job>::iterator job, Revision revision)
@@ -472,6 +529,7 @@ void RenderScheduler::pagesRemappedLocked(DocumentHandle document, const PageMap
         }
         const int to = map.newIndexOf(job.request.pageIndex);
         if (to == PageMap::kNone) {
+            (void)loseLocked(job.consumers, ConsumedFate::Changed);   // told with the rest: `documentChanged` wakes
             forgetJobLocked(found);
             ++stats_.cancelledBeforeStart;
             continue;
@@ -486,6 +544,7 @@ void RenderScheduler::pagesRemappedLocked(DocumentHandle document, const PageMap
                 ticketToJob_[ticket] = twin->second;
             }
             job.tickets.clear();
+            other.consumers.insert(other.consumers.end(), job.consumers.begin(), job.consumers.end());
             other.cacheable = other.cacheable || job.cacheable;
             if (!other.started && static_cast<int>(job.priority) < static_cast<int>(other.priority))
                 other.priority = job.priority;
@@ -515,14 +574,11 @@ void RenderScheduler::pagesRemappedLocked(DocumentHandle document, const PageMap
         (void)id;
         if (job.started && job.kind == JobKind::Raster && job.request.document == document) job.superseded = true;
     }
-    completed_.erase(std::remove_if(completed_.begin(), completed_.end(),
-                                    [&](const Completion& completion) {
-                                        if (completion.kind != JobKind::Raster || completion.request.document != document)
-                                            return false;
-                                        if (!completion.fromCache) ++stats_.droppedSuperseded;
-                                        return true;
-                                    }),
-                     completed_.end());
+    (void)dropFinishedLocked(ConsumedFate::Changed, Error{}, [&](const Completion& completion) {
+        if (completion.kind != JobKind::Raster || completion.request.document != document) return false;
+        if (!completion.fromCache) ++stats_.droppedSuperseded;
+        return true;
+    });
 }
 
 void RenderScheduler::documentChanged(DocumentHandle document, const Scope& scope,
@@ -557,7 +613,9 @@ void RenderScheduler::documentChanged(DocumentHandle document, const Scope& scop
         warm.revision = newRevision;
         warm.flags = RenderFlags::Annotations;
         if (const auto view = views_.find(document.id); view != views_.end()) warm.hiddenLayers = view->second;   // S7 T17
+        const WakeHandler wake = completed_.empty() ? WakeHandler{} : wake_;   // a consumer may have been told (S8 T2)
         lock.unlock();
+        if (wake) wake();
         if (map->newCount() > 0) {
             enqueue(warm, RenderPriority::Background, CachePolicy::Bypass);
             const std::lock_guard<std::mutex> counted(mutex_);
@@ -601,6 +659,7 @@ void RenderScheduler::documentChanged(DocumentHandle document, const Scope& scop
                 ticketToJob_[ticket] = byRequest_.at(moved);
             }
             found->second.tickets.clear();
+            other.consumers.insert(other.consumers.end(), found->second.consumers.begin(), found->second.consumers.end());
             other.cacheable = other.cacheable || found->second.cacheable;
             if (!other.started && static_cast<int>(found->second.priority) < static_cast<int>(other.priority))
                 other.priority = found->second.priority;
@@ -608,6 +667,7 @@ void RenderScheduler::documentChanged(DocumentHandle document, const Scope& scop
             ++stats_.coalesced;
             continue;
         }
+        (void)loseLocked(found->second.consumers, ConsumedFate::Changed);
         forgetJobLocked(found);
         ++stats_.cancelledBeforeStart;
     }
@@ -633,13 +693,13 @@ void RenderScheduler::documentChanged(DocumentHandle document, const Scope& scop
             ++stats_.rekeyed;
         }
     }
-    completed_.erase(std::remove_if(completed_.begin(), completed_.end(),
-                                    [this](const Completion& completion) {
-                                        return completion.kind == JobKind::Raster
-                                               && isSupersededLocked(completion.request);
-                                    }),
-                     completed_.end());
+    (void)dropFinishedLocked(ConsumedFate::Changed, Error{}, [this](const Completion& completion) {
+        return completion.kind == JobKind::Raster && isSupersededLocked(completion.request);
+    });
     idle_.notify_all();
+    const WakeHandler wake = completed_.empty() ? WakeHandler{} : wake_;   // a consumer may have been told (S8 T2)
+    lock.unlock();
+    if (wake) wake();
 }
 
 bool RenderScheduler::isSupersededLocked(const RenderRequest& request) const
@@ -654,7 +714,7 @@ bool RenderScheduler::isSupersededLocked(const RenderRequest& request) const
 
 void RenderScheduler::setLayerView(DocumentHandle document, std::vector<long long> key)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     views_[document.id] = std::move(key);
     // Queued tiles of another view go now; running ones are dropped when they finish, as `isSupersededLocked` says, and
     // finished ones waiting for the pump likewise.
@@ -668,17 +728,19 @@ void RenderScheduler::setLayerView(DocumentHandle document, std::vector<long lon
             keep.push_back(id);
             continue;
         }
+        (void)loseLocked(found->second.consumers, ConsumedFate::Changed);
         forgetJobLocked(found);
         ++stats_.cancelledBeforeStart;
     }
     pending_ = std::move(keep);
-    completed_.erase(std::remove_if(completed_.begin(), completed_.end(),
-                                    [this, document](const Completion& completion) {
-                                        return completion.kind == JobKind::Raster && completion.request.document == document
-                                               && isSupersededLocked(completion.request);
-                                    }),
-                     completed_.end());
+    (void)dropFinishedLocked(ConsumedFate::Changed, Error{}, [this, document](const Completion& completion) {
+        return completion.kind == JobKind::Raster && completion.request.document == document
+               && isSupersededLocked(completion.request);
+    });
     idle_.notify_all();
+    const WakeHandler wake = completed_.empty() ? WakeHandler{} : wake_;   // a consumer may have been told (S8 T2)
+    lock.unlock();
+    if (wake) wake();
 }
 
 std::vector<long long> RenderScheduler::layerView(DocumentHandle document) const
@@ -736,6 +798,38 @@ void RenderScheduler::unsubscribeTasks(SubscriptionToken token)
                            taskSubscribers_.end());
 }
 
+RenderScheduler::SubscriptionToken RenderScheduler::subscribeConsumed(ConsumedHandler handler)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    const SubscriptionToken token = nextToken_++;
+    consumedSubscribers_.emplace_back(token, std::move(handler));
+    return token;
+}
+
+void RenderScheduler::unsubscribeConsumed(SubscriptionToken token)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    consumedSubscribers_.erase(std::remove_if(consumedSubscribers_.begin(), consumedSubscribers_.end(),
+                                              [token](const auto& entry) { return entry.first == token; }),
+                               consumedSubscribers_.end());
+}
+
+void RenderScheduler::callOnPump(std::function<void()> call)
+{
+    if (!call) return;
+    WakeHandler wake;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        Completion completion;
+        completion.kind = JobKind::Call;
+        completion.usable = true;
+        completion.call = std::move(call);
+        completed_.push_back(std::move(completion));
+        wake = wake_;
+    }
+    if (wake) wake();
+}
+
 void RenderScheduler::setWakeHandler(WakeHandler handler)
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -754,6 +848,7 @@ int RenderScheduler::deliverReady()
     std::vector<std::pair<SubscriptionToken, ReadyHandler>> subscribers;
     std::vector<std::pair<SubscriptionToken, TextReadyHandler>> textSubscribers;
     std::vector<std::pair<SubscriptionToken, TaskDoneHandler>> taskSubscribers;
+    std::vector<std::pair<SubscriptionToken, ConsumedHandler>> consumedSubscribers;
     LatencyProbe probe;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -763,6 +858,7 @@ int RenderScheduler::deliverReady()
         subscribers = subscribers_;
         textSubscribers = textSubscribers_;
         taskSubscribers = taskSubscribers_;
+        consumedSubscribers = consumedSubscribers_;
         probe = latencyProbe_;
     }
 
@@ -771,6 +867,25 @@ int RenderScheduler::deliverReady()
     int taskDelivered = 0;
     for (Completion& completion : batch) {
         if (!completion.usable) continue;
+
+        // STAGE 8 T2: a call for this thread, and a consumer told there will be no tile. Neither is a result, so
+        // neither is counted as delivered.
+        if (completion.kind == JobKind::Call) {
+            completion.call();
+            continue;
+        }
+        const auto answer = [&](const ConsumedTile& tile) {
+            for (const std::uint64_t ticket : completion.consumers) {
+                for (const auto& [token, handler] : consumedSubscribers) {
+                    (void)token;
+                    if (handler) handler(RenderTicket{ticket}, tile);
+                }
+            }
+        };
+        if (completion.kind == JobKind::Lost) {
+            answer(ConsumedTile{completion.fate, RasterImage{}, completion.error});
+            continue;
+        }
 
         // A TASK RAN: its caller holds the result and is told which ticket. Not the cache, not the probe
         // -- the text job's rule, for the text job's reason.
@@ -824,6 +939,8 @@ int RenderScheduler::deliverReady()
             (void)token;
             if (handler) handler(completion.request, completion.image);
         }
+        if (!completion.consumers.empty() && !consumedSubscribers.empty())
+            answer(ConsumedTile{ConsumedFate::Drawn, std::move(completion.image), Error{}});
         ++delivered;
     }
 
@@ -1100,16 +1217,24 @@ void RenderScheduler::workerLoop(int index)
         const bool superseded =
             (finished != jobs_.end() && finished->second.superseded) || isSupersededLocked(delivered);
 
+        std::vector<std::uint64_t> consumers;
+        if (finished != jobs_.end()) consumers = std::move(finished->second.consumers);
+
         if (finished != jobs_.end()) forgetJobLocked(finished);
 
         if (!result) {
             ++stats_.failed;
+            // An edit the engine met before this tile's revision was told of it can make the tile impossible (the page
+            // is another size now): that is a change, not a page that cannot be drawn.
+            (void)loseLocked(consumers, superseded ? ConsumedFate::Changed : ConsumedFate::Failed, result.error());
         } else if (cancelled) {
             ++stats_.droppedCancelled;
         } else if (superseded) {
             ++stats_.droppedSuperseded;
+            (void)loseLocked(consumers, ConsumedFate::Changed);
         } else {
             Completion completion;
+            completion.consumers = std::move(consumers);
             completion.request = delivered;
             completion.image = std::move(result.value());
             completion.usable = true;

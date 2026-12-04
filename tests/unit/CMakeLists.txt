@@ -194,6 +194,8 @@ add_executable(rawpage_tests
     tst_renderscheduler.cpp       # Stage 2 T11 -- guide cases A-36, A-37, A-38, A-39's core/ half;
                                   #   Stage 5 T2 adds the TEXT JOB's cases (D5-3): A-24's headless
                                   #   half and the strict-priority half of A-29
+    tst_rasterjob.cpp             # Stage 8 T2  -- core/render/PageRasterJob over a fake engine, and the scheduler answering
+                                  #   a consumer by its ticket (S8 guide A-18; I-13's regression)
     tst_textmodel.cpp             # Stage 5 T2 -- core/text/PageTextModel (D5-2), headless: the
                                   #   unmapped rule, the font table, extractable-or-not
     tst_normalize.cpp             # Stage 5 T4 -- core/text/TextNormalizer (D5-5): guide A-32 ... A-36

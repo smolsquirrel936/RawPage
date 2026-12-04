@@ -1948,7 +1948,10 @@ flushed, then the path opened for write, flushed and closed, as `WinDurableFiles
 max **33.8**, 26 over 10 ms and none over 50. *So:* the engine lock is ruled out for the drop caught, and so is the
 product's own computation; the journal's flush can reach tens of milliseconds under disk load but was not seen near the
 390 ms of T19's first set; what is left is the flush under a load this machine was not given, or the thread not running
-(paging, or another process -- the same run's insert took 86.8 ms against ~15). *Not changed, and the user's to decide:*
+(paging, or another process -- the same run's insert took 86.8 ms against ~15). *Learned 2026-12-04, at Stage 8 T2, and
+not tested against this issue:* Process Lasso runs on this machine, and its log shows its ProBalance lowering the priority
+of every bench and test process about a second after it starts, until it ends. Its log no longer reaches this issue's runs.
+*Not changed, and the user's to decide:*
 taking the flush off the UI thread would remove the one candidate inside the product, at the cost of `D3-11`'s promise
 (`Stage3-Mutation-Plan.md` §3) that a command is durable before it returns. **Open, S3**; the extended breakdown stays
 armed in every run of A-114.

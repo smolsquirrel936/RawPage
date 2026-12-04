@@ -835,6 +835,46 @@ per-command flush, `RecoveryJournal::appendLine`, measured apart at a 33.8 ms ma
 rig, our own generated corpus; the drag's source half (`QDrag::exec`) not driven, the set selected and the column scrolled by
 the bench (counted); a drop every 100 ms, a held key's rate and not a hand's -- M-12 judged it by hand.
 
+**A2 AT STAGE 8 — STAGE 8's WORKLOAD: another document leaves as pixels while a person reads (D8-20). Measured 2026-12-04,
+Stage 8 task T2, `rawpage_bench_pipeline --stage8`. VERDICT: `go` PROPOSED — the user's to settle**, because the letter of
+`Stage8-SaveExport-Testing-Guide.md` §3.1 was not met on every run, for reasons that are not the export's. The scale was fixed
+before the run.
+
+The workload (`Stage8-SaveExport-Plan.md` D8-21): a 1920×1080 viewport at **288 dpi** scrolled a screen every 400 ms at
+`Visible` over `pages-900.pdf`, then `text-900.pdf`, while `image-dct-rgb.pdf` and `transparency-groups.pdf` are drawn in turn,
+again and again, by the shipped `core/render/PageRasterJob` -- bands of at most 1,048,576 pixels, at `Background`, past the cache --
+at **300 dpi** and then at **600**, 30 s each; beside the viewer alone and the export alone, 10 s each. Graded: the viewport's p95 queued
+latency (D2-1's quantity) and its maximum, and the longest the export stopped.
+
+| Viewport p95, ms (three runs a set) | `pages-900.pdf`: alone / + 300 / + 600 dpi | `text-900.pdf`: alone / + 300 / + 600 dpi | Maximum |
+|---|---|---|---|
+| **14:26**, the code before the bench's slow-job line | 10.5–10.6 / 10.7–12.0 / 10.9–11.1 | 13.9–14.1 / 14.1–14.2 / 14.4–14.6 | 19.5, and **691 in one column** |
+| **15:31**, the final code, a game running on the machine | 13.0–13.1 / 12.9–13.7 / 14.0–14.7 | **17.9–18.2 / 18.4–19.5 / 18.7–19.6** | 31.0 |
+| **17:17**, the final code, nothing else of ours running | 13.3–13.7 / 13.9–14.4 / 13.6–15.0 | **17.9–18.8 / 17.8–19.1 / 14.1–19.7** | 25.7 |
+
+**The machine has two speeds, and they are not the export's.** The *alone* columns read 10.5 and 14.0 ms in the first set and 13 and 18 in
+the others, and **the last run of the last set went from the slower to the faster between two columns**, with the same binary. Stage 7 T3 met the same two
+levels on the same files (9.2 and 13.1 ms against 11.2–12.4 and 17.2–17.5, above). Looked at and not the cause: the game, which was closed for the
+third set; which half of the processor the bench runs on; the processor's clock; the bench's own new line. **At the slower
+speed A2's own quantity is outside the budget on `text-900.pdf` with nothing exporting**, so the comparable figure is what the export ADDS:
+**at most +0.7 ms of p95 at the faster speed** but in the column that stalled (+1.5), and **at most +1.8 at the slower**, over the 30 s columns above; two runs of 10 s columns at the slower speed read up to +3.4.
+
+**The stall** -- one column of the first set's twelve, viewport maximum 690.9 ms and the export stopped for 621.7 -- is
+`Stage8-SaveExport-Testing-Guide.md` I-14, open, its cause not established. None of the 32 columns of this workload run since had an engine job over 50 ms.
+
+Everywhere else: the export never stopped for more than 32 ms against 5 s allowed; the longest band 10.3 ms; 0 priority inversions; no band in the
+tile cache. The export beside the reader: 5,470–7,310 pages a minute at 300 dpi and 1,390–1,870 at 600.
+
+**Why a band is 1,048,576 pixels** (D8-20, amended at T2): a scanned A4 page at 600 dpi took 11.7 s in tile-sized bands, 0.85 s in these and 0.13 s whole. At 262,144
+the viewport read about the same and a scan costs four times the bands; at 4,194,304 it was outside (17.8–22.0 ms).
+
+**One condition is named, outside the graded workload: a page whose one picture takes longer than a frame to decode.** With a 12-page colour
+scan exported (A4, 300 dpi, JPEG) the viewport's p95 was **31–50 ms** and its maximum **62**: the engine decodes the picture again for every band, 22–36 ms
+whatever the band's size, and keeping the page loaded between bands gained nothing. A person opening such a page pays the same for each of its tiles.
+
+**What this does NOT claim.** One rig; our own generated corpus (D2-11); the bench's request pattern and a consumer that only counts rows,
+not an encoder or a printer -- that reading is T13's and T20's (the guide's A-103); whether reading beside an export feels immediate is M-08's.
+
 **A6, measured on the build machine (2026-08-18), Stage 0 task T12.** A prebuilt PDFium DLL
 links from `g++` and works. Pinned: **PDFium 153.0.8009.0**, `pdfium-win-x64.tgz` from release
 `chromium/8009`, SHA-256 `c78a8cd51b48ab…`, acquired by `scripts/fetch-pdfium.ps1`.

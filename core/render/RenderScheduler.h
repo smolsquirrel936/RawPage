@@ -83,6 +83,20 @@
 // (`core/text/DocumentIndex` does). The task must take the engine lock itself, as every facade reader
 // does, and **must be no longer than one page's work** -- strict priority is not preemption, so a long
 // task is a visible tile's wait (`Tech-Stack-Plan.md` §3.3, *A2 at Stage 5*).
+//
+// ===========================================================================================
+// STAGE 8 T2: A TILE SOMEBODY CONSUMES IS ANSWERED BY ITS TICKET, WHATEVER BECAME OF IT (D8-20)
+// ===========================================================================================
+// A tile on the screen that fails, is overtaken by an edit or is pushed out of a full queue is asked for again at
+// the next paint, so nothing here reported it. A CONSUMER has no next paint: `core/render/PageRasterJob` waits for
+// every band of a page, and one it never heard about would be an export that never ends. So every ticket asked for
+// with `CachePolicy::Bypass` is answered ONCE, on the pumping thread, through `subscribeConsumed` -- with its
+// pixels, or with why there will be none. By ticket and not by request, because a revision re-keys a queued tile
+// and a page command moves it (S6 T4, S7 T3): what comes back may not be the request that was asked. A ticket its
+// own holder cancelled is not answered.
+//
+// And `callOnPump`: a consumer's own thread hands a callable to the pumping thread through the same queue and the
+// same wake, so one pump serves both and neither needs an event loop of its own.
 
 #ifndef RAWPAGE_CORE_RENDER_RENDERSCHEDULER_H
 #define RAWPAGE_CORE_RENDER_RENDERSCHEDULER_H
@@ -186,6 +200,19 @@ enum class CachePolicy {
     Bypass,
 };
 
+// What became of a tile asked for with `CachePolicy::Bypass` (Stage 8 T2, the header).
+enum class ConsumedFate {
+    Drawn,     // `image` holds it
+    Failed,    // the engine could not draw it, or its document was closed: `error` says which
+    Changed,   // the document moved on from the revision, or the layer view, it was asked at
+    Dropped,   // the queue was full and this was the least urgent thing in it: ask again
+};
+struct ConsumedTile {
+    ConsumedFate fate = ConsumedFate::Drawn;
+    RasterImage image;
+    Error error;
+};
+
 // A ticket for one caller's interest in one tile. Deliberately NOT the request: two viewports over
 // one tile coalesce into one rasterization and get two handles, so that either can cancel without
 // cancelling the other's work.
@@ -219,6 +246,9 @@ public:
     // running is not reported.
     using EngineTask = std::function<void()>;
     using TaskDoneHandler = std::function<void(RenderTicket)>;
+
+    // Stage 8 T2 (the header). Called from `deliverReady()`, once for each `Bypass` ticket not cancelled.
+    using ConsumedHandler = std::function<void(RenderTicket, const ConsumedTile&)>;
 
     // Called FROM A WORKER, carrying nothing: "there is something to deliver". It must be safe to
     // call from another thread and must not touch the scheduler -- post an event and return.
@@ -368,6 +398,13 @@ public:
     void unsubscribeText(SubscriptionToken token);
     SubscriptionToken subscribeTasks(TaskDoneHandler handler);
     void unsubscribeTasks(SubscriptionToken token);
+    SubscriptionToken subscribeConsumed(ConsumedHandler handler);
+    void unsubscribeConsumed(SubscriptionToken token);
+
+    // FROM ANY THREAD: `call` runs on the pumping thread inside the next `deliverReady()`, which is woken for it, in
+    // order with what else is delivered (Stage 8 T2). Not a job: no lane, no ticket, and no engine. The caller makes
+    // sure what it touches is still there.
+    void callOnPump(std::function<void()> call);
     void setWakeHandler(WakeHandler handler);
     void setLatencyProbe(LatencyProbe probe);
 
@@ -457,7 +494,8 @@ public:
     Stats stats() const;
 
 private:
-    enum class JobKind { Raster, Text, Task };
+    // The last two are only ever a COMPLETION's: a consumer told there will be no tile, and a call for the pump.
+    enum class JobKind { Raster, Text, Task, Lost, Call };
 
     struct Job {
         JobKind kind = JobKind::Raster;
@@ -473,6 +511,7 @@ private:
         // a wall clock can step backwards over one.
         std::chrono::steady_clock::time_point enqueuedAt{};
         std::vector<std::uint64_t> tickets;
+        std::vector<std::uint64_t> consumers;   // of those, the ones asked for with `Bypass` (Stage 8 T2)
         // False only while EVERY holder asked for `CachePolicy::Bypass` (Stage 5 T3).
         bool cacheable = true;
         bool started = false;
@@ -499,6 +538,12 @@ private:
         // Stage 5 T3 (D5-4): a tile nobody asked to keep is delivered and not inserted.
         bool cacheable = true;
 
+        // Stage 8 T2: the tickets to answer, and for a `Lost` one with what. A `Call` is only its callable.
+        std::vector<std::uint64_t> consumers;
+        ConsumedFate fate = ConsumedFate::Drawn;
+        Error error;
+        std::function<void()> call;
+
         // Carried from the job so `deliverReady()` can report the queued latency without looking
         // the job up -- by then it has been erased. A CACHE HIT carries its own enqueue instant and
         // the lane it was asked for in, so the probe sees hits and renders alike: a hit is a
@@ -514,6 +559,12 @@ private:
     // Requires the lock. Returns 0 when nothing may start.
     std::uint64_t selectNextLocked(int workerIndex) const;
     void dropLowestPriorityLocked();
+    // Requires the lock. Queues the answer `consumers` will get instead of a tile, and empties it (Stage 8 T2).
+    // True when there was anybody to tell: the caller then wakes the pump once it has let the lock go.
+    bool loseLocked(std::vector<std::uint64_t>& consumers, ConsumedFate fate, const Error& error = {});
+    // Requires the lock. Removes the finished tiles `gone` names from the delivery queue, telling their consumers.
+    template <typename Predicate>
+    bool dropFinishedLocked(ConsumedFate fate, const Error& error, Predicate gone);
     bool isSupersededLocked(const RenderRequest& request) const;
     bool textAwaitingDeliveryLocked(const TextRequest& request) const;   // Stage 7 guide I-05
     // Requires the lock. Moves a queued or running raster job to `revision` (S6 T4). False when an equal
@@ -557,6 +608,7 @@ private:
     std::vector<std::pair<SubscriptionToken, ReadyHandler>> subscribers_;
     std::vector<std::pair<SubscriptionToken, TextReadyHandler>> textSubscribers_;
     std::vector<std::pair<SubscriptionToken, TaskDoneHandler>> taskSubscribers_;
+    std::vector<std::pair<SubscriptionToken, ConsumedHandler>> consumedSubscribers_;
     WakeHandler wake_;
     LatencyProbe latencyProbe_;
 

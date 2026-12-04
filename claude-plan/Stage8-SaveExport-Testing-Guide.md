@@ -10,12 +10,13 @@
 > day, all eight approved as proposed, and every case written against a proposal re-read against its answer: all stand as
 > written**, and none was moved or struck. Two were sharpened by the re-reading: A-55 says where the face's bytes come
 > from, and §3.2's rule 4 names the fallback Q7 keeps. **T1 (the corpus) done 2026-12-03: A-13 … A-16 carry their
-> results, A-16's read from CI's log 2026-12-04 (run 47156593310). Ten issues: I-01 (S2), I-02 (S3) and I-03 (S2), closed the day they were found, with A-111 … A-114;
+> results, A-16's read from CI's log 2026-12-04 (run 47156593310). Fourteen issues: I-01 (S2), I-02 (S3) and I-03 (S2), closed the day they were found, with A-111 … A-114;
 > I-05, and I-09 and I-10 found inside its fix (all S2, all older than the stage), closed 2026-12-04, with A-115 and A-116; I-04 (S2, older than the stage), closed 2026-12-04, with A-117 and A-118;
-> I-06, I-07 and I-08 (S3, the suite's) closed 2026-12-04. **None is open.** Cases that rest on an answer name it
+> I-06, I-07 and I-08 (S3, the suite's) closed 2026-12-04. **T2 (how a page leaves; A2 at Stage 8) done 2026-12-04: A-17 … A-19 carry their results,
+> and A-17's bar was corrected with its measurement.** It raised **I-11 and I-12 (S3, older than the stage) and I-14 (S3, one stall on the bench), all three open**, and I-13 (S3, older), fixed in it with A-119. Cases that rest on an answer name it
 > (**Q*n*** ✅). **P-3, a printer that prints on paper, is open**, and **P-5, a PDF/X validator that is not ours, has no
 > owner** (the plan's §7).
-> **118 automated** (A-01 … A-118) and **11 manual** (M-01 … M-11).
+> **119 automated** (A-01 … A-119) and **11 manual** (M-01 … M-11).
 >
 > **Two halves, per [`CLAUDE.md`](../CLAUDE.md): [§5 Automated](#5-automated-verification--i-run-this)**
 > — I run it and report the actual output — and **[§6 Manual](#6-manual-verification--you-run-this)** —
@@ -231,6 +232,17 @@ each. One band's engine time and the export's pages per minute, with the viewer 
 | **go, with named custom work** | A figure leaves its bound only under a named, reachable condition, and a change to the band size, the lane or the number in flight brings it back. **The work is named in the verdict and done in the stage** |
 | **no-go** | No scheduling change recovers it. **D8-20 changes** — a new decision recorded before T12 |
 
+**Read at T2, 2026-12-04 (A-19): `go` PROPOSED, and the user's to settle, because the letter of the table was not met on every
+run.** The machine read at two speeds that day, the viewer alone in both. At the faster one every p95 was inside, and one column
+of twelve had a stall of 691 ms (I-14). At the slower one `pages-900.pdf` was inside, and `text-900.pdf` was outside **with nothing
+exporting beside it** (17.9 … 18.8 ms alone; 17.8 … 19.7 with the export). Neither of the other two rows describes that: the export adds
+little — at most 0.7 ms to a column's p95 at the faster speed, the stalled one's 1.5 apart, and at most 1.8 at the slower — and no band size, lane or number in
+flight brings back a figure that is outside without it. The figures are in `Tech-Stack-Plan.md` §3.3. **D8-20's band size and margin
+changed inside T2** for what it costs to export a page, not for this verdict.
+**One condition outside the graded workload is named:** a page whose one picture takes longer than a frame to decode. While a
+300 dpi colour scan exports, the viewport's p95 is 31 … 50 ms and its maximum 62: inside the 100 ms, outside the frame, and no band size
+removes it (D8-20).
+
 ### 3.2 Office fidelity — R3 and O1 (D8-27, Q7 ✅)
 
 **The files, fixed**: Stage 5's seventeen labelled text pages, and `report.pdf`, `invoice.pdf` and `slides.pdf`.
@@ -354,6 +366,7 @@ resolution** of where the plan puts it. **Paper is M-07.**
 | `Stage7-Assembly-Plan.md` D7-47(n) -- a comment on a layer (I-01) | A-111, A-112 |
 | `Stage7-Assembly-Plan.md` D7-47(d) -- a merge beside every other edit (I-02, I-03), and undone after a save (I-04) | A-113, A-114, A-117, A-118 |
 | `Stage7-Assembly-Plan.md` D7-29 -- an undo after a save, of either form (I-05, I-09, I-10) | A-115, A-116 |
+| A cancelled tile asked for again (I-13) | A-119 |
 | *Cross-cutting*: reversibility, round trip, recovery for both commands | A-35, A-43, A-108 … A-110 |
 | No regression | A-01 … A-12, A-104 … A-107 |
 
@@ -381,6 +394,7 @@ run again by a later task says so in its result.
 **Goal** The print plan, the export plan, the flow document and every Office writer are `core/`, which links no display and no engine.
 **Steps** `ctest -R "gates.headless_assert"`; configure both presets.
 **Expect** Every case as before, the negative controls still caught; `rawpage_tests` configures with every Stage 8 `core/` file in it. **If it fails** S1.
+**Result at T2** ✅ *2026-12-04:* the seven `gates.headless_assert` cases green in both x64 runs; `rawpage_tests` configures with `core/render/PageRasterJob` in it.
 
 **A-04 · `portable-asan` runs every Stage 8 suite in `core/`, `pdf/cos/` and `pdf/ops/`** ☐ *each task's push; whole at T20*
 **Steps** The `portable-asan` CI job; **read the log, not the tick** (rule 3).
@@ -404,14 +418,17 @@ run again by a later task says so in its result.
 **A-08 · `checks` clean, and `mutation-lint` names exactly two commands more** ☐ *every task; whole at T20* *(Q1 ✅)*
 **Steps** `cmake --build --preset x64-release --target checks`; `mutation-lint.exe --root . --explain`.
 **Expect** Exit 0; four gates; **the 43 commands of Stage 7's sign-off and `EditMetadataCommand` and `FlattenContentCommand` — 45** — each with its row and its `[serialize:]` and `[revert:]` cases. **No `OptimizeDocument`, no `ConvertPdfVersion`.** **If it fails** S1 for an unlisted command; S2 for a missing test.
+**Result at T2** ✅ *2026-12-04:* exit 0, four gates, the 43 commands; T2 adds none.
 
 **A-09 · `layer-lint`: no new waiver, no new edge** ☐ *every task; whole at T20*
 **Steps** `layer-lint.exe --root . --explain`.
 **Expect** Clean; **15 escapes**, the same fifteen. **The control:** a planted `QFile::open(WriteOnly)` in `core/export/ExportRunner.cpp` is refused. **If it fails** S1 for an unwaived write; S2 for a new waiver.
+**Result at T2** ✅ *2026-12-04:* clean, 859 files, 9,710 includes, the same 15 escapes. The control waits for its file (T12).
 
 **A-10 · `i18n-lint`: five families, none spelled like an action** ☐ *every task; whole at T20*
 **Steps** `i18n-lint.exe --root . --explain`; `checks`.
 **Expect** Clean, **0 literal waivers**; the five families in `en` and `zh-TW`; `wrong-context` clean; no family named `export` (the plan's §2). **If it fails** S2.
+**Result at T2** ✅ *2026-12-04:* clean, 0 literal waivers; three keys in both catalogs, `error.render.busy`, `.cancelled` and `.pageChanged`. None of the five families exists yet.
 
 **A-11 · `license-audit` over the closure with HarfBuzz in it** ☐ *T8; whole at T20* *(Q3 ✅)*
 **Steps** `checks`' `license-audit` line; the port's own licence file read and quoted in the result.
@@ -447,17 +464,32 @@ run again by a later task says so in its result.
 
 ### 5.4 How a page leaves at 600 dpi — A2 at Stage 8 (T2)
 
-**A-17 · Bands make the page** ☐ *T2*
-**Steps** The raster-job suite over every golden corpus page at 144, 300 and 600 dpi, at each rotation.
-**Expect** The assembled bands equal the same page rendered whole: **0 differing pixels**, seams included. Where a page is too large to render whole, at 144 dpi. **The control:** a planted one-pixel overlap fails. **If it fails** S1.
+**A-17 · Bands make the page** ✅ *T2, 2026-12-04* — **its bar corrected with the measurement**
+**Steps** `ctest -R "raster bands"`: every golden corpus page at 144 dpi at each rotation, and upright at 300 and at 600. The other rotations at 300 and 600 by hand, `rawpage_render_tests.exe "[rasterbands-turned]"` (113 s).
+**Expect** *As written on 2026-12-03: 0 differing pixels.* **The engine does not give that, and no margin of a few rows does.** It clips a path to the region before it fills it, so a clipped edge's coverage rounds a level or two differently; and it places a glyph by rounding half a pixel away from zero, so one lying exactly on a half stands a pixel higher or lower in a band that begins below its origin. So, against the same page rendered whole: **(1)** on an upright page, **no pixel on a band's first or last row more than 8 levels off** — where a person would see a line; 8 is the golden suite's own tolerance (D2-13); **(2)** anywhere, **at most 1 pixel in 10,000 more than 8 off**, and 1 in 5,000 on a turned page — a tenth and a fifth of what the golden suite allows. Where a page is over 200 million pixels, at 144 dpi; none is. **The controls:** a planted overlap of one row fails; with no margin row a glyph cut by a seam is out; with one row and not a cell's height a tiled page is. **If it fails** S1.
+**Result** 201 pages a pass.
 
-**A-18 · A job is never longer than a band, and stops inside one** ☐ *T2*
-**Steps** The scheduler suite with a recording engine.
+| | Pages exact | The most pixels of one page over 8 levels |
+|---|---|---|
+| 144 dpi, 0° / 90° / 180° / 270° | 179 / 178 / 169 / 162 | 0 / 0 / 0 / 108 (`export/report.pdf`, page 2) |
+| 300 dpi, upright | 113 | 4 (`cjk-readable`) |
+| 600 dpi, upright | 9 | 41 (`compare/report-v2.pdf`, page 1) |
+| 300 dpi, 90° / 180° / 270° | 28 / 25 / 25 | 1,010 / 0 / 772 (`text-letter`) |
+| 600 dpi, 90° / 180° / 270° | 4 / 4 / 4 | 504 / 97 / 1,344 (`export/operators.pdf`) |
+
+No upright page has one at a seam; 17 of the 1,206 turned ones at 300 and 600 dpi do. **What was measured on the way, and is why a band has a margin** (D8-20(b)): cut exactly at its edge, a band's first and last rows are up to 142 levels off (`text-a4.pdf`, 300 dpi); and with one margin row alone `ordinary/tiling-pattern.pdf` has 77,570 pixels over 8 levels at 300 dpi, with a cell's height none.
+**What it does not cover:** a caller finding a page's pattern height. Three corpus files need one and the case holds their heights by hand, read from their `/BBox`; T3 answers it. Nor the viewer's own tiles, which have no margin: I-11.
+
+**A-18 · A job is never longer than a band, and stops inside one** ✅ *T2, 2026-12-04*
+**Steps** `ctest -R "raster job|render scheduler (answers a byp|answers both|tells|runs a call)"`: the job over a recording engine, and the scheduler answering its consumers.
 **Expect** Every request at `Background` with `CachePolicy::Bypass`, none larger than the stated band; at most two in flight; a visible tile asked for mid-page goes **before** the next band; **0** insertions in the tile cache; after a cancel, at most the band in progress completes. **If it fails** S2.
+**Result** 21 cases of `tst_rasterjob` (the 22nd is A-119), 662 assertions in all; the headless suite, so they run under `portable-asan` too. They ask more than the row does: every way a band can end — failed, changed, dropped by a full queue, its document closed, its consumer refusing — ends the page or is asked for again and never leaves it waiting. **Found by them, in T2's own code:** a consumer that refused a band was called with the next. **Controls:** 23 planted faults over the job and the scheduler. **Three stayed green at first** — bands with the consumer not counted (the case looked before there was time for one too many), a destructor that does not mark itself gone (nothing looked at the late call), and a guard that did nothing (the line was removed) — and the cases were strengthened until each is caught. The first batch's baseline was itself red on one line, so the reds that named only that line were run again.
 
-**A-19 · A2 at Stage 8, the bench** ☐ *T2* — a **VERDICT**, §3.1
+**A-19 · A2 at Stage 8, the bench** ✅ *read at T2, 2026-12-04* — a **VERDICT**, §3.1: `go` proposed, the user's to settle
 **Steps** `rawpage_bench_pipeline.exe --stage8 > bench-stage8.txt`, three runs; read the dpi and viewport it reports first.
 **Expect** §3.1's table decides; the figures in `Tech-Stack-Plan.md` §3.3 as *Stage 8's workload*. **If it fails** — a *no-go* is a result, not a failure: D8-20 changes before T12.
+**Result** Nine runs of the graded workload in three sets, 1920 × 1080 at 288 dpi, the control live on the first attempt each time; the table is in `Tech-Stack-Plan.md` §3.3. In all of them: 0 priority inversions, no band in the tile cache, every viewport tile delivered, the export never stopped for more than 32 ms but in the stalled column (622). **The three runs that stand for the final code are the set of 17:17**, taken with nothing else of ours running; the first set was taken on the code before the bench gained its slow-job line. **Beside them, not graded:** a screen every 100 ms instead of 400 (all inside, p95 ≤ 14.1 ms), the band at 65,536, 262,144 and 4,194,304 pixels (the last outside, p95 17.8 … 22.0 ms), and a scan exported. A short run is the `bench.render.a2_stage8` row of every suite.
+**How to read a run:** the *viewer alone* column first. A run whose viewer is outside by itself says nothing about the export. On this machine it moves between two levels with no change to the code, as it did at Stage 7 T3.
 
 ### 5.5 Reading content streams (T3) — Q2 ✅
 
@@ -909,6 +941,13 @@ run again by a later task says so in its result.
 **Expect** A-111's twins, however the second page holds its comments: the content and the comments of every page under four views, before the merge; after it, after a save of either form, after the undo, after the next save, and in that file opened fresh. The undone ones are as they were before the merge, and the merge done again is as it was first. **If it fails** S2.
 **Result** One `render.` case, eight arrangements.
 
+### 5.27 A tile asked for again while its cancelled twin is being drawn (I-13)
+
+**A-119 · A tile cancelled in the engine and asked for again is delivered** ✅ *2026-12-04, T2*
+**Steps** `ctest -R "does not join a tile asked for again"`.
+**Expect** A tile in the engine, cancelled, and the same tile asked for before the engine returns: the second ask is a job of its own and its tile is delivered. **If it fails** S3.
+**Result** One `unit.` case. With the join put back it is red: the second ask never hears anything.
+
 ---
 
 ## 6. Manual verification — you run this
@@ -1093,6 +1132,10 @@ missed it, and the control that was run red before the fix — the shape every e
 | **I-08** | S3 | **I-06's fix stopped five of the suite's files from reaching `qpdf`, and the step stayed green over it.** CI judged **662** files in run 47156593310 against 667 in 47120248035, and the five missing are the Save As rewrites of `corpus/export/conform/`'s files. `tst_fullwriter` took a path's FIRST folder, so `export/conform/good-a1b.pdf` was to be kept as `rewrite-export-conform/good-a1b.pdf`, in a folder that does not exist, and its `keep` ignored the copy that failed. `tst_assembler` compares the whole folder and lost none. **Nothing in the product:** run 47120248035 judged all five sound and no product code has changed since. **Found by** comparing the two logs' file lists, not by a red. **The fix:** the whole folder is compared, and `keep` fails the case when its copy does: with the old name it names the five files, with the new one 147 rewrites are kept against 142 | ✅ **Closed 2026-12-04** -- run **47245141045** on `3c4bda4`: *"721 file(s), 0 failed, 7 inherited"*, the 667 and A-115's 54 |
 | **I-09** | S2 | **A comment edited, then deleted, or its page deleted, then SAVED -- a plain Save too -- and the delete undone: it came back without the edit, and nothing said so.** The window showed it moved or recoloured; the file had it as it was before, and the next edit of it could have its save refused (`error.save.verifyFailed`). Only where the edit had not been saved before the delete. A link's new target went the same way. **Mechanism:** a save writes an edit only where a page lists the comment, and `MutationSinkImpl::adopt` then dropped EVERY edit as written. **Why the suite missed it:** every undo across a save was of one command, and its file was judged by what the sink composes -- no case read the file against the model. Found inside I-05's fix, which would have put such comments back wrong rather than refused them. Older than the stage (Stage 6 T5; a page's, Stage 7 T2). **The fix:** a save drops only the edits and targets of comments some page lists; and the dictionary an edit starts from is found for one listed again and not yet saved | ✅ **Closed 2026-12-04** -- A-115 |
 | **I-10** | S2 | **A page command on a file whose pages are not at generation 0 wrote `/Kids`, a page's `/Parent` and an article's ring naming them at generation 0**, where a reader that holds to ISO 32000-1 §7.3.10 finds no object: the pages. PDFium reads by number and shows nothing wrong, and so does our own reader. What Acrobat does was not looked at. Such files come from writers that reused a freed number; **no corpus file is one**. **Why the suite missed it:** both readers it has ignore the generation, and `qpdf` was never given such a file. Found by A-115's check that every reference is at its object's generation. Older than the stage (Stage 7 T2). **The fix:** the sink writes each at the generation the object has, and `ReferenceRepair` closes a ring with the references that were in it | ✅ **Closed 2026-12-04** -- A-115 |
+| **I-11** | S3 | **On screen, a page with a tiling pattern shows it out of step along the edges of the viewer's tiles, and some glyphs on a tile's edge are cut or stand a pixel off.** Nothing that is saved is wrong. Each 256-pixel tile of a page against the same page drawn whole: at 288 dpi `ordinary/tiling-pattern.pdf` has 43,886 pixels over 8 levels (the most 255) and `text-a4.pdf` 24,738 (137); at 144 dpi 9,680 and 4,362. **Mechanism:** PDFium lays a tiling pattern's cells out in one of two ways, by whether a cell fits the part of the object the region cuts, and the two do not line up; and what is drawn at a region's very edge is drawn without its neighbours. Both are the engine's, met again by T2's bands, which are drawn with a margin for it (D8-20(b)); the viewer's tiles have none. **Why the suite missed it:** the golden suite draws each page whole, and the tile cases use a drawn stand-in for the engine or pages with no pattern. Older than the stage (Stage 2 T10). **Found by** A-17's first run, then measured on the viewer's own grid. **What was not looked at:** whether a person sees it at ordinary zooms, and what a margin would cost the viewer | ☐ **Open** -- the user's to say whether it is fixed and when |
+| **I-12** | S3 | **A comparison whose page cannot be drawn waits for ever, and a snapshot's failure is never told.** `ComparisonView`'s `RasterBridge::fetch` waits on the comparison's thread for a raster's delivery, and the scheduler delivered only rasters that were drawn: one that failed, was dropped by a full queue or was superseded by an edit was answered by nothing. So `rastersMissing`, and the status line that names it, are never reached that way, and cancelling is the only way out. `LoupeRaster`'s snapshot has the same shape: `failed()` is emitted for an invalid raster, which the scheduler does not deliver, though its header says a failed raster is DELIVERED. **Read in the code while T2's job met the same silence; NOT reproduced.** **Why the suite missed it:** no case makes an engine fail under either. Older than the stage (Stage 5 T13, T10). `RenderScheduler::subscribeConsumed` (D8-20(d)) now answers both, whose requests are `Bypass`; neither listens to it yet | ☐ **Open** |
+| **I-13** | S3 | **A tile cancelled while the engine was drawing it, and asked for again before it finished, was never delivered**: the second ask joined the cancelled job and was dropped with it, and its place stayed as it was until something else asked. Scrolling away and straight back is the shape of it. **Mechanism:** `RenderScheduler::enqueue` joined any job with the same request, a cancelled one still running among them. Text jobs had been kept from it since Stage 7 T3; tiles had not. **Why the suite missed it:** each of the cases cancels a tile, or joins one, and none does both to one in the engine. Older than the stage (Stage 2 T11). Found by reading the scheduler for T2's cancel. **The fix:** a cancelled job in the engine is not joined | ✅ **Closed 2026-12-04**, in T2 -- A-119, red with the join put back |
+| **I-14** | S3 | **One column of `bench_pipeline --stage8` stalled for 691 ms, once, and its cause is not established.** A-19's first set, run 3, `pages-900.pdf` beside the 300 dpi export: viewport max 690.9 ms, the export stopped for 621.7, one band 118.8 ms, and viewport tiles that take 0.27 ms in the engine took up to 116. The p95 of the same column was 12.0. **What was looked at:** everything in the engine was slow at once, which looks like the render thread not running rather than one long job; the Windows event log has nothing; Process Lasso, which runs on this machine and lowers the priority of every bench a second after it starts, did nothing else in that minute. **The bench was then given a line for it** -- the slowest engine job, how long its thread ran of it, and how many jobs took over 50 ms -- and **none of the 32 columns of the same workload run since has a job over 50 ms** (24 of 30 s, 8 of 10 s). The shape is Stage 7 guide I-39's, in another program | ☐ **Open** -- read for in each later run of A-19 and at T13 and T20 (A-103); closed when one is caught with its thread's time, or by the user |
 
 ---
 

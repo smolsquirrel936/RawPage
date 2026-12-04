@@ -317,6 +317,11 @@ add_library(rawpage_core STATIC
     render/RenderScheduler.h
     render/RenderScheduler.cpp
 
+    # S8 T2 (D8-20) -- a page drawn in bands for a consumer on a thread of its own: an exporter, a printer. It owns
+    # no engine and no encoder; what it decides is how large one engine job may be, and what is thrown away of it.
+    render/PageRasterJob.h
+    render/PageRasterJob.cpp
+
     # T16: WHICH face stands in for a font a document names and does not embed. It is in core/ and
     # not in platform/win/ because platform/ makes no policy decisions and this is nothing but
     # policy -- an ordered list of families, the same judgement on every operating system. The

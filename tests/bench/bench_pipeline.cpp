@@ -66,6 +66,10 @@
 // page takes to reach the pixels SHOWING THAT PAGE -- see the phase's own header, below phase 7. Its insert is an
 // InsertPagesCommand since Stage 7 T5 (a duplicate stood in at T3); the product's reading is T19's `bench_surface --stage7` (guide A-114).
 //
+// **PHASE 9, `--stage8`** (Stage 8 T2, D8-21) is A2 AT STAGE 8: the viewport while another document is drawn in bands at
+// 300 and 600 dpi, as an export or a print will draw it (D8-20) -- see the phase's own header, below phase 8. The
+// product's own reading, through the shipped surfaces, is T13's and T20's (guide A-103).
+//
 // **O7** -- is the render cache's disk tier shared between documents or per-document? D2-14 says
 // that is answered by MEASUREMENT over the corpus rather than by preference, and `CacheStats` plus
 // `crossDocumentEvictions()` exist in `RenderCache` for it (T11) rather than being bolted on here.
@@ -133,6 +137,7 @@
 #include "core/doc/Revision.h"
 #include "core/render/DiskTileStore.h"
 #include "core/render/DpiPolicy.h"
+#include "core/render/PageRasterJob.h"
 #include "core/render/RenderCache.h"
 #include "core/render/RenderRequest.h"
 #include "core/render/RenderScheduler.h"
@@ -160,6 +165,7 @@
 #include <deque>
 #include <functional>
 #include <cstdio>
+#include <ctime>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -822,6 +828,7 @@ struct ServiceLog {
         double ms = 0.0;
         bool text = false;
         std::string key;
+        double cpuMs = -1.0;   // the worker's own CPU time over the job, where it was read (phase 9)
     };
     std::mutex mutex;
     std::vector<Entry> entries;
@@ -833,6 +840,15 @@ struct ServiceLog {
     }
 };
 
+// THE CALLING THREAD'S CPU TIME, in ms. Windows counts it in scheduler ticks of ~15.6 ms, so it says nothing about a job
+// of a millisecond and everything about one of a hundred: whether the engine worked that long or was not running.
+double threadCpuMs()
+{
+    timespec now{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) != 0) return -1.0;
+    return static_cast<double>(now.tv_sec) * 1000.0 + static_cast<double>(now.tv_nsec) / 1e6;
+}
+
 std::string textKey(core::DocumentHandle document, int page)
 {
     return "text:" + std::to_string(document.id) + "/" + std::to_string(page);
@@ -843,9 +859,11 @@ public:
     TimingRasterizer(core::IDocumentBackend& backend, ServiceLog& log) : inner_(backend), log_(log) {}
     core::Result<core::RasterImage> raster(const RenderRequest& request) override
     {
+        const double cpu = threadCpuMs();
         const Clock::time_point start = Clock::now();
         core::Result<core::RasterImage> result = inner_.raster(request);
-        log_.add({start, millisSince(start), false, scaledTileKey(request)});
+        const double ms = millisSince(start);
+        log_.add({start, ms, false, scaledTileKey(request), threadCpuMs() - cpu});
         return result;
     }
 
@@ -862,7 +880,7 @@ public:
     {
         const Clock::time_point start = Clock::now();
         core::Status status = inner_.extractPage(document, page, into);
-        log_.add({start, millisSince(start), true, textKey(document, page)});
+        log_.add({start, millisSince(start), true, textKey(document, page), -1.0});
         return status;
     }
 
@@ -1007,7 +1025,7 @@ Stage5Outcome runStage5Column(core::IDocumentBackend& backend, const OpenDocumen
                 const Clock::time_point began =
                     end - std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double, std::milli>(ms));
                 if (!engine) return;
-                log.add({began, ms, false, "open-piece"});
+                log.add({began, ms, false, "open-piece", -1.0});
                 const std::lock_guard<std::mutex> lock(openedMutex);
                 openMs.push_back(ms);
                 if (ms > outcome.openMaxMs) outcome.openMaxMs = ms;
@@ -2309,6 +2327,326 @@ int runStage7Workload(const Resolution& a2)
     return 0;
 }
 
+
+// =============================================================================================
+// PHASE 9 -- A2 AT STAGE 8 (Stage 8 T2, D8-21), `--stage8`
+// =============================================================================================
+//
+// An export of 900 pages shares the one engine thread with a person still reading, and so does a print. Both will draw
+// a page as `core/render/PageRasterJob` does: in bands of at most a million pixels, at `Background`, past the cache, two
+// in hand. Strict priority puts every visible tile before the next band; what a tile still waits for is the band already
+// INSIDE the engine, so one band's engine time is the price of an export to a reader. This phase measures it against
+// the scale `Stage8-SaveExport-Testing-Guide.md` §3.1 fixed before it ran, with the shipped job and before any export or
+// print surface exists.
+//
+// THE WORKLOAD, per file read (`pages-900.pdf`, `text-900.pdf`): a screen scrolled every `g_stage8PaceMs` -- 400, D4-16's
+// pace, `bench_surface`'s -- a 1920x1080 viewport at A2's configuration, each on a page not seen before, at `Visible`;
+// and, in another document, `image-dct-rgb.pdf` and `transparency-groups.pdf` drawn whole one after the other, again and
+// again, at 300 dpi and then at 600 -- each column 30 s. The consumer reads the rows and keeps nothing, so nothing but
+// the engine limits the export: an encoder would leave the reader more room, not less.
+//
+//   * THE VIEWPORT -- enqueue to delivery of the scroll's tiles, D2-1's quantity, beside a column with no export.
+//   * THE EXPORT'S LONGEST STOP -- the longest time between two bands handed over, the reader scrolling.
+//   * One band's engine time, and the export's pages a minute with nobody reading and beside the reader -- reported,
+//     not graded.
+//
+// `--export <pdf>` (an absolute path, any number of times) exports those files instead, and the verdict line then says
+// the figures are NOT the graded ones: it is how a scan is looked at, whose one picture is decoded again for every band.
+// `--band-pixels N` and `--pace-ms N` likewise.
+
+int g_stage8Seconds = 30;
+int g_stage8PaceMs = 400;
+int g_stage8BandPixels = core::render::PageRasterJob::Options{}.bandPixels;
+QStringList g_stage8Exports;
+constexpr int kStage8AloneSeconds = 10;
+constexpr double kStage8MaxMs = 100.0;       // the guide's §3.1
+constexpr double kStage8StopMs = 5000.0;
+
+struct Stage8Outcome {
+    std::vector<double> viewport;
+    std::vector<double> bandMs;        // the engine's time for one band, on the worker
+    std::vector<double> queuedLeg, engineLeg, pumpLeg;
+    double wallMs = 0.0;
+    double longestStopMs = 0.0;
+    long long bands = 0;
+    long long pages = 0;
+    int scrolls = 0;
+    // THE SLOWEST JOB IN THE ENGINE, band or tile: how long it took and how long of that its thread was running. A stall of
+    // the machine reads 100 ms and 0; a job that is simply long reads the same twice.
+    double slowestMs = 0.0, slowestCpuMs = 0.0;
+    std::string slowestKey;
+    int stalled = 0;                   // jobs over 50 ms
+    long long unseen = 0;              // viewport tiles never delivered
+    bool exportFailed = false;
+    core::render::RenderScheduler::Stats schedulerStats;
+    core::render::CacheStats cacheStats;
+    long long viewportRendered = 0;
+};
+
+// `exportDpi` 0 is the viewer alone; `scrolling` false is the export alone.
+Stage8Outcome runStage8Column(core::IDocumentBackend& backend, const OpenDocument& reading,
+                              const std::vector<OpenDocument>& exported, const Resolution& view, double exportDpi, bool scrolling,
+                              int seconds)
+{
+    Stage8Outcome outcome;
+    ServiceLog log;
+    {
+        core::render::RenderCache cache;
+        core::render::RenderScheduler scheduler(
+            [&]() -> std::unique_ptr<core::IPageRasterizer> { return std::make_unique<TimingRasterizer>(backend, log); }, &cache);
+
+        // --- the export: the shipped job, page after page ---------------------------------------------------
+        core::render::PageRasterJob job(scheduler);
+        std::atomic<long long> bands{0};
+        std::mutex stopMutex;
+        Clock::time_point lastBand = Clock::now();
+        double longestStop = 0.0;
+        unsigned sum = 0;
+        bool stopping = false;
+        std::size_t nextDocument = 0;
+        int nextPage = 0;
+        std::function<void()> exportNext = [&] {
+            if (stopping) return;
+            const OpenDocument& document = exported[nextDocument];
+            const core::Page* info = document.pages->at(nextPage);
+            RenderRequest page = requestFor(document.handle, nextPage, TileGrid::pageBounds(*info, resolutionAt(exportDpi)), exportDpi);
+            if (++nextPage >= document.pages->count()) {
+                nextPage = 0;
+                nextDocument = (nextDocument + 1) % exported.size();
+            }
+            core::render::PageRasterJob::Options options;
+            options.bandPixels = g_stage8BandPixels;
+            const core::Status started = job.start(
+                page, options,
+                [&](const core::RasterImage& rows, int) -> core::Status {
+                    for (int y = 0; y < rows.height; ++y) sum += static_cast<unsigned char>(rows.pixels.at(static_cast<qsizetype>(y) * rows.bytesPerLine));
+                    const Clock::time_point now = Clock::now();
+                    const std::lock_guard<std::mutex> lock(stopMutex);
+                    longestStop = std::max(longestStop, std::chrono::duration<double, std::milli>(now - lastBand).count());
+                    lastBand = now;
+                    ++bands;
+                    return core::Status{};
+                },
+                [&](const core::Status& status) {
+                    if (!status) {
+                        if (!stopping) outcome.exportFailed = true;
+                        return;
+                    }
+                    ++outcome.pages;
+                    exportNext();
+                });
+            if (!started) outcome.exportFailed = true;
+        };
+
+        // --- the viewport, and its samples ------------------------------------------------------------------
+        std::map<std::string, Clock::time_point> awaiting, sent, delivered;
+        const core::render::RenderScheduler::SubscriptionToken tiles = scheduler.subscribeReady(
+            [&](const RenderRequest& request, const core::RasterImage&) {
+                const std::string key = scaledTileKey(request);
+                const auto at = awaiting.find(key);
+                if (at == awaiting.end()) return;
+                outcome.viewport.push_back(latencySince(at->second));
+                delivered[key] = Clock::now();
+                awaiting.erase(at);
+            });
+
+        const TileGrid grid;
+        const Clock::time_point start = Clock::now();
+        const auto end = start + std::chrono::seconds(seconds);
+        Clock::time_point nextScroll = start + std::chrono::milliseconds(g_stage8PaceMs / 2);
+        if (exportDpi > 0.0) exportNext();
+        while (Clock::now() < end) {
+            if (scrolling && Clock::now() >= nextScroll) {
+                const int page = (outcome.scrolls * 7 + 1) % reading.pages->count();
+                const core::Page* info = reading.pages->at(page);
+                const TileRect bounds = TileGrid::pageBounds(*info, view);
+                TileRect viewport = bounds;
+                viewport.width = std::min(bounds.width, kViewportWidth);
+                viewport.height = std::min(bounds.height, kViewportHeight);
+                for (const TileRect& tile : grid.tilesFor(*info, view, viewport).visible) {
+                    const RenderRequest request = requestFor(reading.handle, page, tile, view.dpi);
+                    const std::string key = scaledTileKey(request);
+                    const long long servedBefore = scheduler.stats().servedFromCache;
+                    awaiting[key] = Clock::now();
+                    scheduler.enqueue(request, RenderPriority::Visible);
+                    sent[key] = Clock::now();
+                    if (scheduler.stats().servedFromCache == servedBefore) ++outcome.viewportRendered;
+                }
+                ++outcome.scrolls;
+                nextScroll += std::chrono::milliseconds(g_stage8PaceMs);
+            }
+            scheduler.deliverReady();
+            std::this_thread::yield();
+        }
+        // What was asked for at the last moment is delivered; a stop at the very end is a stop as well.
+        const Clock::time_point until = Clock::now() + std::chrono::seconds(10);
+        while (!awaiting.empty() && Clock::now() < until) {
+            scheduler.deliverReady();
+            std::this_thread::yield();
+        }
+        outcome.wallMs = millisSince(start);
+        stopping = true;
+        {
+            const std::lock_guard<std::mutex> lock(stopMutex);
+            if (exportDpi > 0.0) longestStop = std::max(longestStop, std::chrono::duration<double, std::milli>(Clock::now() - lastBand).count());
+            outcome.longestStopMs = longestStop;
+        }
+        outcome.bands = bands.load();
+        outcome.unseen = static_cast<long long>(awaiting.size());
+        job.cancel();
+        const Clock::time_point ending = Clock::now() + std::chrono::seconds(30);
+        while (job.isRunning() && Clock::now() < ending) {
+            scheduler.deliverReady();
+            std::this_thread::yield();
+        }
+        scheduler.waitForIdle(30000);
+        scheduler.deliverReady();
+        scheduler.unsubscribeReady(tiles);
+        outcome.schedulerStats = scheduler.stats();
+        outcome.cacheStats = cache.stats();
+
+        const std::lock_guard<std::mutex> lock(log.mutex);
+        for (const ServiceLog::Entry& entry : log.entries) {
+            if (entry.ms > 50.0) ++outcome.stalled;
+            if (entry.ms > outcome.slowestMs) {
+                outcome.slowestMs = entry.ms;
+                outcome.slowestCpuMs = entry.cpuMs;
+                outcome.slowestKey = entry.key;
+            }
+            const auto asked = sent.find(entry.key);
+            if (asked == sent.end()) {
+                outcome.bandMs.push_back(entry.ms);
+                continue;
+            }
+            const auto came = delivered.find(entry.key);
+            if (came == delivered.end()) continue;
+            const double queued = std::chrono::duration<double, std::milli>(entry.start - asked->second).count();
+            const double total = std::chrono::duration<double, std::milli>(came->second - asked->second).count();
+            outcome.queuedLeg.push_back(queued);
+            outcome.engineLeg.push_back(entry.ms);
+            outcome.pumpLeg.push_back(total - queued - entry.ms);
+        }
+        if (sum == 1) std::printf("\n");   // the sum is read, so the rows are
+    }
+    return outcome;
+}
+
+int runStage8Workload(core::IDocumentBackend& backend, const OpenFn& open, const Resolution& a2)
+{
+    const Resolution view = resolutionAt(a2.dpi);
+    const bool graded = g_stage8Exports.isEmpty() && g_stage8PaceMs == 400
+                        && g_stage8BandPixels == core::render::PageRasterJob::Options{}.bandPixels;
+    std::printf("\n  phase 9 -- STAGE 8's WORKLOAD (D8-21): the viewport while another document is drawn in bands (D8-20)\n");
+    std::printf("    viewport      at A2's configuration -> %.1f dpi, %.3f px/pt, %dx%d, at Visible, a screen every %d ms\n",
+                view.dpi, view.rasterScale(), kViewportWidth, kViewportHeight, g_stage8PaceMs);
+    std::printf("    export        core/render/PageRasterJob, bands of at most %d pixels, page after page for %d s a column\n",
+                g_stage8BandPixels, g_stage8Seconds);
+
+    std::vector<OpenDocument> exported;
+    QStringList files = g_stage8Exports;
+    if (files.isEmpty()) files = {QStringLiteral("ordinary/image-dct-rgb.pdf"), QStringLiteral("ordinary/transparency-groups.pdf")};
+    for (const QString& file : files) {
+        const std::optional<OpenDocument> document = open(file, QString{});   // an absolute path stays one (`QDir::filePath`)
+        if (!document) {
+            std::fprintf(stderr, "A2 at Stage 8: %s would not open -- no measurement\n", qPrintable(file));
+            return 1;
+        }
+        std::printf("                  %s, %d page(s)\n", qPrintable(document->name), document->pages->count());
+        exported.push_back(*document);
+    }
+
+    const double dpis[] = {300.0, 600.0};
+    struct Alone {
+        double perMinute = 0.0;
+    };
+    std::map<double, Alone> alone;
+    const std::optional<OpenDocument> first = open(QStringLiteral("ordinary/pages-900.pdf"), QString{});
+    if (!first) return 1;
+    std::printf("\n    the export alone\n");
+    for (const double dpi : dpis) {
+        const Stage8Outcome outcome = runStage8Column(backend, *first, exported, view, dpi, false, std::min(kStage8AloneSeconds, g_stage8Seconds));
+        if (outcome.exportFailed || outcome.bands == 0) {
+            std::fprintf(stderr, "A2 at Stage 8: the export drew no band at %.0f dpi -- no measurement\n", dpi);
+            return 1;
+        }
+        alone[dpi].perMinute = static_cast<double>(outcome.pages) * 60000.0 / outcome.wallMs;
+        char label[40];
+        std::snprintf(label, sizeof(label), "band, %.0f dpi", dpi);
+        reportDistribution(label, outcome.bandMs);
+        std::printf("      %lld pages and %lld bands in %.1f s: %.0f pages a minute\n", outcome.pages, outcome.bands,
+                    outcome.wallMs / 1000.0, alone[dpi].perMinute);
+    }
+    backend.close(first->handle);
+
+    struct Verdict {
+        const char* file;
+        double dpi, viewerP95, p95, max, stop, bandMax;
+        bool inside;
+    };
+    std::vector<Verdict> verdicts;
+    bool keptOut = true;
+    long long inversions = 0;
+    for (const char* file : {"ordinary/pages-900.pdf", "ordinary/text-900.pdf"}) {
+        const std::optional<OpenDocument> reading = open(QString::fromLatin1(file), QString{});
+        if (!reading) {
+            std::fprintf(stderr, "A2 at Stage 8: %s would not open -- no measurement\n", file);
+            return 1;
+        }
+        std::printf("\n    reading %s\n", file);
+        const Stage8Outcome viewer = runStage8Column(backend, *reading, exported, view, 0.0, true, std::min(kStage8AloneSeconds, g_stage8Seconds));
+        report("viewer VIEWPORT", viewer.viewport, viewer.wallMs);
+        for (const double dpi : dpis) {
+            const Stage8Outcome both = runStage8Column(backend, *reading, exported, view, dpi, true, g_stage8Seconds);
+            if (viewer.viewport.empty() || both.viewport.empty() || both.bands == 0 || both.exportFailed) {
+                std::fprintf(stderr, "A2 at Stage 8: %s at %.0f dpi delivered no tile or no band -- no measurement\n", file, dpi);
+                return 1;
+            }
+            char label[40];
+            std::snprintf(label, sizeof(label), "+ %.0f dpi VIEWPORT", dpi);
+            report(label, both.viewport, both.wallMs);
+            reportDistribution("viewport queued", both.queuedLeg);
+            reportDistribution("  in the engine", both.engineLeg);
+            reportDistribution("  before pump", both.pumpLeg);
+            reportDistribution("one band", both.bandMs);
+            std::printf("      export     %lld pages, %lld bands: %.0f pages a minute beside the reader (%.0f alone); longest stop"
+                        " %.1f ms\n",
+                        both.pages, both.bands, static_cast<double>(both.pages) * 60000.0 / both.wallMs, alone[dpi].perMinute,
+                        both.longestStopMs);
+            std::printf("      slowest    engine job %.1f ms, its thread running %.1f of them (%s); %d job(s) over 50 ms\n", both.slowestMs,
+                        both.slowestCpuMs, both.slowestKey.c_str(), both.stalled);
+            const bool kept = both.cacheStats.insertions == both.viewportRendered;
+            keptOut = keptOut && kept;
+            inversions += both.schedulerStats.startedWhileMoreUrgentWaited;
+            std::printf("      scheduler  %d scrolls, %lld tiles never delivered; background %lld, all bypassing %s; inversions %lld;"
+                        " dropped for a full queue %lld; cache insertions %lld of %lld viewport tiles rendered\n",
+                        both.scrolls, both.unseen, both.schedulerStats.enqueuedBackground,
+                        both.schedulerStats.enqueuedBypassingCache == both.schedulerStats.enqueuedBackground ? "yes" : "NO",
+                        both.schedulerStats.startedWhileMoreUrgentWaited, both.schedulerStats.droppedOverflow, both.cacheStats.insertions,
+                        both.viewportRendered);
+            Verdict verdict{file, dpi, percentile(viewer.viewport, 0.95), percentile(both.viewport, 0.95), percentile(both.viewport, 1.00),
+                            both.longestStopMs, percentile(both.bandMs, 1.00), false};
+            verdict.inside = verdict.p95 < kFrameBudgetMs && verdict.max <= kStage8MaxMs && verdict.stop <= kStage8StopMs && both.unseen == 0;
+            verdicts.push_back(verdict);
+        }
+        backend.close(reading->handle);
+    }
+
+    std::printf("\n    AGAINST Stage8-SaveExport-Testing-Guide.md 3.1 -- viewport p95 inside %.3f ms and max <= %.0f; the export never"
+                " stopped for more than %.0f s:\n", kFrameBudgetMs, kStage8MaxMs, kStage8StopMs / 1000.0);
+    for (const Verdict& v : verdicts) {
+        std::printf("      %-24s %3.0f dpi  viewport p95 %7.3f (viewer alone %7.3f)  max %7.3f   longest stop %7.1f ms   longest"
+                    " band %6.2f ms   %s\n",
+                    v.file, v.dpi, v.p95, v.viewerP95, v.max, v.stop, v.bandMax, v.inside ? "inside" : "OUTSIDE");
+    }
+    std::printf("      priority inversions %lld (bound 0); bands in the tile cache: %s\n", inversions, keptOut ? "none" : "SOME");
+    if (!graded)
+        std::printf("      NOT THE GRADED WORKLOAD: the files, the pace or the band were given on the command line\n");
+    std::printf("\n    Grade on the guide's 3.1 and record it in Tech-Stack-Plan.md 3.3, LABELLED as Stage 8's workload. This bench"
+                " never fails on speed: its exit code is about whether the measurement was possible.\n\n");
+    for (const OpenDocument& document : exported) backend.close(document.handle);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -2325,6 +2663,7 @@ int main(int argc, char** argv)
     bool stage5 = false;
     bool stage6 = false;
     bool stage7 = false;
+    bool stage8 = false;
     const QStringList arguments = QCoreApplication::arguments();
     for (int at = 1; at < arguments.size(); ++at) {
         if (arguments.at(at) == QLatin1String("--whole-page")) {
@@ -2347,10 +2686,29 @@ int main(int argc, char** argv)
             stage7 = true;
             continue;
         }
+        if (arguments.at(at) == QLatin1String("--stage8")) {
+            stage8 = true;
+            continue;
+        }
+        // Phase 9's own, each of which makes its figures not the graded ones -- the phase's header.
+        if (arguments.at(at) == QLatin1String("--export") && at + 1 < arguments.size()) {
+            g_stage8Exports << arguments.at(++at);
+            continue;
+        }
+        if (arguments.at(at) == QLatin1String("--pace-ms") && at + 1 < arguments.size()) {
+            const int value = arguments.at(++at).toInt();
+            if (value > 0) g_stage8PaceMs = value;
+            continue;
+        }
+        if (arguments.at(at) == QLatin1String("--band-pixels") && at + 1 < arguments.size()) {
+            const int value = arguments.at(++at).toInt();
+            if (value > 0) g_stage8BandPixels = value;
+            continue;
+        }
         // `--seconds N`: phase 7's edit columns run N seconds instead of the guide's 30 (CTest's short run).
         if (arguments.at(at) == QLatin1String("--seconds") && at + 1 < arguments.size()) {
             const int value = arguments.at(++at).toInt();
-            if (value > 0) g_stage6Seconds = g_stage7Seconds = value;   // phase 8's command columns too (S7 T3)
+            if (value > 0) g_stage6Seconds = g_stage7Seconds = g_stage8Seconds = value;   // phases 8 and 9 too
             continue;
         }
         if (arguments.at(at) == QLatin1String("--dead-instrument")) {
@@ -2517,6 +2875,11 @@ int main(int argc, char** argv)
             // Stage 7 T3 (D7-19). Phase 0 has run; the rest is phase 8, on a backend of its own per column.
             backend->close(document->handle);
             return runStage7Workload(a2);
+        }
+        if (stage8) {
+            // Stage 8 T2 (D8-21). Phase 0 has run; the rest is phase 9.
+            backend->close(document->handle);
+            return runStage8Workload(*backend, open, a2);
         }
 
         std::printf("\n  phase 1 -- A2's configuration, the probe's subject\n");

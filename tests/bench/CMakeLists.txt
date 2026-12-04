@@ -187,6 +187,16 @@ set_tests_properties(bench.render.a2_stage6 PROPERTIES
         "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
 )
 
+# Stage 8 T2 (D8-21). `--stage8`: the viewport while another document is drawn in bands at 300 and 600 dpi, as an export
+# or a print will draw it (D8-20). The graded run is 30 s a column, by hand (Stage8-SaveExport-Testing-Guide.md A-19);
+# CTest runs it SHORT for the reason the line above does.
+add_test(NAME bench.render.a2_stage8 COMMAND rawpage_bench_pipeline --stage8 --seconds 2)
+set_tests_properties(bench.render.a2_stage8 PROPERTIES
+    TIMEOUT 600
+    ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+)
+
 # rawpage_bench_openclose -- Stage 2 issue I-35's reproducer: private bytes and handles per round of
 # ten documents opened, rendered and closed with no window. NOT registered with CTest: it reports a
 # trend over dozens of rounds, and no threshold for that trend has been decided. It links the

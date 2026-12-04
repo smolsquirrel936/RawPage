@@ -3258,6 +3258,18 @@
         <translation>Page %1 could not be drawn.</translation>
     </message>
     <message>
+        <source>error.render.busy</source>
+        <translation>A page is already being drawn for this.</translation>
+    </message>
+    <message>
+        <source>error.render.cancelled</source>
+        <translation>Drawing the page was cancelled.</translation>
+    </message>
+    <message>
+        <source>error.render.pageChanged</source>
+        <translation>The document was changed while page %1 was being drawn.</translation>
+    </message>
+    <message>
         <source>error.text.extractFailed</source>
         <translation>The text of page %1 could not be read.</translation>
     </message>
