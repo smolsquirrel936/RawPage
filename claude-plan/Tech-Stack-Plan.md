@@ -875,6 +875,22 @@ the viewport read about the same and a scan costs four times the bands; at 4,194
 scan exported (A4, 300 dpi, JPEG) the viewport's p95 was **31–50 ms** and its maximum **62**: the engine decodes the picture again for every band, 22–36 ms
 whatever the band's size, and keeping the page loaded between bands gained nothing. A person opening such a page pays the same for each of its tiles.
 
+**WHAT GUIDE I-11's FIX COSTS A2 (2026-12-04, the same day, after the verdict).** Every tile is now drawn with a margin that is thrown away, so that tiles meet without a seam
+(`Stage8-SaveExport-Testing-Guide.md` I-11): 50 pixels more on the left of a tile that does not begin at the page's, one on the other sides. The code before it and after it, in turn, on one machine in one hour:
+
+| | Before | After |
+|---|---|---|
+| **A2's own bench** (`rawpage_bench_pipeline`, one viewport at 288 dpi), four runs each: p95 | 12.3–12.5 ms | **13.1–14.1 ms** |
+| the same: cost a tile | 0.324–0.334 ms | 0.346–0.371 ms |
+| the whole corpus at 144 dpi: cost a tile | 0.479–0.488 ms | 0.527–0.531 ms |
+| **Stage 8's workload**, three runs each: p95 on `pages-900.pdf`, alone / + 300 / + 600 dpi | 13.3–13.7 / 13.2–14.0 / 14.6–15.0 | 14.1–14.4 / 14.4–14.5 / 14.8–15.7 |
+| on `text-900.pdf` | 18.2–18.5 / 18.2–19.5 / 19.0–19.4 | 19.1–19.5 / 19.4–19.5 / 20.1–20.7 |
+
+**A2's headroom is 1.18 to 1.27 times the frame budget**, against 1.33 to 1.36 for the code before it that hour. Stage 8's rows were read at the machine's SLOWER speed, at which `text-900.pdf` was outside with nothing exporting before
+the fix too; the export adds no more than it did (1.6 ms at most in both). **Its faster speed, at which the verdict's last set stood, has not been read since the fix.**
+**A lead, measured and not taken:** one 512-pixel tile takes 0.74–0.83 ms where the four 256-pixel ones it replaces take 1.1–1.4 (`TileGrid::Config::tileSize`); a margin costs a larger tile less.
+**And I-14's stall was met again, in the code BEFORE the fix**: one column's viewport maximum 414 ms and the export stopped for 418, its slowest engine job 179.8 ms long **with its thread running 0.0 of them**.
+
 **What this does NOT claim.** One rig; our own generated corpus (D2-11); the bench's request pattern and a consumer that only counts rows,
 not an encoder or a printer -- that reading is T13's and T20's (the guide's A-103); whether reading beside an export feels immediate is M-08's.
 

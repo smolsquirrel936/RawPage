@@ -1,5 +1,5 @@
-// tst_rasterbands -- a page's BANDS against the same page drawn WHOLE, by the real engine through the shipped scheduler
-// and adapter. Stage 8 T2 (D8-20), guide case A-17.
+// tst_rasterbands -- a page drawn in PIECES against the same page drawn WHOLE, by the real engine through the shipped
+// scheduler and adapter: an export's bands (Stage 8 T2, D8-20, guide case A-17), and the viewer's tiles (guide I-11, A-120).
 //
 // -----------------------------------------------------------------------------------------------------------------
 // WHAT "THE SAME" MEANS HERE, AND WHY IT IS NOT ZERO
@@ -10,16 +10,17 @@
 // lower in a band that begins below its origin. Both measured over the corpus before the bars were written
 // (2026-12-04); no margin of a few rows removes either, only a page drawn whole. So two bars:
 //
-//   * AT A SEAM -- a band's first and last row, where a person would see a line -- no pixel is more than 8 levels from
-//     the whole page's. 8 is the golden suite's own tolerance (D2-13). An upright page only: turned by the request, a
-//     line of text runs down the page, its glyphs start a band anywhere, and one on a half pixel is cut a pixel out of
-//     step -- in 17 of the 1,206 turned pages at 300 and 600 dpi.
+//   * AT A SEAM -- a band's first and last row, a tile's first and last row and column, where a person would see a line --
+//     no pixel is more than 8 levels from the whole page's. 8 is the golden suite's own tolerance (D2-13). An upright page
+//     only: turned by the request, a line of text runs down the page, its glyphs start a band anywhere, and one on a half
+//     pixel is cut a pixel out of step -- in 17 of the 1,206 turned pages at 300 and 600 dpi. A tile has seams both ways,
+//     so this is asked of the bands.
 //   * ANYWHERE, at most 1 pixel in 10,000 is, and 1 in 5,000 of a turned page's: a tenth and a fifth of what the golden
 //     suite allows.
 //
-// A page with TILING PATTERNS is held to the same bars with a margin of its tallest pattern cell, and its control shows
-// what one row does to it. The cell is what `pdf/ops/ContentWalker` says of the page (Stage 8 T3; until then the heights
-// stood here, read by hand). WHAT THIS DOES NOT COVER (convention 19) is a caller that forgets to ask.
+// WHY A PIECE AND A WHOLE AGREE AT ALL is `PdfiumRasterizer`'s margin: one pixel, and a tiling pattern's cell where a page
+// has one. The controls draw the same pieces without it. WHAT THIS DOES NOT COVER (convention 19): a page inserted since the
+// document was opened, and an encrypted one, whose patterns nobody reads (`pdf/render/PatternCells.h`).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -31,7 +32,9 @@
 #include "core/render/RenderScheduler.h"
 #include "core/render/TileGrid.h"
 #include "pdf/BackendFactory.h"
-#include "tests/unit/WalkedCorpus.h"
+#include "pdf/render/PdfiumDocument.h"
+#include "pdf/render/PdfiumRasterizer.h"
+#include "tests/unit/TinyPdf.h"
 
 #include <QDir>
 #include <QFile>
@@ -75,34 +78,6 @@ std::vector<Case> goldenPages()
     }
     return out;
 }
-
-// How tall the tallest pattern cell of a page is drawn, in points, as the page is turned. 0 for a page with none -- and
-// for an encrypted file's, which `pdf/cos/` cannot read before Stage 10 and which has none in this corpus.
-class PatternCells {
-public:
-    explicit PatternCells(const QString& file) : file_(file), document_(tests::FirstParty::ofCorpus(file))
-    {
-        if (document_ == nullptr) return;
-        pages_ = document_->pages();
-        walker_ = std::make_unique<pdf::ops::ContentWalker>(document_->table());
-    }
-    double heightOf(int page, core::PageRotation shown)
-    {
-        if (walker_ == nullptr) return 0.0;
-        walker_->page(pages_.at(static_cast<std::size_t>(page)), page);
-        const pdf::ops::PageUse& use = walker_->use().pages.at(page);
-        // A page not read to its end may hold a pattern nobody saw. One golden file has such a page: its content stream
-        // does not decode, for the engine either, and it draws nothing.
-        CHECK(use.complete == (file_ != QLatin1String("malformed/bad-flate-stream.pdf") || page != 0));
-        return core::swapsAxes(shown) ? use.cellWidth : use.cellHeight;
-    }
-
-private:
-    QString file_;
-    std::unique_ptr<tests::FirstParty> document_;
-    std::vector<long long> pages_;
-    std::unique_ptr<pdf::ops::ContentWalker> walker_;
-};
 
 struct Opened {
     explicit Opened(core::IDocumentBackend& backend, const Case& one) : backend_(backend)
@@ -218,7 +193,7 @@ void everyPage(double dpi, core::PageRotation turned)
                               nullptr);
     const std::vector<Case> cases = goldenPages();
     REQUIRE(cases.size() > 100);
-    int pages = 0, exact = 0, lowered = 0, most = 0, patterned = 0;
+    int pages = 0, exact = 0, lowered = 0, most = 0;
     int seamsOver = 0;
     long long mostOver = 0;
     QString worst;
@@ -226,7 +201,6 @@ void everyPage(double dpi, core::PageRotation turned)
         const Opened opened(*backend, one);
         INFO(one.file.toStdString());
         REQUIRE(opened.handle.isValid());
-        PatternCells cells(one.file);
         for (const int page : one.pages) {
             INFO("page " << page + 1);
             RenderRequest request = wholePage(*backend, opened.handle, page, dpi, turned);
@@ -238,9 +212,6 @@ void everyPage(double dpi, core::PageRotation turned)
             const auto whole = backend->rasterizer(opened.handle)->raster(request);
             REQUIRE(whole);
             PageRasterJob::Options options;
-            const double cell = cells.heightOf(page, core::combine(backend->pages(opened.handle)->at(page)->rotation(), turned));
-            patterned += cell > 0.0 ? 1 : 0;
-            if (cell > 0.0) options.marginRows = static_cast<int>(std::ceil(cell * request.deviceScale)) + 1;
             int bandRows = 0;
             const core::RasterImage bands = assemble(scheduler, request, options, &bandRows);
             REQUIRE(bands.isValid());
@@ -260,7 +231,6 @@ void everyPage(double dpi, core::PageRotation turned)
         }
     }
     CHECK(pages == 201);
-    CHECK(patterned == 6);   // tiling-pattern.pdf, four of fonts-unused.pdf's and one of operators.pdf's
     WARN(pages << " pages at " << dpi << " dpi (" << lowered << " too large, at 144), turned " << static_cast<int>(turned) << ": " << exact
                << " exact, at most " << mostOver << " pixels of a page over " << kTolerance << " levels (" << worst.toStdString() << "), the most "
                << most << "; " << seamsOver << " with one at a seam");
@@ -294,42 +264,186 @@ TEST_CASE("raster bands make the page: turned at 300 and 600 dpi", "[.][rasterba
     }
 }
 
-TEST_CASE("raster bands need their margin: what each is for", "[render][rasterbands][A-17]")
+namespace {
+
+// The page as the viewer holds it: 256-pixel tiles, each asked for by itself. `differing` is against the page drawn whole;
+// a seam is a tile's first or last row or column, but where it is the page's own edge.
+Difference tilesAgainstWhole(core::IPageRasterizer& rasterizer, const RenderRequest& page)
 {
-    // The controls (convention 7): the same comparison, with the margin taken away.
-    const auto backend = pdf::createBackend();
-    REQUIRE(backend != nullptr);
-    RenderScheduler scheduler([&backend]() -> std::unique_ptr<core::IPageRasterizer> { return std::make_unique<app::BackendRasterizer>(*backend); },
-                              nullptr);
-    const auto differenceOf = [&](const QString& file, double dpi, int margin) {
-        const Opened opened(*backend, Case{file, {}, {0}});
-        REQUIRE(opened.handle.isValid());
-        const RenderRequest request = wholePage(*backend, opened.handle, 0, dpi, core::PageRotation::None);
-        const auto whole = backend->rasterizer(opened.handle)->raster(request);
-        REQUIRE(whole);
-        PageRasterJob::Options options;
-        options.marginRows = margin;
-        // SMALL BANDS here, so that a seam falls in the text whatever its line spacing: at 300 dpi the shipped band
-        // cuts this page eight times, and the first run of this control found no glyph under any of them.
-        options.bandPixels = 65536;
-        int bandRows = 0;
-        const core::RasterImage bands = assemble(scheduler, request, options, &bandRows);
-        REQUIRE(bands.isValid());
-        return compare(whole.value(), bands, bandRows);
-    };
-    SECTION("one row each side: without it a glyph cut by a seam is drawn differently there")
-    {
-        CHECK(differenceOf(QStringLiteral("ordinary/text-a4.pdf"), 300.0, 0).overAtSeam > 20);
-        CHECK(differenceOf(QStringLiteral("ordinary/text-a4.pdf"), 300.0, 1).overAtSeam == 0);
+    const auto whole = rasterizer.raster(page);
+    REQUIRE(whole);
+    const core::RasterImage& image = whole.value();
+    Difference out;
+    const int size = TileGrid().config().tileSize;
+    for (int y = 0; y < page.tile.height; y += size) {
+        for (int x = 0; x < page.tile.width; x += size) {
+            RenderRequest request = page;
+            request.tile = TileRect{x, y, std::min(size, page.tile.width - x), std::min(size, page.tile.height - y)};
+            const auto tile = rasterizer.raster(request);
+            REQUIRE(tile);
+            REQUIRE(tile.value().width == request.tile.width);
+            REQUIRE(tile.value().height == request.tile.height);
+            REQUIRE(tile.value().isValid());
+            for (int row = 0; row < request.tile.height; ++row) {
+                const char* a = image.pixels.constData() + static_cast<qsizetype>(y + row) * image.bytesPerLine + static_cast<qsizetype>(x) * 4;
+                const char* b = tile.value().pixels.constData() + static_cast<qsizetype>(row) * tile.value().bytesPerLine;
+                if (std::memcmp(a, b, static_cast<std::size_t>(request.tile.width) * 4) == 0) continue;
+                for (int column = 0; column < request.tile.width; ++column) {
+                    int levels = 0;
+                    for (int c = 0; c < 3; ++c)
+                        levels = std::max(levels, std::abs(static_cast<int>(static_cast<unsigned char>(a[column * 4 + c])) - static_cast<int>(static_cast<unsigned char>(b[column * 4 + c]))));
+                    if (levels == 0) continue;
+                    ++out.pixels;
+                    out.most = std::max(out.most, levels);
+                    if (levels <= kTolerance) continue;
+                    ++out.over;
+                    if ((row == 0 && y > 0) || (column == 0 && x > 0) || (row + 1 == size && y + size < page.tile.height) || (column + 1 == size && x + size < page.tile.width))
+                        ++out.overAtSeam;
+                }
+            }
+        }
     }
-    SECTION("a pattern's cell each side: without it the pattern is out of step from band to band")
-    {
-        const double points = PatternCells(QStringLiteral("ordinary/tiling-pattern.pdf")).heightOf(0, core::PageRotation::None);
-        CHECK(points == 24.0);
-        const int cell = static_cast<int>(std::ceil(points * 300.0 / 72.0)) + 1;
-        CHECK(differenceOf(QStringLiteral("ordinary/tiling-pattern.pdf"), 300.0, 1).over > 10'000);
-        const Difference with = differenceOf(QStringLiteral("ordinary/tiling-pattern.pdf"), 300.0, cell);
-        CHECK(with.over == 0);
-        CHECK(with.overAtSeam == 0);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("viewer tiles make the page: every golden page at the viewer's own resolutions", "[render][rasterbands][A-120][S8-I-11]")
+{
+    for (const double dpi : {144.0, 288.0}) {
+        int pages = 0, exact = 0, seams = 0, most = 0;
+        long long mostOver = 0, over = 0;
+        QString worst;
+        for (const Case& one : goldenPages()) {
+            auto document = pdf::render::PdfiumDocument::open(QDir(QStringLiteral(RAWPAGE_CORPUS_DIR)).filePath(one.file), [&one](int attempt) -> std::optional<QString> {
+                return attempt > 1 || one.password.isEmpty() ? std::nullopt : std::optional<QString>(one.password);
+            });
+            INFO(one.file.toStdString());
+            REQUIRE(document);
+            pdf::render::PdfiumRasterizer rasterizer(*document.value());
+            for (const int page : one.pages) {
+                INFO("page " << page + 1 << " at " << dpi);
+                Resolution resolution;
+                resolution.dpi = dpi;
+                RenderRequest request;
+                request.document = core::DocumentHandle{1};
+                request.pageIndex = page;
+                request.deviceScale = resolution.rasterScale();
+                request.revision = core::Revision::initial();
+                request.flags = RenderFlags::Annotations;
+                request.tile = TileGrid::pageBounds(*document.value()->pages().at(page), resolution, core::PageRotation::None);
+                const Difference difference = tilesAgainstWhole(rasterizer, request);
+                INFO(difference.pixels << " pixels differ, " << difference.over << " by more than " << kTolerance << " levels, " << difference.overAtSeam << " of them at a seam, most " << difference.most);
+                CHECK(difference.over <= static_cast<long long>(request.tile.width) * request.tile.height / 10'000);
+                ++pages;
+                exact += difference.pixels == 0 ? 1 : 0;
+                seams += difference.overAtSeam > 0 ? 1 : 0;
+                most = std::max(most, difference.most);
+                over += difference.over;
+                if (difference.over > mostOver) {
+                    mostOver = difference.over;
+                    worst = QStringLiteral("%1, page %2").arg(one.file).arg(page + 1);
+                }
+            }
+        }
+        CHECK(pages == 201);
+        WARN(pages << " pages at " << dpi << " dpi: " << exact << " exact, " << over << " pixels over " << kTolerance << " levels in all and at most " << mostOver << " of a page ("
+                   << worst.toStdString() << "), the most " << most << "; " << seams << " with one at a seam");
+    }
+}
+
+TEST_CASE("a region is drawn with a margin: what each part of it is for", "[render][rasterbands][A-17][A-120]")
+{
+    // The controls (convention 7): the same pieces from a rasterizer that draws what it is asked and nothing round it.
+    const auto tiles = [](const QString& file, double dpi, bool seamless) {
+        auto document = pdf::render::PdfiumDocument::open(QDir(QStringLiteral(RAWPAGE_CORPUS_DIR)).filePath(file), nullptr);
+        REQUIRE(document);
+        pdf::render::PdfiumRasterizer rasterizer(*document.value(), seamless);
+        Resolution resolution;
+        resolution.dpi = dpi;
+        RenderRequest request;
+        request.document = core::DocumentHandle{1};
+        request.deviceScale = resolution.rasterScale();
+        request.revision = core::Revision::initial();
+        request.flags = RenderFlags::Annotations;
+        request.tile = TileGrid::pageBounds(*document.value()->pages().at(0), resolution, core::PageRotation::None);
+        return tilesAgainstWhole(rasterizer, request);
+    };
+    // A LETTER'S WIDTH: without it one that begins left of a tile stands a pixel off in it.
+    CHECK(tiles(QStringLiteral("ordinary/text-a4.pdf"), 288.0, false).over > 10'000);
+    CHECK(tiles(QStringLiteral("ordinary/text-a4.pdf"), 288.0, true).over < 200);
+    // ONE PIXEL: without it an enlarged picture has a line at each tile's edge.
+    CHECK(tiles(QStringLiteral("ordinary/image-dct-rgb.pdf"), 288.0, false).overAtSeam > 0);
+    CHECK(tiles(QStringLiteral("ordinary/image-dct-rgb.pdf"), 288.0, true).overAtSeam == 0);
+    // A PATTERN'S CELL: without it the pattern is out of step from tile to tile.
+    CHECK(tiles(QStringLiteral("ordinary/tiling-pattern.pdf"), 288.0, false).over > 10'000);
+    CHECK(tiles(QStringLiteral("ordinary/tiling-pattern.pdf"), 288.0, true).over < 100);
+}
+
+TEST_CASE("a long thin pattern cell turned on its side has its margin turned with it", "[render][rasterbands][A-120][S8-I-11]")
+{
+    // 57.3 points by 5.7 -- no whole number of pixels, or the two layouts would be one -- painted over a rectangle whose edges stand inside tiles: what a tile holds of it is thinner than the
+    // cell is long, along whichever axis the page has turned the cell to.
+    const std::string cell = "0.5 w 0 0 m 57.3 5.7 l S 0.8 0.2 0.1 rg 4 1 9 2 re f 0.1 0.3 0.8 rg 33 2 14 2 re f\n";
+    const std::string content = "/Pattern cs /P scn 30 30 m 290 30 l 290 290 l 30 290 l h f\n";
+    for (const int rotate : {0, 90}) {
+        tests::TinyPdf pdf;
+        const int catalog = pdf.reserve(), pages = pdf.reserve(), page = pdf.reserve();
+        const auto stream = [&pdf](const std::string& dictionary, const std::string& data) {
+            return pdf.add("<< " + dictionary + " /Length " + std::to_string(data.size()) + " >>\nstream\n" + data + "\nendstream");
+        };
+        const int pattern = stream("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [ 0 0 57.3 5.7 ] /XStep 57.3 /YStep 5.7 /Resources << >>", cell);
+        const int contents = stream("", content);
+        pdf.set(catalog, "<< /Type /Catalog /Pages " + std::to_string(pages) + " 0 R >>");
+        pdf.set(pages, "<< /Type /Pages /Kids [ " + std::to_string(page) + " 0 R ] /Count 1 >>");
+        pdf.set(page, "<< /Type /Page /Parent " + std::to_string(pages) + " 0 R /MediaBox [ 0 0 320.7 320.7 ] /Rotate " + std::to_string(rotate) + " /Contents "
+                          + std::to_string(contents) + " 0 R /Resources << /Pattern << /P " + std::to_string(pattern) + " 0 R >> >> >>");
+        auto document = pdf::render::PdfiumDocument::openBytes(QByteArray::fromStdString(pdf.bytes(catalog)), QStringLiteral("cell.pdf"), nullptr);
+        REQUIRE(document);
+        for (const core::PageRotation turned : {core::PageRotation::None, core::PageRotation::Clockwise90}) {
+            Resolution resolution;
+            resolution.dpi = 288.0;
+            RenderRequest request;
+            request.document = core::DocumentHandle{1};
+            request.deviceScale = resolution.rasterScale();
+            request.viewRotation = turned;
+            request.revision = core::Revision::initial();
+            request.flags = RenderFlags::Annotations;
+            request.tile = TileGrid::pageBounds(*document.value()->pages().at(0), resolution, turned);
+            pdf::render::PdfiumRasterizer rasterizer(*document.value()), bare(*document.value(), false);
+            const Difference with = tilesAgainstWhole(rasterizer, request), without = tilesAgainstWhole(bare, request);
+            INFO("/Rotate " << rotate << ", turned " << static_cast<int>(turned) << ": " << with.over << " with, " << without.over << " without");
+            CHECK(with.over < 200);
+            CHECK(without.over > 2000);
+        }
+    }
+}
+
+TEST_CASE("viewer tiles of a patterned page agree however it is turned", "[render][rasterbands][A-120][S8-I-11]")
+{
+    // A cell of 60 by 40 points: turned a quarter it is as tall as it was wide, and the margin with it.
+    auto document = pdf::render::PdfiumDocument::open(QDir(QStringLiteral(RAWPAGE_CORPUS_DIR)).filePath(QStringLiteral("export/fonts-unused.pdf")), nullptr);
+    REQUIRE(document);
+    CHECK(document.value()->patternCell(0).width == 60.0);
+    CHECK(document.value()->patternCell(0).height == 40.0);
+    CHECK(document.value()->patternCell(4).width == 0.0);    // the page with the form, which has no pattern
+    CHECK(document.value()->patternCell(-1).width == 0.0);
+    CHECK(document.value()->patternCell(99).width == 0.0);
+    for (const core::PageRotation turned : {core::PageRotation::None, core::PageRotation::Clockwise90, core::PageRotation::Half, core::PageRotation::Clockwise270}) {
+        Resolution resolution;
+        resolution.dpi = 288.0;
+        RenderRequest request;
+        request.document = core::DocumentHandle{1};
+        request.deviceScale = resolution.rasterScale();
+        request.viewRotation = turned;
+        request.revision = core::Revision::initial();
+        request.flags = RenderFlags::Annotations;
+        request.tile = TileGrid::pageBounds(*document.value()->pages().at(0), resolution, turned);
+        pdf::render::PdfiumRasterizer rasterizer(*document.value());
+        pdf::render::PdfiumRasterizer bare(*document.value(), false);
+        const Difference with = tilesAgainstWhole(rasterizer, request), without = tilesAgainstWhole(bare, request);
+        INFO("turned " << static_cast<int>(turned) << ": " << with.over << " with, " << without.over << " without");
+        CHECK(with.over < 100);
+        CHECK(without.over > 500);
     }
 }

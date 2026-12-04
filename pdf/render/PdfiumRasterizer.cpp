@@ -10,12 +10,65 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
 
 namespace rawpage::pdf::render {
 namespace {
+
+// `core/render/TileGrid`'s tile, and the largest pattern cell any other region is given a margin for.
+constexpr int kTile = 256;
+constexpr int kLargestCell = 512;
+// The largest letter PDFium stamps as a picture, in device pixels of its em; a larger one is drawn as an outline.
+constexpr int kLargestStampedLetter = 50;
+// The most of the drawing buffer kept between two regions: a tile with the largest margin it may have, and more.
+constexpr qsizetype kKeptBuffer = 4 << 20;
+
+// THE BUFFER A REGION IS DRAWN INTO, kept from one region to the next: taken for as long as this lives and given back after.
+// One for the process, the render worker being one; a second thread drawing at the same time has a buffer of its own for
+// that once.
+//
+// NOT `thread_local`, which it first was. With this compiler a `thread_local` object's DESTRUCTOR RUNS AFTER ITS STORAGE HAS
+// BEEN FREED, on every thread that ends (measured 2026-12-04 with a program of its own: 300 threads of 300, at -O0 and -O2).
+// Destroying a `QByteArray` there frees whatever the heap has since put in its place. It passed the release suite whole and
+// crashed one bench of the debug one (`Implementation-Plan.md` §1.5, convention 26).
+class DrawingBuffer {
+public:
+    explicit DrawingBuffer(qsizetype bytes)
+    {
+        {
+            const std::lock_guard<std::mutex> guard(mutex());
+            held_ = std::exchange(kept(), QByteArray());
+        }
+        if (held_.size() < bytes) held_ = QByteArray(bytes, Qt::Uninitialized);
+    }
+    ~DrawingBuffer()
+    {
+        if (held_.size() > kKeptBuffer) return;   // a snapshot's 200 MB is not kept for the next tile
+        const std::lock_guard<std::mutex> guard(mutex());
+        if (kept().size() < held_.size()) kept().swap(held_);
+    }
+    DrawingBuffer(const DrawingBuffer&) = delete;
+    DrawingBuffer& operator=(const DrawingBuffer&) = delete;
+
+    char* data() { return held_.data(); }
+
+private:
+    static std::mutex& mutex()
+    {
+        static std::mutex one;
+        return one;
+    }
+    static QByteArray& kept()
+    {
+        static QByteArray one;
+        return one;
+    }
+    QByteArray held_;
+};
 
 core::Error rasterError(core::ErrorCode code, const char* key, const QString& context)
 {
@@ -61,9 +114,29 @@ private:
     std::vector<std::pair<int, int>> changed_;
 };
 
+// A REGION IS DRAWN WITH A MARGIN THAT IS THROWN AWAY -- Stage 8 guide I-11. How many pixels more on each side, along one
+// axis: what is asked for is `size` of them, and the page's cell is `cell` of them there.
+//
+//   * ONE PIXEL, always. What is drawn at a region's very edge is drawn without its neighbours: a picture being enlarged
+//     came out up to 45 levels from the same page drawn whole, and a letter cut there up to 142.
+//   * A LETTER'S WIDTH ON THE LEFT, always. PDFium stamps letters of up to `kLargestStampedLetter` pixels at whole ones, and
+//     one whose origin lies LEFT of the region -- a negative place -- lands a pixel from where it lands in the page: the
+//     first columns of every tile that cut a word, 24,333 pixels of `text-a4.pdf` at 288 dpi against 125 with this
+//     (measured 2026-12-04). The other three sides have no such place.
+//   * A TILING PATTERN'S CELL, so that every region lays the pattern out the same way (`PatternCells.h`). Not where a cell
+//     is larger than the viewer's tile, though: then none of the tiles beside this one can hold a cell either, and they
+//     agree without it. For a region that is no tile the bound is the most a margin may cost.
+int marginFor(double cell, int size, int otherSize) noexcept
+{
+    const int cellPixels = static_cast<int>(std::ceil(std::min(cell, 1e6)));
+    if (cellPixels <= 0) return 1;
+    const bool tile = size <= kTile && otherSize <= kTile;
+    return cellPixels <= (tile ? kTile + 2 : kLargestCell) ? cellPixels + 1 : 1;   // the two a tile is drawn with anyway
+}
+
 } // namespace
 
-PdfiumRasterizer::PdfiumRasterizer(PdfiumDocument& document) : document_(document) {}
+PdfiumRasterizer::PdfiumRasterizer(PdfiumDocument& document, bool seamless) : document_(document), seamless_(seamless) {}
 
 core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::RenderRequest& request)
 {
@@ -82,6 +155,7 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
     // The cost is that the bitmap's size is known only under the lock; the buffer is still allocated outside it.
     core::PdfSize pageSize;
     core::PageRotation pageOwnRotation = core::PageRotation::None;
+    int openedIndex = -1;
     // S7 T4: a revision waiting for its verify is waited for HERE, holding no lock -- so other documents' jobs and
     // the UI thread's engine calls do not wait behind it (`PdfiumDocument::show`).
     document_.awaitShown();
@@ -98,6 +172,7 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
         }
         pageSize = page->displaySize();
         pageOwnRotation = page->rotation();
+        openedIndex = document_.openedIndexLocked(request.pageIndex);
     }
 
     // The page's size in device pixels, rounded UP. Rounding down loses the last row and column of
@@ -124,6 +199,25 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
                            QString::number(request.pageIndex));
     }
 
+    // WHAT IS DRAWN is what was asked for and a margin round it, never past the page: a page drawn whole, and a side of a
+    // region that is the page's own, are drawn exactly as they always were.
+    int left = request.tile.x, top = request.tile.y;
+    int right = request.tile.x + request.tile.width, bottom = request.tile.y + request.tile.height;
+    if (seamless_ && (left > 0 || top > 0 || right < pageWidth || bottom < pageHeight)) {
+        const PatternCell cell = document_.patternCell(openedIndex);
+        const bool turned = core::swapsAxes(core::combine(pageOwnRotation, drawn));
+        const double across = (turned ? cell.height : cell.width) * request.deviceScale;
+        const double down = (turned ? cell.width : cell.height) * request.deviceScale;
+        // Both or neither: a cell that does not fit one way is not stamped whatever it is given the other.
+        const bool either = marginFor(across, request.tile.width, request.tile.height) == 1 || marginFor(down, request.tile.height, request.tile.width) == 1;
+        const int x = either ? 1 : marginFor(across, request.tile.width, request.tile.height);
+        const int y = either ? 1 : marginFor(down, request.tile.height, request.tile.width);
+        left = std::min(left, std::max(0, left - std::max(x, kLargestStampedLetter)));
+        top = std::min(top, std::max(0, top - y));
+        right = std::max(right, std::min(pageWidth, right + x));
+        bottom = std::max(bottom, std::min(pageHeight, bottom + y));
+    }
+
     // TRANSPARENT OR WHITE, and the choice reaches the bitmap's FORMAT as well as its fill.
     // `Bgrx8888` has no alpha channel at all, so asking for a transparent background while
     // reporting that format would hand `ui/` four bytes whose fourth is padding -- and the page
@@ -132,16 +226,27 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
         core::render::hasFlag(request.flags, core::render::RenderFlags::TransparentBackground);
 
     core::RasterImage image;
-    image.width = request.tile.width;
-    image.height = request.tile.height;
-    image.bytesPerLine = request.tile.width * 4;
+    image.width = right - left;
+    image.height = bottom - top;
+    image.bytesPerLine = image.width * 4;
     image.format = transparent ? core::PixelFormat::Bgra8888 : core::PixelFormat::Bgrx8888;
 
     // Allocated before the lock is taken. A large allocation inside the engine lock would serialize
     // every worker on the allocator as well as on PDFium, which is the difference between a lock
     // that costs 5 % and one that costs half the throughput.
-    image.pixels = QByteArray(static_cast<qsizetype>(image.bytesPerLine) * image.height,
-                              Qt::Uninitialized);
+    //
+    // A REGION DRAWN WIDER THAN IT WAS ASKED FOR -- every tile that does not begin at the page's left -- is drawn into a
+    // buffer that is kept, and what was asked for is copied out of it below: a second fresh quarter of a megabyte a tile
+    // costs more than the columns that are thrown away (measured 2026-12-04).
+    std::optional<DrawingBuffer> drawnInto;
+    const qsizetype drawnBytes = static_cast<qsizetype>(image.bytesPerLine) * image.height;
+    const bool copied = image.width != request.tile.width;
+    if (copied) {
+        drawnInto.emplace(drawnBytes);
+    } else {
+        image.pixels = QByteArray(drawnBytes, Qt::Uninitialized);
+    }
+    char* const buffer = copied ? drawnInto->data() : image.pixels.data();
 
     int flags = FPDF_ANNOT;   // annotation appearances are part of the page unless asked otherwise
     if (!core::render::hasFlag(request.flags, core::render::RenderFlags::Annotations))
@@ -201,7 +306,7 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
         // draws diagonal garbage when a caller assumes otherwise).
         FPDF_BITMAP bitmap = FPDFBitmap_CreateEx(
             image.width, image.height, transparent ? FPDFBitmap_BGRA : FPDFBitmap_BGRx,
-            image.pixels.data(), image.bytesPerLine);
+            buffer, image.bytesPerLine);
         if (bitmap == nullptr) {
             FPDF_ClosePage(enginePage);
             return rasterError(core::ErrorCode::IoFailure, "error.render.failed",
@@ -224,8 +329,7 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
         // page's `/Rotate` itself, so passing the page's whole rotation here would rotate it twice --
         // which reads as "rotate view is broken for some documents and fine for others", the worst
         // shape of rendering bug because it depends on the file.
-        FPDF_RenderPageBitmap(bitmap, enginePage, -request.tile.x, -request.tile.y, pageWidth,
-                              pageHeight, rotate, flags);
+        FPDF_RenderPageBitmap(bitmap, enginePage, -left, -top, pageWidth, pageHeight, rotate, flags);
 
         // AND THE WIDGETS, WHICH THE CALL ABOVE DOES NOT DRAW (I-21). PDFium renders every
         // annotation except `/Subtype /Widget` from `FPDF_RenderPageBitmap`; a widget's `/AP` is
@@ -255,8 +359,7 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
             // typed into has nowhere to live across two tiles of the same page.
             const FieldsForPaper paper(enginePage, (flags & FPDF_PRINTING) != 0);
             FORM_OnAfterLoadPage(enginePage, form);
-            FPDF_FFLDraw(form, bitmap, enginePage, -request.tile.x, -request.tile.y, pageWidth,
-                         pageHeight, rotate, flags);
+            FPDF_FFLDraw(form, bitmap, enginePage, -left, -top, pageWidth, pageHeight, rotate, flags);
             FORM_OnBeforeClosePage(enginePage, form);
         }
 
@@ -264,6 +367,24 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
         FPDF_ClosePage(enginePage);
     }
 
+    // THE MARGIN GOES, outside the lock: whole rows let go where they lie, or the region copied out from between them.
+    const int skipRows = request.tile.y - top;
+    const int skipColumns = request.tile.x - left;
+    if (copied) {
+        const qsizetype stride = static_cast<qsizetype>(request.tile.width) * 4;
+        image.pixels = QByteArray(stride * request.tile.height, Qt::Uninitialized);
+        char* const wanted = image.pixels.data();
+        for (int row = 0; row < request.tile.height; ++row) {
+            std::memcpy(wanted + stride * row, buffer + static_cast<qsizetype>(skipRows + row) * image.bytesPerLine + static_cast<qsizetype>(skipColumns) * 4,
+                        static_cast<std::size_t>(stride));
+        }
+        image.bytesPerLine = static_cast<int>(stride);
+        image.width = request.tile.width;
+    } else if (bottom - top != request.tile.height) {
+        image.pixels.remove(0, static_cast<qsizetype>(skipRows) * image.bytesPerLine);
+        image.pixels.truncate(static_cast<qsizetype>(request.tile.height) * image.bytesPerLine);
+    }
+    image.height = request.tile.height;
     if (!image.isValid()) {
         return rasterError(core::ErrorCode::Corrupted, "error.render.failed",
                            QString::number(request.pageIndex));

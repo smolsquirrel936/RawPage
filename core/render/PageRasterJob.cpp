@@ -30,9 +30,7 @@ PageRasterJob::~PageRasterJob()
 
 int PageRasterJob::bandRows(int width, const Options& options) noexcept
 {
-    const int margin = std::max(0, options.marginRows);
-    const int drawn = std::max(1, options.bandPixels) / std::max(1, width);
-    return std::max({1, drawn - 2 * margin, 2 * margin});
+    return std::max(1, std::max(1, options.bandPixels) / std::max(1, width));
 }
 
 Status PageRasterJob::start(const RenderRequest& page, const Options& options, Consumer consumer, Done done)
@@ -45,7 +43,6 @@ Status PageRasterJob::start(const RenderRequest& page, const Options& options, C
     ending_.reset();
     page_ = page;
     options_ = options;
-    options_.marginRows = std::max(0, options_.marginRows);
     options_.inHand = std::max(1, options_.inHand);
     done_ = std::move(done);
     bandRows_ = bandRows(page_.tile.width, options_);
@@ -67,8 +64,8 @@ void PageRasterJob::cancel()
 void PageRasterJob::ask(Asked& band)
 {
     RenderRequest request = page_;
-    request.tile.y = page_.tile.y + band.firstRow - options_.marginRows;
-    request.tile.height = band.rows + 2 * options_.marginRows;
+    request.tile.y = page_.tile.y + band.firstRow;
+    request.tile.height = band.rows;
     band.ticket = scheduler_.enqueue(request, RenderPriority::Background, CachePolicy::Bypass);
 }
 
@@ -112,7 +109,7 @@ void PageRasterJob::onTile(RenderTicket ticket, const ConsumedTile& tile)
         Asked& front = asked_.front();
         {
             const std::lock_guard<std::mutex> lock(mutex_);
-            queue_.push_back(Handed{std::move(*front.image), front.firstRow, front.rows, options_.marginRows});
+            queue_.push_back(Handed{std::move(*front.image), front.firstRow});
         }
         asked_.pop_front();
         ++handed_;
@@ -188,13 +185,7 @@ void PageRasterJob::workerLoop()
             });
             continue;
         }
-        // THE MARGIN GOES HERE, off the thread that paints: four megabytes moved is most of a millisecond.
-        RasterImage& image = band.image;
-        const qsizetype stride = image.bytesPerLine;
-        if (band.skip > 0) image.pixels = image.pixels.mid(stride * band.skip, stride * band.rows);
-        image.height = band.rows;
-
-        const Status status = consumer(image, band.firstRow);
+        const Status status = consumer(band.image, band.firstRow);
         if (!status) {
             const std::lock_guard<std::mutex> lock(mutex_);
             refused_ = true;

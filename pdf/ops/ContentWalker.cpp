@@ -128,6 +128,7 @@ public:
     Walk(cos::XrefTable& table, ContentUse& use) : table_(table), use_(use) {}
 
     void page(long long object, int index);
+    bool declaresTilingPattern(long long object);
 
 private:
     // A value reached through references, and the last object it was in.
@@ -178,6 +179,7 @@ private:
         std::set<std::array<long long, 10>> sizes;
     };
 
+    At resourcesOf(At page);
     const CosObject* fetch(long long number);
     At follow(const CosObject& value);
     At entry(const At& dictionary, std::string_view key);
@@ -1002,6 +1004,59 @@ void ContentWalker::Walk::appearances(const CosObject& page, const Frame& frame)
     }
 }
 
+// A page's own /Resources, or those inherited up `/Parent`, as the engine resolves them.
+ContentWalker::Walk::At ContentWalker::Walk::resourcesOf(At node)
+{
+    for (int steps = 0; node.value != nullptr && steps < PageOps::kMaxDepth; ++steps) {
+        const At own = entry(node, "Resources");
+        if (own.value != nullptr && own.value->isDictionary()) return own;
+        node = entry(node, "Parent");
+    }
+    return {};
+}
+
+bool ContentWalker::Walk::declaresTilingPattern(long long object)
+{
+    const CosObject* page = fetch(object);
+    if (page == nullptr || !page->isDictionary()) return false;
+    std::vector<At> waiting{resourcesOf({page, object})};
+    std::set<const CosObject*> seen;
+    const auto ofStream = [&](const At& at) {
+        if (at.value != nullptr && at.value->isStream()) waiting.push_back(entry(at, "Resources"));
+    };
+    if (const At annotations = entry({page, object}, "Annots"); annotations.value != nullptr) {
+        for (const CosObject& written : annotations.value->items()) {
+            const At all = entry(follow(written), "AP");
+            if (all.value == nullptr) continue;
+            for (const CosObject::Entry& when : all.value->entries()) {
+                const At at = follow(when.value);
+                ofStream(at);
+                if (at.value == nullptr || at.value->isStream()) continue;
+                for (const CosObject::Entry& state : at.value->entries()) ofStream(follow(state.value));
+            }
+        }
+    }
+    while (!waiting.empty()) {
+        const At resources = waiting.back();
+        waiting.pop_back();
+        if (resources.value == nullptr || !seen.insert(resources.value).second) continue;
+        const auto each = [&](std::string_view category, const auto& use) {
+            const At dictionary = entry(resources, category);
+            if (dictionary.value == nullptr) return;
+            for (const CosObject::Entry& one : dictionary.value->entries()) use(follow(one.value));
+        };
+        bool tiled = false;
+        each("Pattern", [&tiled](const At& at) { tiled = tiled || (at.value != nullptr && at.value->isStream()); });   // a shading one is a dictionary
+        if (tiled) return true;
+        each("XObject", ofStream);
+        each("Font", [&](const At& at) {
+            if (at.value != nullptr && at.value->isDictionary() && at.value->has("CharProcs")) waiting.push_back(entry(at, "Resources"));
+        });
+        each("ExtGState", [&](const At& at) { ofStream(entry(entry(at, "SMask"), "G")); });
+    }
+    return false;
+}
+
 void ContentWalker::Walk::page(long long object, int index)
 {
     page_ = &use_.pages[index];
@@ -1024,16 +1079,7 @@ void ContentWalker::Walk::page(long long object, int index)
         incomplete(WalkProblem::NoSuchResource, frame, "Page");
         return;
     }
-    // Inherited up `/Parent`, as the engine resolves it.
-    At node{page, object};
-    for (int steps = 0; node.value != nullptr && steps < PageOps::kMaxDepth; ++steps) {
-        const At own = entry(node, "Resources");
-        if (own.value != nullptr && own.value->isDictionary()) {
-            pageResources_ = own;
-            break;
-        }
-        node = entry(node, "Parent");
-    }
+    pageResources_ = resourcesOf({page, object});
     frame.resources = pageResources_;
     if (const At group = entry({page, object}, "Group"); group.value != nullptr && entry(group, "S").value != nullptr
                                                         && entry(group, "S").value->text() == "Transparency")
@@ -1070,6 +1116,12 @@ ContentWalker::ContentWalker(cos::XrefTable& table) : table_(table), walk_(std::
 ContentWalker::~ContentWalker() = default;
 
 void ContentWalker::page(long long object, int index) { walk_->page(object, index); }
+
+bool ContentWalker::declaresTilingPattern(cos::XrefTable& table, long long page)
+{
+    ContentUse unused;
+    return Walk(table, unused).declaresTilingPattern(page);
+}
 
 core::Result<ContentUse> ContentWalker::document(cos::XrefTable& table)
 {

@@ -142,8 +142,8 @@ struct PageUse {
     std::map<ColourSpaceUse, unsigned> colourSpaces;   // `ColourUse` flags
     unsigned transparency = 0;                         // `TransparencyUse` flags
     // The largest extents, in the page's units, of a tiling pattern's cell painted with on it: its /BBox through
-    // everything it is drawn under. A band of the page is drawn right only with this much of its neighbours
-    // (`core/render/PageRasterJob`): the height of it, or the width where the page is turned a quarter.
+    // everything it is drawn under. A region of the page is drawn right only with this much round it, which
+    // `pdf/render/PdfiumRasterizer` adds to every tile and band (through `PatternCells`) and throws away.
     double cellWidth = 0.0;
     double cellHeight = 0.0;
     std::vector<WalkNote> notes;   // at most `ContentWalker::kMaxNotes`
@@ -171,6 +171,10 @@ public:
 
     // Every page of the document.
     static core::Result<ContentUse> document(cos::XrefTable& table);
+
+    // Whether anything the page could draw DECLARES a tiling pattern: its resources and those of the streams they name,
+    // no content read. False for nearly every page there is, and then `cellWidth` and `cellHeight` would be 0.
+    static bool declaresTilingPattern(cos::XrefTable& table, long long page);
 
     static constexpr int kMaxDepth = 40;                          // streams inside streams; PDFium's own limit
     // Repeated work a page: a stream entered again, an operator in it, sixteen bytes of one. Half a second at the most.

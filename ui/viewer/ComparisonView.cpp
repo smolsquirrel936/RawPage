@@ -95,22 +95,24 @@ constexpr int kOverlayGap = 12;
 // pixels to be delivered here -- the engine is entered by the render thread alone, at `Background`, with
 // `CachePolicy::Bypass` (D5-4: a comparison's rasters are consumed once and must not evict the page a person is
 // reading). `abort()` releases every waiter, which is what lets the view's destructor join the run.
+//
+// EVERY TICKET IS ANSWERED (Stage 8 guide I-12), by the scheduler's `subscribeConsumed`: with its pixels, or with why
+// there will be none -- and then the page is compared by its text and counted as missing. Until then a page the engine
+// could not draw was never heard of again, and the comparison waited for it until a person cancelled.
 class ComparisonView::RasterBridge : public QObject {
 public:
     RasterBridge(core::render::RenderScheduler& scheduler,
                  std::array<std::vector<core::render::RenderRequest>, 2> requests)
         : scheduler_(scheduler), requests_(std::move(requests))
     {
-        subscription_ = scheduler_.subscribeReady(
-            [this](const core::render::RenderRequest& request, const core::RasterImage& image) {
-                onReady(request, image);
-            });
+        subscription_ = scheduler_.subscribeConsumed(
+            [this](core::render::RenderTicket ticket, const core::render::ConsumedTile& tile) { onConsumed(ticket, tile); });
     }
 
     ~RasterBridge() override
     {
         abort();
-        scheduler_.unsubscribeReady(subscription_);
+        scheduler_.unsubscribeConsumed(subscription_);
     }
 
     // ON THE COMPARISON'S THREAD. Empty when the bridge is aborted or the page cannot be drawn.
@@ -188,19 +190,25 @@ private:
         if (refused) done_.notify_all();
     }
 
-    void onReady(const core::render::RenderRequest& request, const core::RasterImage& image)
+    // On this thread, as `issue` is, so a ticket is always in its slot before its answer comes.
+    void onConsumed(core::render::RenderTicket ticket, const core::render::ConsumedTile& tile)
     {
-        bool any = false;
+        int again = 0;
         {
             const std::lock_guard<std::mutex> lock(mutex_);
-            for (auto& [id, slot] : slots_) {
-                if (slot.done || !slot.ticket.isValid() || !(slot.request == request)) continue;
-                slot.done = true;
-                slot.image = image;
-                any = true;
+            const auto it = std::find_if(slots_.begin(), slots_.end(),
+                                         [ticket](const auto& held) { return !held.second.done && held.second.ticket == ticket; });
+            if (it == slots_.end()) return;
+            if (tile.fate == core::render::ConsumedFate::Dropped) {
+                it->second.ticket = {};   // the queue was full of a reader's tiles: its turn comes
+                again = it->first;
+            } else {
+                it->second.done = true;
+                it->second.image = tile.image;   // invalid where there is none
             }
         }
-        if (any) done_.notify_all();
+        if (again != 0) issue(again);
+        else done_.notify_all();
     }
 
     core::render::RenderScheduler& scheduler_;

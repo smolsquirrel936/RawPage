@@ -17,26 +17,20 @@
 // the pages A2 is read on is 10 ms. Keeping the page loaded between bands was tried and gains nothing: the engine decodes again.
 //
 // -------------------------------------------------------------------------------------------
-// A BAND IS DRAWN WITH A MARGIN, WHICH IS THROWN AWAY (the same day)
+// A BAND MEETS THE NEXT WITHOUT A SEAM, AND NOT BY ANYTHING DONE HERE (Stage 8 guide I-11, the same day)
 // -------------------------------------------------------------------------------------------
-//   * ONE ROW above and below, always. Cut exactly at its edge, a band's first and last rows come out up to 142
-//     levels from the same page drawn whole -- glyph edges, and a picture being enlarged. With one row more each
-//     side the pictures are exact.
-//   * THE TALLEST PATTERN CELL of the page, where it has tiling patterns: `Options::marginRows`. The engine lays a
-//     pattern's cells out in one of two ways, by whether a cell fits the part of the object the region cuts, and the
-//     two do not line up: a band that cut a patterned rectangle drew its pattern out of step with the next one's.
-//     With a cell's height more each side, every band lays them out as the whole page does. The job cannot see a
-//     page's patterns; its caller says.
-// WHAT THE MARGIN DOES NOT REMOVE: the engine clips a path to the region before it fills it, and a clipped edge's
-// coverage rounds differently, so an anti-aliased pixel may be a level or two from the whole page's (guide A-17 has
-// the figures). The viewer's tiles are drawn by the same engine and have all of this and no margin.
+// Until then this job asked for each band with rows to throw away, and its caller had to say how many a patterned page
+// needs. The viewer's tiles needed the same, so `pdf/render/PdfiumRasterizer` draws every region with the margin it needs
+// and gives back what was asked for. WHAT THAT DOES NOT REMOVE: the engine clips a path to the region before it fills
+// it, and a clipped edge's coverage rounds differently, so an anti-aliased pixel may be a level or two from the whole
+// page's (guide A-17 has the figures).
 //
 // -------------------------------------------------------------------------------------------
 // THE CONTRACT
 // -------------------------------------------------------------------------------------------
 // Everything but the consumer is called on the PUMPING thread, the one that calls `RenderScheduler::deliverReady()`.
 // `start` refuses while a page is going. The consumer is called on the job's own thread, one band at a time, top to
-// bottom, every row once and no row of a margin; answering an error ends the page with it. `done` is called exactly
+// bottom, every row once; answering an error ends the page with it. `done` is called exactly
 // once for each page `start` accepted, from inside a `deliverReady()`, and never while the consumer is running or
 // before its last call has returned. It may start the next page; it may not destroy the job.
 //
@@ -68,10 +62,8 @@ namespace rawpage::core::render {
 class PageRasterJob {
 public:
     struct Options {
-        // The pixels one engine job draws, its margin included. Never fewer than one row, nor than the rows that keep
-        // half of what is drawn: a margin larger than the band would draw each row many times over.
+        // The pixels one engine job is asked for. Never fewer than one row.
         int bandPixels = 1 << 20;
-        int marginRows = 1;
         // Bands asked for and not yet finished with. Two keep the engine and the consumer both busy.
         int inHand = 2;
     };
@@ -91,21 +83,19 @@ public:
     bool isRunning() const noexcept { return running_; }
     void cancel();
 
-    // The rows each band of a page `width` pixels wide hands over, its margin not counted.
+    // The rows of each band of a page `width` pixels wide, but the last.
     static int bandRows(int width, const Options& options) noexcept;
 
 private:
     struct Asked {
         RenderTicket ticket;
-        int firstRow = 0;   // of what is handed over
+        int firstRow = 0;
         int rows = 0;
         std::optional<RasterImage> image;
     };
     struct Handed {
         RasterImage image;
         int firstRow = 0;
-        int rows = 0;
-        int skip = 0;   // margin rows above
     };
 
     void ask(Asked& band);

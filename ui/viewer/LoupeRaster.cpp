@@ -12,6 +12,12 @@ LoupeRaster::LoupeRaster(core::render::RenderScheduler& scheduler, QObject* pare
                          core::render::CachePolicy cachePolicy)
     : QObject(parent), scheduler_(scheduler), cachePolicy_(cachePolicy)
 {
+    if (cachePolicy_ == core::render::CachePolicy::Bypass) {
+        subscription_ = scheduler_.subscribeConsumed([this](core::render::RenderTicket ticket, const core::render::ConsumedTile& tile) {
+            if (ticket_.isValid() && ticket == ticket_) onConsumed(tile);
+        });
+        return;
+    }
     subscription_ = scheduler_.subscribeReady(
         [this](const RenderRequest& request, const core::RasterImage& image) {
             // On the pumping thread (`RenderScheduler::deliverReady`), so no lock. Only the aimed
@@ -34,8 +40,25 @@ LoupeRaster::LoupeRaster(core::render::RenderScheduler& scheduler, QObject* pare
 LoupeRaster::~LoupeRaster()
 {
     // BY TOKEN, and before the members go -- convention 10's threaded form, as `TilePresenter` does.
-    scheduler_.unsubscribeReady(subscription_);
+    if (cachePolicy_ == core::render::CachePolicy::Bypass) scheduler_.unsubscribeConsumed(subscription_);
+    else scheduler_.unsubscribeReady(subscription_);
     cancelPending();
+}
+
+void LoupeRaster::onConsumed(const core::render::ConsumedTile& tile)
+{
+    ticket_ = {};
+    if (tile.fate == core::render::ConsumedFate::Dropped) {
+        enqueue();
+        return;
+    }
+    if (!tile.image.isValid()) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Render) << "snapshot: no raster for page" << aimed_.pageIndex << QString(tile.error.messageKey);
+        emit failed();
+        return;
+    }
+    held_ = holdRaster(tile.image);
+    emit arrived();
 }
 
 void LoupeRaster::aim(const RenderRequest& request)
@@ -51,7 +74,12 @@ void LoupeRaster::aim(const RenderRequest& request)
     aimed_ = request;
     aiming_ = true;
 
-    const core::render::RenderTicket ticket = scheduler_.enqueue(request, RenderPriority::Visible, cachePolicy_);
+    enqueue();
+}
+
+void LoupeRaster::enqueue()
+{
+    const core::render::RenderTicket ticket = scheduler_.enqueue(aimed_, RenderPriority::Visible, cachePolicy_);
     if (ticket.isValid()) {
         ticket_ = ticket;
         ++enqueued_;

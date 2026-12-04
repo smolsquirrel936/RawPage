@@ -48,12 +48,16 @@ public:
     // Holds the document by reference: `DocumentBackendImpl` owns both and destroys the rasterizer
     // first. A `shared_ptr` here would let a rasterizer outlive the backend that vends it, which is
     // exactly the ownership crossing the boundary rule forbids.
-    explicit PdfiumRasterizer(PdfiumDocument& document);
+    //
+    // `seamless` false draws exactly what is asked for and nothing round it: what every region was until Stage 8 guide
+    // I-11, kept for the cases that show what the margin is for. Nothing in the product asks for it.
+    explicit PdfiumRasterizer(PdfiumDocument& document, bool seamless = true);
 
     core::Result<core::RasterImage> raster(const core::render::RenderRequest& request) override;
 
 private:
     PdfiumDocument& document_;
+    bool seamless_ = true;
 };
 
 } // namespace rawpage::pdf::render

@@ -224,6 +224,9 @@ add_library(rawpage_pdfium STATIC
     render/PdfiumDocument.cpp
     render/PdfiumRasterizer.h
     render/PdfiumRasterizer.cpp
+    # Stage 8 guide I-11: the pattern cells a region is drawn with a margin of, asked of pdf/ops/ContentWalker.
+    render/PatternCells.h
+    render/PatternCells.cpp
     # Stage 5 T2 (D5-2): the text page, one Unicode scalar at a time, into core/text/PageTextModel.
     render/PdfiumTextExtractor.h
     render/PdfiumTextExtractor.cpp

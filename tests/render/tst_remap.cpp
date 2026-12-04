@@ -189,6 +189,35 @@ private:
 
 } // namespace
 
+TEST_CASE("remap: a page moved keeps the margin its pattern needs", "[remap][S8-I-11][A-120]")
+{
+    // `operators.pdf`'s first page is painted with a pattern, and stands last after the move. Its tiles at the new place must
+    // still be pieces of it drawn whole -- which they are only where the rasterizer asks for the page that stands there now,
+    // and not for the one that stood there when the file was opened.
+    const auto live = openLive("export/operators.pdf");
+    REQUIRE(live->journal->run(std::make_unique<core::MovePagesCommand>(std::vector<int>{0}, 2)));
+    REQUIRE(live->journal->settle());
+    RenderRequest page = wholePage(live->handle, *live->backend.pages(live->handle), &live->journal->document().pages(), 2, 4.0, live->journal->revision());
+    const core::RasterImage whole = rasterOf(live->backend, page);
+    long long over = 0;
+    for (int y = 0; y < page.tile.height; y += 256) {
+        for (int x = 0; x < page.tile.width; x += 256) {
+            RenderRequest request = page;
+            request.tile = core::render::TileRect{x, y, std::min(256, page.tile.width - x), std::min(256, page.tile.height - y)};
+            const core::RasterImage tile = rasterOf(live->backend, request);
+            for (int row = 0; row < request.tile.height; ++row) {
+                for (int byte = 0; byte < request.tile.width * 4; ++byte) {
+                    if (byte % 4 == 3) continue;
+                    const auto a = static_cast<unsigned char>(whole.pixels[static_cast<qsizetype>(y + row) * whole.bytesPerLine + x * 4 + byte]);
+                    const auto b = static_cast<unsigned char>(tile.pixels[static_cast<qsizetype>(row) * tile.bytesPerLine + byte]);
+                    over += std::abs(static_cast<int>(a) - static_cast<int>(b)) > 8 ? 1 : 0;
+                }
+            }
+        }
+    }
+    CHECK(over < 300);
+}
+
 TEST_CASE("remap: a moved page is not drawn again -- its tiles come from the cache at its new index", "[remap][A-30]")
 {
     auto live = openLive("ordinary/pages-900.pdf");

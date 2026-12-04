@@ -190,31 +190,29 @@ struct Ended {
     QLatin1String key() const { return status && !*status ? status->error().messageKey : QLatin1String("(none)"); }
 };
 
-PageRasterJob::Options bands(int pixels, int margin = 1)
+PageRasterJob::Options bands(int pixels)
 {
     PageRasterJob::Options options;
     options.bandPixels = pixels;
-    options.marginRows = margin;
     return options;
 }
 
 } // namespace
 
-TEST_CASE("raster job hands over every row of a page once, in order, and none of a margin", "[core][render][rasterjob][A-18]")
+TEST_CASE("raster job hands over every row of a page once and in order", "[core][render][rasterjob][A-18]")
 {
     struct Shape {
-        int width, height, pixels, margin;
+        int width, height, pixels;
     };
-    for (const Shape& shape : {Shape{50, 333, 1000, 1}, Shape{50, 333, 1000, 0}, Shape{50, 333, 1000, 25}, Shape{50, 20, 1000, 1},
-                               Shape{50, 18, 1000, 1}, Shape{50, 19, 1000, 1}, Shape{300, 5, 100, 1}, Shape{50, 1, 1000, 1}}) {
-        INFO(shape.width << " x " << shape.height << ", " << shape.pixels << " pixels, margin " << shape.margin);
+    for (const Shape& shape : {Shape{50, 333, 1000}, Shape{50, 20, 1000}, Shape{50, 18, 1000}, Shape{50, 21, 1000}, Shape{300, 5, 100}, Shape{50, 1, 1000}}) {
+        INFO(shape.width << " x " << shape.height << ", " << shape.pixels << " pixels");
         Engine engine;
         RenderScheduler scheduler(factoryFor(engine), nullptr);
         PageRasterJob job(scheduler);
         Sheet sheet;
         sheet.page = pageOf(shape.width, shape.height, 3);
         Ended ended;
-        const PageRasterJob::Options options = bands(shape.pixels, shape.margin);
+        const PageRasterJob::Options options = bands(shape.pixels);
         REQUIRE(job.start(sheet.page, options, sheet.consumer(), ended.handler()));
         CHECK(job.isRunning());
         REQUIRE(pump(scheduler, [&] { return ended.times > 0; }));
@@ -227,11 +225,10 @@ TEST_CASE("raster job hands over every row of a page once, in order, and none of
         CHECK(sheet.bandsSeen() == (shape.height + rows - 1) / rows);
         // ON ITS OWN THREAD, never the one that pumps (D8-20): an encoder there would hold the thread that paints.
         CHECK(sheet.thread != std::this_thread::get_id());
-        // Each asked for with its margin, so the next band's rows overlap this one's -- and nothing overlapped was kept.
         for (const RenderRequest& asked : engine.calls()) {
             CHECK(asked.tile.x == 0);
             CHECK(asked.tile.width == shape.width);
-            CHECK(asked.tile.height <= rows + 2 * shape.margin);
+            CHECK(asked.tile.height <= rows);
         }
         scheduler.deliverReady();
         CHECK(ended.times == 1);
@@ -257,22 +254,14 @@ TEST_CASE("raster job draws a RECTANGLE of a page where that is what was asked f
 
 TEST_CASE("raster job asks for no more than the stated band, in the last lane, past the cache", "[core][render][rasterjob][A-18]")
 {
-    // THE STATED BAND. An A4 page at 600 dpi: 4,961 pixels wide, 211 rows drawn and 209 kept.
+    // THE STATED BAND. An A4 page at 600 dpi is 4,961 pixels wide, and a band of it 211 rows.
     PageRasterJob::Options shipped;
     CHECK(shipped.bandPixels == 1 << 20);
-    CHECK(shipped.marginRows == 1);
     CHECK(shipped.inHand == 2);
-    CHECK(PageRasterJob::bandRows(4961, shipped) == 209);
-    CHECK((PageRasterJob::bandRows(4961, shipped) + 2) * 4961 <= shipped.bandPixels);
-    // A margin that would leave little of a band keeps half of what is drawn (a 40-point pattern cell at 600 dpi).
-    shipped.marginRows = 334;
-    CHECK(PageRasterJob::bandRows(4961, shipped) == 668);
-    // A page so wide that three rows are more than a band still gets its two rows.
-    shipped.marginRows = 1;
-    CHECK(PageRasterJob::bandRows(120000, shipped) == 6);
+    CHECK(PageRasterJob::bandRows(4961, shipped) == 211);
+    CHECK(PageRasterJob::bandRows(4961, shipped) * 4961 <= shipped.bandPixels);
+    // A page so wide that one row is more than a band still gets its row.
     shipped.bandPixels = 65536;
-    CHECK(PageRasterJob::bandRows(120000, shipped) == 2);
-    shipped.marginRows = 0;
     CHECK(PageRasterJob::bandRows(120000, shipped) == 1);
 
     Engine engine;
@@ -319,7 +308,7 @@ TEST_CASE("raster job holds two bands and no more while its consumer is slow", "
     std::condition_variable go;
     int allowed = 0;
     std::atomic<int> entered{0};
-    REQUIRE(job.start(pageOf(10, 200), bands(100, 0),
+    REQUIRE(job.start(pageOf(10, 200), bands(100),
                       [&](const RasterImage&, int) -> Status {
                           ++entered;
                           std::unique_lock<std::mutex> lock(mutex);
@@ -368,7 +357,7 @@ TEST_CASE("raster job lets a visible tile go before its next band", "[core][rend
     sheet.page = pageOf(10, 100);
     Ended ended;
     engine.hold(3);
-    REQUIRE(job.start(sheet.page, bands(100, 0), sheet.consumer(), ended.handler()));
+    REQUIRE(job.start(sheet.page, bands(100), sheet.consumer(), ended.handler()));
     // The fourth band is inside the engine and the fifth is queued behind it.
     REQUIRE(pump(scheduler, [&] { return engine.calls().size() == 4 && scheduler.pendingCount() == 1; }));
     const RenderRequest tile = pageOf(8, 8, 5, kOther);
@@ -392,7 +381,7 @@ TEST_CASE("raster job stops inside one band when it is cancelled", "[core][rende
     sheet.page = pageOf(10, 1000);
     Ended ended;
     engine.hold(4);
-    REQUIRE(job.start(sheet.page, bands(100, 0), sheet.consumer(), ended.handler()));
+    REQUIRE(job.start(sheet.page, bands(100), sheet.consumer(), ended.handler()));
     REQUIRE(pump(scheduler, [&] { return engine.calls().size() == 5 && sheet.bandsSeen() == 4 && scheduler.pendingCount() == 1; }));
 
     job.cancel();
@@ -414,7 +403,7 @@ TEST_CASE("raster job stops inside one band when it is cancelled", "[core][rende
         Sheet again;
         again.page = sheet.page;
         Ended second;
-        REQUIRE(job.start(again.page, bands(100, 0), again.consumer(), second.handler()));
+        REQUIRE(job.start(again.page, bands(100), again.consumer(), second.handler()));
         REQUIRE(pump(scheduler, [&] { return second.times > 0; }));
         CHECK(second.ok());
         CHECK(again.rowsSeen() == 1000);
@@ -432,7 +421,7 @@ TEST_CASE("raster job cancelled waits for the consumer it is in the middle of", 
     std::atomic<bool> inside{false};
     std::atomic<bool> leave{false};
     std::atomic<int> entered{0};
-    REQUIRE(job.start(pageOf(10, 100), bands(100, 0),
+    REQUIRE(job.start(pageOf(10, 100), bands(100),
                       [&](const RasterImage&, int) -> Status {
                           ++entered;
                           inside = true;
@@ -466,7 +455,7 @@ TEST_CASE("raster job ends with the consumer's own error, and calls it no more",
     PageRasterJob job(scheduler);
     Ended ended;
     std::atomic<int> entered{0};
-    REQUIRE(job.start(pageOf(10, 1000), bands(100, 0),
+    REQUIRE(job.start(pageOf(10, 1000), bands(100),
                       [&](const RasterImage&, int) -> Status {
                           if (++entered == 3) return Error{ErrorCode::IoFailure, QLatin1String("error.save.writeFailed"), QStringLiteral("full")};
                           return Status{};
@@ -489,7 +478,7 @@ TEST_CASE("raster job ends when the engine cannot draw the page, instead of wait
     Sheet sheet;
     sheet.page = pageOf(10, 1000);
     Ended ended;
-    REQUIRE(job.start(sheet.page, bands(100, 0), sheet.consumer(), ended.handler()));
+    REQUIRE(job.start(sheet.page, bands(100), sheet.consumer(), ended.handler()));
     REQUIRE(pump(scheduler, [&] { return ended.times > 0; }));
     CHECK(ended.key() == QLatin1String("error.render.noSuchPage"));
     CHECK(sheet.rowsSeen() <= 20);
@@ -505,7 +494,7 @@ TEST_CASE("raster job ends when the document changes under it, whatever state it
     sheet.page = pageOf(10, 1000);
     Ended ended;
     engine.hold(4);
-    REQUIRE(job.start(sheet.page, bands(100, 0), sheet.consumer(), ended.handler()));
+    REQUIRE(job.start(sheet.page, bands(100), sheet.consumer(), ended.handler()));
     REQUIRE(pump(scheduler, [&] { return engine.calls().size() == 5 && scheduler.pendingCount() == 1; }));
     const Revision next = Revision::initial().next();
 
@@ -544,7 +533,7 @@ TEST_CASE("raster job ends when its document is closed, and another document's c
     sheet.page = pageOf(10, 1000);
     Ended ended;
     engine.hold(4);
-    REQUIRE(job.start(sheet.page, bands(100, 0), sheet.consumer(), ended.handler()));
+    REQUIRE(job.start(sheet.page, bands(100), sheet.consumer(), ended.handler()));
     REQUIRE(pump(scheduler, [&] { return engine.calls().size() == 5 && scheduler.pendingCount() == 1; }));
     scheduler.cancelDocument(kOther);
     scheduler.deliverReady();
@@ -569,7 +558,7 @@ TEST_CASE("raster job asks again for a band the full queue dropped", "[core][ren
     sheet.page = pageOf(10, 100);
     Ended ended;
     engine.hold(2);
-    REQUIRE(job.start(sheet.page, bands(100, 0), sheet.consumer(), ended.handler()));
+    REQUIRE(job.start(sheet.page, bands(100), sheet.consumer(), ended.handler()));
     REQUIRE(pump(scheduler, [&] { return engine.calls().size() == 3 && scheduler.pendingCount() == 1; }));
     for (int x = 0; x < 2; ++x) {
         RenderRequest tile = pageOf(8, 8, 5, kOther);
@@ -597,7 +586,7 @@ TEST_CASE("raster job keeps page order when bands come back out of it", "[core][
         Sheet sheet;
         sheet.page = pageOf(10, 400);
         Ended ended;
-        PageRasterJob::Options options = bands(100, 0);
+        PageRasterJob::Options options = bands(100);
         options.inHand = 8;
         REQUIRE(job.start(sheet.page, options, sheet.consumer(), ended.handler()));
         REQUIRE(pump(scheduler, [&] { return ended.times > 0; }));
@@ -661,7 +650,7 @@ TEST_CASE("raster job destroyed in the middle of a page waits for its consumer a
     {
         const auto owned = std::make_unique<PageRasterJob>(scheduler);   // on the heap, where the sanitizer's job sees a use after it
         PageRasterJob& job = *owned;
-        REQUIRE(job.start(pageOf(10, 1000), bands(100, 0),
+        REQUIRE(job.start(pageOf(10, 1000), bands(100),
                           [&](const RasterImage&, int) -> Status {
                               inside = true;
                               std::this_thread::sleep_for(std::chrono::milliseconds(20));

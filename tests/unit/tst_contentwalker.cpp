@@ -643,6 +643,68 @@ TEST_CASE("content walker ends on a file that asks for endless work, and knows w
     }
 }
 
+TEST_CASE("content walker says which pages declare a tiling pattern without reading them", "[contentwalker][A-120][S8-I-11]")
+{
+    // Over the corpus: a page that declares none paints with none. The other way need not hold.
+    int declaring = 0, painting = 0;
+    for (const QString& file : tests::corpusFiles()) {
+        auto document = tests::FirstParty::ofCorpus(file);
+        if (document == nullptr) continue;
+        auto use = ContentWalker::document(document->table());
+        REQUIRE(use);
+        for (const auto& [index, page] : use.value().pages) {
+            INFO(file.toStdString() << " page " << index + 1);
+            const bool declares = ContentWalker::declaresTilingPattern(document->table(), page.object);
+            CHECK((declares || page.cellWidth == 0.0));
+            declaring += declares ? 1 : 0;
+            painting += page.cellWidth > 0.0 ? 1 : 0;
+        }
+    }
+    CHECK(painting == 6);
+    CHECK(declaring == 6);
+
+    // And wherever one may stand.
+    const auto declares = [](Doc& doc, const std::string& resources, const std::string& onPage = {}) {
+        Walked walked = doc.walk("", resources, onPage);
+        return ContentWalker::declaresTilingPattern(walked.document->table(), walked.page().object);
+    };
+    const auto tiled = [](Doc& doc) { return "/Pattern << /P " + ref(doc.pdf.add(stream("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [ 0 0 8 3 ] /XStep 8 /YStep 3", ""))) + " >>"; };
+    {
+        Doc doc;
+        CHECK(declares(doc, tiled(doc)));
+        Doc shaded;
+        CHECK_FALSE(declares(shaded, "/Pattern << /P << /PatternType 2 /Shading << /ShadingType 2 /ColorSpace /DeviceRGB >> >> >>"));
+        Doc none;
+        CHECK_FALSE(declares(none, ""));
+    }
+    {
+        Doc doc;
+        const int inner = doc.pdf.add(form("", "/Resources << " + tiled(doc) + " >>"));
+        const int outer = doc.pdf.add(form("", "/Resources << /XObject << /X " + ref(inner) + " >> >>"));
+        CHECK(declares(doc, "/XObject << /X " + ref(outer) + " >>"));
+    }
+    {
+        Doc doc;
+        CHECK(declares(doc, "/Font << /T << /Subtype /Type3 /CharProcs << >> /Resources << " + tiled(doc) + " >> >> >>"));
+    }
+    {
+        Doc doc;
+        const int group = doc.pdf.add(form("", "/Resources << " + tiled(doc) + " >>"));
+        CHECK(declares(doc, "/ExtGState << /G << /SMask << /G " + ref(group) + " >> >> >>"));
+    }
+    {
+        Doc doc;
+        const int look = doc.pdf.add(form("", "/Resources << " + tiled(doc) + " >>"));
+        CHECK(declares(doc, "", "/Annots [ << /AP << /N << /Off " + ref(look) + " >> >> >> ]"));
+    }
+    {
+        Doc loop;
+        const int x = loop.pdf.reserve();
+        loop.pdf.set(x, form("", "/Resources << /XObject << /X " + ref(x) + " >> >>"));
+        CHECK_FALSE(declares(loop, "/XObject << /X " + ref(x) + " >>"));
+    }
+}
+
 TEST_CASE("code space divides a string as the CMap says", "[contentwalker][codespace][A-21]")
 {
     const auto split = [](const CodeSpace& space, std::string_view shown) {

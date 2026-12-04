@@ -56,6 +56,7 @@
 #include "core/doc/RepairReport.h"
 #include "core/doc/TagTree.h"
 #include "core/text/SearchUnit.h"
+#include "pdf/render/PatternCells.h"
 
 #include <QByteArray>
 #include <QString>
@@ -332,6 +333,11 @@ public:
     // the document it describes are the same revision's. Every index this class's engine readers are asked
     // about is an index of THIS tree.
     const core::PageTree& drawnPagesLocked() const noexcept { return drawn_ ? *drawn_ : pages_; }
+    // Which page of `pages()`, the tree read at open, the engine draws at `index`; -1 for one it never held -- under the
+    // same lock and after the same call (Stage 8 guide I-11).
+    int openedIndexLocked(int index) const;
+    // The largest tiling-pattern cell a page of `pages()` paints with. WITH NO LOCK HELD: a page's first ask reads it.
+    PatternCell patternCell(int openedIndex) const { return patterns_ ? patterns_->cellOf(openedIndex) : PatternCell{}; }
 
     // What the reloads have done, for the cases and the bench that grade D6-2 (guide A-37, A-38).
     struct ReloadStats {
@@ -403,6 +409,7 @@ private:
     mutable std::shared_ptr<const core::PageTree> drawn_;
 
     QByteArray bytes_;      // PDFium points INTO this; it must outlive `engine_`
+    std::unique_ptr<PatternCells> patterns_;   // over `bytes_`, Stage 8 guide I-11
     QString path_;
     core::PageTree pages_;
     std::vector<std::vector<core::AnnotationFact>> annotationFacts_;

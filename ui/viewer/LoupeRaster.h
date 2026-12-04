@@ -30,9 +30,13 @@
 // request builder, the same lane -- the shape D5-11 names -- but asked for with `CachePolicy::Bypass`.
 // A snapshot is CONSUMED once, onto the clipboard, and up to 200 MB of it inserted into the tile
 // budget would evict the page a person is reading for pixels nobody will look at again (D5-4's
-// argument for a comparison's rasters, met by a second consumer). A failed raster is DELIVERED as
+// argument for a comparison's rasters, met by a second consumer). A raster there will not be is DELIVERED as
 // `failed()` -- a lens that never sharpens shows its enlarged frame, but a snapshot that silently
-// never arrives is a copy the person believes they made.
+// never arrives is a copy the person believes they made. **True only since Stage 8 guide I-12**: the scheduler
+// reported no tile it could not draw, and the snapshot listens now for the answer its own ticket gets
+// (`RenderScheduler::subscribeConsumed`), which comes whatever became of it -- the page changed under it, a revision
+// its region outlived, or a queue too full for it, when it is asked for again. The lens and the overlay, which keep
+// their tiles, listen as a viewport does.
 
 #ifndef RAWPAGE_UI_VIEWER_LOUPERASTER_H
 #define RAWPAGE_UI_VIEWER_LOUPERASTER_H
@@ -82,11 +86,13 @@ signals:
     // The aimed raster arrived. `PageView` connects it to a repaint; a signal so this names no widget.
     void arrived();
 
-    // The aimed raster came back invalid. Nothing is held; the request is no longer pending.
+    // There will be no raster for what was aimed at. Nothing is held; the request is no longer pending.
     void failed();
 
 private:
     void cancelPending();
+    void enqueue();
+    void onConsumed(const core::render::ConsumedTile& tile);
 
     core::render::RenderScheduler&                   scheduler_;
     core::render::CachePolicy                        cachePolicy_ = core::render::CachePolicy::Use;

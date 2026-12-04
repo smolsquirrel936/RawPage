@@ -820,6 +820,14 @@ void* PdfiumDocument::formHandle() const noexcept
     return engine_ ? static_cast<void*>(engine_->form) : nullptr;
 }
 
+int PdfiumDocument::openedIndexLocked(int index) const
+{
+    const std::lock_guard<std::mutex> guard(pendingMutex_);
+    if (index >= 0 && index < static_cast<int>(shownDrawn_.size()) && shownDrawn_[static_cast<std::size_t>(index)]) return -1;
+    if (shownFrom_.empty()) return index;
+    return index >= 0 && index < static_cast<int>(shownFrom_.size()) ? shownFrom_[static_cast<std::size_t>(index)] : -1;
+}
+
 int PdfiumDocument::pageCount() const noexcept
 {
     return pages_.count();
@@ -1926,8 +1934,8 @@ core::Status PdfiumDocument::Opening::step()
         // **PDFium repairs silently and reports nothing.** A document it opened may have had its
         // cross-reference table reconstructed entirely, and the user would never know -- which is
         // exactly the risk `Stage2-Rendering-Plan.md` §5.4 says Stage 3 has to act on before allowing
-        // a plain Save. So the COS reader is run over the same buffer for its report alone; its table
-        // is discarded, because rendering goes through the engine. NO ENGINE, which is why a folder
+        // a plain Save. So the COS reader is run over the same buffer for its report; rendering goes
+        // through the engine. NO ENGINE, which is why a folder
         // search runs this piece off the render thread (S5 T9).
         //
         // A failure here is NOT a failure to open: an encrypted file is declined by `pdf/cos/` on
@@ -1935,8 +1943,11 @@ core::Status PdfiumDocument::Opening::step()
         // arrangement rather than a defect.
         const std::string_view view(self->bytes_.constData(), static_cast<std::size_t>(self->bytes_.size()));
         auto inspected = cos::openWithRepair(view);
-        if (inspected)
+        if (inspected) {
             self->repair_ = inspected.value().report;
+            // And for which pages paint with a tiling pattern (Stage 8 guide I-11); the table is kept only where one does.
+            self->patterns_ = PatternCells::of(self->bytes_, std::move(inspected.value().table));
+        }
 
         if (self->wasRepaired()) {
             RAWPAGE_LOG_INFO(core::LogSubsystem::Render)

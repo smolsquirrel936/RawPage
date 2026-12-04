@@ -430,6 +430,60 @@ TEST_CASE("a snapshot is asked for once at Visible and bypasses the tile cache",
     CHECK_FALSE(viewer.fixture.renderCache.lookup(region.request).has_value());
 }
 
+TEST_CASE("a snapshot there will not be is said and leaves the clipboard alone", "[snapshot][S8-I-12]")
+{
+    Viewer viewer;
+    viewer.armSnapshot();
+    const QRect band = viewer.bandOnPage();
+    int failures = 0, copies = 0;
+    QObject::connect(viewer.view, &ui::PageView::snapshotFailed, viewer.view, [&failures] { ++failures; });
+    QObject::connect(viewer.view, &ui::PageView::snapshotCopied, viewer.view, [&copies] { ++copies; });
+    resetClipboard();
+
+    SECTION("a page the engine cannot draw")
+    {
+        uitest::fakeFailingPage = 0;
+        viewer.drag(band.topLeft(), band.bottomRight());
+        viewer.fixture.pumpTiles();
+        uitest::fakeFailingPage = -1;
+        CHECK(failures == 1);
+        CHECK(copies == 0);
+        CHECK(clipboardUntouched());
+        CHECK_FALSE(viewer.view->snapshotRaster().isPending());
+        // And the next one is an ordinary one.
+        viewer.drag(band.topLeft(), band.bottomRight());
+        viewer.fixture.pumpTiles();
+        CHECK(failures == 1);
+        CHECK(copies == 1);
+    }
+    SECTION("an edit that does not reach the region: the same pixels, at the new revision")
+    {
+        core::render::RenderScheduler& scheduler = viewer.fixture.renderScheduler;
+        scheduler.pause();
+        viewer.drag(band.topLeft(), band.bottomRight());
+        REQUIRE(viewer.view->snapshotRaster().isPending());
+        const core::render::RenderRequest asked = viewer.view->snapshotRaster().aimed();
+        scheduler.documentChanged(asked.document, core::Scope::pages({3}), asked.revision.next());
+        scheduler.resume();
+        viewer.fixture.pumpTiles();
+        CHECK(failures == 0);
+        CHECK(copies == 1);
+    }
+    SECTION("an edit of the page it is of")
+    {
+        core::render::RenderScheduler& scheduler = viewer.fixture.renderScheduler;
+        scheduler.pause();
+        viewer.drag(band.topLeft(), band.bottomRight());
+        const core::render::RenderRequest asked = viewer.view->snapshotRaster().aimed();
+        scheduler.documentChanged(asked.document, core::Scope::pages({0}), asked.revision.next());
+        scheduler.resume();
+        viewer.fixture.pumpTiles();
+        CHECK(failures == 1);
+        CHECK(copies == 0);
+        CHECK(clipboardUntouched());
+    }
+}
+
 TEST_CASE("a snapshot's resolution is pageDisplay/snapshotDpi", "[snapshot][A-114]")
 {
     Viewer viewer;

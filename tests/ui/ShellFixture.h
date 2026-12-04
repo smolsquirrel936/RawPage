@@ -96,6 +96,10 @@ inline constexpr int kFakeLensRed = 0xe0;
 inline constexpr int kFakeLensGreen = 0x30;
 inline constexpr int kFakeLensBlue = 0xa0;
 
+// A PAGE THE ENGINE CANNOT DRAW (Stage 8 guide I-12): every request for this index fails, as a damaged page's does. -1 for
+// none. What the scheduler and its consumers then do is theirs.
+inline std::atomic<int> fakeFailingPage{-1};
+
 class FakeRasterizer final : public core::IPageRasterizer {
 public:
     core::Result<core::RasterImage> raster(const core::render::RenderRequest& request) override
@@ -103,6 +107,11 @@ public:
         if (!request.isValid()) {
             return core::Error{core::ErrorCode::InvalidArgument,
                                QLatin1String("error.render.badRequest")};
+        }
+
+        if (request.pageIndex == fakeFailingPage.load()) {
+            return core::Error{core::ErrorCode::ParseFailure, QLatin1String("error.render.failed"),
+                               QString::number(request.pageIndex)};
         }
 
         // THE TRANSPARENCY FLAG IS HONOURED, because a fake that ignored it would make

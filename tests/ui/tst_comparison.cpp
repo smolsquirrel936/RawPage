@@ -447,6 +447,69 @@ TEST_CASE("the comparison's bar writes the four settings and re-runs over the te
     CHECK(comparison.options().ignorePageNumbers);
 }
 
+namespace {
+struct FailingPage {
+    explicit FailingPage(int page) { uitest::fakeFailingPage = page; }
+    ~FailingPage() { uitest::fakeFailingPage = -1; }
+};
+} // namespace
+
+TEST_CASE("a comparison ends when a page cannot be drawn and says how many could not", "[comparison][S8-I-12]")
+{
+    // Until Stage 8 guide I-12 this comparison never ended: the scheduler reported only what it drew, and the run waited
+    // for the rest. `settle` gives it ten seconds.
+    Comparer comparer;
+    const FailingPage failing(1);
+    const core::Result<ui::ComparisonView*> opened = comparer.window->compareDocuments(comparer.choice(CompareSensitivity::Appearance));
+    REQUIRE(opened);
+    ui::ComparisonView& comparison = *opened.value();
+    comparer.settle(comparison);
+    REQUIRE(comparison.isFinished());
+    REQUIRE(comparison.result() != nullptr);
+    CHECK_FALSE(comparison.result()->cancelled);
+    CHECK(comparison.result()->rastersMissing == 1);   // the second pair's, its older side first
+    const QString missing = ui::catalog::translate(ui::catalog::key::CompareStatusRastersMissing).arg(1);
+    bool said = false;
+    for (const QLabel* label : comparison.findChildren<QLabel*>()) said = said || label->text().contains(missing);
+    CHECK(said);
+}
+
+TEST_CASE("a comparison's page pushed out of a full queue is asked for again", "[comparison][S8-I-12]")
+{
+    Comparer comparer;
+    const core::Result<ui::ComparisonView*> opened = comparer.window->compareDocuments(comparer.choice(CompareSensitivity::Appearance));
+    REQUIRE(opened);
+    ui::ComparisonView& comparison = *opened.value();
+    core::render::RenderScheduler& scheduler = comparer.fixture.renderScheduler;
+    // Whenever one of its rasters is waiting, the queue is filled with tiles more urgent than it until it goes.
+    const core::DocumentHandle reader = comparer.window->currentView()->document();
+    long long flooded = 0;
+    QElapsedTimer timer;
+    timer.start();
+    while (!comparison.isFinished() && timer.elapsed() < 20000) {
+        scheduler.pause();
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        if (flooded < 2 && scheduler.stats().enqueuedBypassingCache > flooded && scheduler.pendingCount() > 0) {
+            const long long dropped = scheduler.stats().droppedOverflow;
+            for (int i = 0; i < 20000 && scheduler.stats().droppedOverflow == dropped; ++i) {
+                core::render::RenderRequest request;
+                request.document = reader;
+                request.deviceScale = 0.01 * (i + 1);
+                request.revision = core::Revision::initial();
+                request.tile = core::render::TileRect{0, 0, 1, 1};
+                (void)scheduler.enqueue(request, core::render::RenderPriority::Visible, core::render::CachePolicy::Use);
+            }
+            REQUIRE(scheduler.stats().droppedOverflow > dropped);
+            ++flooded;
+        }
+        scheduler.resume();
+        comparer.fixture.pumpTiles(400);
+    }
+    CHECK(flooded > 0);
+    REQUIRE(comparison.isFinished());
+    CHECK(comparison.result()->rastersMissing == 0);
+}
+
 TEST_CASE("closing the comparison closes its two handles and nothing else", "[comparison][A-107]")
 {
     Comparer comparer;
