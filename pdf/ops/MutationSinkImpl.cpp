@@ -785,11 +785,11 @@ core::Status MutationSinkImpl::insertAnnotations(const std::vector<core::Annotat
             entry = removed->second;                        // listed again exactly as it was written
             entry.id = annotation.id;
         } else if (annotation.id.kind == core::AnnotationId::Kind::Object) {
-            const cos::XrefEntry* placed = table_.find(annotation.id.object);
-            if (placed == nullptr || placed->type == cos::XrefEntryType::Free)
-                return sinkError(core::ErrorCode::NotFound, "error.pdf.annotationUnknown", annotation.id.object);
+            // S8 guide I-05: or the object a rewrite dropped -- deleted, saved whole, the delete undone (`revive`).
+            const std::optional<long long> generation = generationHeld(annotation.id.object);
+            if (!generation) return sinkError(core::ErrorCode::NotFound, "error.pdf.annotationUnknown", annotation.id.object);
             entry.kind = ListedEntry::Kind::Reference;      // the object on disk, unmodelled keys and all
-            entry.reference = cos::CosRef{annotation.id.object, generationOf(table_, annotation.id.object)};
+            entry.reference = cos::CosRef{annotation.id.object, *generation};
         } else if (annotation.id.kind == core::AnnotationId::Kind::Created) {
             if (const auto saved = createdOnDisk_.find(annotation.id.nm); saved != createdOnDisk_.end()) {
                 entry.kind = ListedEntry::Kind::Reference;  // created, and since saved: list that object
@@ -854,12 +854,18 @@ const MutationSinkImpl::Edit* MutationSinkImpl::editOf(const core::AnnotationId&
 
 std::optional<cos::CosObject> MutationSinkImpl::dictionaryOnDisk(const core::AnnotationId& id)
 {
-    for (int page = 0; page < pageCount(); ++page) {
-        for (const ListedEntry& entry : disk_[static_cast<std::size_t>(page)].entries) {
-            if (!entry.id || !(*entry.id == id)) continue;
-            if (entry.kind == ListedEntry::Kind::Value) return entry.value;
-            if (entry.kind != ListedEntry::Kind::Reference) return std::nullopt;
-            auto fetched = table_.fetch(entry.reference.number);
+    const auto listedIn = [&id](const std::vector<ListedEntry>& entries) {
+        return std::find_if(entries.begin(), entries.end(), [&id](const ListedEntry& entry) { return entry.id && *entry.id == id; });
+    };
+    // S8 guide I-09: as the file lists it, or -- deleted, saved, and the delete undone -- as it is listed again.
+    for (const bool desired : {false, true}) {
+        for (int page = 0; page < pageCount(); ++page) {
+            const std::vector<ListedEntry>& entries = desired ? desiredListing(page) : disk_[static_cast<std::size_t>(page)].entries;
+            const auto entry = listedIn(entries);
+            if (entry == entries.end()) continue;
+            if (entry->kind == ListedEntry::Kind::Value) return entry->value;
+            if (entry->kind != ListedEntry::Kind::Reference) return std::nullopt;
+            auto fetched = table_.fetch(entry->reference.number);
             if (!fetched || !fetched.value().object.isDictionary()) return std::nullopt;
             cos::CosObject object = fetched.value().object;
             object.clearSpansRecursively();
@@ -940,11 +946,9 @@ core::Status MutationSinkImpl::replaceAnnotations(const std::vector<core::Annota
         // Anything else must be something the file holds that this sink can name.
         bool known = false;
         switch (now.id.kind) {
-        case core::AnnotationId::Kind::Object: {
-            const cos::XrefEntry* placed = table_.find(now.id.object);
-            known = placed != nullptr && placed->type != cos::XrefEntryType::Free;
+        case core::AnnotationId::Kind::Object:
+            known = generationHeld(now.id.object).has_value();   // S8 guide I-05: a dropped one too
             break;
-        }
         case core::AnnotationId::Kind::Created:
             known = createdOnDisk_.count(now.id.nm) != 0;
             break;
@@ -1046,7 +1050,7 @@ std::optional<cos::CosRef> MutationSinkImpl::resolveReference(const core::Annota
 {
     switch (id.kind) {
     case core::AnnotationId::Kind::Object:
-        return cos::CosRef{id.object, generationOf(table_, id.object)};
+        return cos::CosRef{id.object, generationHeld(id.object).value_or(0)};
     case core::AnnotationId::Kind::Created:
         if (const auto here = written.find(id.nm); here != written.end()) return cos::CosRef{here->second, 0};
         if (const auto saved = createdOnDisk_.find(id.nm); saved != createdOnDisk_.end()) return saved->second;
@@ -1173,7 +1177,7 @@ core::Status MutationSinkImpl::composeAnnotations(cos::ObjectDelta& delta,
     for (const int page : rewrite) {
         const std::vector<ListedEntry>& listing = desiredListing(page);
         const long long pageNumber = objectOf(page);   // S7 T2: a new page's number in this compose
-        const cos::CosRef pageRef{pageNumber, generationOf(table_, pageNumber)};
+        const cos::CosRef pageRef{pageNumber, generationHeld(pageNumber).value_or(0)};
 
         std::vector<cos::CosObject> items;
         items.reserve(listing.size());
@@ -2038,15 +2042,25 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     for (auto& [nm, reference] : reconciled.value().created) createdOnDisk_.insert_or_assign(nm, reference);
     desiredListings_.clear();
     created_.clear();
-    edits_.clear();
+    // S8 guide I-09: an edit is the file's now ONLY where the save wrote it -- where a page lists the annotation. One deleted,
+    // or on a deleted page, is in no listing, so its edit is in no update: kept, for the undo that lists it again.
+    std::set<core::AnnotationId> listed;
+    if (!edits_.empty() || !linkTargets_.empty()) {
+        for (const PageListing& page : disk_) {
+            for (const ListedEntry& entry : page.entries) {
+                if (entry.id) listed.insert(*entry.id);
+            }
+        }
+    }
+    std::erase_if(edits_, [&listed](const auto& edit) { return listed.count(edit.first) != 0; });
     // S7 T12: every target is now the file's -- but one on a page that is gone, which the save could not write, is kept
     // for the undo that brings the page back; and one kept so whose page is back was written by this save.
     for (auto it = parkedLinks_.begin(); it != parkedLinks_.end();)
         it = it->second.page && pagePresent(*it->second.page) ? parkedLinks_.erase(it) : std::next(it);
     for (auto& [id, target] : linkTargets_) {
-        if (target.page && !pagePresent(*target.page)) parkedLinks_.insert_or_assign(id, std::move(target));
+        if (listed.count(id) != 0 && target.page && !pagePresent(*target.page)) parkedLinks_.insert_or_assign(id, std::move(target));
     }
-    linkTargets_.clear();
+    std::erase_if(linkTargets_, [&listed](const auto& target) { return listed.count(target.first) != 0; });   // I-09, for a link
     referenceFloor_.reset();
     // S7 T4: the next revision's numbers start above what this save wrote, and nothing composed against the
     // old one is written again.
@@ -2199,6 +2213,18 @@ std::optional<long long> MutationSinkImpl::retiredGeneration(long long number) c
             return entry->type == cos::XrefEntryType::InFile ? entry->field3 : 0;
     }
     return std::nullopt;
+}
+
+std::optional<long long> MutationSinkImpl::generationHeld(long long number) const
+{
+    const cos::XrefEntry* entry = table_.find(number);
+    if (entry != nullptr && entry->type != cos::XrefEntryType::Free) return generationOf(table_, number);
+    return retiredGeneration(number);
+}
+
+cos::CosObject MutationSinkImpl::referenceTo(long long number) const
+{
+    return cos::CosObject::makeReference(number, generationHeld(number).value_or(0));   // a new object's is 0
 }
 
 void MutationSinkImpl::revive(cos::ObjectDelta& delta)
@@ -2619,8 +2645,12 @@ core::Status MutationSinkImpl::composePageOrder(cos::ObjectDelta&, std::map<long
             if (!current) return current.error();
             base = pending.emplace(number, std::move(current).value()).first;
         }
-        if (const auto kids = tree.kids.find(number); kids != tree.kids.end())
-            base->second = AnnotationOps::withEntry(base->second, "Kids", cos::CosObject::makeArray(kids->second));
+        if (const auto kids = tree.kids.find(number); kids != tree.kids.end()) {
+            std::vector<cos::CosObject> listed;   // S8 guide I-10: the tree speaks of numbers; each is named at its generation
+            listed.reserve(kids->second.size());
+            for (const cos::CosObject& kid : kids->second) listed.push_back(referenceTo(kid.reference().number));
+            base->second = AnnotationOps::withEntry(base->second, "Kids", cos::CosObject::makeArray(std::move(listed)));
+        }
         if (const auto count = tree.counts.find(number); count != tree.counts.end())
             base->second = AnnotationOps::withEntry(base->second, "Count", cos::CosObject::makeInteger(count->second));
     }
@@ -2699,7 +2729,7 @@ core::Status MutationSinkImpl::composePageOrder(cos::ObjectDelta&, std::map<long
                 page = AnnotationOps::withEntry(page, key, cos::CosObject::makeDictionary({}));
             }
         }
-        page = AnnotationOps::withEntry(page, "Parent", cos::CosObject::makeReference(parent, 0));
+        page = AnnotationOps::withEntry(page, "Parent", referenceTo(parent));
         const auto inheritedRotate = after.find("Rotate");
         page = withRotation(page, inheritedRotate == after.end() ? 0 : PageOps::normalizeRotate(inheritedRotate->second),
                             desiredRotation(static_cast<int>(at)));
@@ -2793,7 +2823,7 @@ core::Result<cos::CosObject> MutationSinkImpl::copiedDictionary(const QString& n
             const cos::CosObject& dest = dictionary.get("Dest");
             if (present && number > 0 && dest.isArray() && !dest.items().empty()) {
                 std::vector<cos::CosObject> items = dest.items();
-                items.front() = cos::CosObject::makeReference(number, generationOf(table_, number));
+                items.front() = cos::CosObject::makeReference(number, generationHeld(number).value_or(0));
                 dictionary = AnnotationOps::withEntry(dictionary, "Dest", cos::CosObject::makeArray(std::move(items)));
             } else {
                 dictionary = AnnotationOps::withoutEntry(dictionary, "Dest");
@@ -4794,7 +4824,7 @@ core::Status MutationSinkImpl::composeOutline(cos::ObjectDelta& delta, std::map<
         return out;
     };
     const auto reference = [this](long long number) {
-        return cos::CosObject::makeReference(number, generationOf(table_, number));
+        return cos::CosObject::makeReference(number, generationHeld(number).value_or(0));
     };
 
     // Every item's number: its object, the one a save gave it, or one of this compose's, by name.
@@ -5104,7 +5134,7 @@ std::optional<cos::CosRef> MutationSinkImpl::linkPageReference(const core::Annot
         if (given == composeNumbers_.end()) return std::nullopt;
         number = given->second;
     }
-    return cos::CosRef{number, generationOf(table_, number)};
+    return cos::CosRef{number, generationHeld(number).value_or(0)};
 }
 
 core::Result<cos::CosObject> MutationSinkImpl::withLinkTarget(cos::CosObject dictionary, const core::AnnotationId& id)
@@ -5299,7 +5329,7 @@ core::Status MutationSinkImpl::composeDestinations(cos::ObjectDelta& delta, std:
                     return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.destination.badDestination"), heldName(h)};
                 number = given->second;
             }
-            value = OutlineOps::destinationArray(cos::CosObject::makeReference(number, generationOf(table_, number)), h.view);
+            value = OutlineOps::destinationArray(cos::CosObject::makeReference(number, generationHeld(number).value_or(0)), h.view);
         }
         Pair pair{h.key, h.keyObject ? *h.keyObject : cos::CosObject::makeString(h.key), std::move(value)};
         (h.form == core::NamedDestination::Form::NameTree ? tree : dictionary).push_back(std::move(pair));
@@ -5511,7 +5541,7 @@ core::Status MutationSinkImpl::composeLayerEdits(cos::ObjectDelta& delta, std::m
     auto composed = LayerOps::compose(table_, properties, defaults, model, removed, [&](const core::LayerId& id) -> std::optional<cos::CosObject> {
         const std::optional<long long> number = layerNumber(id);
         if (!number) return std::nullopt;
-        return cos::CosObject::makeReference(*number, id.isCreated() ? 0 : generationOf(table_, *number));
+        return cos::CosObject::makeReference(*number, id.isCreated() ? 0 : generationHeld(*number).value_or(0));
     });
     if (!composed) return composed.error();
     cos::CosObject out = properties;
@@ -5542,7 +5572,7 @@ void MutationSinkImpl::resolveMerges()
             const std::optional<long long> toNumber = layerNumber(last);
             if (!fromNumber || !toNumber || *fromNumber == *toNumber) continue;
             into.insert_or_assign(*fromNumber,
-                                  cos::CosObject::makeReference(*toNumber, last.isCreated() ? 0 : generationOf(table_, *toNumber)));
+                                  cos::CosObject::makeReference(*toNumber, last.isCreated() ? 0 : generationHeld(*toNumber).value_or(0)));
         }
     }
     if (into == mergedInto_) return;

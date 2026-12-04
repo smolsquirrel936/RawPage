@@ -649,9 +649,12 @@ core::Result<ReferenceRepair::Ledger> ReferenceRepair::compose(const View& view,
                     continue;
                 }
                 const auto beads = beadsOf(view, *thread);
-                std::vector<long long> surviving;
+                // Each by the reference that reached it, so a ring closed again names its beads at their generations (S8 guide I-10).
+                std::vector<CosObject> surviving;
+                CosObject reached = thread->get("F");
                 for (const auto& [bead, value] : beads) {
-                    if (gone.count(referenceNumber(value.get("P"))) == 0) surviving.push_back(bead);
+                    if (gone.count(referenceNumber(value.get("P"))) == 0) surviving.push_back(reached);
+                    reached = value.get("N");
                 }
                 want(threadNumber);
                 for (const auto& [bead, value] : beads) want(bead);
@@ -660,14 +663,14 @@ core::Result<ReferenceRepair::Ledger> ReferenceRepair::compose(const View& view,
                 if (surviving.size() == beads.size()) continue;
                 const std::size_t n = surviving.size();
                 for (std::size_t at = 0; at < n; ++at) {
-                    CosObject* bead = want(surviving[at]);
+                    CosObject* bead = want(referenceNumber(surviving[at]));
                     if (bead == nullptr) continue;
-                    *bead = AnnotationOps::withEntry(*bead, "N", CosObject::makeReference(surviving[(at + 1) % n], 0));
-                    *bead = AnnotationOps::withEntry(*bead, "V", CosObject::makeReference(surviving[(at + n - 1) % n], 0));
+                    *bead = AnnotationOps::withEntry(*bead, "N", surviving[(at + 1) % n]);
+                    *bead = AnnotationOps::withEntry(*bead, "V", surviving[(at + n - 1) % n]);
                     if (at == 0 && !bead->has("T")) *bead = AnnotationOps::withEntry(*bead, "T", entry);
                 }
                 if (CosObject* value = want(threadNumber))
-                    *value = AnnotationOps::withEntry(*value, "F", CosObject::makeReference(surviving.front(), 0));
+                    *value = AnnotationOps::withEntry(*value, "F", surviving.front());
             }
             const CosObject list = CosObject::makeArray(std::move(keptThreads));
             if (listHolder == catalogNumber) {

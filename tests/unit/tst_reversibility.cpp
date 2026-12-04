@@ -28,6 +28,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "CosBackend.h"
+#include "SaveSession.h"
 #include "core/cmd/CommandRegistry.h"
 #include "core/cmd/commands/AnnotationCommands.h"
 #include "core/cmd/commands/AttachmentCommands.h"
@@ -1374,4 +1375,83 @@ TEST_CASE("reversibility of every registered command over every editable corpus 
     // skipped most of the corpus would show here rather than as a quietly short run.
     CHECK(report.files >= 36);
     CHECK(report.combinations >= report.files * 3);
+}
+
+// ==========================================================================================
+// Stage 8 guide A-116 (I-05) -- the same commands, a save that rewrites between the command and its undo
+//
+// The undo after a Save As names objects the rewrite DROPPED (Stage 7 D7-29). A-43 never saves and Stage 7's A-124 undoes
+// three commands, so a command that looked its object up only in the new file was refused and nothing said so. Over the
+// FEW files that between them give every command something to do; run once over every sound corpus file under 60 KB on
+// 2026-12-04 (8,039 combinations, 222 s) with the two exceptions below and no other.
+// ==========================================================================================
+
+namespace {
+
+// What a fresh open of the file at `path` reads as.
+QByteArray hashOnDisk(const QString& path)
+{
+    tests::CosBackend backend;
+    auto handle = backend.open(path, nullptr);
+    if (!handle) return {};
+    core::Document document;
+    if (!document.hydrate(backend, handle.value())) return {};
+    return document.modelHash();
+}
+
+} // namespace
+
+TEST_CASE("every registered command is undone and done again after a Save As that rewrote the file", "[cmd][reversibility][S8-I-05][A-116]")
+{
+    int combinations = 0;
+    std::map<std::string, int> ran;
+    std::vector<std::string> failures;
+    for (const std::string relative : {"ordinary/annots-mixed.pdf", "ordinary/annots-direct.pdf", "ordinary/dests-named.pdf",
+                                       "assembly/refs-every-kind.pdf", "assembly/layers.pdf", "assembly/tagged-headings.pdf",
+                                       "ordinary/attachments.pdf"}) {
+        for (const auto& [typeId, generate] : registeredGenerators()) {
+            for (const bool last : {false, true}) {
+                for (std::size_t sample = 0;; ++sample) {
+                    auto session = tests::openCopy(relative);
+                    if (!session) break;
+                    core::CommandJournal& journal = *session->journal;
+                    const int page = last ? journal.document().pages().count() - 1 : 0;
+                    if (last && page == 0) break;
+                    auto commands = generate(journal.document(), page);
+                    if (sample >= commands.size()) break;
+                    const std::string label = typeId + " #" + std::to_string(sample) + " on " + relative + " page " + std::to_string(page);
+                    const auto failed = [&failures, &label](const std::string& what) { failures.push_back(label + ": " + what); };
+                    const QByteArray before = journal.document().modelHash();
+                    const core::Status applied = journal.run(std::move(commands[sample]));
+                    if (!applied) continue;
+                    ++combinations;
+                    ++ran[typeId];
+                    const QByteArray after = journal.document().modelHash();
+                    const QString target = session->directory.filePath(QStringLiteral("whole.pdf"));
+                    const auto why = [](const auto& result) {
+                        return std::string(result.error().messageKey.data()) + " " + result.error().context.toStdString();
+                    };
+                    if (const auto saved = session->coordinator->saveAs(journal, target); !saved) { failed("not saved whole: " + why(saved)); continue; }
+                    if (!journal.undo()) { failed("the undo refused"); continue; }
+                    if (journal.document().modelHash() != before) failed("undone: not the model it was");
+                    if (const auto saved = session->coordinator->save(journal, target); !saved) { failed("undone: not saved: " + why(saved)); continue; }
+                    // Two differences are not losses: a comment written inline is an object of its own once it was edited (D6-4),
+                    // and a destination put back into a PDF 1.1 `/Dests` dictionary, which has no order, is its last key.
+                    const bool renamed = (relative == "ordinary/annots-direct.pdf" && typeId.rfind("annot.", 0) == 0)
+                                         || (relative == "ordinary/dests-named.pdf" && typeId == "page.delete");
+                    if (!renamed && hashOnDisk(target) != hashOnDisk(session->path)) failed("undone: the file does not read as the original");
+                    if (!journal.redo()) { failed("the redo refused"); continue; }
+                    if (journal.document().modelHash() != after) failed("done again: not the model it was");
+                    if (const auto saved = session->coordinator->save(journal, target); !saved) failed("done again: not saved: " + why(saved));
+                }
+            }
+        }
+    }
+    std::cout << "A-116: " << combinations << " combinations of " << ran.size() << " commands\n";
+    for (const std::string& failure : failures) UNSCOPED_INFO(failure);
+    CHECK(failures.empty());
+    for (const auto& [typeId, generate] : registeredGenerators()) {
+        INFO(typeId << " had nothing to do in any of the files");
+        CHECK(ran.count(typeId) == 1);
+    }
 }

@@ -38,6 +38,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <functional>
 #include <limits>
 #include <set>
 #include <string>
@@ -966,4 +968,275 @@ TEST_CASE("each kind is hit by its own shape and a hidden one is never hit", "[a
     CHECK(core::isResizable(AnnotationSubtype::Square));
     CHECK_FALSE(core::isResizable(AnnotationSubtype::Text));
     CHECK_FALSE(core::isResizable(AnnotationSubtype::Highlight));
+}
+
+// =====================================================================================================================
+// Stage 8 guide A-115 (I-05) -- a comment, or its page, deleted and saved, and every undo after the save
+// =====================================================================================================================
+
+namespace {
+
+// What a reader is told of every annotation a page lists, in order: the file against the model, with nothing between.
+std::vector<std::string> described(const core::AnnotationStore& store, int pages)
+{
+    std::vector<std::string> out;
+    const auto n = [](double v) { return std::to_string(std::lround(v * 100.0)); };
+    for (int page = 0; page < pages; ++page) {
+        for (const auto& entry : store.listing(page)) {
+            if (!entry.annotation) continue;
+            const Annotation& a = store.at(*entry.annotation);
+            std::string text = std::to_string(page + 1) + ": " + std::string(QString(core::annotationSubtypeName(a.subtype)).toStdString()) + " '"
+                               + a.contents.toStdString() + "' at " + n(a.rect.left()) + "," + n(a.rect.bottom()) + " colour";
+            for (const double c : a.color) text += " " + n(c);
+            if (a.action.kind == core::OutlineAction::Kind::GoTo && a.action.destination.pageIndex >= 0)
+                text += " to page " + std::to_string(a.action.destination.pageIndex + 1);
+            // Who it answers and which pop-up is its own, by their texts: an object number is the file's business.
+            for (const auto& [key, other] : {std::pair{" re ", a.inReplyTo}, std::pair{" popup ", a.popup}}) {
+                if (!other) continue;
+                const std::optional<std::size_t> at = store.find(*other);
+                text += key + (at ? "'" + store.at(*at).contents.toStdString() + "'" : std::string("nothing"));
+            }
+            out.push_back(std::move(text));
+        }
+    }
+    return out;
+}
+
+enum class Form { Append, Whole };
+
+// A reference in `value` to an object the file holds at ANOTHER generation: a strict reader finds nothing there.
+void misnamed(const CosObject& value, const pdf::cos::XrefTable& table, std::vector<long long>& out)
+{
+    if (value.isReference()) {
+        const pdf::cos::XrefEntry* entry = table.find(value.reference().number);
+        if (entry == nullptr || entry->type == pdf::cos::XrefEntryType::Free) return;
+        if (value.reference().generation != (entry->type == pdf::cos::XrefEntryType::InFile ? entry->field3 : 0)) out.push_back(value.reference().number);
+    }
+    for (const CosObject& item : value.items()) misnamed(item, table, out);
+    for (const CosObject::Entry& entry : value.entries()) misnamed(entry.value, table, out);
+}
+
+constexpr long long kTurned = 3;   // the generation of the page tree, the note, the square and the beads; every other object's is 0
+long long generationIn(long long number) { return (number >= 2 && number <= 5) || number == 8 || number >= 12 ? kTurned : 0; }
+
+// Page 1: a note with a pop-up, a reply to it, a square drawn by its producer, a direct one, and a link to page 2. Page 2
+// lists the square too, and an article runs through both. Some objects are not at generation 0, so a number coming back at another one is seen.
+std::string commented()
+{
+    const std::vector<std::string> bodies = {
+        "",
+        "<< /Type /Catalog /Pages 2 3 R /Threads [11 0 R] >>",
+        "<< /Type /Pages /Kids [3 3 R 4 3 R] /Count 2 >>",
+        "<< /Type /Page /Parent 2 3 R /MediaBox [0 0 400 400] /Annots [5 3 R 6 0 R 7 0 R 8 3 R "
+            "<< /Type /Annot /Subtype /Square /Rect [200 100 240 130] /Contents (direct) /C [1 0 0] /F 4 /AP << /N 9 0 R >> /Own (d) >> 10 0 R] >>",
+        "<< /Type /Page /Parent 2 3 R /MediaBox [0 0 400 400] /Annots [8 3 R] >>",
+        "<< /Type /Annot /Subtype /Text /Rect [20 300 40 320] /Contents (note) /Popup 6 0 R /F 4 /Own (n) >>",
+        "<< /Type /Annot /Subtype /Popup /Rect [100 300 200 360] /Parent 5 3 R >>",
+        "<< /Type /Annot /Subtype /Text /Rect [20 300 40 320] /Contents (reply) /IRT 5 3 R /F 4 >>",
+        "<< /Type /Annot /Subtype /Square /Rect [200 200 240 230] /Contents (square) /C [0 0 1] /F 4 /AP << /N 9 0 R >> /Own (s) >>",
+        "<< /Type /XObject /Subtype /Form /BBox [0 0 40 30] /Length 28 >>\nstream\n0 0 1 rg 0 0 40 30 re f %own\nendstream",
+        "<< /Type /Annot /Subtype /Link /Rect [20 20 80 40] /Contents (link) /F 4 /Border [0 0 1] /C [0 0 1] /Dest [4 3 R /Fit] >>",
+        "<< /Type /Thread /F 12 3 R /I << /Title (an article) >> >>",
+        "<< /Type /Bead /T 11 0 R /N 13 3 R /V 14 3 R /P 3 3 R /R [20 20 100 100] >>",
+        "<< /Type /Bead /N 14 3 R /V 12 3 R /P 3 3 R /R [120 20 200 100] >>",
+        "<< /Type /Bead /N 12 3 R /V 13 3 R /P 4 3 R /R [20 20 100 100] >>",
+    };
+    std::string out = "%PDF-1.7\n";
+    std::string rows = "0000000000 65535 f \n";
+    for (std::size_t at = 1; at < bodies.size(); ++at) {
+        const auto generation = static_cast<int>(generationIn(static_cast<long long>(at)));
+        char row[40];
+        std::snprintf(row, sizeof row, "%010zu %05d n \n", out.size(), generation);
+        rows += row;
+        out += std::to_string(at) + " " + std::to_string(generation) + " obj\n" + bodies[at] + "\nendobj\n";
+    }
+    const std::string xref = std::to_string(out.size());
+    out += "xref\n0 " + std::to_string(bodies.size()) + "\n" + rows + "trailer\n<< /Size " + std::to_string(bodies.size())
+           + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+    return out;
+}
+
+AnnotationId textNamed(tests::SaveSession& session, int page, const std::string& contents)
+{
+    for (const auto& entry : storeOf(session).listing(page)) {
+        if (entry.annotation && storeOf(session).at(*entry.annotation).contents == QString::fromStdString(contents))
+            return storeOf(session).at(*entry.annotation).id;
+    }
+    FAIL("no comment " << contents << " on page " << page + 1);
+    return {};
+}
+
+} // namespace
+
+TEST_CASE("a comment edited then deleted with or without its page comes back from any save as it was edited",
+          "[annotedit][S8-I-05][A-115]")
+{
+    using Step = std::function<core::Status(tests::SaveSession&, const AnnotationId&)>;
+    struct Change {
+        const char* name;
+        Step run;
+        bool links = false;   // a link's alone
+    };
+    const std::vector<Change> edits = {
+        {"nothing", {}},
+        {"moved", [](tests::SaveSession& s, const AnnotationId& id) { return move(s, {id}, 15.0, -5.0); }},
+        {"recoloured", [](tests::SaveSession& s, const AnnotationId& id) { return recolour(s, {id}, {0.2, 0.8, 0.2}); }},
+        {"retargeted", [](tests::SaveSession& s, const AnnotationId& id) {
+             Annotation after = current(s, id);
+             after.action.destination.pageIndex = 0;
+             return s.journal->run(std::make_unique<EditAnnotationCommand>(std::vector<Annotation>{after}));
+         }, true},
+    };
+    // A page, and the text of the comment on it. "ours" is RawPage's own, saved before anything else; the "unsaved" two are not.
+    const std::vector<std::pair<int, std::string>> targets = {{0, "note"}, {0, "reply"}, {0, "square"}, {1, "square"}, {0, "direct"}, {0, "link"},
+                                                              {0, "ours"}, {0, "unsaved"}, {0, "unsaved link"}};
+    const std::string file = commented();
+    int arrangements = 0;
+    std::vector<std::string> failures;
+    for (const auto& [page, contents] : targets) {
+        for (const Change& edit : edits) {
+            if (edit.links && contents.find("link") == std::string::npos) continue;
+            for (const bool editSaved : {false, true}) {
+                if (!edit.run && editSaved) continue;
+                for (const bool wholePage : {false, true}) {
+                    for (const std::vector<Form>& saves : {std::vector{Form::Append}, {Form::Whole}, {Form::Whole, Form::Whole}}) {
+                        for (const bool editedAgain : {false, true}) {
+                            if (editedAgain && saves.size() > 1) continue;
+                            const std::string label = contents + " on page " + std::to_string(page + 1) + ", " + edit.name + (editSaved ? " and saved" : "")
+                                                      + ", " + (wholePage ? "its page" : "it") + " deleted, saved "
+                                                      + (saves.front() == Form::Append ? "by an append" : saves.size() == 1 ? "whole" : "whole twice")
+                                                      + (editedAgain ? ", edited again" : "");
+                            ++arrangements;
+                            const auto failed = [&failures, &label](const std::string& what) { failures.push_back(label + ": " + what); };
+                            auto session = tests::openBuilt(QStringLiteral("commented.pdf"), file);
+                            REQUIRE(session);
+                            core::CommandJournal& journal = *session->journal;
+                            QString path = session->path;
+                            int copies = 0;
+                            const auto saved = [&](Form form) {
+                                const auto result = [&] {
+                                    if (form == Form::Append) return session->coordinator->save(journal, path);
+                                    path = session->directory.filePath(QStringLiteral("whole-%1.pdf").arg(++copies));
+                                    return session->coordinator->saveAs(journal, path);
+                                }();
+                                if (!result) failed("a save refused: " + keyOf(result.error()) + " " + result.error().context.toStdString());
+                                return static_cast<bool>(result);
+                            };
+                            // The oracle: the saved file, read from its bytes, lists what the model lists.
+                            const auto asModelled = [&](const std::string& when) {
+                                ReadBack read(tests::readAllBytes(path));
+                                std::vector<long long> wrong;
+                                for (const auto& [number, entry] : read.table->entries()) {
+                                    if (number > 0 && entry.type != pdf::cos::XrefEntryType::Free) misnamed(read.object(number), *read.table, wrong);
+                                }
+                                if (!wrong.empty()) failed(when + ": object " + std::to_string(wrong.front()) + " is named at another generation");
+                                const int pages = static_cast<int>(read.walk.pages.size());
+                                const std::vector<std::string> want = described(storeOf(*session), pages), got = described(read.store, pages);
+                                if (want == got) return;
+                                for (std::size_t at = 0; at < std::max(want.size(), got.size()); ++at) {
+                                    const std::string w = at < want.size() ? want[at] : "-", g = at < got.size() ? got[at] : "-";
+                                    if (w != g) return failed(when + ": the model has " + w + " and the file " + g);
+                                }
+                            };
+                            // One of OUR OWN making, saved, so it is an object the file holds.
+                            Annotation ours = core::newAnnotation(AnnotationSubtype::Square, 0, QStringLiteral("A-115"), kNow);
+                            ours.rect = core::PdfRect{core::PdfPoint{300.0, 300.0}, core::PdfSize{40.0, 30.0}};
+                            ours.color = {0.0, 0.0, 1.0};
+                            ours.borderWidth = 1.0;
+                            ours.contents = QStringLiteral("ours");
+                            REQUIRE(journal.run(std::make_unique<core::AddAnnotationCommand>(std::vector<Annotation>{ours})));
+                            REQUIRE(saved(Form::Append));
+                            const QByteArray start = tests::readAllBytes(path);
+                            Annotation unsaved = ours;
+                            unsaved.nm = QStringLiteral("a115-unsaved");
+                            unsaved.id = AnnotationId::ofCreated(unsaved.nm);
+                            unsaved.contents = QStringLiteral("unsaved");
+                            core::OutlineAction toSecond;
+                            toSecond.kind = core::OutlineAction::Kind::GoTo;
+                            toSecond.destination.pageIndex = 1;
+                            toSecond.destination.fit = core::Destination::Fit::Fit;
+                            Annotation link = core::newLink(0, core::PdfRect{core::PdfPoint{300, 20}, core::PdfSize{60, 20}}, {}, toSecond,
+                                                            QStringLiteral("A-115"), kNow);
+                            link.contents = QStringLiteral("unsaved link");
+                            if (contents == "unsaved") REQUIRE(journal.run(std::make_unique<core::AddAnnotationCommand>(std::vector<Annotation>{unsaved})));
+                            if (contents == "unsaved link") REQUIRE(journal.run(std::make_unique<core::AddAnnotationCommand>(std::vector<Annotation>{link})));
+                            const AnnotationId id = textNamed(*session, page, contents);
+
+                            int steps = 0;
+                            if (edit.run) {
+                                if (const core::Status ran = edit.run(*session, id); !ran) { failed("the edit refused: " + keyOf(ran.error())); continue; }
+                                ++steps;
+                                if (editSaved && !saved(Form::Append)) continue;
+                            }
+                            const core::Status deleted = wholePage ? journal.run(std::make_unique<core::DeletePagesCommand>(std::vector<int>{page}))
+                                                                   : journal.run(std::make_unique<core::DeleteAnnotationCommand>(std::vector<AnnotationId>{id}));
+                            if (!deleted) { failed("the delete refused: " + keyOf(deleted.error())); continue; }
+                            ++steps;
+                            bool all = true;
+                            for (const Form form : saves) all = all && saved(form);
+                            if (!all) continue;
+                            asModelled("deleted");
+
+                            if (!journal.undo()) {
+                                failed("the delete undone: refused");
+                                continue;
+                            }
+                            if (editedAgain) {
+                                // Before any save wrote it back -- answered, so a new object names it; and the edit undone, so the file's own
+                                // must be what is written.
+                                if (contents == "note") {
+                                    const Annotation answer = core::newReply(current(*session, id), core::PdfRect{core::PdfPoint{0, 0}, core::PdfSize{400, 400}},
+                                                                             QStringLiteral("answer"), core::kReplyColour, QStringLiteral("A-115"), kNow);
+                                    if (!journal.run(std::make_unique<core::ReplyToAnnotationCommand>(std::vector<Annotation>{answer}))) failed("answered: refused");
+                                    if (!saved(Form::Append)) continue;
+                                    asModelled("answered");
+                                    if (!journal.undo()) failed("the answer undone: refused");
+                                }
+                                if (const core::Status again = recolour(*session, {id}, {0.9, 0.1, 0.9}); !again) failed("edited again: refused, " + keyOf(again.error()));
+                                else if (!saved(Form::Append)) continue;
+                                else {
+                                    asModelled("edited again");
+                                    if (!journal.undo()) failed("the second edit undone: refused");
+                                }
+                            }
+                            if (!saved(Form::Append)) continue;
+                            asModelled("the delete undone");
+                            if (!editedAgain && !editSaved && std::string(edit.name) == "moved") {   // for `qpdf --check` (A-31)
+                                const QString kept = QDir(QStringLiteral(RAWPAGE_WRITTEN_DIR)).filePath(QStringLiteral("A-115-%1.pdf").arg(arrangements, 3, 10, QLatin1Char('0')));
+                                REQUIRE(QDir().mkpath(QStringLiteral(RAWPAGE_WRITTEN_DIR)));
+                                QFile::remove(kept);
+                                REQUIRE(QFile::copy(path, kept));
+                            }
+                            for (int step = 1; step < steps; ++step) {
+                                if (!journal.undo()) failed("the edit undone: refused");
+                                if (!saved(Form::Append)) break;
+                                asModelled("the edit undone");
+                            }
+                            // AS IT WAS FOUND: every annotation's own dictionary and its producer's appearance, at its number.
+                            {
+                                ReadBack before(start), after(tests::readAllBytes(path));
+                                for (const long long number : {5LL, 6LL, 7LL, 8LL, 9LL, 10LL, 11LL, 12LL, 13LL, 14LL}) {
+                                    CosObject was = before.object(number), now = after.object(number);
+                                    was.clearSpansRecursively();
+                                    now.clearSpansRecursively();
+                                    if (was.isStream() ? !now.isStream() : !(was == now)) failed("all undone: object " + std::to_string(number) + " is not as it was");
+                                    const pdf::cos::XrefEntry* entry = after.table->find(number);
+                                    if (entry == nullptr || entry->type != pdf::cos::XrefEntryType::InFile || entry->field3 != generationIn(number))
+                                        failed("all undone: object " + std::to_string(number) + " is not at its generation");
+                                }
+                            }
+                            for (int step = 0; step < steps; ++step) {
+                                if (!journal.redo()) failed("done again: refused");
+                                if (!saved(Form::Append)) break;
+                                asModelled("done again");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CHECK(arrangements == 490);
+    for (const std::string& failure : failures) UNSCOPED_INFO(failure);
+    CHECK(failures.empty());
 }

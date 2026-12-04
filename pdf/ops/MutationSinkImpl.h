@@ -59,6 +59,10 @@
 // cannot draw is refused when it is asked for, not at save. A DIRECT dictionary is written as a new object
 // the first time it is edited and its page lists that object (D6-4) -- keeping, across the save, the
 // (page, position) name the model gives it. A created annotation not yet saved is simply drawn anew.
+// A SAVE WRITES ONLY WHAT A PAGE LISTS, so it drops only those edits: one of an annotation that is deleted, or on a deleted
+// page, is kept for the undo that lists it again (Stage 8 guide I-09). And the undo may name an object a REWRITE dropped:
+// `generationHeld` answers for the file and for the ones rewritten before it, and every reference written here to an object
+// the document already had is at that generation (I-05, I-10).
 //
 // REFERENCES BETWEEN ANNOTATIONS -- Stage 6 T6. A note and its pop-up name each other (`/Popup`, `/Parent`),
 // and a replace edit's strikeout names its caret (`/IRT`), before either has an object number. So a compose
@@ -637,6 +641,10 @@ private:
     std::vector<std::unique_ptr<Retired>> retired_;
     // The generation a dropped number comes back at, or nothing when no retired file holds it in use.
     std::optional<long long> retiredGeneration(long long number) const;
+    // S8 guide I-05: the generation of an object this document holds -- in the file, or dropped from it by a rewrite and
+    // written back when an update names it -- or nothing for a number neither holds.
+    std::optional<long long> generationHeld(long long number) const;
+    cos::CosObject referenceTo(long long number) const;   // `number` at that generation
     // Writes into `delta`, at its old number and generation, every object a rewrite dropped that `delta` now reaches
     // -- and what those reach in turn. Nothing when no rewrite happened. Called at the end of `delta()`.
     void revive(cos::ObjectDelta& delta);

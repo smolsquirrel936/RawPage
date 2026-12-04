@@ -1231,12 +1231,6 @@ TEST_CASE("unit.layers.commands: a merge beside every edit of a page's comments 
                 // ACROSS THE SAVE: the last undone, saved, done again, saved. While the merge stands, what an undo brings back --
                 // a comment deleted after the merge, as the file held it BEFORE -- is on the survivor; and at the end all is.
                 // NOT ASKED HERE: where the content is once the MERGE is undone after a save (guide I-04, open).
-                if (rewritten && mergeFirst && second == Second::Referenced && std::string(beside.name).find("deleted") != std::string::npos) {
-                    // Guide I-05, OPEN and no merge's: a deleted comment that was an object of its own does not come back from a
-                    // file saved whole. Held here as it is, so the day it does this case says so.
-                    if (journal.undo()) failed("undone after the save: no longer refused -- guide I-05");
-                    continue;
-                }
                 if (!journal.undo()) failed("undone after the save: refused");
                 if (!session->coordinator->save(journal, target)) failed("undone after the save: not saved");
                 if (mergeFirst && beside.make) {   // undone alone, the last command is the merge
