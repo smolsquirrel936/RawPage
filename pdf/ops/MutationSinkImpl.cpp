@@ -54,6 +54,12 @@ core::Result<cos::XrefTable> tableFor(std::string_view bytes)
     return std::move(opened.value().table);
 }
 
+cos::CosObject withoutSpans(cos::CosObject value)
+{
+    value.clearSpansRecursively();
+    return value;
+}
+
 long long generationOf(const cos::XrefTable& table, long long number)
 {
     const cos::XrefEntry* entry = table.find(number);
@@ -1923,6 +1929,9 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     if (core::Status layers = reconcileLayers(table.value()); !layers) return layers;   // S7 T17
     if (core::Status tags = reconcileStructure(table.value()); !tags) return tags;      // S7 T18
 
+    auto unmerged = withoutMerges();   // S8 guide I-04: from the file before and the state this save composed, both still here
+    if (!unmerged) return unmerged.error();
+
     bytes_ = bytes;
     table_ = std::move(table).value();
     diskWatermarks_.clear();   // S7 T15: read from the file the new table is
@@ -1930,6 +1939,22 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     // revision is reused, so the references read from them go.
     if (!retired_.empty()) table_.setRetired(retired_.front()->table.get());
     writtenReferences_.clear();
+    // S8 guide I-04: read from here on as if no merge had been written -- each that differs from what the file now holds, what
+    // a rewrite dropped among them -- so every step composes from what was on which layer, and the merges in force go over
+    // it last, as before any save.
+    {
+        const auto same = [](const cos::CosObject& a, const cos::CosObject& b) {
+            if (a.isStream() != b.isStream()) return false;
+            return a.isStream() ? AnnotationOps::withoutEntry(cos::CosObject::makeDictionary(a.entries()), "Length")
+                                      == AnnotationOps::withoutEntry(cos::CosObject::makeDictionary(b.entries()), "Length")
+                                : a == b;
+        };
+        for (auto it = unmerged.value().begin(); it != unmerged.value().end();) {
+            auto held = table_.fetchWritten(it->first);
+            it = !held || same(it->second, withoutSpans(std::move(held.value().object))) ? unmerged.value().erase(it) : std::next(it);
+        }
+        table_.readAs(std::move(unmerged).value());
+    }
     // S7 T9: each page's boxes, wrapper and thumbnail follow it to the number the save gave it; an image the save
     // WROTE is the file's now, so nothing writes it again; and what an undo would put back for a page the save first
     // wrote -- "as the page it is drawn from has it" -- is said as what that was: none, for a page drawn from one
@@ -2038,6 +2063,14 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     shape_.reset();
     composeNumbers_.clear();
     disk_ = std::move(reconciled.value().listings);
+    if (!table_.readAs().empty()) {   // S8 guide I-04: a comment written inline is its value, so its layer is the one it was on
+        std::vector<PageListing> read = readListings(table_, walk_);
+        for (std::size_t page = 0; page < disk_.size() && page < read.size(); ++page) {
+            for (std::size_t at = 0; at < disk_[page].entries.size() && at < read[page].entries.size(); ++at) {
+                if (disk_[page].entries[at].kind == ListedEntry::Kind::Value) disk_[page].entries[at].value = std::move(read[page].entries[at].value);
+            }
+        }
+    }
     countArrayUsers(disk_, arrayUsers_);
     for (auto& [nm, reference] : reconciled.value().created) createdOnDisk_.insert_or_assign(nm, reference);
     desiredListings_.clear();
@@ -2891,12 +2924,6 @@ std::optional<core::PdfRect> boxOf(const cos::CosObject& value)
     const double x0 = std::min(edges[0], edges[2]);
     const double y0 = std::min(edges[1], edges[3]);
     return core::PdfRect{core::PdfPoint{x0, y0}, core::PdfSize{std::max(edges[0], edges[2]) - x0, std::max(edges[1], edges[3]) - y0}};
-}
-
-cos::CosObject withoutSpans(cos::CosObject value)
-{
-    value.clearSpansRecursively();
-    return value;
 }
 
 } // namespace
@@ -5562,7 +5589,7 @@ void MutationSinkImpl::resolveMerges()
     // Followed to the last merge, and only where that group has an object (one created and deleted unsaved has none: the
     // content is then left naming the merged group, orphaned with it).
     std::map<long long, cos::CosObject> into;
-    if (layers_ && !layers_->merges().empty()) {
+    if (layers_ && !layers_->merges().empty() && !mergesSuspended_) {
         std::map<core::LayerId, core::LayerId> next;
         for (const auto& merge : layers_->merges()) next[merge.first] = merge.second;
         for (const auto& merge : layers_->merges()) {
@@ -5591,25 +5618,64 @@ cos::CosObject MutationSinkImpl::onSurvivors(cos::CosObject value) const
 
 void MutationSinkImpl::composeMerges(const cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending)
 {
-    if (mergedInto_.empty()) return;
+    if (mergesSuspended_) return;
     for (auto& [number, value] : pending) value = onSurvivors(std::move(value));
     if (!mergesToWrite_) return;
-    if (!layerReferences_) {
-        std::set<long long> groups;
-        for (const core::Layer& layer : layerBaseline().layers()) {
-            if (const std::optional<long long> number = layerNumber(layer.id)) groups.insert(*number);
+    // What the file holds against what it should: every object that names a group, and -- S8 guide I-04 -- every one a save
+    // wrote with a merge in it, which `table_` reads as it was without: a merge undone writes those back.
+    std::set<long long> numbers;
+    for (const auto& [number, value] : table_.readAs()) numbers.insert(number);
+    if (!mergedInto_.empty()) {
+        if (!layerReferences_) {
+            std::set<long long> groups;
+            for (const core::Layer& layer : layerBaseline().layers()) {
+                if (const std::optional<long long> number = layerNumber(layer.id)) groups.insert(*number);
+            }
+            for (const auto& entry : mergedInto_) groups.insert(entry.first);
+            layerReferences_ = LayerOps::referencing(table_, groups);
         }
-        for (const auto& entry : mergedInto_) groups.insert(entry.first);
-        layerReferences_ = LayerOps::referencing(table_, groups);
+        numbers.insert(layerReferences_->begin(), layerReferences_->end());
     }
-    for (const long long number : *layerReferences_) {
-        // What the annotations wrote into the delta themselves names no merged group already.
+    for (const long long number : numbers) {
+        // What the annotations wrote into the delta themselves names no merged group already; what a rewrite dropped is
+        // written only where something names it (`revive`).
         if (pending.count(number) != 0 || delta.touches(number)) continue;
-        auto fetched = table_.fetch(number);
-        if (!fetched) continue;
-        if (std::optional<cos::CosObject> moved = LayerOps::repointed(withoutSpans(fetched.value().object), mergedInto_))
-            pending.emplace(number, std::move(*moved));
+        const cos::XrefEntry* entry = table_.find(number);
+        if (entry == nullptr || entry->type == cos::XrefEntryType::Free) continue;
+        auto held = table_.fetch(number);
+        auto written = table_.fetchWritten(number);
+        if (!held || !written) continue;
+        cos::CosObject value = onSurvivors(withoutSpans(std::move(held.value().object)));
+        if (!(value == withoutSpans(std::move(written.value().object)))) pending.emplace(number, std::move(value));
     }
+}
+
+core::Result<std::map<long long, cos::CosObject>> MutationSinkImpl::withoutMerges()
+{
+    std::map<long long, cos::CosObject> out;
+    if (mergedInto_.empty() && table_.readAs().empty()) return out;
+    // Every object a merge may have changed, as the file before this save is read; then, over those, what this save composed
+    // -- composed once more with no merge in force. The numbers are the save's: the book gives each name the number it had.
+    std::set<long long> numbers;
+    for (const auto& [number, value] : table_.readAs()) numbers.insert(number);
+    if (layerReferences_) numbers.insert(layerReferences_->begin(), layerReferences_->end());
+    for (const long long number : numbers) {
+        if (auto held = table_.fetch(number)) out.emplace(number, withoutSpans(std::move(held.value().object)));
+    }
+    mergesSuspended_ = true;
+    auto composed = delta();
+    mergesSuspended_ = false;
+    resolveMerges();
+    if (!composed) return composed.error();
+    for (const cos::ObjectChange& change : composed.value().changes()) {
+        if (!change.written) {
+            out.insert_or_assign(change.number, withoutSpans(change.object));
+            continue;
+        }
+        cos::Parser parser{std::string_view(change.written->bytes)};
+        if (auto parsed = parser.parseIndirectObject()) out.insert_or_assign(change.number, withoutSpans(std::move(parsed.value().object)));
+    }
+    return out;
 }
 
 core::Status MutationSinkImpl::reconcileLayers(cos::XrefTable& written) const

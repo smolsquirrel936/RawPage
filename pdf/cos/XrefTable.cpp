@@ -547,6 +547,24 @@ std::string_view XrefTable::sourceOf(long long number) const
 
 core::Result<IndirectObject> XrefTable::fetch(long long number)
 {
+    auto written = fetchWritten(number);
+    if (readAs_.empty() || !written) return written;
+    const auto found = readAs_.find(number);
+    if (found == readAs_.end()) return written;
+    CosObject& object = written.value().object;
+    if (!object.isStream()) {
+        object = found->second;
+        return written;
+    }
+    std::vector<CosObject::Entry> entries = found->second.entries();
+    std::erase_if(entries, [](const CosObject::Entry& entry) { return entry.key == "Length"; });
+    if (const CosObject* length = object.find("Length")) entries.push_back({"Length", *length});   // the data's, which is the file's
+    object = CosObject::makeStream(std::move(entries), object.streamData());
+    return written;
+}
+
+core::Result<IndirectObject> XrefTable::fetchWritten(long long number)
+{
     const XrefEntry* entry = find(number);
     // S7 T6 (D7-29): a number this table does not hold in use, from the file a rewrite dropped it from.
     if ((entry == nullptr || entry->type == XrefEntryType::Free) && retired_ != nullptr) return retired_->fetch(number);

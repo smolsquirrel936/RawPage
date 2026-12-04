@@ -20,6 +20,7 @@
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/Watermark.h"
 #include "core/doc/LayerTree.h"
+#include "pdf/cos/FullWriter.h"
 #include "pdf/cos/Parser.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/cos/XrefTable.h"
@@ -35,10 +36,15 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <functional>
+#include <iostream>
 #include <map>
 #include <memory>
+#include <optional>
+#include <random>
 #include <set>
 #include <string>
 #include <vector>
@@ -1230,9 +1236,17 @@ TEST_CASE("unit.layers.commands: a merge beside every edit of a page's comments 
                 }
                 // ACROSS THE SAVE: the last undone, saved, done again, saved. While the merge stands, what an undo brings back --
                 // a comment deleted after the merge, as the file held it BEFORE -- is on the survivor; and at the end all is.
-                // NOT ASKED HERE: where the content is once the MERGE is undone after a save (guide I-04, open).
+                // The MERGE undone, each comment that was on the merged layer is on it again (I-04; all of it is A-117's).
                 if (!journal.undo()) failed("undone after the save: refused");
                 if (!session->coordinator->save(journal, target)) failed("undone after the save: not saved");
+                if (!mergeFirst || !beside.make) {
+                    auto undone = readBytes(tests::readAllBytes(target));
+                    for (const auto& page : onLayers(*undone, layered_pdf::kOff).pages) {
+                        for (const auto& [contents, group] : page) {
+                            if (contents == "off" && group != layered_pdf::kOff) failed("the merge undone after the save: on " + std::to_string(group));
+                        }
+                    }
+                }
                 if (mergeFirst && beside.make) {   // undone alone, the last command is the merge
                     auto undone = readBytes(tests::readAllBytes(target));
                     if (!onLayers(*undone, layered_pdf::kOff).naming.empty()) failed("undone after the save: an object names the merged layer");
@@ -1302,4 +1316,358 @@ TEST_CASE("unit.layers.commands: the check of a merge's update refuses a comment
         wrong.replace(at, QByteArray(was).size(), now);
         CHECK(check(wrong) == "error.save.verifyFailed annotations:2");
     }
+}
+
+// =====================================================================================================================
+// Stage 8 guide A-117 (I-04) -- a merge undone after a save gives back what it moved, and nothing else
+// =====================================================================================================================
+
+namespace {
+
+// Three groups -- A is 3, B is 4, C is 5 -- named from everywhere a file names one: a page's `/Properties`, a membership with
+// groups and an expression, a form's `/OC` and its own resources, an alternate configuration, and comments: objects of their
+// own and written inline, on a group, on a membership by reference and on one written in the comment itself. A FOURTH thing
+// on each group was never on the one before it: what a merge undone must leave where it is.
+std::string threeLayers()
+{
+    const auto square = [](const char* text, int x, const std::string& membership) {
+        return "<< /Type /Annot /Subtype /Square /Rect [" + std::to_string(x) + " 300 " + std::to_string(x + 20) + " 320] /Contents (" + text
+               + ") /C [1 0 0] /F 4 /OC " + membership + " >>";
+    };
+    const std::string resources = "/Resources << /Properties << /a 3 0 R /b 4 0 R /c 5 0 R /m 6 0 R >> /XObject << /f 7 0 R >> >>";
+    const std::vector<std::string> objects = {
+        "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [3 0 R 4 0 R 5 0 R] /D << /Order [3 0 R 4 0 R 5 0 R] /OFF [3 0 R] >> "
+            "/Configs [<< /Name (other) /OFF [3 0 R 5 0 R] /ON [4 0 R] >>] >> >>",
+        "<< /Type /Pages /Kids [8 0 R 9 0 R 10 0 R] /Count 3 >>",
+        "<< /Type /OCG /Name (A) >>",
+        "<< /Type /OCG /Name (B) >>",
+        "<< /Type /OCG /Name (C) >>",
+        "<< /Type /OCMD /OCGs [3 0 R 4 0 R] /VE [/And 3 0 R [/Not 4 0 R] [/Or 5 0 R 3 0 R]] >>",
+        "<< /Type /XObject /Subtype /Form /BBox [0 0 9 9] /OC 3 0 R /Resources << /Properties << /x 4 0 R /y 3 0 R >> >> /Length 14 >>\n"
+            "stream\n0 0 9 9 re f \n\nendstream",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] " + resources + " /Annots [11 0 R 12 0 R " + square("inline on A", 100, "3 0 R") + " "
+            + square("inline on B", 130, "4 0 R") + " " + square("inline on its own", 160, "<< /Type /OCMD /OCGs [3 0 R 4 0 R] >>") + "] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] " + resources + " /Annots 14 0 R >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] " + resources + " /Annots [11 0 R 13 0 R] >>",
+        square("on A", 10, "3 0 R"),
+        square("on B", 40, "4 0 R"),
+        square("on both", 70, "6 0 R"),
+        "[12 0 R " + square("in an array, on A", 200, "3 0 R") + " " + square("in an array, on C", 230, "5 0 R") + "]",
+    };
+    std::string out = "%PDF-1.7\n", rows = "0000000000 65535 f \n";
+    for (std::size_t at = 0; at < objects.size(); ++at) {
+        const std::string offset = std::to_string(out.size());
+        rows += std::string(10 - offset.size(), '0') + offset + " 00000 n \n";
+        out += std::to_string(at + 1) + " 0 obj\n" + objects[at] + "\nendobj\n";
+    }
+    const std::string size = std::to_string(objects.size() + 1), xref = std::to_string(out.size());
+    return out + "xref\n0 " + size + "\n" + rows + "trailer\n<< /Size " + size + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+}
+
+// `value` in words, every reference followed but a group's, which is its name: what is on which layer, whatever the objects are
+// numbered.
+std::string inWords(Written& written, const CosObject& value, int depth = 0)
+{
+    if (depth > 12) return "...";
+    if (value.isReference()) {
+        auto fetched = written.table.fetch(value.reference().number);
+        if (!fetched) return "missing";
+        const CosObject object = fetched.value().object;
+        if (object.isDictionary() && object.get("Type").isName() && object.get("Type").text() == "OCG") return "<" + object.get("Name").text() + ">";
+        return inWords(written, object, depth + 1);
+    }
+    if (value.isArray()) {
+        std::string out = "[";
+        for (const CosObject& item : value.items()) out += inWords(written, item, depth + 1) + " ";
+        return out + "]";
+    }
+    if (value.isDictionary()) {
+        std::string out = "{";
+        for (const CosObject::Entry& entry : value.entries()) {
+            if (entry.key != "Length") out += entry.key + " " + inWords(written, entry.value, depth + 1) + " ";
+        }
+        if (value.isStream()) out += "data " + std::string(value.rawStreamData(written.table.source()));
+        return out + "}";
+    }
+    if (value.isName()) return value.text();
+    if (value.isNumber()) return std::to_string(std::lround(value.numberValue() * 10.0));
+    if (value.isString()) return "(" + value.text() + ")";
+    return "-";
+}
+
+// Everything a reader is told of the layers: the document's own lists, and on each page what is on what.
+std::vector<std::string> onWhat(const QByteArray& bytes)
+{
+    auto written = readBytes(bytes);
+    const CosObject catalog = written->object(written->table.trailer().get("Root").reference().number);
+    std::vector<std::string> out{"the document: " + inWords(*written, catalog.get("OCProperties"))};
+    auto walk = pdf::ops::PageOps::walk(written->table);
+    REQUIRE(walk);
+    for (const pdf::ops::PageEntry& entry : walk.value().pages) {
+        const std::string where = "page " + std::to_string(out.size()) + ": ";
+        const CosObject page = written->object(entry.number);
+        std::string text = where + inWords(*written, page.get("Resources")) + " turned " + std::to_string(entry.effectiveRotate());
+        const CosObject listing = written->resolved(page.get("Annots"));
+        for (const CosObject& item : listing.items()) {
+            const CosObject annotation = written->resolved(item);
+            text += "\n      '" + annotation.get("Contents").text() + "' at " + inWords(*written, annotation.get("Rect")) + " " + inWords(*written, annotation.get("C"))
+                    + " on " + inWords(*written, annotation.get("OC"));
+        }
+        out.push_back(std::move(text));
+    }
+    return out;
+}
+
+using Made = std::unique_ptr<core::Command>;
+struct LayerStep {
+    const char* name;
+    std::function<Made(tests::SaveSession&, int)> make;   // null where it has nothing to act on; the number names what it makes
+    bool merge = false;
+};
+
+std::vector<LayerStep> layerSteps()
+{
+    const LayerId a = LayerId::ofObject(3), b = LayerId::ofObject(4), c = LayerId::ofObject(5), made = LayerId::ofCreated(QStringLiteral("a117-layer"));
+    const auto merged = [](LayerId from, LayerId to) {
+        return [from, to](tests::SaveSession&, int) -> Made { return std::make_unique<core::MergeLayersCommand>(std::vector<LayerId>{from}, to); };
+    };
+    const auto deleted = [](LayerId layer) {
+        return [layer](tests::SaveSession&, int) -> Made { return std::make_unique<core::DeleteLayerCommand>(std::vector<LayerId>{layer}); };
+    };
+    const auto named = [](tests::SaveSession& s, int page, const char* contents) -> std::optional<core::AnnotationId> {
+        const core::AnnotationStore& store = s.journal->document().annotations();
+        if (page >= store.pageCount()) return std::nullopt;
+        for (const auto& entry : store.listing(page)) {
+            if (entry.annotation && store.at(*entry.annotation).contents == QLatin1String(contents)) return store.at(*entry.annotation).id;
+        }
+        return std::nullopt;
+    };
+    const auto moved = [named](int page, const char* contents) {
+        return [named, page, contents](tests::SaveSession& s, int) -> Made {
+            const auto id = named(s, page, contents);
+            return id ? std::make_unique<core::MoveAnnotationCommand>(std::vector<core::AnnotationId>{*id}, 5.0, 7.0, 1791504000) : nullptr;
+        };
+    };
+    return {
+        {"A into B", merged(a, b), true},
+        {"B into C", merged(b, c), true},
+        {"A into C", merged(a, c), true},
+        {"A into the new one", merged(a, made), true},
+        {"the new one into C", merged(made, c), true},
+        {"a new layer", [made](tests::SaveSession&, int) -> Made {
+             Layer layer;
+             layer.id = made;
+             layer.name = QStringLiteral("New");
+             return std::make_unique<core::CreateLayerCommand>(layer, LayerId{});
+         }},
+        {"B deleted", deleted(b)},
+        {"an inline comment moved", moved(0, "inline on A")},
+        {"a comment moved", moved(0, "on A")},
+        {"a comment in an array moved", moved(1, "in an array, on A")},
+        {"two comments deleted", [named](tests::SaveSession& s, int) -> Made {
+             const auto one = named(s, 0, "on A"), other = named(s, 0, "inline on its own");
+             return one && other ? std::make_unique<core::DeleteAnnotationCommand>(std::vector<core::AnnotationId>{*one, *other}) : nullptr;
+         }},
+        {"the first page duplicated", [](tests::SaveSession&, int number) -> Made {
+             return std::make_unique<core::DuplicatePagesCommand>(std::vector<int>{0}, QStringLiteral("a117-%1").arg(number));
+         }},
+        {"the last page deleted", [](tests::SaveSession& s, int) -> Made {
+             const int last = s.journal->document().pages().count() - 1;
+             return last > 0 ? std::make_unique<core::DeletePagesCommand>(std::vector<int>{last}) : nullptr;
+         }},
+        {"the second page turned", [](tests::SaveSession& s, int) -> Made {
+             return s.journal->document().pages().count() > 1 ? std::make_unique<core::RotatePageCommand>(1, 90) : nullptr;
+         }},
+    };
+}
+
+// What the document is now, as a session shows it that has saved nothing.
+std::vector<std::string> shownNow(tests::SaveSession& session)
+{
+    auto composed = pdf::ops::RevisionWriter::compose(*session.sink(), false);
+    REQUIRE(composed);
+    return onWhat(composed.value().bytes);
+}
+
+std::string firstDifference(const std::vector<std::string>& want, const std::vector<std::string>& got)
+{
+    for (std::size_t at = 0; at < std::max(want.size(), got.size()); ++at) {
+        const std::string w = at < want.size() ? want[at] : "no page", g = at < got.size() ? got[at] : "no page";
+        if (w != g) return "\n    want " + w + "\n    got  " + g;
+    }
+    return {};
+}
+
+} // namespace
+
+TEST_CASE("unit.layers.commands: merges undone after any save put everything back on the layer it was on", "[layers][S8-I-04][A-117]")
+{
+    enum class Saves { EachAppended, EachWhole, LastAppended, LastWhole };
+    const std::vector<LayerStep> steps = layerSteps();
+    const std::string file = threeLayers();
+    int sequences = 0, compared = 0;
+    std::vector<std::string> failures;
+    std::vector<std::vector<std::size_t>> orders;
+    for (std::size_t a = 0; a < steps.size(); ++a) {
+        for (std::size_t b = 0; b < steps.size(); ++b) {
+            if (a != b && (steps[a].merge || steps[b].merge)) orders.push_back({a, b});
+            for (std::size_t c = 0; c < steps.size(); ++c) {
+                // Both merges and one other edit, in every order: what is undone crosses a merge of a merge.
+                if (a != b && b != c && a != c && steps[a].merge + steps[b].merge + steps[c].merge == 2) orders.push_back({a, b, c});
+            }
+        }
+    }
+    for (const std::vector<std::size_t>& order : orders) {
+        std::string script;
+        for (const std::size_t at : order) script += std::string(script.empty() ? "" : ", ") + steps[at].name;
+        // THE CONTROL: each state as a session that never saves shows it. An undo before a save is exact (Stage 7 T17).
+        std::vector<std::vector<std::string>> states;
+        {
+            auto control = tests::openBuilt(QStringLiteral("control.pdf"), file);
+            REQUIRE(control);
+            states.push_back(shownNow(*control));
+            for (const std::size_t at : order) {
+                const core::Status ran = control->journal->run(steps[at].make(*control, 0));
+                if (!ran) {
+                    INFO(script);
+                    REQUIRE(keyOf(ran) == "error.layer.notFound");   // a merge of, or into, a layer merged away
+                    break;
+                }
+                states.push_back(shownNow(*control));
+            }
+        }
+        if (states.size() <= order.size()) continue;
+        for (const Saves saves : {Saves::EachAppended, Saves::EachWhole, Saves::LastAppended, Saves::LastWhole}) {
+            ++sequences;
+            const bool each = saves == Saves::EachAppended || saves == Saves::EachWhole;
+            const bool whole = saves == Saves::EachWhole || saves == Saves::LastWhole;
+            const std::string label = script + (each ? ", each saved" : ", saved at the end") + (whole ? " whole" : "");
+            const auto failed = [&failures, &label](const std::string& what) { failures.push_back(label + ": " + what); };
+            auto session = tests::openBuilt(QStringLiteral("layered.pdf"), file);
+            REQUIRE(session);
+            core::CommandJournal& journal = *session->journal;
+            QString path = session->path;
+            int copies = 0;
+            const auto saved = [&](bool rewrite) {
+                if (rewrite) path = session->directory.filePath(QStringLiteral("whole-%1.pdf").arg(++copies));
+                const auto result = rewrite ? session->coordinator->saveAs(journal, path) : session->coordinator->save(journal, path);
+                if (!result) failed("a save refused: " + QString(result.error().messageKey).toStdString() + " " + result.error().context.toStdString());
+                return static_cast<bool>(result);
+            };
+            const auto asState = [&](std::size_t state, const char* when) {
+                ++compared;
+                const std::vector<std::string> now = onWhat(tests::readAllBytes(path));
+                if (now != states[state]) failed(std::string(when) + " " + std::to_string(state) + firstDifference(states[state], now));
+            };
+            bool good = true;
+            for (std::size_t at = 0; good && at < order.size(); ++at) {
+                if (!journal.run(steps[order[at]].make(*session, 0))) { failed(std::string(steps[order[at]].name) + " refused"); good = false; }
+                else if (each || at + 1 == order.size()) {
+                    good = saved(whole);
+                    if (good) asState(at + 1, "done to");
+                }
+            }
+            for (std::size_t state = order.size(); good && state-- > 0;) {
+                if (!journal.undo()) { failed("undone to " + std::to_string(state) + ": refused"); good = false; }
+                else if ((good = saved(whole && state == 1))) asState(state, "undone to");
+            }
+            for (std::size_t state = 1; good && state <= order.size(); ++state) {
+                if (!journal.redo()) { failed("done again to " + std::to_string(state) + ": refused"); good = false; }
+                else if ((good = saved(false))) asState(state, "done again to");
+            }
+            // And all the way back with no save between.
+            for (std::size_t state = order.size(); good && state-- > 0;) good = journal.undo();
+            if (good && saved(false)) asState(0, "undone at once to");
+        }
+    }
+    std::cout << "A-117: " << sequences << " sequences, " << compared << " files compared, " << failures.size() << " failures\n";
+    for (std::size_t at = 0; at < failures.size() && at < 5; ++at) UNSCOPED_INFO(failures[at]);
+    CHECK(failures.empty());
+}
+
+TEST_CASE("unit.layers.commands: a long walk of merges edits undos and saves shows what one that never saved shows", "[layers][S8-I-04][A-117]")
+{
+    const std::vector<LayerStep> steps = layerSteps();
+    const std::string file = threeLayers();
+    int compared = 0, merges = 0, undone = 0;
+    for (unsigned seed = 1; seed <= 60; ++seed) {
+        std::mt19937 random(seed);
+        auto control = tests::openBuilt(QStringLiteral("control.pdf"), file);
+        auto session = tests::openBuilt(QStringLiteral("layered.pdf"), file);
+        REQUIRE(control);
+        REQUIRE(session);
+        QString path = session->path;
+        std::string walk = "seed " + std::to_string(seed) + ":";
+        for (int at = 0; at < 30; ++at) {
+            const unsigned action = random() % 100;
+            if (action < 45) {
+                const LayerStep& step = steps[random() % steps.size()];
+                Made one = step.make(*control, at), other = step.make(*session, at);
+                REQUIRE(static_cast<bool>(one) == static_cast<bool>(other));
+                if (!one) continue;
+                walk += std::string(" ") + step.name + ";";
+                INFO(walk);
+                const core::Status expected = control->journal->run(std::move(one)), got = session->journal->run(std::move(other));
+                REQUIRE(static_cast<bool>(expected) == static_cast<bool>(got));
+                if (!expected) CHECK(keyOf(expected) == keyOf(got));
+                else if (step.merge) ++merges;
+            } else if (action < 75) {
+                walk += " undo;";
+                INFO(walk);
+                REQUIRE(session->journal->canUndo() == control->journal->canUndo());
+                if (control->journal->canUndo()) {
+                    REQUIRE(control->journal->undo());
+                    REQUIRE(session->journal->undo());
+                    ++undone;
+                }
+            } else if (action < 83) {
+                walk += " redo;";
+                INFO(walk);
+                REQUIRE(session->journal->canRedo() == control->journal->canRedo());
+                if (control->journal->canRedo()) {
+                    REQUIRE(control->journal->redo());
+                    REQUIRE(session->journal->redo());
+                }
+            } else {
+                const bool whole = action >= 94;
+                if (!whole && !session->journal->isDirty()) continue;   // a Save with nothing to write is refused
+                walk += whole ? " Save As;" : " Save;";
+                INFO(walk);
+                if (whole) path = session->directory.filePath(QStringLiteral("whole-%1.pdf").arg(at));
+                REQUIRE((whole ? session->coordinator->saveAs(*session->journal, path) : session->coordinator->save(*session->journal, path)));
+                ++compared;
+                const std::string difference = firstDifference(shownNow(*control), onWhat(tests::readAllBytes(path)));
+                INFO(difference);
+                REQUIRE(difference.empty());
+            }
+            // And between saves: what is composed over what was kept is what a compose from nothing writes, byte for byte.
+            INFO(walk);
+            auto warm = pdf::ops::RevisionWriter::composeUpdate(*session->sink(), false);
+            session->sink()->forgetComposedForTesting();
+            auto cold = pdf::ops::RevisionWriter::composeUpdate(*session->sink(), false);
+            REQUIRE(warm);
+            REQUIRE(cold);
+            REQUIRE(tests::sha256(warm.value().update) == tests::sha256(cold.value().update));
+            // What a Save As dropped is written again only where something names it.
+            auto whole = pdf::ops::RevisionWriter::compose(*session->sink(), false);
+            REQUIRE(whole);
+            auto composed = readBytes(whole.value().bytes);
+            const std::vector<long long> reached = pdf::cos::FullWriter::reachable(composed->table);
+            for (const long long number : whole.value().objectsWritten) {
+                const pdf::cos::XrefEntry* entry = session->sink()->table().find(number);
+                if (entry == nullptr || entry->type != pdf::cos::XrefEntryType::Free) continue;
+                INFO("object " << number << ", dropped");
+                REQUIRE(std::find(reached.begin(), reached.end(), number) != reached.end());
+            }
+        }
+        if (seed % 3 == 0) {   // for `qpdf --check` (A-31): the last file each of these saved, or the one it opened
+            const QString kept = QDir(QStringLiteral(RAWPAGE_WRITTEN_DIR)).filePath(QStringLiteral("A-117-%1.pdf").arg(seed, 2, 10, QLatin1Char('0')));
+            REQUIRE(QDir().mkpath(QStringLiteral(RAWPAGE_WRITTEN_DIR)));
+            QFile::remove(kept);
+            REQUIRE(QFile::copy(path, kept));
+        }
+    }
+    std::cout << "A-117: " << compared << " files of 60 walks compared, " << merges << " merges, " << undone << " undos\n";
+    CHECK(compared > 200);
+    CHECK(merges > 100);
 }

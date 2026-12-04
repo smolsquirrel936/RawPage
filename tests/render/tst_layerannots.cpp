@@ -26,6 +26,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <set>
@@ -313,6 +314,59 @@ TEST_CASE("render.layers.annotations: a duplicated and a turned page go with the
             const Seen now = seen(fresh->backend, fresh->handle, page, kScreen);
             CHECK(now.content.count("off") == 0);
             CHECK(now.annotations.count("off") == 0);
+        }
+    }
+}
+
+TEST_CASE("render.layers.annotations: a merge undone after a save draws every layer as before it", "[layers][S8-I-04][A-118]")
+{
+    const std::vector<std::vector<long long>> views = {{}, {lp::kOn}, {lp::kOff}, {lp::kOn, lp::kOff}};
+    // Every page under every view, content and comments: what the document looked like, whatever it was told to hide.
+    const auto drawn = [&views](Live& live) {
+        std::vector<Seen> out;
+        for (const std::vector<long long>& hidden : views) {
+            REQUIRE(live.backend.showLayers(live.handle, ids(hidden)));
+            for (int page = 0; page < 3; ++page) out.push_back(seen(live.backend, live.handle, page, kScreen));
+        }
+        return out;
+    };
+    const auto same = [](const std::vector<Seen>& a, const std::vector<Seen>& b) {
+        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const Seen& x, const Seen& y) {
+                   return x.content == y.content && x.annotations == y.annotations;
+               });
+    };
+    for (const lp::Second second : {lp::Second::Referenced, lp::Second::Direct, lp::Second::OwnArray, lp::Second::SharedArray}) {
+        for (const bool whole : {false, true}) {
+            INFO("the second page's annotations: " << static_cast<int>(second) << (whole ? ", saved whole" : ", saved by an append"));
+            auto live = openLive(lp::build(second));
+            core::CommandJournal& journal = *live->journal;
+            const std::vector<Seen> before = drawn(*live);
+            CHECK(before[0].content.count("off") == 1);          // nothing hidden: drawn
+            CHECK(before[2 * 3].content.count("off") == 0);      // its layer hidden: not
+
+            REQUIRE(journal.run(std::make_unique<core::MergeLayersCommand>(ids({lp::kOff}), LayerId::ofObject(lp::kOn))));
+            REQUIRE(journal.settle());
+            const std::vector<Seen> merged = drawn(*live);
+            CHECK_FALSE(same(merged, before));
+            QString path = live->path;
+            if (whole) {
+                path = live->scratch.filePath(QStringLiteral("whole.pdf"));
+                REQUIRE(live->coordinator->saveAs(journal, path));
+            } else {
+                REQUIRE(live->coordinator->save(journal, path));
+            }
+            CHECK(same(drawn(*live), merged));
+
+            REQUIRE(journal.undo());
+            REQUIRE(journal.settle());
+            CHECK(same(drawn(*live), before));                   // on screen, before any save
+            REQUIRE(live->coordinator->save(journal, path));
+            CHECK(same(drawn(*live), before));
+            auto fresh = openLive(fileBytes(path));
+            CHECK(same(drawn(*fresh), before));                  // and in the file
+            REQUIRE(journal.redo());
+            REQUIRE(journal.settle());
+            CHECK(same(drawn(*live), merged));
         }
     }
 }

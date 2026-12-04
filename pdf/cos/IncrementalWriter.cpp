@@ -732,7 +732,7 @@ Protection IncrementalWriter::protection(XrefTable& table)
     long long largestReferenced = -1;
     std::vector<const CosObject*> stack;
     for (const auto& [number, type] : placed) {
-        auto fetched = table.fetch(number);
+        auto fetched = table.fetchWritten(number);   // the file as it is, whatever it is read as (S8 guide I-04)
         if (!fetched || fetched.value().number != number)
             continue;
         const IndirectObject& indirect = fetched.value();
@@ -796,7 +796,7 @@ long long IncrementalWriter::largestReference(XrefTable& table)
     long long largest = -1;
     std::vector<const CosObject*> stack;
     for (const long long number : placed) {
-        auto fetched = table.fetch(number);
+        auto fetched = table.fetchWritten(number);   // the file as it is, whatever it is read as (S8 guide I-04)
         if (!fetched || fetched.value().number != number)
             continue;
         stack.assign(1, &fetched.value().object);

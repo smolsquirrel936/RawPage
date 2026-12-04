@@ -162,6 +162,14 @@ public:
     // whole reason this is affordable.
     core::Result<IndirectObject> fetch(long long number);
 
+    // AN OBJECT READ AS SOMETHING ELSE THAN THE FILE SAYS -- Stage 8 guide I-04. A layer merge repoints every reference to
+    // the merged group, and once a save has written that the file no longer says which of the survivor's were the merged
+    // one's. The sink remembers: `fetch(number)` answers with the value set here -- a stream's entries, its data the file's
+    // own -- and `fetchWritten` with what the file holds. `find`, `entries` and the trailer are the file's.
+    void readAs(std::map<long long, CosObject> values) { readAs_ = std::move(values); }
+    const std::map<long long, CosObject>& readAs() const noexcept { return readAs_; }
+    core::Result<IndirectObject> fetchWritten(long long number);
+
     // WHAT A FULL REWRITE DROPPED, STILL READABLE -- Stage 7 T6, D7-29 (`pdf/cos/FullWriter.h`). A table set here
     // answers `fetch` for a number THIS table does not hold in use: the file before the rewrite, which the sink
     // keeps so that an undo can bring back a page or an annotation the rewrite dropped. `find`, `entries` and every
@@ -207,6 +215,7 @@ private:
     bool readingXrefStm_ = false;
 
     XrefTable* retired_ = nullptr;   // S7 T6: see `setRetired`
+    std::map<long long, CosObject> readAs_;
     std::map<long long, std::vector<IndirectObject>> objectStreams_;
     std::vector<long long> objectStreamsInProgress_;
     bool resolvingLength_ = false;

@@ -181,6 +181,10 @@
 // duplicate, a rotation. What an annotation command writes itself goes through `onSurvivors` as it is written, and the
 // listing check reads a direct entry the same way. A merge stays in force after the save that wrote it, because an undo can
 // still bring back what was taken out before it.
+// A MERGE UNDONE AFTER A SAVE gives back what it moved (Stage 8 guide I-04). The saved file says only which group each thing is
+// on now, so `adopt` keeps what each object the merges changed would be without them -- the save's state composed once more
+// with none in force (`withoutMerges`) -- and `table_` reads it as that (`XrefTable::readAs`). So everything here starts from what
+// was on which layer, the merges in force go over it last, and an undo is a smaller map: nothing else knows a save happened.
 //
 // THE TAG TREE -- Stage 7 T18 (D7-10, D7-48): the tree a structure command hands over, WHOLE (`setStructure`), compared at
 // the compose with the tree the disk holds as the model last knew it (`structureBaseline_`) in what a command can change
@@ -991,6 +995,9 @@ private:
     void composeMerges(const cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending);
     // Works out `mergedInto_`; where it is not what the last compose's was, nothing composed under that one is written again.
     void resolveMerges();
+    // S8 guide I-04: what each object the save being adopted holds would be with no merge in force -- for those a merge may
+    // have changed, by number. Empty when none was.
+    core::Result<std::map<long long, cos::CosObject>> withoutMerges();
     cos::CosObject onSurvivors(cos::CosObject value) const;   // `value`, naming no merged group
     const core::LayerTree& layerBaseline();
     // Every group number the desired tree no longer holds and the baseline did: deleted, or merged into another.
@@ -1002,6 +1009,7 @@ private:
     std::optional<std::set<long long>> layerReferences_;   // objects naming a group, this revision (a merge's walk)
     std::map<long long, cos::CosObject> mergedInto_;   // a merged group's number -> a reference to the one it went into
     bool mergesToWrite_ = false;                       // the disk's objects may still name one: no save has written it
+    bool mergesSuspended_ = false;                     // composing what the document would be without them (`withoutMerges`)
 
     // --- The tag tree (Stage 7 T18) -- see the header ------------------------------------------------------------------
     core::Status composeStructureEdits(std::map<long long, cos::CosObject>& pending);
