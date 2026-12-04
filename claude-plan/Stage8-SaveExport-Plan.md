@@ -394,7 +394,7 @@ writer — stand under T7 to T11.** **T10 comes before T11** so the checker is p
 
 | Verdict | Produced by | Recorded in |
 |---|---|---|
-| **A2 at Stage 8** — does the frame budget hold while another document exports or prints? | **T2** (bench: read 2026-12-04, **`go` proposed, the user's to settle** — the guide's §3.1), **T13** and **T20** (through the shipped surfaces) — D8-21 | [`Tech-Stack-Plan.md` §3.3](./Tech-Stack-Plan.md#33-assumptions-that-are-not-yet-verified), labelled **Stage 8's workload** |
+| **A2 at Stage 8** — does the frame budget hold while another document exports or prints? | **T2** (bench: **`go`**, the user's decision 2026-12-04 — the guide's §3.1), **T13** and **T20** (through the shipped surfaces) — D8-21 | [`Tech-Stack-Plan.md` §3.3](./Tech-Stack-Plan.md#33-assumptions-that-are-not-yet-verified), labelled **Stage 8's workload** |
 | **R3 and O1** — which engine writes each Office format, with the fidelity figures | **T15** and **T16** — D8-27, on the guide's §3.2 | `Implementation-Plan.md` §8's O1 row (resolved), `Tech-Stack-Plan.md` §10's R3 row, and the Stage 8 status block |
 | **PDF/A output validates externally** | **T11**, veraPDF, read from the CI log | The guide's §3.6 |
 | **The audit's numbers match reality** | **T7** | The guide's §3.4 |

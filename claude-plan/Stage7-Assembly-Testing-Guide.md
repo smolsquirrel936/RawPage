@@ -1951,6 +1951,7 @@ product's own computation; the journal's flush can reach tens of milliseconds un
 (paging, or another process -- the same run's insert took 86.8 ms against ~15). *Learned 2026-12-04, at Stage 8 T2, and
 not tested against this issue:* Process Lasso runs on this machine, and its log shows its ProBalance lowering the priority
 of every bench and test process about a second after it starts, until it ends. Its log no longer reaches this issue's runs.
+The user turned ProBalance off the same day; lowered priority by itself moved no figure of `bench_pipeline --stage8`.
 *Not changed, and the user's to decide:*
 taking the flush off the UI thread would remove the one candidate inside the product, at the cost of `D3-11`'s promise
 (`Stage3-Mutation-Plan.md` §3) that a command is durable before it returns. **Open, S3**; the extended breakdown stays
