@@ -627,9 +627,10 @@ jobs:
       # SIX from Stage 7 T5 (D7-23): fuzz_assembly -- built from T5 and RUN only from Stage 7 guide I-09's fix,
       # because this list and the steps below are written by hand. gates.fuzz_workflows.* now refuses a
       # target tests/fuzz/CMakeLists.txt declares that this file or fuzz-soak.yml does not run.
-      - name: A-25 / A-26 / A-83 / S5 A-40 / S6 A-23 / S7 A-46 -- all six targets linked
+      # SEVEN from Stage 8 T3 (D8-32): fuzz_content_stream, the content-stream parser and walker.
+      - name: A-25 / A-26 / A-83 / S5 A-40 / S6 A-23 / S7 A-46 / S8 A-23 -- all seven targets linked
         run: |
-          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly; do
+          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly fuzz_content_stream; do
             path="build/portable-fuzz/bin/$target"
             if [ ! -x "$path" ]; then
               echo "::error::$path was not built -- a preset that has never linked anything has not been proven to link anything"
@@ -712,6 +713,15 @@ jobs:
         run: |
           mkdir -p fuzz-work/assembly fuzz-artifacts
           ./build/portable-fuzz/bin/fuzz_assembly fuzz-work/assembly corpus/assembly corpus/malformed \
+              -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
+
+      # Stage 8 T3, D8-32 (S8 guide A-23): bytes as a content stream through pdf/cos/ContentStreamParser and
+      # pdf/ops/ContentWalker, over synthetic resources that draw one another (tests/fuzz/ContentStreamFuzzBody.h).
+      # Seeded with whole PDFs, whose uncompressed content streams are the operators it needs.
+      - name: S8 A-23 -- fuzz_content_stream
+        run: |
+          mkdir -p fuzz-work/content fuzz-artifacts
+          ./build/portable-fuzz/bin/fuzz_content_stream fuzz-work/content corpus/export corpus/malformed \
               -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
 
       # A crashing input is what a red fuzz step delivers, and the runner is gone once the job ends: 41758087362's

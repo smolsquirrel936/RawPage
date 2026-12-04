@@ -35,6 +35,11 @@ namespace rawpage::pdf::cos::filters {
 core::Result<Bytes> lzwDecode(std::string_view input, int earlyChange = 1);
 core::Result<Bytes> lzwEncode(std::string_view input, int earlyChange = 1);
 
+// How many of `input`'s bytes the codes up to the end code take (Stage 8 T3, an inline image's end), or nothing where
+// there is none. `read` is how far it looked. The codes are walked and not looked up: where each begins needs only how
+// many came before it.
+std::optional<std::size_t> lzwEncodedSize(std::string_view input, int earlyChange, std::size_t* read);
+
 } // namespace rawpage::pdf::cos::filters
 
 #endif // RAWPAGE_PDF_COS_FILTERS_LZWFILTER_H

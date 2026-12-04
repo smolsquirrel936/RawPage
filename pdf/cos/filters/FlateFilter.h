@@ -39,6 +39,10 @@ core::Result<Bytes> flateEncode(std::string_view input);
 // update's compose, measured).
 core::Result<Bytes> flateEncodeFast(std::string_view input);
 
+// How many of `input`'s bytes the zlib stream it begins with takes -- how an inline image's data is found to end (Stage 8
+// T3) -- or nothing where none ends in it. `read` is how far it looked.
+std::optional<std::size_t> flateEncodedSize(std::string_view input, std::size_t* read);
+
 } // namespace rawpage::pdf::cos::filters
 
 #endif // RAWPAGE_PDF_COS_FILTERS_FLATEFILTER_H

@@ -825,6 +825,19 @@ int PdfiumDocument::pageCount() const noexcept
     return pages_.count();
 }
 
+core::Result<bool> PdfiumDocument::hasTransparency(int pageIndex) const
+{
+    const std::lock_guard<EngineMutex> guard(engineLock());
+    auto* document = static_cast<FPDF_DOCUMENT>(engineHandle());   // a queued revision first (D6-2)
+    if (document == nullptr) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.render.documentClosed")};
+    FPDF_PAGE page = drawnPagesLocked().at(pageIndex) == nullptr ? nullptr : FPDF_LoadPage(document, pageIndex);
+    if (page == nullptr)
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.render.noSuchPage"), QString::number(pageIndex)};
+    const bool transparent = FPDFPage_HasTransparency(page) != 0;
+    FPDF_ClosePage(page);
+    return transparent;
+}
+
 core::Result<core::PdfRect> PdfiumDocument::contentBox(int pageIndex) const
 {
     // THE PAGE IS CHECKED AGAINST THE ENGINE'S TREE, under the lock, below (S7 T3): a page command changes the

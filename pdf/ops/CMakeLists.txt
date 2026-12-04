@@ -115,6 +115,14 @@ add_library(rawpage_ops STATIC
     # written as, held to agree with PDFium's reading -- so a rename keeps its table and a pair not changed its bytes.
     DestinationReader.h
     DestinationReader.cpp
+
+    # S8 T3 (D8-6): what a document's pages show -- codes by font, images by size, colour spaces, transparency, pattern
+    # cells -- for the optimizer, the subsetter, the conformance checker and the picture export; and how a composite
+    # font's strings divide into codes.
+    CodeSpace.h
+    CodeSpace.cpp
+    ContentWalker.h
+    ContentWalker.cpp
 )
 
 target_include_directories(rawpage_ops PUBLIC "${CMAKE_SOURCE_DIR}")

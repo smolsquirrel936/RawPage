@@ -67,6 +67,28 @@ core::Result<Bytes> flateDecode(std::string_view input)
     return failed("flate: the stream produced no output under either window setting");
 }
 
+std::optional<std::size_t> flateEncodedSize(std::string_view input, std::size_t* read)
+{
+    *read = 0;
+    z_stream stream{};
+    if (inflateInit2(&stream, 15) != Z_OK)
+        return std::nullopt;
+    std::array<unsigned char, 16384> buffer{};
+    stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(input.data()));
+    stream.avail_in = static_cast<uInt>(input.size());
+    int status = Z_OK;
+    do {
+        stream.next_out = buffer.data();
+        stream.avail_out = static_cast<uInt>(buffer.size());
+        status = inflate(&stream, Z_NO_FLUSH);
+    } while (status == Z_OK && (stream.avail_in > 0 || stream.avail_out == 0));
+    *read = input.size() - stream.avail_in;
+    inflateEnd(&stream);
+    if (status != Z_STREAM_END)
+        return std::nullopt;
+    return *read;
+}
+
 namespace {
 
 core::Result<Bytes> flateEncodeAt(std::string_view input, int level)

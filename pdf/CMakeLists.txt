@@ -119,6 +119,11 @@ add_library(rawpage_cos STATIC
     # pdf/ops/AppearanceStreamBuilder's.
     cos/ContentStreamBuilder.h
     cos/ContentStreamBuilder.cpp
+
+    # Stage 8 T3 (D8-6): content streams READ -- operators, operands, inline images. What they mean is
+    # pdf/ops/ContentWalker's; writing an edited one back is Stage 10's half.
+    cos/ContentStreamParser.h
+    cos/ContentStreamParser.cpp
 )
 
 target_include_directories(rawpage_cos PUBLIC "${CMAKE_SOURCE_DIR}")

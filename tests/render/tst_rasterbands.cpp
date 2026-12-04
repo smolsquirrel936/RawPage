@@ -18,8 +18,8 @@
 //     suite allows.
 //
 // A page with TILING PATTERNS is held to the same bars with a margin of its tallest pattern cell, and its control shows
-// what one row does to it. The cells below are read from the files' own `/BBox`, in points, by hand: the product has
-// nothing that reads a page's patterns yet, so WHAT THIS DOES NOT COVER (convention 19) is a caller finding the margin.
+// what one row does to it. The cell is what `pdf/ops/ContentWalker` says of the page (Stage 8 T3; until then the heights
+// stood here, read by hand). WHAT THIS DOES NOT COVER (convention 19) is a caller that forgets to ask.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -31,6 +31,7 @@
 #include "core/render/RenderScheduler.h"
 #include "core/render/TileGrid.h"
 #include "pdf/BackendFactory.h"
+#include "tests/unit/WalkedCorpus.h"
 
 #include <QDir>
 #include <QFile>
@@ -75,18 +76,33 @@ std::vector<Case> goldenPages()
     return out;
 }
 
-// The tallest pattern cell on a page of these files, in points, whichever way the page is turned: the larger side of the
-// largest `/BBox` as it is drawn. Every other golden page has no tiling pattern, or none the bars can tell.
-double patternCellPoints(const QString& file)
-{
-    static const std::map<QString, double> cells{
-        {QStringLiteral("ordinary/tiling-pattern.pdf"), 24.0},
-        {QStringLiteral("export/fonts-unused.pdf"), 60.0},
-        {QStringLiteral("export/operators.pdf"), 10.0},
-    };
-    const auto found = cells.find(file);
-    return found == cells.end() ? 0.0 : found->second;
-}
+// How tall the tallest pattern cell of a page is drawn, in points, as the page is turned. 0 for a page with none -- and
+// for an encrypted file's, which `pdf/cos/` cannot read before Stage 10 and which has none in this corpus.
+class PatternCells {
+public:
+    explicit PatternCells(const QString& file) : file_(file), document_(tests::FirstParty::ofCorpus(file))
+    {
+        if (document_ == nullptr) return;
+        pages_ = document_->pages();
+        walker_ = std::make_unique<pdf::ops::ContentWalker>(document_->table());
+    }
+    double heightOf(int page, core::PageRotation shown)
+    {
+        if (walker_ == nullptr) return 0.0;
+        walker_->page(pages_.at(static_cast<std::size_t>(page)), page);
+        const pdf::ops::PageUse& use = walker_->use().pages.at(page);
+        // A page not read to its end may hold a pattern nobody saw. One golden file has such a page: its content stream
+        // does not decode, for the engine either, and it draws nothing.
+        CHECK(use.complete == (file_ != QLatin1String("malformed/bad-flate-stream.pdf") || page != 0));
+        return core::swapsAxes(shown) ? use.cellWidth : use.cellHeight;
+    }
+
+private:
+    QString file_;
+    std::unique_ptr<tests::FirstParty> document_;
+    std::vector<long long> pages_;
+    std::unique_ptr<pdf::ops::ContentWalker> walker_;
+};
 
 struct Opened {
     explicit Opened(core::IDocumentBackend& backend, const Case& one) : backend_(backend)
@@ -202,7 +218,7 @@ void everyPage(double dpi, core::PageRotation turned)
                               nullptr);
     const std::vector<Case> cases = goldenPages();
     REQUIRE(cases.size() > 100);
-    int pages = 0, exact = 0, lowered = 0, most = 0;
+    int pages = 0, exact = 0, lowered = 0, most = 0, patterned = 0;
     int seamsOver = 0;
     long long mostOver = 0;
     QString worst;
@@ -210,6 +226,7 @@ void everyPage(double dpi, core::PageRotation turned)
         const Opened opened(*backend, one);
         INFO(one.file.toStdString());
         REQUIRE(opened.handle.isValid());
+        PatternCells cells(one.file);
         for (const int page : one.pages) {
             INFO("page " << page + 1);
             RenderRequest request = wholePage(*backend, opened.handle, page, dpi, turned);
@@ -221,7 +238,8 @@ void everyPage(double dpi, core::PageRotation turned)
             const auto whole = backend->rasterizer(opened.handle)->raster(request);
             REQUIRE(whole);
             PageRasterJob::Options options;
-            const double cell = patternCellPoints(one.file);
+            const double cell = cells.heightOf(page, core::combine(backend->pages(opened.handle)->at(page)->rotation(), turned));
+            patterned += cell > 0.0 ? 1 : 0;
             if (cell > 0.0) options.marginRows = static_cast<int>(std::ceil(cell * request.deviceScale)) + 1;
             int bandRows = 0;
             const core::RasterImage bands = assemble(scheduler, request, options, &bandRows);
@@ -242,6 +260,7 @@ void everyPage(double dpi, core::PageRotation turned)
         }
     }
     CHECK(pages == 201);
+    CHECK(patterned == 6);   // tiling-pattern.pdf, four of fonts-unused.pdf's and one of operators.pdf's
     WARN(pages << " pages at " << dpi << " dpi (" << lowered << " too large, at 144), turned " << static_cast<int>(turned) << ": " << exact
                << " exact, at most " << mostOver << " pixels of a page over " << kTolerance << " levels (" << worst.toStdString() << "), the most "
                << most << "; " << seamsOver << " with one at a seam");
@@ -305,7 +324,9 @@ TEST_CASE("raster bands need their margin: what each is for", "[render][rasterba
     }
     SECTION("a pattern's cell each side: without it the pattern is out of step from band to band")
     {
-        const int cell = 24 * 300 / 72 + 1;
+        const double points = PatternCells(QStringLiteral("ordinary/tiling-pattern.pdf")).heightOf(0, core::PageRotation::None);
+        CHECK(points == 24.0);
+        const int cell = static_cast<int>(std::ceil(points * 300.0 / 72.0)) + 1;
         CHECK(differenceOf(QStringLiteral("ordinary/tiling-pattern.pdf"), 300.0, 1).over > 10'000);
         const Difference with = differenceOf(QStringLiteral("ordinary/tiling-pattern.pdf"), 300.0, cell);
         CHECK(with.over == 0);

@@ -211,6 +211,11 @@ public:
     // process-global (I-05).
     core::Result<core::PdfRect> contentBox(int pageIndex) const;
 
+    // WHAT THE ENGINE SAYS OF A PAGE'S TRANSPARENCY -- Stage 8 T3, the second opinion D8-12 asks for beside
+    // `pdf/ops/ContentWalker`'s. It means less than its name: PDFium 153 answers true only for a page that uses a blend
+    // mode other than Normal and Multiply (guide A-22 has what was measured), so a false says nothing.
+    core::Result<bool> hasTransparency(int pageIndex) const;
+
     // A PAGE'S EMBEDDED THUMBNAIL as the engine decodes it (`/Thumb`, ISO 32000-1 §12.3.4) -- Stage 7 T9, the oracle
     // guide A-58 reads a written thumbnail back through, never our own reader. `Bgrx8888`, its own size. `NotFound`
     // (`error.render.noThumbnail`) for a page that carries none; `InvalidArgument` for an index outside the tree.

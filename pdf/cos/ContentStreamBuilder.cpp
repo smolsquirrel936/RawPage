@@ -3,36 +3,22 @@
 
 #include "pdf/cos/ContentStreamBuilder.h"
 
+#include "pdf/cos/ContentStreamParser.h"
 #include "pdf/cos/Lexer.h"
 
 #include <QLatin1String>
 #include <QString>
 
-#include <array>
 #include <charconv>
 #include <cmath>
 
 namespace rawpage::pdf::cos {
 namespace {
 
-// ISO 32000-1 Annex A, Table A.1, less the inline-image triple BI / ID / EI: the data after `ID` is
-// binary that no tokenizer can read, and RawPage never writes an inline image -- an appearance's image
-// is an XObject (D6-16).
-constexpr std::array<std::string_view, 70> kOperators = {
-    "b",   "B",   "b*",  "B*",  "BDC", "BMC", "BT",  "BX",  "c",  "cm", "CS", "cs", "d",  "d0",
-    "d1",  "Do",  "DP",  "EMC", "ET",  "EX",  "f",   "F",   "f*", "G",  "g",  "gs", "h",  "i",
-    "j",   "J",   "K",   "k",   "l",   "m",   "M",   "MP",  "n",  "q",  "Q",  "re", "RG", "rg",
-    "ri",  "s",   "S",   "SC",  "sc",  "SCN", "scn", "sh",  "T*", "Tc", "Td", "TD", "Tf", "Tj",
-    "TJ",  "TL",  "Tm",  "Tr",  "Ts",  "Tw",  "Tz",  "v",   "w",  "W",  "W*", "y",  "'",  "\"",
-};
-
-bool isOperator(std::string_view keyword)
-{
-    for (const std::string_view known : kOperators) {
-        if (keyword == known) return true;
-    }
-    return false;
-}
+// ISO 32000-1 Annex A, Table A.1 -- `pdf/cos/ContentStreamParser`'s since Stage 8 T3 -- less the inline-image triple
+// BI / ID / EI, which is no word there either: RawPage never writes an inline image, an appearance's image being an
+// XObject (D6-16).
+bool isOperator(std::string_view keyword) { return contentOpFrom(keyword) != ContentOp::Unknown; }
 
 core::Error invalid(const std::string& what, std::size_t offset)
 {

@@ -45,6 +45,9 @@ private:
     std::size_t at_ = 0;
     std::uint64_t accumulator_ = 0;
     int bits_ = 0;
+
+public:
+    std::size_t taken() const noexcept { return at_; }   // whole bytes, the one a code ends in among them
 };
 
 class BitWriter {
@@ -143,6 +146,36 @@ core::Result<Bytes> lzwDecode(std::string_view input, int earlyChange)
     }
 
     return out;
+}
+
+std::optional<std::size_t> lzwEncodedSize(std::string_view input, int earlyChange, std::size_t* read)
+{
+    BitReader reader(input);
+    unsigned assigned = 0;   // `lzwDecode`'s table, its size alone
+    bool first = true;       // after a clear, the first code assigns nothing
+    int width = kMinWidth;
+    unsigned code = 0;
+    bool ended = false;
+    while (!ended && reader.read(width, code)) {
+        if (code == kEod) {
+            ended = true;
+        } else if (code == kClear) {
+            assigned = 0;
+            first = true;
+            width = kMinWidth;
+        } else {
+            if (!first && kFirstFree + assigned < kMaxCode) {
+                ++assigned;
+                if (width < kMaxWidth && kFirstFree + assigned + static_cast<unsigned>(earlyChange) >= (1u << width))
+                    ++width;
+            }
+            first = false;
+        }
+    }
+    *read = reader.taken();
+    if (!ended)
+        return std::nullopt;
+    return reader.taken();
 }
 
 core::Result<Bytes> lzwEncode(std::string_view input, int earlyChange)

@@ -196,6 +196,11 @@ add_executable(rawpage_tests
                                   #   half and the strict-priority half of A-29
     tst_rasterjob.cpp             # Stage 8 T2  -- core/render/PageRasterJob over a fake engine, and the scheduler answering
                                   #   a consumer by its ticket (S8 guide A-18; I-13's regression)
+    tst_contentstream.cpp         # Stage 8 T3  -- pdf/cos/ContentStreamParser against operators.pdf's label, an inline
+                                  #   image's end in each encoding, what is damaged, and the fuzz body replayed (A-20, A-23)
+    tst_contentwalker.cpp         # Stage 8 T3  -- pdf/ops/ContentWalker against the labels of what each page shows and how
+                                  #   large, every place a glyph can hide, what "complete" means, and the bounds on its work
+                                  #   (A-21's headless half, A-22); pdf/ops/CodeSpace
     tst_textmodel.cpp             # Stage 5 T2 -- core/text/PageTextModel (D5-2), headless: the
                                   #   unmapped rule, the font table, extractable-or-not
     tst_normalize.cpp             # Stage 5 T4 -- core/text/TextNormalizer (D5-5): guide A-32 ... A-36

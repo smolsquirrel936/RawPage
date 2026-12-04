@@ -807,6 +807,14 @@ rawpage_add_fuzz_count_test(NAME gates.fuzz_count.five_of_six_fails
     EXTRA "-DFIXTURE_TARGETS=5|-DFIXTURE_EXPECTED=6"
     EXPECT_EXIT 1 EXPECT_MATCH "miscounted")
 
+# Stage 8 T3 (guide A-12): the count the stage ships, SEVEN -- the control -- and six of seven refused.
+rawpage_add_fuzz_count_test(NAME gates.fuzz_count.seven_of_seven_with_a_helper
+    EXTRA "-DFIXTURE_TARGETS=7|-DFIXTURE_EXPECTED=7|-DFIXTURE_HELPER=ON"
+    EXPECT_EXIT 0 EXPECT_MATCH "as expected")
+rawpage_add_fuzz_count_test(NAME gates.fuzz_count.six_of_seven_fails
+    EXTRA "-DFIXTURE_TARGETS=6|-DFIXTURE_EXPECTED=7"
+    EXPECT_EXIT 1 EXPECT_MATCH "miscounted")
+
 # And the helper cannot stand in for a missing target: two targets plus a helper is still two.
 rawpage_add_fuzz_count_test(NAME gates.fuzz_count.helper_is_not_a_target
     EXTRA "-DFIXTURE_TARGETS=2|-DFIXTURE_EXPECTED=3|-DFIXTURE_HELPER=ON"
@@ -839,7 +847,7 @@ rawpage_add_fuzz_workflows_test(NAME gates.fuzz_workflows.repository
     CMAKELISTS "${CMAKE_SOURCE_DIR}/tests/fuzz/CMakeLists.txt"
     CI "${CMAKE_SOURCE_DIR}/.github/workflows/ci.yml"
     SOAK "${CMAKE_SOURCE_DIR}/.github/workflows/fuzz-soak.yml"
-    EXPECT_EXIT 0 EXPECT_MATCH "fuzz workflows: 6 target\\(s\\), each run by ci.yml and fuzz-soak.yml")
+    EXPECT_EXIT 0 EXPECT_MATCH "fuzz workflows: 7 target\\(s\\), each run by ci.yml and fuzz-soak.yml")
 
 # THE CONTROL: two targets, both linked, run and soaked -- and a third named only in a comment.
 rawpage_add_fuzz_workflows_test(NAME gates.fuzz_workflows.clean_pair_passes

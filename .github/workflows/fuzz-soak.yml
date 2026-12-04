@@ -85,6 +85,9 @@ jobs:
           # from T5, soaked by nothing until then; gates.fuzz_workflows.* now refuses that.
           - target: fuzz_assembly
             seeds: corpus/assembly corpus/malformed
+          # Stage 8 T3 (D8-32, S8 guide A-23): the content-stream parser and walker.
+          - target: fuzz_content_stream
+            seeds: corpus/export corpus/malformed
     env:
       SOAK_SECONDS: ${{ github.event.inputs.seconds || '600' }}
     steps:

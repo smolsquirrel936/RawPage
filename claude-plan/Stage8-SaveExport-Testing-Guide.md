@@ -13,7 +13,7 @@
 > results, A-16's read from CI's log 2026-12-04 (run 47156593310). Fourteen issues: I-01 (S2), I-02 (S3) and I-03 (S2), closed the day they were found, with A-111 … A-114;
 > I-05, and I-09 and I-10 found inside its fix (all S2, all older than the stage), closed 2026-12-04, with A-115 and A-116; I-04 (S2, older than the stage), closed 2026-12-04, with A-117 and A-118;
 > I-06, I-07 and I-08 (S3, the suite's) closed 2026-12-04. **T2 (how a page leaves; A2 at Stage 8) done 2026-12-04: A-17 … A-19 carry their results,
-> and A-17's bar was corrected with its measurement.** It raised **I-11 and I-12 (S3, older than the stage) and I-14 (S3, one stall on the bench), all three open**, and I-13 (S3, older), fixed in it with A-119. Cases that rest on an answer name it
+> and A-17's bar was corrected with its measurement.** **T3 (reading content streams) done 2026-12-04: A-20 … A-23 carry their results, A-23's Linux half owed to the push; it raised nothing.** T2 raised **I-11 and I-12 (S3, older than the stage) and I-14 (S3, one stall on the bench), all three open**, and I-13 (S3, older), fixed in it with A-119. Cases that rest on an answer name it
 > (**Q*n*** ✅). **P-3, a printer that prints on paper, is open**, and **P-5, a PDF/X validator that is not ours, has no
 > owner** (the plan's §7).
 > **119 automated** (A-01 … A-119) and **11 manual** (M-01 … M-11).
@@ -419,12 +419,12 @@ run again by a later task says so in its result.
 **A-08 · `checks` clean, and `mutation-lint` names exactly two commands more** ☐ *every task; whole at T20* *(Q1 ✅)*
 **Steps** `cmake --build --preset x64-release --target checks`; `mutation-lint.exe --root . --explain`.
 **Expect** Exit 0; four gates; **the 43 commands of Stage 7's sign-off and `EditMetadataCommand` and `FlattenContentCommand` — 45** — each with its row and its `[serialize:]` and `[revert:]` cases. **No `OptimizeDocument`, no `ConvertPdfVersion`.** **If it fails** S1 for an unlisted command; S2 for a missing test.
-**Result at T2** ✅ *2026-12-04:* exit 0, four gates, the 43 commands; T2 adds none.
+**Result at T2 and T3** ✅ *2026-12-04:* exit 0, four gates, the 43 commands; neither adds one.
 
 **A-09 · `layer-lint`: no new waiver, no new edge** ☐ *every task; whole at T20*
 **Steps** `layer-lint.exe --root . --explain`.
 **Expect** Clean; **15 escapes**, the same fifteen. **The control:** a planted `QFile::open(WriteOnly)` in `core/export/ExportRunner.cpp` is refused. **If it fails** S1 for an unwaived write; S2 for a new waiver.
-**Result at T2** ✅ *2026-12-04:* clean, 859 files, 9,710 includes, the same 15 escapes. The control waits for its file (T12).
+**Result at T2** ✅ *2026-12-04:* clean, 859 files, 9,710 includes, the same 15 escapes. The control waits for its file (T12). **At T3** ✅ *2026-12-04:* clean, the same 15.
 
 **A-10 · `i18n-lint`: five families, none spelled like an action** ☐ *every task; whole at T20*
 **Steps** `i18n-lint.exe --root . --explain`; `checks`.
@@ -435,9 +435,10 @@ run again by a later task says so in its result.
 **Steps** `checks`' `license-audit` line; the port's own licence file read and quoted in the result.
 **Expect** Clean with `harfbuzz` mapped to **what its port says**, the allowlist widened only with a written reason if it must be; `lcms` absent. **The control:** the map's row removed fails the gate. **If it fails** S1.
 
-**A-12 · The fuzz count is eight, and both new targets run** ☐ *T3 (seven), T4 (eight)*
+**A-12 · The fuzz count is eight, and both new targets run** 🟡 *T3 (seven) 2026-12-04, T4 (eight)*
 **Steps** `cmake --build --preset gates`; `ctest --preset gates -R "fuzz_count|fuzz_workflows"`.
 **Expect** Green at each count with the target in **both** workflows (Stage 7's I-09); a case where one fewer fails configure. **If it fails** S2.
+**Result at T3** seven: `gates.fuzz_count.seven_of_seven_with_a_helper`, `six_of_seven_fails`, and `gates.fuzz_workflows.repository` reading seven targets in both workflows.
 
 ### 5.3 The corpus this stage is judged on (T1)
 
@@ -479,7 +480,7 @@ run again by a later task says so in its result.
 | 600 dpi, 90° / 180° / 270° | 4 / 4 / 4 | 504 / 97 / 1,344 (`export/operators.pdf`) |
 
 No upright page has one at a seam; 17 of the 1,206 turned ones at 300 and 600 dpi do. **What was measured on the way, and is why a band has a margin** (D8-20(b)): cut exactly at its edge, a band's first and last rows are up to 142 levels off (`text-a4.pdf`, 300 dpi); and with one margin row alone `ordinary/tiling-pattern.pdf` has 77,570 pixels over 8 levels at 300 dpi, with a cell's height none.
-**What it does not cover:** a caller finding a page's pattern height. Three corpus files need one and the case holds their heights by hand, read from their `/BBox`; T3 answers it. Nor the viewer's own tiles, which have no margin: I-11.
+**Re-read at T3, 2026-12-04:** each page's margin is now what `ContentWalker` says of its patterns, in place of three heights the case held by hand, and every bar is met again, the turned half by hand (`[rasterbands-turned]`). **What it does not cover:** a caller that forgets to ask, and a page the walker cannot answer for -- an encrypted file's (D8-20(b)). Nor the viewer's own tiles, which have no margin: I-11.
 
 **A-18 · A job is never longer than a band, and stops inside one** ✅ *T2, 2026-12-04*
 **Steps** `ctest -R "raster job|render scheduler (answers a byp|answers both|tells|runs a call)"`: the job over a recording engine, and the scheduler answering its consumers.
@@ -494,22 +495,29 @@ No upright page has one at a seam; 17 of the 1,206 turned ones at 300 and 600 dp
 
 ### 5.5 Reading content streams (T3) — Q2 ✅
 
-**A-20 · Every operator, every operand, every ugly corner** ☐ *T3*
+**A-20 · Every operator, every operand, every ugly corner** ✅ *T3, 2026-12-04*
 **Steps** `ctest -R contentstream` over `operators.pdf` and the corpus.
 **Expect** The token list equals the label's; operands split across two streams joined; the inline image whose data contains `EI` ended where it ends; unbalanced `Q`, a truncated string and an unknown operator reported, the rest still read. **If it fails** S1.
+**Result** Five cases. The 73 operators of Table A.1, each operand compared **as written**, so that our own reading of a number is not in the comparison; the two cut streams joined, and read alone they are not that list. An inline image's end in each encoding a content stream may use, with ` EI ` and sixteen bytes of text inside the data: computed for all but CCITT's, which is looked for and noted. Over the corpus's pages (20 at most of a file), no byte between two operators but white space, and no note but in `operators.pdf`. **Found in the corpus, and left:** four appearance streams, one in `annots-mixed.pdf` and three in `forms-acroform.pdf`, hold `arc`, a PostScript word and no PDF operator, so the circles they were meant to draw are in no reader.
 
-**A-21 · The walker's codes are the page's text** ☐ *T3*
+**A-21 · The walker's codes are the page's text** ✅ *T3, 2026-12-04*
 **Goal** The subsetter believes this walk; PDFium is the independent reading.
 **Steps** The walker suite in the render tests: every page of every corpus file; each shown code through the font's `/ToUnicode` or encoding, against PDFium's extraction as a multiset.
 **Expect** Every character PDFium extracts is accounted for by a code the walker reported; codes PDFium drops (unmapped) are listed. `fonts-unused.pdf`'s three hidden glyphs reported. **The control:** following of tiling patterns planted out fails on that file and no other. **If it fails** S1.
+**Result** 146 files, 796 pages (a 900-page file's first hundred), **1,861,341 characters PDFium extracted, every one accounted for by a code the walker saw on that page, as many times** -- but for page 3 of `assembly/inherit-resources.pdf`, whose words are in a font its inherited resources do not hold: PDFium shows them in Helvetica, and the walker says there is no font. Codes with no character: the 90 of `cjk-embedded.pdf`, whose font says nothing of what its glyphs mean, and a Type 3 font's two. **Every glyph `fonts-unused.pdf` hides is reported**, each in its place, and no other; with patterns not followed that case and the synthetic one for patterns fail and no corpus case else.
+**Where no corpus file has it, small documents do:** a form in its caller's font, a font set by a graphics state, a soft mask's group, a Type 3 procedure, an appearance's down and rollover states, a font named where it is used, resources from the form, the page and its parent node. **What it does not cover:** a composite font whose codes are not all two bytes, in a real file -- the corpus has none. `CodeSpace`'s predefined ranges were compared with the code space blocks of Adobe's own CMap resources (read 2026-12-04): 29 of 30 were the same, and `CNS-EUC`'s, written as planes 1 to 7 where the file has 1 to 3, was corrected.
+**Controls** 36 planted faults over the parser, the walker and the code spaces, all caught; **two stayed green at first** -- the largest size of an image taken for its last, and a form that draws itself followed twenty deep -- and their cases were strengthened. Four were caught by the headless cases and not by the engine's comparison -- a form that inherits no font, `Q` bringing nothing back, a form without resources, invisible text -- because no corpus page's words depend on them.
 
-**A-22 · What a page draws, and how large** ☐ *T3*
+**A-22 · What a page draws, and how large** ✅ *T3, 2026-12-04*
 **Steps** The same suite over `images-every-kind.pdf`, `transparent-page.pdf`, the shading and group fixtures.
 **Expect** Each image's largest drawn size as labelled, within 0.1 %; colour spaces and transparency as labelled, and transparency agreeing with `FPDFPage_HasTransparency` page by page, each disagreement named; the form that draws itself stops. **If it fails** S1.
+**Result** The 13 images drawn in `images-every-kind.pdf` and its inline one, each placement and the largest size within 0.1 %, its samples and its colour space as labelled; the soft mask's own picture is drawn by nothing and is not reported. `transparent-page.pdf`: the middle page alone. Every corpus page is read whole but one, whose content stream does not decode (`malformed/bad-flate-stream.pdf`).
+**`FPDFPage_HasTransparency` is not what its name says.** Over 496 pages (20 at most of a file) it says yes of **one**, `transparency-groups.pdf`, and never where the walker says no. It says no of the **57** others the walker finds: 48 with a blend mode alone, a highlight's Multiply, 4 with a constant alpha, 2 with both, `transparent-page.pdf`'s second with a soft mask besides, and 2 with an image that has one. PDFium answers whether a page uses a blend mode past Multiply. So a yes from it is an answer and a no is not, and D8-12 rests on the walker.
 
-**A-23 · `fuzz_content_stream`, replayed here and run on Linux** ☐ *T3; the soak's log at T20*
+**A-23 · `fuzz_content_stream`, replayed here and run on Linux** 🟡 *the replay at T3, 2026-12-04; the job's log owed to the push, the soak's at T20*
 **Steps** The body over the corpus on Windows; the `portable-fuzz` job's log; the soak's.
 **Expect** No crash, no hang beyond the body's bound; 60 s and ten minutes with no finding, from the **logs**. **If it fails** S1; each finding gets a regression case.
+**Result, the replay** 1,651 inputs -- the corpus's content streams whole and cut, and its files as bytes -- in 0.2 s, no invariant broken. **And 75,000 mutated ones in a throwaway loop**, this machine having no libFuzzer: no invariant broken, but the first loop found inputs of 40 KB that took four seconds, because the bound on repeated work counted operators and one operator may be all of a stream. It counts their length now, and each stream entered again; the worst since is under a second.
 
 ### 5.6 The writer's options, and linearization (T4)
 

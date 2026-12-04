@@ -44,6 +44,9 @@ add_executable(rawpage_render_tests
     tst_backendedit.cpp           # Stage 3 T4 -- guide cases A-36's corpus half, A-37, A-34's engine half
     tst_rasterbands.cpp           # Stage 8 T2 -- a page's bands against the same page drawn whole, over every golden page,
                                   #   through the shipped scheduler and adapter (S8 guide A-17)
+    tst_walkerengine.cpp          # Stage 8 T3 -- pdf/ops/ContentWalker's reading against the engine's: every character
+                                  #   PDFium extracts from a page is a code the walker saw there, and who says a page is
+                                  #   transparent (S8 guide A-21, A-22)
     tst_rasterizer.cpp            # Stage 2 T9 -- guide cases A-44, A-45, A-46's second half,
                                   #               and A-47's engine half
     tst_fontbridge.cpp            # Stage 2 T16 -- guide cases A-66 and A-67. The ONLY suite that
