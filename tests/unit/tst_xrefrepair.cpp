@@ -531,3 +531,50 @@ TEST_CASE("cos xref table never places an xref stream index range that starts pa
     requireEveryNumberWithinLimit(loaded.value());
     CHECK(loaded.value().find(2) != nullptr);                          // the first range is kept
 }
+
+// ==========================================================================================
+// Stage 8 guide I-17 -- a REBUILT trailer keeps the /Info and /ID the file's own trailer named
+// ==========================================================================================
+// Found by Stage 8 T4's copy test (`tests/render/tst_copyengine.cpp`, A-24's models): seven files whose table had to be
+// rebuilt lost their document information in every save -- D3-6's Save-As, Stage 7's rewrite, a copy -- while PDFium,
+// repairing for itself, showed it. The control is the recovery switched off: then the same files have none.
+
+TEST_CASE("xref repair a rebuilt trailer keeps the Info and ID the file's last trailer dictionary named", "[xrefrepair][S8-I-17]")
+{
+    namespace fs = std::filesystem;
+    int rebuilt = 0;
+    int recovered = 0;
+    for (const auto& entry : fs::directory_iterator(fs::path(RAWPAGE_CORPUS_DIR) / "malformed")) {
+        std::ifstream in(entry.path(), std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        INFO(entry.path().filename().string());
+        auto opened = rawpage::pdf::cos::openWithRepair(bytes);
+        if (!opened || opened.value().usedOriginalXref) continue;
+        ++rebuilt;
+        const rawpage::pdf::cos::CosObject& trailer = opened.value().table.trailer();
+        const bool named = bytes.find("/Info") != std::string::npos;
+        if (!named) continue;
+        const rawpage::pdf::cos::CosObject* info = trailer.find("Info");
+        REQUIRE(info != nullptr);
+        REQUIRE(info->isReference());
+        auto fetched = opened.value().table.fetch(info->reference().number);
+        REQUIRE(fetched);
+        CHECK(fetched.value().object.type() == rawpage::pdf::cos::CosType::Dictionary);
+        CHECK(fetched.value().object.has("Producer"));
+        const rawpage::pdf::cos::CosObject* id = trailer.find("ID");
+        REQUIRE(id != nullptr);
+        CHECK(id->items().size() == 2);
+        // The control: without the recovery, the trailer of before. Where its table loaded, the file's own trailer is
+        // kept and already names /Info (circular-prev, xref-offsets-short) -- not I-17's; where it was REBUILT, no /Info.
+        rawpage::pdf::cos::setTrailerRecoveryForTesting(false);
+        auto before = rawpage::pdf::cos::openWithRepair(bytes);
+        rawpage::pdf::cos::setTrailerRecoveryForTesting(true);
+        REQUIRE(before);
+        // The report is the same either way: the recovery is not a finding.
+        CHECK(before.value().report.entries().size() == opened.value().report.entries().size());
+        if (before.value().table.trailer().has("Info")) continue;
+        ++recovered;
+    }
+    WARN(rebuilt << " malformed files repaired, " << recovered << " of them with /Info and /ID lost before I-17 and recovered now");
+    CHECK(recovered == 10);   // measured 2026-12-05; the A-25 baseline's I-17 rows are these ten, a rewrite and a Save As each
+}

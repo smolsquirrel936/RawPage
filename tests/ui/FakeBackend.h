@@ -829,6 +829,12 @@ public:
         return std::unique_ptr<core::AssemblySource>(new FakeAssemblySource(*this, tree->count()));
     }
 
+    // S8 T4: no copy -- the rewriter is `tst_rewriter`'s and `tst_copyengine`'s; a surface that makes one is T9's.
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "rewriteSource");
+    }
+
     // S7 T10: a merge that RECORDS what it was asked and reads nothing -- what the merger builds is `tst_merge`'s and
     // `tst_mergeengine`'s to judge. `mergeReport` is what it answers (its page count one per input page asked, or
     // `filePages`); `mergeFails` refuses by the key given. Called from the runner's thread, so it touches nothing else.

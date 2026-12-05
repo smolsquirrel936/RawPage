@@ -126,6 +126,9 @@ add_executable(rawpage_render_tests
     tst_fullwriterengine.cpp      # Stage 7 T6 -- guide A-122, A-124, A-126 (D7-25, D7-29): every Save As that rewrote
                                   #   drawn against the append it replaces, 0 px at 72 and 144 dpi; each undo after a
                                   #   rewrite drawn as its step was; an encrypted document Saved As as a byte copy
+    tst_copyengine.cpp            # Stage 8 T4 -- guide A-24's pixels and models, A-26's header, A-30's engine halves (D8-3 ...
+                                  #   D8-5, D8-35): every copy packed, renumbered, linearized and all three drawn against its
+                                  #   source, 0 px at 72 and 144 dpi; the version PDFium reads; no signature value PDFium reads
     tst_assemblerengine.cpp       # Stage 7 T7 -- guide A-47 ... A-50 (D7-5, D7-30): every new document opened by the
                                   #   engine with no repair and drawn against its source, 0 px; extract and the six
                                   #   splits through core::SplitRunner graded by the identities PDFium extracts

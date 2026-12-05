@@ -1,0 +1,95 @@
+// pdf/ops/DocumentRewriter -- every COPY is made by this ONE pipeline. Stage 8 T4, decision D8-3
+// (`Stage8-SaveExport-Plan.md` §3.1), with D8-2's copies, D8-4's options, D8-5's linearization and D8-35's refusals.
+// Built at T4 with no optimizing pass; each later pass is its task's (T7 images and discards, T8 fonts, T11 the
+// conformance repairs), added to the list below, and states what it changed as entries of the one report.
+//
+// -------------------------------------------------------------------------------------------
+// THE PIPELINE, IN ORDER -- `make`, then `Source::write`
+// -------------------------------------------------------------------------------------------
+//   0. **The source**: the open document as a save would compose it, whole, in memory (the backend's snapshot,
+//      `core::RewriteSource`) -- for a repaired document, D3-6's complete section, so it is copied from its repaired
+//      reading. An encrypted one is refused here (D2-6): the first-party reader cannot read it.
+//   1. **The passes**, in order, each over the document as the one before left it. Each change is an object REPLACED in
+//      one `ObjectDelta`, composed onto the source as a complete section, so the writer reads one plain file. T4's
+//      one pass is D8-35's: **a signature's VALUE is not carried into a copy** -- the copy's bytes are not the bytes it
+//      signed, so it would be a broken signature -- and every signed field loses its `/V`, the catalog its `/Perms`,
+//      each named in the report. The empty fields stay: a place to sign is not a signature.
+//   2. **The writer**: `pdf/cos/FullWriter` with the options, or `pdf/cos/Linearizer`.
+//   3. **The file**: written to the temporary path under a name nothing holds -- a file there already is refused,
+//      never replaced -- and READ BACK FROM IT.
+//   4. **The verify**, of what was read back (`verify`): it opens through its own cross-reference structures with no
+//      repair; its header is the one planned; it is packed exactly as reported and linearized when asked, its
+//      `/Linearized` dictionary stating its own length and page count; it has the page count of what the writer was
+//      given; what its trailer reaches is exactly what that reached, renumbered, each object the same value for value
+//      (`Linearizer`'s adjusted pages read every inheritable attribute as before); and the report's claims hold in
+//      the bytes -- no signature value where it says it removed them, the target header where it says it wrote one.
+// A failure at any step -- a cancel between them included -- removes the file and answers by key.
+//
+// WHAT IT DOES NOT DO: replace the target. That is `core/doc/CopyRunner`'s, through `platform::IDurableFiles`, as a
+// save's is (D3-4): `pdf/ops/` names no platform (§5.1).
+//
+// THE TEST SEAM. `setWriteFaultForTesting` corrupts the written bytes after they are made and before they are written,
+// so a case can watch the verify refuse a file on disk (guide A-29). Process-wide, empty in the product, and every case
+// that sets it clears it.
+//
+// PORTABLE, in `rawpage_ops`: no engine and no platform -- the whole pipeline runs under `portable-asan`, and
+// `fuzz_rewrite` drives `make` and `verify` (D8-32).
+
+#ifndef RAWPAGE_PDF_OPS_DOCUMENTREWRITER_H
+#define RAWPAGE_PDF_OPS_DOCUMENTREWRITER_H
+
+#include "core/Result.h"
+#include "core/doc/Rewrite.h"
+#include "pdf/cos/FullWriter.h"
+
+#include <QString>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace rawpage::pdf::ops {
+
+class DocumentRewriter {
+public:
+    // The pipeline's steps, as `core::RewriteProgress` counts them: passes, writer, file, verify.
+    static constexpr int kSteps = 4;
+
+    struct Made {
+        std::string prepared;        // the document after the passes: what the writer was given
+        cos::FullRewrite file;       // what the writer wrote, and what it did
+        core::RewriteReport report;
+    };
+
+    // Steps 1 and 2, in memory. `progress` is asked before each (0 and 1 of `kSteps`); false: `error.rewrite.cancelled`.
+    static core::Result<Made> make(std::string_view source, const core::RewriteOptions& options,
+                                   const core::RewriteProgress& progress = {});
+
+    // Step 4: `written` against what `made` planned (the header). Pure.
+    static core::Status verify(std::string_view written, const Made& made, const core::RewriteOptions& options);
+
+    class Source final : public core::RewriteSource {
+    public:
+        // `bytes`, a whole file. Refused: what the reader cannot open; an encrypted file (`error.pdf.encrypted`).
+        static core::Result<std::unique_ptr<Source>> open(std::string bytes);
+
+        int pageCount() const override { return pages_; }
+        int signatureCount() const override { return signatures_; }
+        core::Result<core::RewriteReport> write(const core::RewriteOptions& options, const QString& temporaryPath,
+                                                const core::RewriteProgress& progress) override;
+
+    private:
+        Source() = default;
+        std::string bytes_;
+        int pages_ = 0;
+        int signatures_ = 0;
+    };
+
+    using WriteFault = std::function<void(std::string& bytes)>;
+    static void setWriteFaultForTesting(WriteFault fault);
+};
+
+} // namespace rawpage::pdf::ops
+
+#endif // RAWPAGE_PDF_OPS_DOCUMENTREWRITER_H

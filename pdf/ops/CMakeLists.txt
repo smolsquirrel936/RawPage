@@ -45,6 +45,10 @@ add_library(rawpage_ops STATIC
     # built and verified by the assembler.
     DocumentMerger.h
     DocumentMerger.cpp
+    # S8 T4 (D8-3): every COPY through one pipeline -- the passes, pdf/cos/FullWriter's options or pdf/cos/Linearizer,
+    # the file read back from its path and verified.
+    DocumentRewriter.h
+    DocumentRewriter.cpp
     # S7 T16 (D7-8, D7-46): every page made one form, drawn onto sheets n-up or as a booklet as core/doc/Imposition plans
     # them, with the marks -- built and verified by the assembler.
     ImpositionOps.h

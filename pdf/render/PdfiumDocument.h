@@ -217,6 +217,13 @@ public:
     // mode other than Normal and Multiply (guide A-22 has what was measured), so a false says nothing.
     core::Result<bool> hasTransparency(int pageIndex) const;
 
+    // WHAT THE ENGINE READS OF A COPY -- Stage 8 T4, the oracles guide A-26 and A-30 need and our own reader may not
+    // answer: the header version PDFium read (`FPDF_GetFileVersion`, 17 for PDF 1.7), and how many of the signatures
+    // it lists hold a VALUE -- `/Contents` bytes, `FPDFSignatureObj_GetContents`. PDFium lists a signature FIELD
+    // whether or not anyone signed it, so its count alone cannot tell a copy whose values were removed (D8-35).
+    core::Result<int> fileVersion() const;
+    core::Result<int> signatureValues() const;
+
     // A PAGE'S EMBEDDED THUMBNAIL as the engine decodes it (`/Thumb`, ISO 32000-1 §12.3.4) -- Stage 7 T9, the oracle
     // guide A-58 reads a written thumbnail back through, never our own reader. `Bgrx8888`, its own size. `NotFound`
     // (`error.render.noThumbnail`) for a page that carries none; `InvalidArgument` for an index outside the tree.

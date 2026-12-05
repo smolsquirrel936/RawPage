@@ -73,6 +73,16 @@ struct OpenedFile {
 // Every other outcome is a table plus a report, which is what A-21 asks for in as many words.
 core::Result<OpenedFile> openWithRepair(std::string_view source);
 
+// WHAT A LOST TRAILER NAMED BESIDES /Root -- Stage 8 guide I-17 (`Stage8-SaveExport-Testing-Guide.md` §8). When the
+// trailer had to be rebuilt -- no table loaded, or its `/Root` resolved to nothing -- `/Info` and `/ID` are taken from
+// the file's own `trailer` dictionaries, the LAST whose value reads as one (an `/Info` reference that resolves to a
+// dictionary, an `/ID` of two strings), as PDFium's own repair does. Until 2026-12-05 the rebuilt trailer held `/Root`
+// and `/Size` alone, so every save of such a file -- D3-6's complete section, Stage 7's rewrite, a Stage 8 copy --
+// dropped the document information the screen showed. The repair REPORT is unchanged: nothing here is a new finding.
+// `setTrailerRecoveryForTesting(false)` restores the rebuilt trailer of before, process-wide, for guide A-25's proof that
+// I-17 is the only change to Stage 7's bytes; every case that sets it restores it.
+void setTrailerRecoveryForTesting(bool enabled);
+
 // The scan on its own, exposed for testing and for T9's diagnostics: every `N G obj` header the
 // bytes actually contain, last definition winning. Does not parse the objects.
 std::vector<std::pair<long long, std::size_t>> scanObjectHeaders(std::string_view source);

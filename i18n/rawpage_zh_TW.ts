@@ -4125,6 +4125,54 @@
         <source>error.layer.viewNotShown</source>
         <translation>無法依選擇顯示圖層。</translation>
     </message>
+    <message>
+        <source>error.rewrite.busy</source>
+        <translation>已有一份副本正在寫入。</translation>
+    </message>
+    <message>
+        <source>error.rewrite.ownFile</source>
+        <translation>%1 是此文件本身的檔案。副本須寫入其他檔案。</translation>
+    </message>
+    <message>
+        <source>error.rewrite.targetOpen</source>
+        <translation>%1 已在另一個分頁中開啟。請先在該處關閉，或選擇其他檔案。</translation>
+    </message>
+    <message>
+        <source>error.rewrite.cancelled</source>
+        <translation>已取消副本，未寫入任何內容。</translation>
+    </message>
+    <message>
+        <source>error.rewrite.writeFailed</source>
+        <translation>無法將副本寫入 %1。</translation>
+    </message>
+    <message>
+        <source>error.rewrite.verifyFailed</source>
+        <translation>副本讀回的內容與寫入時不符（%1），因此未保留。</translation>
+    </message>
+    <message>
+        <source>error.rewrite.readingsDisagree</source>
+        <translation>此文件有兩種不同的解讀（%1），因此無法製作副本。</translation>
+    </message>
+    <message>
+        <source>error.pdf.writeBadVersion</source>
+        <translation>無法以 PDF 版本 %1 寫入副本。</translation>
+    </message>
+    <message>
+        <source>error.pdf.linearizeNoPages</source>
+        <translation>沒有頁面的文件無法線性化。</translation>
+    </message>
+    <message>
+        <source>error.pdf.linearizeUnsupported</source>
+        <translation>此文件無法線性化（%1）。</translation>
+    </message>
+    <message>
+        <source>error.pdf.linearizeLayout</source>
+        <translation>線性化檔案的配置與規劃不符（%1）。</translation>
+    </message>
+    <message>
+        <source>error.render.noFileVersion</source>
+        <translation>引擎無法讀取檔案的版本。</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -8566,6 +8614,25 @@
     <message>
         <source>tags.tooltip.needsTags</source>
         <translation>此文件沒有標籤。</translation>
+    </message>
+</context>
+<context>
+    <name>rewrite</name>
+    <message>
+        <source>rewrite.signatureRemoved</source>
+        <translation>欄位 %1 中的簽章未帶入副本。</translation>
+    </message>
+    <message>
+        <source>rewrite.permsRemoved</source>
+        <translation>文件的簽章權限未帶入副本。</translation>
+    </message>
+    <message>
+        <source>rewrite.versionNeeds</source>
+        <translation>未以要求的版本寫入：使用了 %1。</translation>
+    </message>
+    <message>
+        <source>rewrite.packingWithheld</source>
+        <translation>未壓縮物件：PDF %1 不支援物件串流。</translation>
     </message>
 </context>
 </TS>

@@ -8,7 +8,9 @@
 #include "pdf/cos/filters/Filter.h"
 
 #include <algorithm>
+#include <atomic>
 #include <map>
+#include <optional>
 #include <set>
 
 namespace rawpage::pdf::cos {
@@ -200,6 +202,40 @@ void carryOverNotes(const XrefTable& table, RepairReport& report)
     }
 }
 
+// Stage 8 guide I-17 (the header): /Info and /ID from the file's own trailer dictionaries, the last readable winning.
+std::atomic<bool>& trailerRecovery()
+{
+    static std::atomic<bool> enabled{true};
+    return enabled;
+}
+
+void recoverTrailerKeys(std::string_view source, XrefTable& probe, CosObject& trailer)
+{
+    std::optional<CosObject> info;
+    std::optional<CosObject> id;
+    for (std::size_t at = source.find("trailer"); at != std::string_view::npos; at = source.find("trailer", at + 7)) {
+        Parser parser(source);
+        parser.seek(at + 7);
+        CosObject dictionary = parser.parseObject();
+        if (dictionary.type() != CosType::Dictionary) continue;
+        if (const CosObject* named = dictionary.find("Info"); named != nullptr && named->isReference()) {
+            auto fetched = probe.fetch(named->reference().number);
+            if (fetched && fetched.value().object.type() == CosType::Dictionary) info = *named;
+        }
+        if (const CosObject* ids = dictionary.find("ID");
+            ids != nullptr && ids->isArray() && ids->items().size() == 2 && ids->items()[0].isString() && ids->items()[1].isString())
+            id = *ids;
+    }
+    if (info && !trailer.has("Info")) {
+        info->clearSpansRecursively();
+        trailer.insert("Info", *info);
+    }
+    if (id && !trailer.has("ID")) {
+        id->clearSpansRecursively();
+        trailer.insert("ID", *id);
+    }
+}
+
 } // namespace
 
 std::vector<std::pair<long long, std::size_t>> scanObjectHeaders(std::string_view source)
@@ -235,6 +271,11 @@ std::vector<std::pair<long long, std::size_t>> scanObjectHeaders(std::string_vie
     for (const auto& [number, offset] : latest)
         headers.emplace_back(number, offset);
     return headers;
+}
+
+void setTrailerRecoveryForTesting(bool enabled)
+{
+    trailerRecovery().store(enabled);
 }
 
 core::Result<OpenedFile> openWithRepair(std::string_view source)
@@ -387,6 +428,8 @@ core::Result<OpenedFile> openWithRepair(std::string_view source)
             opened.report.add({RepairKind::TrailerMissing, RepairSeverity::Lost, -1, 0, 0});
         }
     }
+
+    if ((!loaded || !rootResolves) && trailerRecovery().load()) recoverTrailerKeys(source, probe, trailer);
 
     std::vector<XrefNoteRecord> carried;
     if (loaded)

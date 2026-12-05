@@ -88,6 +88,9 @@ jobs:
           # Stage 8 T3 (D8-32, S8 guide A-23): the content-stream parser and walker.
           - target: fuzz_content_stream
             seeds: corpus/export corpus/malformed
+          # Stage 8 T4 (D8-32, S8 guide A-31): the copy pipeline and its writers.
+          - target: fuzz_rewrite
+            seeds: corpus/ordinary corpus/malformed corpus/signed
     env:
       SOAK_SECONDS: ${{ github.event.inputs.seconds || '600' }}
     steps:

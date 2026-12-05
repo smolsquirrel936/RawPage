@@ -178,6 +178,11 @@ add_library(rawpage_core STATIC
     doc/MergeBookmarks.h
     doc/MergeRunner.h
     doc/MergeRunner.cpp
+    # Stage 8 T4 (D8-2, D8-3) -- a COPY written again, packed, renumbered, linearized or at a version: what is asked and
+    # answered, and the run off the UI thread that puts it in place as a save does.
+    doc/Rewrite.h
+    doc/CopyRunner.h
+    doc/CopyRunner.cpp
     # Stage 7 T14 (D7-7, D7-14, D7-44) -- a header, a footer or a Bates number: its fields expanded and its lines placed
     # per page as shown, and one Bates number line shared by several documents.
     doc/HeaderFooter.h

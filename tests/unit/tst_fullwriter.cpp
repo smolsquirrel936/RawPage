@@ -19,6 +19,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "SaveAsBaseline.h"
 #include "SaveSession.h"
 #include "TinyPdf.h"
 #include "core/cmd/commands/AnnotationCommands.h"
@@ -37,6 +38,7 @@
 #include <QFileInfo>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -601,4 +603,87 @@ TEST_CASE("fullwriter.signatures a signature field counts only with a value, its
     REQUIRE(opened);
     // The signed field and the kid that inherits /Sig: two. The empty one, the text field and the loop: none.
     CHECK(pdf::ops::SignatureFields::count(opened.value().table) == 2);
+}
+
+// ==========================================================================================
+// Stage 8 T4, guide A-25 -- the default writer writes what Stage 7's did, byte for byte (D8-4)
+// ==========================================================================================
+// `tests/unit/SaveAsBaseline.h` says what is hashed and where the baseline came from: `37f67bc`'s code, never this
+// tree's. A difference names the row; T5's date (D8-9) is the one change the guide expects to list (A-36).
+
+namespace {
+
+std::map<std::string, std::string> baselineRows()
+{
+    std::map<std::string, std::string> rows;
+    QFile file(QStringLiteral(RAWPAGE_BASELINES_DIR "/stage7-saveas-sha256.txt"));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    for (const QByteArray& raw : file.readAll().split('\n')) {
+        const std::string line = raw.trimmed().toStdString();
+        if (line.empty() || line[0] == '#') continue;
+        const std::size_t first = line.find(' ');
+        const std::size_t last = line.rfind(' ');
+        REQUIRE(first != std::string::npos);
+        REQUIRE(last > first);
+        rows[line.substr(0, first) + ' ' + line.substr(last + 1)] = line.substr(first + 1, last - first - 1);
+    }
+    return rows;
+}
+
+} // namespace
+
+TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the bytes Stage 7 wrote",
+          "[fullwriter][fullwriter.default][A-25]")
+{
+    const std::map<std::string, std::string> before = baselineRows();
+    std::vector<std::string> differences;
+    std::vector<tests::saveas_baseline::Row> recovered;   // Stage 8 guide I-17's: a rebuilt trailer that keeps /Info now
+    std::size_t compared = 0;
+    std::size_t hashes = 0;
+    for (const tests::saveas_baseline::Row& row : tests::saveas_baseline::compute()) {
+        const std::string key = row.kind + ' ' + row.file;
+        const auto found = before.find(key);
+        if (found == before.end()) {
+            differences.push_back(key + ": no baseline row");
+            continue;
+        }
+        ++compared;
+        if (row.value.size() == 64) ++hashes;
+        if (found->second == row.value) continue;
+        // A difference is allowed only where the repair REBUILT the trailer (I-17) -- and is checked below to be I-17's alone.
+        auto opened = pdf::cos::openWithRepair(tests::saveas_baseline::sourceOf(row.file));
+        if (opened && !opened.value().usedOriginalXref) recovered.push_back(row);
+        else differences.push_back(key + ": " + found->second + " then, " + row.value + " now");
+    }
+    // I-17's rows with its recovery switched off: Stage 7's bytes exactly, so nothing else moved them.
+    {
+        pdf::cos::setTrailerRecoveryForTesting(false);
+        struct Restore { ~Restore() { pdf::cos::setTrailerRecoveryForTesting(true); } } restore;
+        for (const tests::saveas_baseline::Row& row : recovered) {
+            const std::string again = row.kind == "rewrite" ? tests::saveas_baseline::rewriteOf(row.file)
+                                                            : tests::saveas_baseline::saveAsOf(row.file);
+            if (again != before.at(row.kind + ' ' + row.file))
+                differences.push_back(row.kind + ' ' + row.file + ": differs from 37f67bc's with I-17's recovery off too");
+        }
+    }
+    std::cout << "A-25: " << compared << " rows compared with 37f67bc's, " << hashes << " of them hashes; "
+              << differences.size() << " differ; " << recovered.size() << " differ by Stage 8 guide I-17 alone:";
+    for (const tests::saveas_baseline::Row& row : recovered) std::cout << " " << row.kind << " " << row.file;
+    std::cout << "; " << before.size() << " in the baseline\n";
+    for (const std::string& d : differences) UNSCOPED_INFO(d);
+    CHECK(differences.empty());
+    CHECK(compared == before.size());
+    CHECK(hashes > 290);
+    CHECK(recovered.size() == 20);   // I-17's ten files (`[S8-I-17]` counts them), each a rewrite and a Save As
+}
+
+// The same rows written to `RAWPAGE_A25_CAPTURE`, for a diagnosis -- NEVER the way the baseline is made (its header).
+TEST_CASE("fullwriter.default capture of the default writer", "[.][A-25-capture]")
+{
+    const char* out = std::getenv("RAWPAGE_A25_CAPTURE");
+    REQUIRE(out != nullptr);
+    QFile file(QString::fromLocal8Bit(out));
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    for (const tests::saveas_baseline::Row& row : tests::saveas_baseline::compute())
+        file.write(QByteArray::fromStdString(row.line() + "\n"));
 }

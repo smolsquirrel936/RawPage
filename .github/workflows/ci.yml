@@ -498,18 +498,23 @@ jobs:
       # Stage 7 T7: a NEW document assembled from such a file keeps what the copy copies of its damage, and
       # tst_assembler names it assembly-malformed-<source> for the same rule (guide A-47). Stage 8 guide I-06: and
       # corpus/export/, whose operators.pdf ends a page inside a string on purpose; every other file there qpdf accepts.
+      # Stage 8 T4: every COPY too -- tst_linearize's six ways over the corpus and tst_rewriter's five over edited files
+      # (S8 guide A-24) -- a copy of a damaged file named copy-<way>-<folder>-<source> for the same rule.
       - name: A-31 -- qpdf judges every file the suite wrote
         run: |
           sudo apt-get install -y qpdf
-          python3 tests/gates/check-qpdf.py --qpdf qpdf --source rewrite-malformed-=corpus/malformed \
-              --source assembly-malformed-=corpus/malformed \
-              --source rewrite-export-=corpus/export --source assembly-export-=corpus/export \
-              build/portable-asan/written/*.pdf
+          sources="--source rewrite-malformed-=corpus/malformed --source assembly-malformed-=corpus/malformed"
+          sources="$sources --source rewrite-export-=corpus/export --source assembly-export-=corpus/export"
+          for way in packed renumbered packed-renumbered v14 linearized linearized-packed \
+                     edited-plain edited-packed edited-renumbered edited-linearized edited-together; do
+            sources="$sources --source copy-$way-malformed-=corpus/malformed --source copy-$way-export-=corpus/export"
+          done
+          python3 tests/gates/check-qpdf.py --qpdf qpdf $sources build/portable-asan/written/*.pdf
 
       # Stage 8 T1, guide case A-16 (D8-5): the judge of linearized files, shown its controls before any file is ours.
       # A reader that has the whole file ignores its hint tables, so only qpdf's own check of them can say they are right.
-      # Nothing here writes a linearized file until Stage 8 T4, whose outputs join this command; until then the script
-      # says that no file was judged.
+      # From Stage 8 T4 (S8 guide A-27) every linearized copy the suite wrote joins this command -- tst_linearize's over
+      # the corpus, packed and not, and tst_rewriter's over edited files -- after the controls.
       # LIMITED, in memory and time (Stage 8 guide I-07): qpdf believes a hint table's counts and keeps a warning for every
       # object it then cannot find, so one wrong number can use up the runner, and a lost runner leaves no log at all.
       # The two steps of A-16 each run whatever the judge before them said: twice a step that stopped the job hid them.
@@ -518,7 +523,8 @@ jobs:
         timeout-minutes: 5
         run: |
           ulimit -v 4194304
-          python3 tests/gates/check-linearization.py --qpdf qpdf --control corpus/assembly/refs-every-kind.pdf
+          python3 tests/gates/check-linearization.py --qpdf qpdf --control corpus/assembly/refs-every-kind.pdf \
+              build/portable-asan/written/copy-*linearized*.pdf build/portable-asan/written/copy-edited-together-*.pdf
 
       # Stage 8 T1, guide case A-16 (D8-19, D8-34, the plan's P-4): veraPDF judges what claims to be PDF/A, after two
       # one-byte controls a file that must be refused. A VERIFICATION tool, as qpdf and OpenSSL are: pinned by version
@@ -628,9 +634,10 @@ jobs:
       # because this list and the steps below are written by hand. gates.fuzz_workflows.* now refuses a
       # target tests/fuzz/CMakeLists.txt declares that this file or fuzz-soak.yml does not run.
       # SEVEN from Stage 8 T3 (D8-32): fuzz_content_stream, the content-stream parser and walker.
-      - name: A-25 / A-26 / A-83 / S5 A-40 / S6 A-23 / S7 A-46 / S8 A-23 -- all seven targets linked
+      # EIGHT from Stage 8 T4 (D8-32): fuzz_rewrite, the copy pipeline and its writers.
+      - name: A-25 / A-26 / A-83 / S5 A-40 / S6 A-23 / S7 A-46 / S8 A-23 / S8 A-31 -- all eight targets linked
         run: |
-          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly fuzz_content_stream; do
+          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly fuzz_content_stream fuzz_rewrite; do
             path="build/portable-fuzz/bin/$target"
             if [ ! -x "$path" ]; then
               echo "::error::$path was not built -- a preset that has never linked anything has not been proven to link anything"
@@ -722,6 +729,15 @@ jobs:
         run: |
           mkdir -p fuzz-work/content fuzz-artifacts
           ./build/portable-fuzz/bin/fuzz_content_stream fuzz-work/content corpus/export corpus/malformed \
+              -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
+
+      # Stage 8 T4, D8-32 (S8 guide A-31): bytes as a whole file through pdf/ops/DocumentRewriter -- Stage 7's rewrite,
+      # packed and renumbered, at 1.4, linearized, linearized and packed -- each copy verified and re-read
+      # (tests/fuzz/RewriteFuzzBody.h). Seeded with whole PDFs: ordinary, damaged and signed.
+      - name: S8 A-31 -- fuzz_rewrite
+        run: |
+          mkdir -p fuzz-work/rewrite fuzz-artifacts
+          ./build/portable-fuzz/bin/fuzz_rewrite fuzz-work/rewrite corpus/ordinary corpus/malformed corpus/signed \
               -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
 
       # A crashing input is what a red fuzz step delivers, and the runner is gone once the job ends: 41758087362's

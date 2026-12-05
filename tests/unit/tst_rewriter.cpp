@@ -1,0 +1,668 @@
+// tst_rewriter -- Stage 8 T4 (`Stage8-SaveExport-Plan.md` §6, D8-2, D8-3, D8-35): D8-3's one pipeline and the runner that
+// puts a copy in place, headless. Guide cases A-24's pipeline half, A-26's report, A-28, A-29 and A-30's headless halves
+// (`Stage8-SaveExport-Testing-Guide.md` §5.6).
+//
+// THE ORACLE for "nothing lost" is `tests/unit/CopyCheck.h`'s walk and remap, over what the pipeline was given; for "the
+// tab stays where it was" it is the tab's own state read before and after -- its file's bytes, its recovery journal's
+// bytes, its undo and redo, its dirty flag -- and every undo and redo afterwards.
+//
+// WHAT IT DOES NOT COVER (convention 19): pixels and PDFium's reading -- `tests/render/tst_copyengine.cpp`; an
+// encrypted document, which this backend does not open -- the same file's A-30; the real replace -- this suite's
+// `FakeDurableFiles` removes and renames (its header says so), `platform/win/WinDurableFiles` is measured by
+// `tests/platform/tst_durablefiles.cpp`; and every surface that makes a copy, T9's and T11's.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "CopyCheck.h"
+#include "SaveSession.h"
+#include "TinyPdf.h"
+#include "core/cmd/RecoveryJournal.h"
+#include "core/cmd/commands/AnnotationCommands.h"
+#include "core/cmd/commands/PageCommands.h"
+#include "core/doc/Annotation.h"
+#include "core/doc/AnnotationGeometry.h"
+#include "core/doc/CopyRunner.h"
+#include "pdf/cos/XrefRepair.h"
+#include "pdf/ops/DocumentRewriter.h"
+#include "pdf/ops/PageOps.h"
+#include "pdf/ops/RevisionWriter.h"
+#include "pdf/ops/SignatureFields.h"
+#include "tests/fuzz/RewriteFuzzBody.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QDirIterator>
+#include <QElapsedTimer>
+#include <QFile>
+
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+using namespace rawpage;
+
+namespace {
+
+std::string keyOf(const core::Error& error)
+{
+    return QString(error.messageKey).toStdString() + (error.context.isEmpty() ? "" : " " + error.context.toStdString());
+}
+
+std::string bytesOf(const QByteArray& bytes)
+{
+    return std::string(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+}
+
+struct Way {
+    const char* name;
+    core::RewriteOptions options;
+};
+
+const std::vector<Way>& ways()
+{
+    static const std::vector<Way> all{
+        {"plain", {}},
+        {"packed", {true, false, false, 0}},
+        {"renumbered", {false, true, false, 0}},
+        {"linearized", {false, false, true, 0}},
+        {"together", {true, true, true, 0}},
+    };
+    return all;
+}
+
+std::vector<std::string> editableCandidates()
+{
+    namespace fs = std::filesystem;
+    std::vector<std::string> files;
+    for (const auto& entry : fs::recursive_directory_iterator(RAWPAGE_CORPUS_DIR)) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".pdf") continue;
+        const std::string relative = fs::relative(entry.path(), RAWPAGE_CORPUS_DIR).generic_string();
+        if (relative.rfind("encrypted/", 0) == 0) continue;
+        files.push_back(relative);
+    }
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
+// A-122's edits: the first page moved to the end, a highlight on the new first page -- named, so runs agree.
+core::Status editAsA122(tests::SaveSession& session)
+{
+    const int pages = session.journal->document().pages().count();
+    if (pages >= 2) {
+        if (core::Status moved = session.journal->run(std::make_unique<core::MovePagesCommand>(std::vector<int>{0}, pages - 1)); !moved)
+            return moved;
+    }
+    if (!session.backend.permissions(session.handle)->mayAnnotate(0)) return core::Status{};
+    const core::Page* entry = session.backend.pages(session.handle)->at(0);
+    const core::PdfRect box = entry->cropBox();
+    const double left = box.left() + box.size.width * 0.1;
+    const double top = box.bottom() + box.size.height * 0.6;
+    core::Annotation a = core::newAnnotation(core::AnnotationSubtype::Highlight, 0, QStringLiteral("A-24"), 1791504000);
+    a.nm = QStringLiteral("stage8-a24-highlight");
+    a.id = core::AnnotationId::ofCreated(a.nm);
+    a.quadPoints = {left, top, left + box.size.width * 0.3, top, left, top - 14.0, left + box.size.width * 0.3, top - 14.0};
+    a.rect = *core::boundsOfPoints(a.quadPoints);
+    a.color = {1.0, 0.8, 0.0};
+    return session.journal->run(std::make_unique<core::AddAnnotationCommand>(std::vector<core::Annotation>{a}));
+}
+
+void keep(const std::string& name, const std::string& bytes)
+{
+    const QString dir = QStringLiteral(RAWPAGE_WRITTEN_DIR);
+    QDir().mkpath(dir);
+    QFile file(QDir(dir).filePath(QString::fromStdString(name)));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    REQUIRE(file.write(bytes.data(), static_cast<qint64>(bytes.size())) == static_cast<qint64>(bytes.size()));
+}
+
+// The thread `CopyRunner` posts back to needs an event loop; this suite has no application of its own.
+struct Loop {
+    int argc = 1;
+    char name[16] = "rawpage_tests";
+    char* argv[2] = {name, nullptr};
+    std::unique_ptr<QCoreApplication> owned;
+    Loop()
+    {
+        if (QCoreApplication::instance() == nullptr) owned = std::make_unique<QCoreApplication>(argc, argv);
+    }
+};
+
+core::Result<core::CopiedDocument> copyThrough(core::CopyRunner& runner, tests::SaveSession& session, core::CopyRequest request,
+                                               bool cancelAtOnce = false)
+{
+    std::optional<core::Result<core::CopiedDocument>> answer;
+    const core::Status started = runner.start(session.handle, session.path, std::move(request), {},
+                                              [&answer](core::Result<core::CopiedDocument> done) { answer = std::move(done); });
+    if (!started) return started.error();
+    if (cancelAtOnce) runner.cancel();
+    QElapsedTimer timer;
+    timer.start();
+    while (!answer && timer.elapsed() < 120000) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    REQUIRE(answer.has_value());
+    REQUIRE_FALSE(runner.isRunning());
+    return std::move(*answer);
+}
+
+// Every file in `directory`, by name and content -- a recovery journal's bytes.
+std::string directoryDigest(const QString& directory)
+{
+    std::map<QString, std::string> files;
+    QDirIterator it(directory, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString path = it.next();
+        files[QDir(directory).relativeFilePath(path)] = tests::sha256(tests::readAllBytes(path));
+    }
+    std::string out;
+    for (const auto& [name, digest] : files) out += name.toStdString() + "=" + digest + ";";
+    return out;
+}
+
+// What the tab is: its file, journal, history and dirty state (A-28).
+struct TabState {
+    QString path;
+    bool dirty = false;
+    std::size_t position = 0;
+    std::size_t history = 0;
+    std::string file;
+    std::string journal;
+
+    bool operator==(const TabState&) const = default;
+};
+
+TabState stateOf(tests::SaveSession& session, const core::RecoveryJournal& recovery)
+{
+    return TabState{session.journal->document().id().path, session.journal->isDirty(), session.journal->position(),
+                    session.journal->historySize(), tests::sha256(tests::readAllBytes(session.path)),
+                    directoryDigest(recovery.directory())};
+}
+
+QStringList temporariesIn(const QString& directory)
+{
+    return QDir(directory).entryList(QStringList{QStringLiteral(".*.rawpage-*.tmp")}, QDir::Files | QDir::Hidden | QDir::System);
+}
+
+} // namespace
+
+// ==========================================================================================
+// A-24's pipeline half -- every editable corpus file, edited, copied each way
+// ==========================================================================================
+
+TEST_CASE("rewriter every editable corpus file, edited, copies each way into a file its verify accepts and holds what the save would write",
+          "[rewriter][A-24]")
+{
+    int files = 0;
+    int copies = 0;
+    std::vector<std::string> notEditable;
+    std::vector<std::string> treeRefusals;
+    std::vector<std::string> failures;
+    for (const std::string& relative : editableCandidates()) {
+        auto session = tests::openCopy(relative);
+        if (!session) {
+            notEditable.push_back(relative);
+            continue;
+        }
+        INFO(relative);
+        if (core::Status edited = editAsA122(*session); !edited) {
+            failures.push_back(relative + ": an edit was refused " + keyOf(edited.error()));
+            continue;
+        }
+        const bool complete = session->backend.repairReport(session->handle)->requiresSaveAs();
+        auto composed = pdf::ops::RevisionWriter::compose(*session->sink(), complete);
+        REQUIRE(composed);
+        const std::string whole = bytesOf(composed.value().bytes);
+        auto source = session->backend.rewriteSource(session->handle);
+        if (!source) {
+            failures.push_back(relative + ": no source " + keyOf(source.error()));
+            continue;
+        }
+        ++files;
+        for (const Way& way : ways()) {
+            // In memory, held to what the writer was given by this suite's own walk ...
+            auto made = pdf::ops::DocumentRewriter::make(whole, way.options);
+            if (!made) {
+                // Linearizing a page tree the first-party walk noted anything about is refused by key (the
+                // `Linearizer`'s header): its shape would be a guess. Accepted only where the walk did note something.
+                bool damaged = false;
+                if (way.options.linearize && QString(made.error().messageKey) == QStringLiteral("error.pdf.pageTreeDamaged")) {
+                    auto opened = pdf::cos::openWithRepair(whole);
+                    REQUIRE(opened);
+                    auto walk = pdf::ops::PageOps::walk(opened.value().table);
+                    damaged = walk && !walk.value().notes.empty();
+                }
+                if (damaged) {
+                    treeRefusals.push_back(relative + " " + way.name);
+                    continue;
+                }
+                failures.push_back(relative + " " + way.name + ": " + keyOf(made.error()));
+                continue;
+            }
+            const bool packed = way.options.objectStreams && !made.value().file.packingWithheld;
+            for (const std::string& f : tests::copycheck::compare(made.value().prepared, made.value().file.bytes, made.value().file,
+                                                                  {way.options.linearize, packed}))
+                failures.push_back(relative + " " + way.name + ": " + f);
+            // ... and through the source, to a file on disk its own verify read back -- the same bytes.
+            const QString path = session->directory.filePath(QStringLiteral("copy-%1.pdf").arg(QLatin1String(way.name)));
+            auto written = source.value()->write(way.options, path, {});
+            if (!written) {
+                failures.push_back(relative + " " + way.name + ": write refused " + keyOf(written.error()));
+                continue;
+            }
+            ++copies;
+            const QByteArray onDisk = tests::readAllBytes(path);
+            if (bytesOf(onDisk) != made.value().file.bytes) failures.push_back(relative + " " + way.name + ": the file is not the bytes made");
+            if (written.value().bytes != onDisk.size() || written.value().pages != session->journal->document().pages().count())
+                failures.push_back(relative + " " + way.name + ": the report's size or pages");
+            // Named after a source damaged on purpose, as `tst_linearize` names its copies (CI's `--source` rule, I-13).
+            const std::string folder = relative.substr(0, relative.rfind('/'));
+            keep(folder == "malformed" || folder == "export"
+                     ? "copy-edited-" + std::string(way.name) + "-" + folder + "-" + relative.substr(folder.size() + 1)
+                     : "copy-edited-" + std::string(way.name) + "-" + std::to_string(files) + ".pdf",
+                 bytesOf(onDisk));
+        }
+        if (!temporariesIn(session->directory.path()).isEmpty()) failures.push_back(relative + ": a temporary file is left");
+    }
+    std::cout << "rewriter: " << files << " files, " << copies << " copies on disk, " << failures.size() << " failures; not editable:";
+    for (const std::string& n : notEditable) std::cout << " " << n;
+    std::cout << "; not linearized, the tree damaged:";
+    for (const std::string& n : treeRefusals) std::cout << " " << n;
+    std::cout << "\n";
+    for (const std::string& f : failures) UNSCOPED_INFO(f);
+    CHECK(failures.empty());
+    CHECK(files > 140);
+    CHECK(treeRefusals.size() <= 2);
+}
+
+// ==========================================================================================
+// A-26 -- a version target is true or is not written, and the report says why
+// ==========================================================================================
+
+TEST_CASE("rewriter a version below what the document uses is reported by object and not written",
+          "[rewriter][A-26]")
+{
+    int written = 0;
+    int kept = 0;
+    std::vector<std::string> failures;
+    for (const std::string& relative : editableCandidates()) {
+        const QByteArray raw = tests::readAllBytes(tests::corpusFile(relative));
+        for (const int version : {14, 15, 16, 17}) {
+            auto made = pdf::ops::DocumentRewriter::make(bytesOf(raw), {true, false, false, version});
+            if (!made) continue;
+            const core::RewriteReport& report = made.value().report;
+            int needs = 0;
+            for (const core::RewriteEntry& entry : report.entries) {
+                if (entry.key != QStringLiteral("rewrite.versionNeeds")) continue;
+                ++needs;
+                if (entry.object <= 0) failures.push_back(relative + ": a need names no object");
+            }
+            if (report.versionWritten) {
+                ++written;
+                if (needs != 0) failures.push_back(relative + ": written with needs listed");
+                if (report.header != QStringLiteral("%PDF-%1.%2").arg(version / 10).arg(version % 10))
+                    failures.push_back(relative + ": written, header " + report.header.toStdString());
+            } else {
+                ++kept;
+                if (needs == 0) failures.push_back(relative + " " + std::to_string(version) + ": not written, and no need listed");
+            }
+            const std::string& bytes = made.value().file.bytes;
+            if (version == 14 && (bytes.find("/ObjStm") != std::string::npos || bytes.find("/XRef") != std::string::npos))
+                failures.push_back(relative + ": a stream of objects or of the table at 1.4");
+            if (version == 14) {
+                bool withheld = false;
+                for (const core::RewriteEntry& entry : report.entries) withheld = withheld || entry.key == QStringLiteral("rewrite.packingWithheld");
+                if (!withheld) failures.push_back(relative + ": packing at 1.4 not said to be withheld");
+            }
+        }
+    }
+    std::cout << "rewriter versions: " << written << " written, " << kept << " kept the file's own\n";
+    for (const std::string& f : failures) UNSCOPED_INFO(f);
+    CHECK(failures.empty());
+    CHECK(written > 300);
+    CHECK(kept > 10);
+
+    // What is named: JPEG 2000 and a soft mask in the image fixture at 1.4, optional content in a layered one at 1.4.
+    auto named = [](const std::string& relative, int version) {
+        auto made = pdf::ops::DocumentRewriter::make(bytesOf(tests::readAllBytes(tests::corpusFile(relative))), {false, false, false, version});
+        REQUIRE(made);
+        std::set<std::string> out;
+        for (const core::RewriteEntry& entry : made.value().report.entries)
+            if (entry.key == QStringLiteral("rewrite.versionNeeds")) out.insert(entry.context.toStdString());
+        return out;
+    };
+    const std::set<std::string> images = named("export/images-every-kind.pdf", 14);
+    CHECK(images.count("JPXDecode 1.5") == 1);
+    CHECK(images.count("transparency 1.4") == 0);   // 1.4 itself has transparency
+    CHECK(named("export/images-every-kind.pdf", 15).count("JPXDecode 1.5") == 0);   // 1.5 has JPEG 2000
+}
+
+// ==========================================================================================
+// A-28 -- the tab stays where it was
+// ==========================================================================================
+
+TEST_CASE("rewriter a copy made each way leaves the tab's file, journal, history and dirty state as they were",
+          "[rewriter][A-28]")
+{
+    Loop loop;
+    auto session = tests::openCopy("assembly/refs-every-kind.pdf");
+    REQUIRE(session);
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    auto recovery = core::RecoveryJournal::open(root.path(), session->path, session->journal->document().id(), &session->durableFiles);
+    REQUIRE(recovery->isRecoverable());
+    session->journal->setRecorder(recovery.get());
+    // Four commands, two undone: two unsaved and two to redo.
+    REQUIRE(session->rotate(0));
+    REQUIRE(session->rotate(1));
+    REQUIRE(session->rotate(2));
+    REQUIRE(session->rotate(3));
+    REQUIRE(session->journal->undo());
+    REQUIRE(session->journal->undo());
+    const TabState before = stateOf(*session, *recovery);
+    REQUIRE(before.dirty);
+    REQUIRE(before.position == 2);
+    REQUIRE(before.history == 4);
+
+    core::CopyRunner runner(session->backend, &session->durableFiles);
+    for (const Way& way : ways()) {
+        INFO(way.name);
+        const QString target = session->directory.filePath(QStringLiteral("copy-%1.pdf").arg(QLatin1String(way.name)));
+        auto copied = copyThrough(runner, *session, core::CopyRequest{target, {}, way.options});
+        REQUIRE(copied);
+        CHECK(copied.value().path == target);
+        CHECK(QFileInfo::exists(target));
+        CHECK(stateOf(*session, *recovery) == before);
+        CHECK(session->journal->document().id().path == core::DocumentId::normalizePath(session->path));
+    }
+    // A copy is of the document as it STANDS: two rotations in it, the two undone not.
+    {
+        // The bytes held for as long as the table views them (it reads from the buffer it was opened over).
+        const std::string together = bytesOf(tests::readAllBytes(session->directory.filePath(QStringLiteral("copy-together.pdf"))));
+        auto opened = pdf::cos::openWithRepair(together);
+        REQUIRE(opened);
+        auto walk = pdf::ops::PageOps::walk(opened.value().table);
+        REQUIRE(walk);
+        CHECK(walk.value().pages[0].effectiveRotate() == 90);
+        CHECK(walk.value().pages[1].effectiveRotate() == 90);
+        CHECK(walk.value().pages[2].effectiveRotate() == 0);
+    }
+    // Every undo and redo afterwards as before.
+    REQUIRE(session->journal->redo());
+    REQUIRE(session->journal->redo());
+    CHECK_FALSE(session->journal->canRedo());
+    for (int i = 0; i < 4; ++i) REQUIRE(session->journal->undo());
+    CHECK_FALSE(session->journal->canUndo());
+    CHECK_FALSE(session->journal->isDirty());
+
+    // Refused by key, nothing written: the document's own file, and a file another tab holds.
+    const std::string ownBefore = tests::sha256(tests::readAllBytes(session->path));
+    auto own = copyThrough(runner, *session, core::CopyRequest{session->path, {}, {true, false, false, 0}});
+    REQUIRE_FALSE(own);
+    CHECK(QString(own.error().messageKey) == QStringLiteral("error.rewrite.ownFile"));
+    CHECK(tests::sha256(tests::readAllBytes(session->path)) == ownBefore);
+    const QString held = session->directory.filePath(QStringLiteral("held-by-another-tab.pdf"));
+    REQUIRE(QFile::copy(tests::corpusFile("ordinary/text-letter.pdf"), held));
+    const std::string heldBefore = tests::sha256(tests::readAllBytes(held));
+    auto other = copyThrough(runner, *session, core::CopyRequest{QDir::toNativeSeparators(held).toUpper(), {held}, {}});
+    REQUIRE_FALSE(other);
+    CHECK(QString(other.error().messageKey) == QStringLiteral("error.rewrite.targetOpen"));
+    CHECK(tests::sha256(tests::readAllBytes(held)) == heldBefore);
+    CHECK(temporariesIn(session->directory.path()).isEmpty());
+}
+
+// ==========================================================================================
+// A-29 -- nothing half-written is left
+// ==========================================================================================
+
+TEST_CASE("rewriter a verify that fails, a write the file system refuses and a cancel in each phase leave no file",
+          "[rewriter][A-29]")
+{
+    Loop loop;
+    auto session = tests::openCopy("assembly/refs-every-kind.pdf");
+    REQUIRE(session);
+    REQUIRE(session->rotate(0));
+    core::CopyRunner runner(session->backend, &session->durableFiles);
+    const QString dir = session->directory.path();
+    const QString existing = session->directory.filePath(QStringLiteral("existing.pdf"));
+    REQUIRE(QFile::copy(tests::corpusFile("ordinary/text-letter.pdf"), existing));
+    const std::string existingBefore = tests::sha256(tests::readAllBytes(existing));
+
+    SECTION("a planted verify failure, over nothing and over a file")
+    {
+        // Cut from the end: the copy's cross-reference section, which its verify must refuse to open as written.
+        pdf::ops::DocumentRewriter::setWriteFaultForTesting([](std::string& bytes) { bytes.resize(bytes.size() - 40); });
+        struct Clear { ~Clear() { pdf::ops::DocumentRewriter::setWriteFaultForTesting({}); } } clear;
+        const QString absent = session->directory.filePath(QStringLiteral("never.pdf"));
+        auto first = copyThrough(runner, *session, core::CopyRequest{absent, {}, {true, true, false, 0}});
+        REQUIRE_FALSE(first);
+        CHECK(QString(first.error().messageKey) == QStringLiteral("error.rewrite.verifyFailed"));
+        CHECK_FALSE(QFileInfo::exists(absent));
+        auto second = copyThrough(runner, *session, core::CopyRequest{existing, {}, {false, false, true, 0}});
+        REQUIRE_FALSE(second);
+        CHECK(QString(second.error().messageKey) == QStringLiteral("error.rewrite.verifyFailed"));
+        CHECK(tests::sha256(tests::readAllBytes(existing)) == existingBefore);
+    }
+    SECTION("a write the file system refuses: no such folder, and a replace refused")
+    {
+        const QString nowhere = session->directory.filePath(QStringLiteral("no-such-folder/copy.pdf"));
+        auto first = copyThrough(runner, *session, core::CopyRequest{nowhere, {}, {}});
+        REQUIRE_FALSE(first);
+        CHECK(QString(first.error().messageKey) == QStringLiteral("error.rewrite.writeFailed"));
+        CHECK_FALSE(QFileInfo::exists(nowhere));
+        session->durableFiles.failReplaceTarget = existing;
+        auto second = copyThrough(runner, *session, core::CopyRequest{existing, {}, {true, false, false, 0}});
+        REQUIRE_FALSE(second);
+        CHECK(QString(second.error().messageKey) == QStringLiteral("error.file.inUse"));
+        CHECK(tests::sha256(tests::readAllBytes(existing)) == existingBefore);
+    }
+    SECTION("a cancel in each phase, and one through the runner")
+    {
+        auto source = session->backend.rewriteSource(session->handle);
+        REQUIRE(source);
+        for (int phase = 0; phase <= pdf::ops::DocumentRewriter::kSteps; ++phase) {
+            INFO("phase " << phase);
+            const QString path = session->directory.filePath(QStringLiteral("cancelled.pdf"));
+            int asked = 0;
+            auto written = source.value()->write({true, true, true, 0}, path, [&](int done, int total) {
+                ++asked;
+                CHECK(total == pdf::ops::DocumentRewriter::kSteps);
+                return done != phase;
+            });
+            REQUIRE_FALSE(written);
+            CHECK(QString(written.error().messageKey) == QStringLiteral("error.rewrite.cancelled"));
+            CHECK(asked == phase + 1);
+            CHECK_FALSE(QFileInfo::exists(path));
+        }
+        const QString target = session->directory.filePath(QStringLiteral("cancelled-by-runner.pdf"));
+        auto cancelled = copyThrough(runner, *session, core::CopyRequest{target, {}, {}}, true);
+        REQUIRE_FALSE(cancelled);
+        CHECK(QString(cancelled.error().messageKey) == QStringLiteral("error.rewrite.cancelled"));
+        CHECK_FALSE(QFileInfo::exists(target));
+        CHECK(tests::sha256(tests::readAllBytes(existing)) == existingBefore);
+    }
+    CHECK(temporariesIn(dir).isEmpty());
+    CHECK(QDir(dir).entryList(QStringList{QStringLiteral("*.tmp")}, QDir::Files | QDir::Hidden).isEmpty());
+}
+
+// ==========================================================================================
+// A-30's headless half -- signed, repaired, disagreeing
+// ==========================================================================================
+
+TEST_CASE("rewriter a signed document is copied with every signature value removed and named, and its permissions with them",
+          "[rewriter][A-30]")
+{
+    for (const char* name : {"signed/approval.pdf", "signed/approval-then-update.pdf", "signed/approval-xrefstream.pdf",
+                             "signed/certified-nochanges.pdf"}) {
+        INFO(name);
+        const std::string bytes = bytesOf(tests::readAllBytes(tests::corpusFile(name)));
+        auto opened = pdf::cos::openWithRepair(bytes);
+        REQUIRE(opened);
+        const int signatures = pdf::ops::SignatureFields::count(opened.value().table);
+        REQUIRE(signatures > 0);
+        const bool hadPerms = bytes.find("/Perms") != std::string::npos;
+        for (const Way& way : ways()) {
+            auto made = pdf::ops::DocumentRewriter::make(bytes, way.options);
+            REQUIRE(made);
+            CHECK(made.value().report.signaturesRemoved == signatures);
+            int named = 0;
+            bool perms = false;
+            for (const core::RewriteEntry& entry : made.value().report.entries) {
+                if (entry.key == QStringLiteral("rewrite.signatureRemoved")) {
+                    ++named;
+                    CHECK(entry.object > 0);
+                    CHECK_FALSE(entry.context.isEmpty());
+                }
+                perms = perms || entry.key == QStringLiteral("rewrite.permsRemoved");
+            }
+            CHECK(named == signatures);
+            CHECK(perms == hadPerms);
+            CHECK(pdf::ops::DocumentRewriter::verify(made.value().file.bytes, made.value(), way.options));
+            auto copy = pdf::cos::openWithRepair(made.value().file.bytes);
+            REQUIRE(copy);
+            CHECK(pdf::ops::SignatureFields::count(copy.value().table) == 0);
+            CHECK(made.value().file.bytes.find("/ByteRange") == std::string::npos);
+            CHECK(made.value().file.bytes.find("/Perms") == std::string::npos);
+        }
+    }
+}
+
+TEST_CASE("rewriter a repaired document is copied from its repaired reading into a file that needs none",
+          "[rewriter][A-30]")
+{
+    int copied = 0;
+    std::vector<std::string> refused;
+    for (const std::string& relative : editableCandidates()) {
+        if (relative.rfind("malformed/", 0) != 0) continue;
+        auto session = tests::openCopy(relative);
+        if (!session) {
+            refused.push_back(relative + " (not editable)");
+            continue;
+        }
+        auto source = session->backend.rewriteSource(session->handle);
+        if (!source) {
+            refused.push_back(relative + " (" + keyOf(source.error()) + ")");
+            continue;
+        }
+        for (const Way& way : ways()) {
+            INFO(relative << " " << way.name);
+            const QString path = session->directory.filePath(QStringLiteral("copy-%1.pdf").arg(QLatin1String(way.name)));
+            auto written = source.value()->write(way.options, path, {});
+            if (!written) {
+                refused.push_back(relative + " " + way.name + " (" + keyOf(written.error()) + ")");
+                continue;
+            }
+            const std::string bytes = bytesOf(tests::readAllBytes(path));   // held while the table views it
+            auto reopened = pdf::cos::openWithRepair(bytes);
+            REQUIRE(reopened);
+            CHECK(reopened.value().usedOriginalXref);
+            CHECK_FALSE(reopened.value().report.requiresSaveAs());
+            ++copied;
+        }
+    }
+    std::cout << "rewriter repaired: " << copied << " copies; refused:";
+    for (const std::string& r : refused) std::cout << " " << r;
+    std::cout << "\n";
+    CHECK(copied > 60);
+}
+
+TEST_CASE("rewriter a document whose two readings disagree is not copied", "[rewriter][A-30]")
+{
+    {
+        auto session = tests::openBuilt(QStringLiteral("disagree.pdf"), tests::annotatedDocument(2, [](int, tests::TinyPdf&, int) { return std::string(); }),
+                                        [](tests::CosBackend& backend) { backend.plantAnnotationDisagreement(1); });
+        REQUIRE(session);
+        auto source = session->backend.rewriteSource(session->handle);
+        REQUIRE_FALSE(source);
+        CHECK(QString(source.error().messageKey) == QStringLiteral("error.rewrite.readingsDisagree"));
+    }
+    {
+        // Its control: the same document, read alike, is copied.
+        auto session = tests::openBuilt(QStringLiteral("agree.pdf"), tests::annotatedDocument(2, [](int, tests::TinyPdf&, int) { return std::string(); }));
+        REQUIRE(session);
+        CHECK(session->backend.rewriteSource(session->handle));
+    }
+}
+
+// ==========================================================================================
+// D8-4 -- what is never packed
+// ==========================================================================================
+
+TEST_CASE("rewriter a stream, an object at a later generation and a signature dictionary are never packed",
+          "[rewriter][fullwriter.options]")
+{
+    // Hand-written: object 4 at generation 2, object 5 a signature dictionary, object 6 a plain dictionary.
+    std::string body = "%PDF-1.7\n";
+    std::vector<std::size_t> at(7, 0);
+    auto add = [&](int number, int generation, const std::string& text) {
+        at[static_cast<std::size_t>(number)] = body.size();
+        body += std::to_string(number) + " " + std::to_string(generation) + " obj\n" + text + "\nendobj\n";
+    };
+    add(1, 0, "<< /Type /Catalog /Pages 2 0 R /Extra [4 2 R 5 0 R 6 0 R] >>");
+    add(2, 0, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    add(3, 0, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>");
+    add(4, 2, "<< /Later true >>");
+    add(5, 0, "<< /Type /Sig /Filter /Adobe.PPKLite /ByteRange [0 1 2 3] /Contents <00> >>");
+    add(6, 0, "<< /Plain true >>");
+    const std::size_t xref = body.size();
+    body += "xref\n0 7\n0000000000 65535 f \n";
+    for (int n = 1; n <= 6; ++n) {
+        char line[24];
+        std::snprintf(line, sizeof line, "%010zu %05d n \n", at[static_cast<std::size_t>(n)], n == 4 ? 2 : 0);
+        body += line;
+    }
+    body += "trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
+
+    auto opened = pdf::cos::openWithRepair(body);
+    REQUIRE(opened);
+    auto made = pdf::cos::FullWriter::rewrite(body, opened.value().table, {true, false, 0});
+    REQUIRE(made);
+    auto copy = pdf::cos::openWithRepair(made.value().bytes);
+    REQUIRE(copy);
+    auto typeOf = [&](long long number) { return copy.value().table.find(number)->type; };
+    CHECK(typeOf(4) == pdf::cos::XrefEntryType::InFile);
+    CHECK(copy.value().table.find(4)->field3 == 2);
+    CHECK(typeOf(5) == pdf::cos::XrefEntryType::InFile);
+    CHECK(typeOf(6) == pdf::cos::XrefEntryType::InObjectStream);
+    CHECK(typeOf(2) == pdf::cos::XrefEntryType::InObjectStream);
+    CHECK(made.value().packed == 4);   // 1, 2, 3 and 6
+    CHECK(tests::copycheck::compare(body, made.value().bytes, made.value(), {false, true}).empty());
+}
+
+// ==========================================================================================
+// A-31's replay -- fuzz_rewrite's body over the corpus, whole and cut
+// ==========================================================================================
+// The libFuzzer target runs on Linux only (D2-5); this runs the SAME body (`tests/fuzz/RewriteFuzzBody.h`) here, over
+// every corpus file whole, cut at three places, and with one byte in its middle changed -- inputs every reader of ours
+// has met, which a fuzzer starts from. What it does not cover: the mutations libFuzzer makes, which are the job's.
+
+TEST_CASE("rewriter fuzz_rewrite's body over the corpus whole, cut and damaged breaks no invariant", "[rewriter][A-31]")
+{
+    namespace fs = std::filesystem;
+    int inputs = 0;
+    int copies = 0;
+    std::vector<std::string> findings;
+    for (const auto& entry : fs::recursive_directory_iterator(RAWPAGE_CORPUS_DIR)) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".pdf") continue;
+        const std::string relative = fs::relative(entry.path(), RAWPAGE_CORPUS_DIR).generic_string();
+        const std::string whole = bytesOf(tests::readAllBytes(tests::corpusFile(relative)));
+        if (whole.size() > fuzz::kFuzzMaxRewriteInput) continue;
+        std::vector<std::pair<std::string, std::string>> variants{{"whole", whole}};
+        for (const double cut : {0.25, 0.5, 0.9}) variants.emplace_back("cut", whole.substr(0, static_cast<std::size_t>(whole.size() * cut)));
+        std::string damaged = whole;
+        damaged[damaged.size() / 2] = static_cast<char>(damaged[damaged.size() / 2] ^ 0x20);
+        variants.emplace_back("damaged", damaged);
+        for (const auto& [how, bytes] : variants) {
+            ++inputs;
+            const fuzz::RewriteVerdict verdict =
+                fuzz::rewriteFuzzOnce(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+            copies += verdict.copies;
+            if (!verdict.ok) findings.push_back(relative + " " + how + ": " + verdict.failure);
+        }
+    }
+    std::cout << "fuzz_rewrite replay: " << inputs << " inputs, " << copies << " copies verified, " << findings.size() << " findings\n";
+    for (const std::string& f : findings) UNSCOPED_INFO(f);
+    CHECK(findings.empty());
+    CHECK(copies > 1000);
+}

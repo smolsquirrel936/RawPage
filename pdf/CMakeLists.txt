@@ -113,6 +113,12 @@ add_library(rawpage_cos STATIC
     # and generation. Here for the incremental writer's reasons: COS syntax and offsets, portable, sanitized.
     cos/FullWriter.h
     cos/FullWriter.cpp
+    # Stage 8 T4 (D8-4, D8-5): a COPY's writers -- the rewrite's options (object streams, renumbering, a version) in
+    # their shared plan, and Annex F's linearization. Portable and sanitized, for the same reasons.
+    cos/WritePlan.h
+    cos/WritePlan.cpp
+    cos/Linearizer.h
+    cos/Linearizer.cpp
 
     # Stage 6 T3 (D6-6): content streams, written one operator at a time and re-read against Annex A's
     # operator table. COS syntax with no opinion about what an appearance looks like -- that is

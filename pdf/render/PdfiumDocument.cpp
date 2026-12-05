@@ -18,6 +18,7 @@
 #include <fpdf_doc.h>
 #include <fpdf_edit.h>
 #include <fpdf_formfill.h>
+#include <fpdf_signature.h>
 #include <fpdf_structtree.h>
 #include <fpdf_text.h>
 #include <fpdf_thumbnail.h>
@@ -844,6 +845,31 @@ core::Result<bool> PdfiumDocument::hasTransparency(int pageIndex) const
     const bool transparent = FPDFPage_HasTransparency(page) != 0;
     FPDF_ClosePage(page);
     return transparent;
+}
+
+core::Result<int> PdfiumDocument::fileVersion() const
+{
+    const std::lock_guard<EngineMutex> guard(engineLock());
+    auto* document = static_cast<FPDF_DOCUMENT>(engineHandle());
+    if (document == nullptr) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.render.documentClosed")};
+    int version = 0;
+    if (FPDF_GetFileVersion(document, &version) == 0)
+        return core::Error{core::ErrorCode::NotFound, QLatin1String("error.render.noFileVersion")};
+    return version;
+}
+
+core::Result<int> PdfiumDocument::signatureValues() const
+{
+    const std::lock_guard<EngineMutex> guard(engineLock());
+    auto* document = static_cast<FPDF_DOCUMENT>(engineHandle());
+    if (document == nullptr) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.render.documentClosed")};
+    const int listed = FPDF_GetSignatureCount(document);
+    int holding = 0;
+    for (int i = 0; i < listed; ++i) {
+        FPDF_SIGNATURE signature = FPDF_GetSignatureObject(document, i);
+        if (signature != nullptr && FPDFSignatureObj_GetContents(signature, nullptr, 0) > 0) ++holding;
+    }
+    return holding;
 }
 
 core::Result<core::PdfRect> PdfiumDocument::contentBox(int pageIndex) const

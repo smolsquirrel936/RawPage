@@ -27,12 +27,18 @@ std::optional<cos::CosObject> resolved(cos::XrefTable& table, const cos::CosObje
 
 int SignatureFields::count(cos::XrefTable& table)
 {
+    return static_cast<int>(signedFields(table).size());
+}
+
+std::vector<SignatureFields::Signed> SignatureFields::signedFields(cos::XrefTable& table)
+{
+    std::vector<Signed> out;
     const std::optional<cos::CosObject> catalog = resolved(table, table.trailer().find("Root"));
-    if (!catalog || !catalog->isDictionary()) return 0;
+    if (!catalog || !catalog->isDictionary()) return out;
     const std::optional<cos::CosObject> form = resolved(table, catalog->find("AcroForm"));
-    if (!form || !form->isDictionary()) return 0;
+    if (!form || !form->isDictionary()) return out;
     const std::optional<cos::CosObject> fields = resolved(table, form->find("Fields"));
-    if (!fields || !fields->isArray()) return 0;
+    if (!fields || !fields->isArray()) return out;
 
     // Depth first; each entry carries the field type its parent passed down.
     struct Pending {
@@ -42,7 +48,6 @@ int SignatureFields::count(cos::XrefTable& table)
     std::vector<Pending> pending;
     for (const cos::CosObject& field : fields->items()) pending.push_back({field, {}});
     std::set<long long> visited;
-    int signatures = 0;
     int seen = 0;
     while (!pending.empty() && seen < kMaxFields) {
         Pending next = std::move(pending.back());
@@ -55,13 +60,17 @@ int SignatureFields::count(cos::XrefTable& table)
         const std::string fieldType = type != nullptr && type->isName() ? type->text() : next.inheritedType;
         if (fieldType == "Sig") {
             const std::optional<cos::CosObject> value = resolved(table, field->find("V"));
-            if (value && !value->isNull()) ++signatures;
+            if (value && !value->isNull()) {
+                const cos::CosObject* name = field->find("T");
+                out.push_back({next.value.isReference() ? next.value.reference().number : -1,
+                               name != nullptr && name->isString() ? name->text() : std::string()});
+            }
         }
         if (const std::optional<cos::CosObject> kids = resolved(table, field->find("Kids")); kids && kids->isArray()) {
             for (const cos::CosObject& kid : kids->items()) pending.push_back({kid, fieldType});
         }
     }
-    return signatures;
+    return out;
 }
 
 } // namespace rawpage::pdf::ops

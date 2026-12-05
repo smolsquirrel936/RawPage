@@ -15,6 +15,9 @@
 #ifndef RAWPAGE_PDF_OPS_SIGNATUREFIELDS_H
 #define RAWPAGE_PDF_OPS_SIGNATUREFIELDS_H
 
+#include <string>
+#include <vector>
+
 namespace rawpage::pdf::cos {
 class XrefTable;
 }
@@ -27,6 +30,14 @@ public:
 
     // The signatures `table`'s document carries, as above; 0 for one with no `/AcroForm`.
     static int count(cos::XrefTable& table);
+
+    // Stage 8 T4 (D8-35): the same fields, each by its object number -- -1 for a field written directly inside its
+    // parent, which has none -- and its `/T` as written. What a copy removes the values of (`pdf/ops/DocumentRewriter`).
+    struct Signed {
+        long long number = -1;
+        std::string name;
+    };
+    static std::vector<Signed> signedFields(cos::XrefTable& table);
 };
 
 } // namespace rawpage::pdf::ops

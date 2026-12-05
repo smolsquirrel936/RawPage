@@ -1,0 +1,346 @@
+// pdf/ops/DocumentRewriter -- implementation. Stage 8 T4, D8-3. The header says what each step does and why.
+
+#include "pdf/ops/DocumentRewriter.h"
+
+#include "pdf/cos/IncrementalWriter.h"
+#include "pdf/cos/Parser.h"
+#include "pdf/cos/Linearizer.h"
+#include "pdf/cos/WritePlan.h"
+#include "pdf/cos/XrefRepair.h"
+#include "pdf/cos/XrefTable.h"
+#include "pdf/ops/PageOps.h"
+#include "pdf/ops/SignatureFields.h"
+
+#include <QFile>
+
+#include <map>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <utility>
+
+namespace rawpage::pdf::ops {
+namespace {
+
+std::mutex& faultMutex()
+{
+    static std::mutex mutex;
+    return mutex;
+}
+
+DocumentRewriter::WriteFault& faultSlot()
+{
+    static DocumentRewriter::WriteFault fault;
+    return fault;
+}
+
+core::Error cancelled()
+{
+    return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.rewrite.cancelled"), QString()};
+}
+
+core::Error verifyFailed(const char* what)
+{
+    return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.rewrite.verifyFailed"), QLatin1String(what)};
+}
+
+bool proceed(const core::RewriteProgress& progress, int done)
+{
+    return !progress || progress(done, DocumentRewriter::kSteps);
+}
+
+cos::CosObject without(const cos::CosObject& dictionary, const std::set<std::string>& keys)
+{
+    std::vector<cos::CosObject::Entry> entries;
+    for (const cos::CosObject::Entry& entry : dictionary.entries())
+        if (keys.count(entry.key) == 0) entries.push_back(entry);
+    return cos::CosObject::makeDictionary(std::move(entries));
+}
+
+// An object as the verify compares it: spans cleared, a stream as its dictionary but `/Length` and its encoded bytes.
+cos::CosObject comparable(cos::XrefTable& table, long long number, const std::set<std::string>& dropKeys = {})
+{
+    auto fetched = table.fetch(number);
+    if (!fetched) return cos::CosObject::makeName("#unfetchable");
+    cos::CosObject value = fetched.value().object;
+    value.clearSpansRecursively();
+    std::set<std::string> keys = dropKeys;
+    if (value.isStream()) keys.insert("Length");
+    cos::CosObject out = keys.empty() ? value : without(value, keys);
+    if (value.isStream())
+        out.insert("#data", cos::CosObject::makeString(std::string(fetched.value().object.rawStreamData(table.sourceOf(number)))));
+    return out;
+}
+
+// A page's inheritable attribute as a reader reads it: its own, or the nearest node's above it through `/Parent`.
+std::optional<cos::CosObject> effective(cos::XrefTable& table, long long page, const char* key)
+{
+    long long at = page;
+    std::set<long long> met;
+    for (int depth = 0; depth <= cos::writeplan::kMaxTreeDepth && at > 0 && met.insert(at).second; ++depth) {
+        auto fetched = table.fetch(at);
+        if (!fetched) return std::nullopt;
+        const cos::CosObject& value = fetched.value().object;
+        if (const cos::CosObject* held = value.find(key)) {
+            cos::CosObject copy = *held;
+            copy.clearSpansRecursively();
+            return copy;
+        }
+        const cos::CosObject& parent = value.get("Parent");
+        at = parent.isReference() ? parent.reference().number : -1;
+    }
+    return std::nullopt;
+}
+
+QString versionText(int version)
+{
+    return QStringLiteral("%1.%2").arg(version / 10).arg(version % 10);
+}
+
+} // namespace
+
+void DocumentRewriter::setWriteFaultForTesting(WriteFault fault)
+{
+    const std::lock_guard<std::mutex> guard(faultMutex());
+    faultSlot() = std::move(fault);
+}
+
+core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view source, const core::RewriteOptions& options,
+                                                            const core::RewriteProgress& progress)
+{
+    if (!proceed(progress, 0)) return cancelled();
+    Made made;
+    made.prepared.assign(source.data(), source.size());
+    std::optional<cos::OpenedFile> opened;
+    {
+        auto first = cos::openWithRepair(made.prepared);
+        if (!first) return first.error();
+        opened.emplace(std::move(first).value());
+    }
+    if (opened->table.isEncrypted())
+        return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.pdf.encrypted"), QString()};
+    // A catalog that is no dictionary: a document only a repair can read, whose copy could only be read by one too --
+    // refused here, as `Linearizer` refuses it, rather than written and refused by the verify (`fuzz_rewrite`'s mutations).
+    {
+        const cos::CosObject& root = opened->table.trailer().get("Root");
+        auto catalog = root.isReference() ? opened->table.fetch(root.reference().number) : core::Result<cos::IndirectObject>(cancelled());
+        if (!catalog || catalog.value().object.type() != cos::CosType::Dictionary)
+            return core::Error{core::ErrorCode::ParseFailure, QLatin1String("error.pdf.writeNoRoot"), QString()};
+    }
+
+    // --- The passes. T4's one: a signature's value is not carried into a copy (D8-35). -------------------------
+    {
+        const std::vector<SignatureFields::Signed> signedList = SignatureFields::signedFields(opened->table);
+        cos::ObjectDelta delta(opened->table);
+        for (const SignatureFields::Signed& field : signedList) {
+            if (field.number < 0) continue;   // a direct field: left, and the verify refuses what is left
+            auto fetched = opened->table.fetch(field.number);
+            if (!fetched || !fetched.value().object.isDictionary() || fetched.value().object.isStream()) continue;
+            delta.replace(field.number, without(fetched.value().object, {"V"}));
+            made.report.entries.push_back({QStringLiteral("rewrite.signatureRemoved"), field.number,
+                                           QString::fromLatin1(field.name.data(), static_cast<qsizetype>(field.name.size()))});
+            ++made.report.signaturesRemoved;
+        }
+        const cos::CosObject& root = opened->table.trailer().get("Root");
+        if (!signedList.empty() && root.isReference()) {
+            auto catalog = opened->table.fetch(root.reference().number);
+            if (catalog && catalog.value().object.has("Perms") && !delta.touches(root.reference().number)) {
+                delta.replace(root.reference().number, without(catalog.value().object, {"Perms"}));
+                made.report.entries.push_back({QStringLiteral("rewrite.permsRemoved"), root.reference().number, QString()});
+            }
+        }
+        if (!delta.isEmpty()) {
+            cos::IncrementalWriter::protectOriginal(opened->table, delta);
+            auto update = cos::IncrementalWriter::appendComplete(made.prepared, opened->table, delta);
+            if (!update) return update.error();
+            opened.reset();   // its table views the buffer the append is about to move
+            made.prepared += update.value().bytes;
+            auto again = cos::openWithRepair(made.prepared);
+            if (!again) return again.error();
+            opened.emplace(std::move(again).value());
+        }
+    }
+
+    // --- The writer ----------------------------------------------------------------------------------------------
+    if (!proceed(progress, 1)) return cancelled();
+    const cos::WriteOptions writeOptions{options.objectStreams, options.renumber, options.version};
+    auto written = options.linearize ? cos::Linearizer::write(made.prepared, opened->table, writeOptions)
+                                     : cos::FullWriter::rewrite(made.prepared, opened->table, writeOptions);
+    if (!written) return written.error();
+    made.file = std::move(written).value();
+
+    core::RewriteReport& report = made.report;
+    report.header = QString::fromLatin1(made.file.header.data(), static_cast<qsizetype>(made.file.header.size()));
+    report.versionWritten = made.file.versionWritten;
+    report.linearized = options.linearize;
+    report.objects = static_cast<long long>(made.file.kept.size());
+    report.objectStreams = made.file.objectStreams;
+    report.packed = made.file.packed;
+    report.bytes = static_cast<qint64>(made.file.bytes.size());
+    if (auto walk = PageOps::walk(opened->table)) report.pages = static_cast<int>(walk.value().pages.size());
+    for (const cos::VersionNeed& need : made.file.versionNeeds)
+        report.entries.push_back({QStringLiteral("rewrite.versionNeeds"), need.object,
+                                  QString::fromStdString(need.feature) + QLatin1Char(' ') + versionText(need.version)});
+    if (made.file.packingWithheld) report.entries.push_back({QStringLiteral("rewrite.packingWithheld"), -1, versionText(options.version)});
+    return made;
+}
+
+core::Status DocumentRewriter::verify(std::string_view written, const Made& made, const core::RewriteOptions& options)
+{
+    auto reopened = cos::openWithRepair(written);
+    if (!reopened || !reopened.value().usedOriginalXref || reopened.value().report.requiresSaveAs()) return verifyFailed("repair");
+    cos::XrefTable& table = reopened.value().table;
+    auto preparedOpen = cos::openWithRepair(made.prepared);
+    if (!preparedOpen) return verifyFailed("prepared");
+    cos::XrefTable& before = preparedOpen.value().table;
+
+    // The header planned, and the version where one was claimed.
+    const std::string& header = made.file.header;
+    if (written.substr(0, header.size()) != header) return verifyFailed("header");
+    if (made.file.versionWritten && cos::writeplan::versionOf(header) != options.version) return verifyFailed("version");
+
+    // Packing, exactly as reported.
+    std::set<long long> streams;
+    long long packed = 0;
+    for (const auto& [number, entry] : table.entries()) {
+        if (entry.type != cos::XrefEntryType::InObjectStream) continue;
+        ++packed;
+        streams.insert(entry.field2);
+    }
+    if (packed != made.file.packed || static_cast<long long>(streams.size()) != made.file.objectStreams) return verifyFailed("packing");
+    if (packed > 0 && !options.objectStreams) return verifyFailed("packing");
+
+    // Linearization: the first object states the file's own length and page count, or no object does.
+    {
+        const std::size_t at = written.find(" obj");
+        const std::size_t end = at == std::string_view::npos ? at : written.find("endobj", at);
+        const bool claims = end != std::string_view::npos && written.substr(at, end - at).find("/Linearized") != std::string_view::npos;
+        if (claims != options.linearize) return verifyFailed("linearization");
+        if (claims) {
+            const std::size_t start = written.rfind('\n', at);
+            cos::Parser parser(written);
+            auto first = parser.parseIndirectObjectAt(start == std::string_view::npos ? 0 : start + 1);
+            if (!first || first.value().object.get("L").integerValue(-1) != static_cast<long long>(written.size())
+                || first.value().object.get("N").integerValue(-1) != made.file.linearizedPages)
+                return verifyFailed("linearization");
+        }
+    }
+
+    // What the trailer reaches: exactly what the writer was given reached, renumbered, each object the same.
+    const std::vector<long long> reachedBefore = cos::FullWriter::reachable(before);
+    const std::vector<long long> reachedAfter = cos::FullWriter::reachable(table);
+    const bool renumbered = !made.file.renumbered.empty();
+    const std::set<long long> adjusted(made.file.adjusted.begin(), made.file.adjusted.end());
+    std::set<long long> expected;
+    for (const long long number : reachedBefore) {
+        if (!renumbered) {
+            expected.insert(number);
+            continue;
+        }
+        const auto found = made.file.renumbered.find(number);
+        // Not written: only what a page-tree node's attribute alone reached, once `Linearizer` put it on the pages.
+        if (found == made.file.renumbered.end()) {
+            if (adjusted.empty()) return verifyFailed("reach");
+            continue;
+        }
+        expected.insert(found->second);
+    }
+    if (expected != std::set<long long>(reachedAfter.begin(), reachedAfter.end())) return verifyFailed("reach");
+    static const std::set<std::string> inheritable{"MediaBox", "CropBox", "Resources", "Rotate", "Type", "Version"};
+    for (const long long number : reachedBefore) {
+        if (renumbered && made.file.renumbered.count(number) == 0) continue;
+        const long long now = renumbered ? made.file.renumbered.at(number) : number;
+        const bool changed = adjusted.count(number) != 0;
+        cos::CosObject want = comparable(before, number, changed ? inheritable : std::set<std::string>{});
+        if (renumbered) want = cos::writeplan::remapped(want, made.file.renumbered);
+        if (!(want == comparable(table, now, changed ? inheritable : std::set<std::string>{}))) return verifyFailed("object");
+    }
+
+    // The pages: as many, in order, each reading what it read. A page tree the first-party walk cannot read at all must
+    // be unreadable in the copy the same way -- found by `fuzz_rewrite`'s replay over a cut file, whose copy holds the
+    // same objects and was refused for it (the objects above are the check there).
+    auto pagesBefore = PageOps::walk(before);
+    auto pagesAfter = PageOps::walk(table);
+    if (pagesBefore.hasValue() != pagesAfter.hasValue()) return verifyFailed("pages:walk");
+    if (!pagesBefore) {
+        if (pagesBefore.error().messageKey != pagesAfter.error().messageKey) return verifyFailed("pages:walk");
+        if (made.report.signaturesRemoved > 0 && SignatureFields::count(table) != 0) return verifyFailed("signatures");
+        return core::Status{};
+    }
+    if (pagesBefore.value().pages.size() != pagesAfter.value().pages.size()) return verifyFailed("pages:count");
+    for (std::size_t i = 0; i < pagesBefore.value().pages.size(); ++i) {
+        const long long was = pagesBefore.value().pages[i].number;
+        const long long is = pagesAfter.value().pages[i].number;
+        if ((renumbered ? made.file.renumbered.count(was) ? made.file.renumbered.at(was) : -1 : was) != is) return verifyFailed("pages:order");
+        if (adjusted.count(was) == 0) continue;
+        for (const char* key : {"MediaBox", "CropBox", "Resources", "Rotate"}) {
+            std::optional<cos::CosObject> a = effective(before, was, key);
+            const std::optional<cos::CosObject> b = effective(table, is, key);
+            if (a && renumbered) a = cos::writeplan::remapped(*a, made.file.renumbered);
+            if (a.has_value() != b.has_value() || (a && !(*a == *b))) return verifyFailed("pages:attribute");
+        }
+    }
+
+    // The report's claims.
+    if (made.report.signaturesRemoved > 0 && SignatureFields::count(table) != 0) return verifyFailed("signatures");
+    return core::Status{};
+}
+
+core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes)
+{
+    auto opened = cos::openWithRepair(bytes);
+    if (!opened) return opened.error();
+    if (opened.value().table.isEncrypted())
+        return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.pdf.encrypted"), QString()};
+    std::unique_ptr<Source> source(new Source());
+    if (auto walk = PageOps::walk(opened.value().table)) source->pages_ = static_cast<int>(walk.value().pages.size());
+    source->signatures_ = SignatureFields::count(opened.value().table);
+    source->bytes_ = std::move(bytes);   // `opened` views the buffer moved from; it is not used again
+    return source;
+}
+
+core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,
+                                                                  const core::RewriteProgress& progress)
+{
+    auto made = make(bytes_, options, progress);
+    if (!made) return made.error();
+    std::string bytes = made.value().file.bytes;
+    {
+        const std::lock_guard<std::mutex> guard(faultMutex());
+        if (faultSlot()) faultSlot()(bytes);
+    }
+    if (!proceed(progress, 2)) return cancelled();
+
+    // Under a name nothing holds: a file already there is refused, never replaced (the header).
+    const core::Error writeFailed{core::ErrorCode::IoFailure, QLatin1String("error.rewrite.writeFailed"), temporaryPath};
+    {
+        QFile file(temporaryPath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) return writeFailed;
+        const bool whole = file.write(bytes.data(), static_cast<qint64>(bytes.size())) == static_cast<qint64>(bytes.size());
+        file.close();
+        if (!whole || file.error() != QFileDevice::NoError) {
+            QFile::remove(temporaryPath);
+            return writeFailed;
+        }
+    }
+    auto takeBack = [&temporaryPath](core::Error error) -> core::Result<core::RewriteReport> {
+        QFile::remove(temporaryPath);
+        return error;
+    };
+    if (!proceed(progress, 3)) return takeBack(cancelled());
+
+    // READ BACK FROM THE PATH: the claim is about the file on disk.
+    QFile back(temporaryPath);
+    if (!back.open(QIODevice::ReadOnly)) return takeBack(writeFailed);
+    const QByteArray onDisk = back.readAll();
+    back.close();
+    if (core::Status verified = verify(std::string_view(onDisk.constData(), static_cast<std::size_t>(onDisk.size())), made.value(), options);
+        !verified)
+        return takeBack(verified.error());
+    if (!proceed(progress, kSteps)) return takeBack(cancelled());
+    core::RewriteReport report = std::move(made.value().report);
+    report.bytes = static_cast<qint64>(onDisk.size());
+    return report;
+}
+
+} // namespace rawpage::pdf::ops

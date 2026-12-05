@@ -5,6 +5,7 @@
 
 #include "pdf/cos/IncrementalWriter.h"
 #include "pdf/cos/XrefTable.h"
+#include "pdf/cos/filters/FlateFilter.h"
 
 #include <QByteArrayView>
 #include <QCryptographicHash>
@@ -217,6 +218,189 @@ core::Result<FullRewrite> FullWriter::rewrite(std::string_view source, XrefTable
     bytes += "trailer\n";
     bytes += serializeObject(CosObject::makeDictionary(std::move(trailer)));
     bytes += "\nstartxref\n" + std::to_string(sectionOffset) + "\n%%EOF\n";
+    return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stage 8 T4 (D8-4): the options. `WriteOptions{}` goes to the rewrite above and nowhere else.
+// ---------------------------------------------------------------------------------------------
+
+core::Result<FullRewrite> FullWriter::rewrite(std::string_view source, XrefTable& table, const WriteOptions& options)
+{
+    if (options == WriteOptions{}) {
+        auto plain = rewrite(source, table);
+        if (plain) plain.value().header = headerOf(source);
+        return plain;
+    }
+    if (options.version != 0 && (options.version < 14 || options.version > 17))
+        return writeError(core::ErrorCode::InvalidArgument, "error.pdf.writeBadVersion", options.version);
+    if (table.source().data() != source.data() || table.source().size() != source.size())
+        return writeError(core::ErrorCode::InvalidArgument, "error.pdf.writeWrongBuffer");
+    if (table.isEncrypted())
+        return writeError(core::ErrorCode::Unsupported, "error.pdf.encrypted");
+    const CosObject& root = table.trailer().get("Root");
+    if (!root.isReference())
+        return writeError(core::ErrorCode::ParseFailure, "error.pdf.writeNoRoot");
+    const long long rootNumber = root.reference().number;
+
+    std::map<long long, PlannedObject> objects = writeplan::reach(source, table);
+    if (objects.count(rootNumber) == 0)
+        return writeError(core::ErrorCode::NotFound, "error.pdf.objectMissing", rootNumber);
+    long long infoNumber = -1;
+    if (const CosObject* info = table.trailer().find("Info");
+        info != nullptr && info->isReference() && objects.count(info->reference().number) != 0)
+        infoNumber = info->reference().number;
+
+    const writeplan::VersionPlan version =
+        writeplan::planVersion(source, objects, rootNumber, options.version, options.objectStreams);
+    FullRewrite out;
+    out.header = version.header;
+    out.versionWritten = version.written;
+    out.versionNeeds = version.needs;
+    out.packingWithheld = version.packingWithheld;
+
+    // The numbers: the file's own, or dense in page order.
+    std::map<long long, long long> numbers;
+    if (options.renumber) {
+        long long next = 1;
+        for (const long long old : writeplan::pageOrder(objects, rootNumber)) numbers[old] = next++;
+        out.renumbered = numbers;
+    } else {
+        for (const auto& [old, object] : objects) numbers[old] = old;
+    }
+
+    std::map<long long, PlannedObject> written;
+    for (auto& [old, object] : objects) {
+        PlannedObject planned;
+        planned.generation = options.renumber ? 0 : object.generation;
+        planned.value = options.renumber ? writeplan::remapped(object.value, numbers) : std::move(object.value);
+        if (old == rootNumber && version.dropCatalogVersion) planned.value = writeplan::withoutVersion(planned.value);
+        planned.data = std::move(object.data);
+        written.emplace(numbers.at(old), std::move(planned));
+        out.kept.push_back(old);
+    }
+
+    // The rows a number keeps without the object: as the rewrite above when numbers are kept, none when renumbered.
+    std::map<long long, writeplan::XrefRow> rows;
+    long long size = 0;
+    if (!options.renumber) {
+        long long largest = 0;
+        for (const auto& [number, entry] : table.entries()) {
+            if (number <= 0 || number > kMaxObjectNumber || entry.type == XrefEntryType::Free) continue;
+            largest = std::max(largest, number);
+            if (written.count(number) == 0) {
+                rows[number] = {0, 0, entry.type == XrefEntryType::InFile ? entry.field3 : 0};
+                out.dropped.push_back(number);
+            }
+        }
+        size = largest + 1;
+        for (const auto& [number, entry] : table.entries()) {
+            if (number <= 0 || number >= size || entry.type != XrefEntryType::Free || rows.count(number) != 0
+                || written.count(number) != 0)
+                continue;
+            rows[number] = {0, 0, std::min<long long>(entry.field3, 65535)};
+        }
+    } else {
+        for (const auto& [number, entry] : table.entries())
+            if (number > 0 && number <= kMaxObjectNumber && entry.type != XrefEntryType::Free && numbers.count(number) == 0)
+                out.dropped.push_back(number);
+        size = static_cast<long long>(written.size()) + 1;
+    }
+    rows[0] = {0, 0, 65535};
+
+    std::string& bytes = out.bytes;
+    bytes = version.header;
+    bytes += "\n%\xE2\xE3\xCF\xD3\n";
+    long long nextNumber = size;
+    std::vector<std::pair<long long, const CosObject*>> group;
+    auto flush = [&]() -> core::Status {
+        if (group.empty()) return core::Status{};
+        auto stream = writeplan::pack(group);
+        if (!stream) return stream.error();
+        const long long streamNumber = nextNumber++;
+        rows[streamNumber] = {1, static_cast<long long>(bytes.size()), 0};
+        bytes += serializeIndirect(streamNumber, 0, stream.value().dictionary, stream.value().data);
+        for (std::size_t i = 0; i < group.size(); ++i)
+            rows[group[i].first] = {2, streamNumber, static_cast<long long>(i)};
+        out.packed += static_cast<long long>(group.size());
+        ++out.objectStreams;
+        group.clear();
+        return core::Status{};
+    };
+    for (const auto& [number, planned] : written) {
+        if (version.pack && writeplan::mayPack(planned)) continue;
+        rows[number] = {1, static_cast<long long>(bytes.size()), planned.generation};
+        bytes += serializeIndirect(number, planned.generation, planned.value, planned.data);
+    }
+    if (version.pack) {
+        for (const auto& [number, planned] : written) {
+            if (!writeplan::mayPack(planned)) continue;
+            group.emplace_back(number, &planned.value);
+            if (static_cast<int>(group.size()) == writeplan::kObjectsPerStream) {
+                if (core::Status done = flush(); !done) return done.error();
+            }
+        }
+        if (core::Status done = flush(); !done) return done.error();
+    }
+
+    // The free list, ascending, ending back at 0 (ISO 32000-1 7.5.4).
+    {
+        long long previous = 0;
+        for (auto& [number, row] : rows) {
+            if (row.type != 0 || number == 0) continue;
+            rows[previous].field2 = number;
+            previous = number;
+        }
+        rows[previous].field2 = 0;
+    }
+
+    std::string firstId;
+    const CosObject& id = table.trailer().get("ID");
+    if (id.isArray() && !id.items().empty() && id.items()[0].isString()) firstId = id.items()[0].text();
+    QCryptographicHash hash(QCryptographicHash::Md5);
+    hash.addData(QByteArrayView(firstId.data(), static_cast<qsizetype>(firstId.size())));
+    hash.addData(QByteArrayView(bytes.data(), static_cast<qsizetype>(bytes.size())));
+    const QByteArray digest = hash.result();
+    const std::string second(digest.constData(), static_cast<std::size_t>(digest.size()));
+
+    auto trailerEntries = [&](long long declaredSize) {
+        std::vector<CosObject::Entry> entries;
+        entries.push_back({"Size", CosObject::makeInteger(declaredSize)});
+        entries.push_back({"Root", options.renumber ? CosObject::makeReference(numbers.at(rootNumber), 0) : root});
+        if (infoNumber > 0) {
+            entries.push_back({"Info", options.renumber ? CosObject::makeReference(numbers.at(infoNumber), 0)
+                                                        : *table.trailer().find("Info")});
+        }
+        entries.push_back({"ID", CosObject::makeArray({CosObject::makeString(firstId.empty() ? second : firstId, StringForm::Hex),
+                                                       CosObject::makeString(second, StringForm::Hex)})});
+        return entries;
+    };
+
+    const std::size_t sectionOffset = bytes.size();
+    if (!version.pack) {
+        out.size = std::max(size, nextNumber);
+        bytes += writeplan::classicSection(rows);
+        bytes += "trailer\n";
+        bytes += serializeObject(CosObject::makeDictionary(trailerEntries(out.size)));
+        bytes += '\n';
+    } else {
+        const long long xrefNumber = nextNumber++;
+        out.size = nextNumber;
+        rows[xrefNumber] = {1, static_cast<long long>(sectionOffset), 0};
+        const writeplan::XrefStreamRows table2 = writeplan::xrefStreamRows(rows);
+        auto encoded = filters::flateEncode(table2.data);
+        if (!encoded) return writeError(core::ErrorCode::Unknown, "error.pdf.writeEncodeFailed");
+        std::vector<CosObject::Entry> entries;
+        entries.push_back({"Type", CosObject::makeName("XRef")});
+        for (CosObject::Entry& entry : trailerEntries(out.size)) entries.push_back(std::move(entry));
+        entries.push_back({"W", CosObject::makeArray({CosObject::makeInteger(1), CosObject::makeInteger(table2.width2),
+                                                      CosObject::makeInteger(table2.width3)})});
+        entries.push_back({"Index", CosObject::makeArray(table2.index)});
+        entries.push_back({"Filter", CosObject::makeName("FlateDecode")});
+        bytes += serializeIndirect(xrefNumber, 0, CosObject::makeStream(std::move(entries), CosStreamData{}),
+                                   std::string(encoded.value().begin(), encoded.value().end()));
+    }
+    bytes += "startxref\n" + std::to_string(sectionOffset) + "\n%%EOF\n";
     return out;
 }
 

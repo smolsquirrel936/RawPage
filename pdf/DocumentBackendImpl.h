@@ -145,6 +145,7 @@ public:
     // Stage 7 T7 (D7-5, D7-30): the document as it stands, composed as a save would compose it, through
     // `pdf/ops/DocumentAssembler` -- see core/backend.h.
     core::Result<std::unique_ptr<core::AssemblySource>> assemblySource(core::DocumentHandle document) override;
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle document) override;   // S8 T4
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>& inputs, const core::MergeOptions& options,
                                                   const core::MergeProgress& progress) override;
 

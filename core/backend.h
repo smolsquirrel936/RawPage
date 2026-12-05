@@ -59,6 +59,7 @@
 #include "core/Snap.h"
 #include "core/doc/Assembly.h"   // Stage 7 T7: `assemblySource` hands its owner a `unique_ptr` of it
 #include "core/doc/Merge.h"      // Stage 7 T10: `mergeFiles` answers a `MergedDocument` by value
+#include "core/doc/Rewrite.h"    // Stage 8 T4: `rewriteSource` hands its owner a `unique_ptr` of it
 
 #include <QByteArray>
 #include <QLatin1String>
@@ -827,6 +828,14 @@ public:
     // a document the first-party reader cannot copy -- encrypted (`error.pdf.encrypted`), a damaged page tree
     // (`error.pdf.pageTreeDamaged`) -- and an update that does not compose. Changes nothing.
     virtual Result<std::unique_ptr<AssemblySource>> assemblySource(DocumentHandle document) = 0;
+
+    // A COPY OF THIS ONE -- Stage 8 T4 (`Stage8-SaveExport-Plan.md` D8-2, D8-3, D8-35; `core/doc/Rewrite.h`). A SNAPSHOT
+    // of `document` composed as a save would compose it now, as `assemblySource`'s is, from which
+    // `RewriteSource::write` makes a packed, renumbered, linearized or version-targeted COPY, on any thread. Refused by
+    // key: an unknown handle; a document the first-party reader declines (`error.pdf.encrypted`); one whose two readings
+    // disagree (`error.rewrite.readingsDisagree`, `Permissions::readingsDisagree`); an update that does not compose.
+    // A repaired document is copied from its repaired reading -- D3-6's complete section. Changes nothing.
+    virtual Result<std::unique_ptr<RewriteSource>> rewriteSource(DocumentHandle document) = 0;
 
     // MANY FILES MADE ONE -- Stage 7 T10 (`Stage7-Assembly-Plan.md` D7-16, `core/doc/Merge.h`). Each input read from its
     // path through the first-party reader, its pages copied with their comments, links, outline, form fields and

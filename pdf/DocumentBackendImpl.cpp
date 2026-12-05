@@ -12,6 +12,7 @@
 #include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/AttachmentFiles.h"
 #include "pdf/ops/DocumentAssembler.h"
+#include "pdf/ops/DocumentRewriter.h"
 #include "pdf/ops/DocumentMerger.h"
 #include "pdf/ops/FdfCodec.h"
 #include "pdf/cos/XrefRepair.h"
@@ -929,6 +930,40 @@ core::Result<std::unique_ptr<core::AssemblySource>> DocumentBackendImpl::assembl
         << "backend: an assembly source of handle" << static_cast<int>(document.id) << "--" << source.value()->pageCount()
         << "page(s)," << whole.size() << "bytes";
     return std::unique_ptr<core::AssemblySource>(std::move(source).value());
+}
+
+// Stage 8 T4 (D8-2, D8-3, D8-35): THE DOCUMENT AS IT STANDS, as `assemblySource` takes it -- the sink's guard first, the
+// bytes a save would compose (D3-6's complete section for a repaired document) -- for a COPY. Refused before that when
+// the engine and the first-party reader read the document differently: a copy is written from the first-party reading
+// and drawn by everyone else's. A document with no sink is its opened bytes, which the rewriter declines when encrypted.
+core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteSource(core::DocumentHandle document)
+{
+    Open* entry = nullptr;
+    {
+        const std::lock_guard<std::mutex> guard(mutex_);
+        entry = find(document);
+    }
+    if (entry == nullptr)
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.backend.unknownDocument"),
+                           QString::number(static_cast<qulonglong>(document.id))};
+    if (entry->permissions.readingsDisagree())
+        return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.rewrite.readingsDisagree"),
+                           QLatin1String(entry->permissions.refusalKey())};
+    QByteArray whole = entry->bytes;
+    if (entry->sink) {
+        awaitVerify(*entry);
+        const bool complete = entry->savedReport ? entry->savedReport->requiresSaveAs()
+                                                 : entry->document->repairReport().requiresSaveAs();
+        auto composed = ops::RevisionWriter::compose(*entry->sink, complete);
+        if (!composed) return composed.error();
+        whole = std::move(composed.value().bytes);
+    }
+    auto source = ops::DocumentRewriter::Source::open(std::string(whole.constData(), static_cast<std::size_t>(whole.size())));
+    if (!source) return source.error();
+    RAWPAGE_LOG_INFO(core::LogSubsystem::Save)
+        << "backend: a copy source of handle" << static_cast<int>(document.id) << "--" << source.value()->pageCount()
+        << "page(s)," << source.value()->signatureCount() << "signature(s)," << whole.size() << "bytes";
+    return std::unique_ptr<core::RewriteSource>(std::move(source).value());
 }
 
 // Stage 7 T10 (D7-16): first-party throughout -- no entry of `mutex_`'s and no engine is touched, which is what lets

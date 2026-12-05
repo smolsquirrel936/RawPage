@@ -41,6 +41,7 @@
 #include "pdf/ops/ObjectGraphCopier.h"
 #include "pdf/ops/PageStamp.h"
 #include "pdf/ops/DocumentAssembler.h"
+#include "pdf/ops/DocumentRewriter.h"
 #include "pdf/ops/DocumentMerger.h"
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/StructureOps.h"
@@ -305,6 +306,25 @@ public:
         auto source = pdf::ops::DocumentAssembler::Source::open(std::string(whole.constData(), static_cast<std::size_t>(whole.size())));
         if (!source) return source.error();
         return std::unique_ptr<core::AssemblySource>(std::move(source).value());
+    }
+    // Stage 8 T4: the shipped backend's copy source -- its refusal of readings that disagree, the sink's composed file or
+    // the bytes opened, and the same rewriter.
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle handle) override
+    {
+        auto* entry = find(handle);
+        if (entry == nullptr) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.backend.unknownDocument")};
+        if (entry->permissions.readingsDisagree())
+            return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.rewrite.readingsDisagree"),
+                               QLatin1String(entry->permissions.refusalKey())};
+        QByteArray whole = entry->bytes;
+        if (entry->sink) {
+            auto composed = pdf::ops::RevisionWriter::compose(*entry->sink, entry->repair.requiresSaveAs());
+            if (!composed) return composed.error();
+            whole = composed.value().bytes;
+        }
+        auto source = pdf::ops::DocumentRewriter::Source::open(std::string(whole.constData(), static_cast<std::size_t>(whole.size())));
+        if (!source) return source.error();
+        return std::unique_ptr<core::RewriteSource>(std::move(source).value());
     }
     // Stage 7 T10: the shipped backend's merge.
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>& inputs, const core::MergeOptions& options,

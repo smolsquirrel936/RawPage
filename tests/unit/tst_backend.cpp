@@ -171,6 +171,10 @@ public:
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "assemblySource");
     }
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "rewriteSource");
+    }
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>&, const core::MergeOptions&,
                                                   const core::MergeProgress&) override
     {

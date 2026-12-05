@@ -125,6 +125,13 @@ Status Permissions::mayRestructurePages() const
     return Status{};
 }
 
+bool Permissions::readingsDisagree() const noexcept
+{
+    const QLatin1String key = refusalKey_;
+    return key == QLatin1String("error.edit.pageCountDisagrees") || key == QLatin1String("error.edit.pageRotationDisagrees")
+           || key == QLatin1String("error.edit.pageSizeDisagrees") || !disagreeing_.empty();
+}
+
 Status Permissions::mayEditPage(int page) const
 {
     if (Status document = may(Operation::EditPages); !document) return document;

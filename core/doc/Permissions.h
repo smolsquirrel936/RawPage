@@ -136,6 +136,12 @@ public:
     // must be a string literal: the refusal holds it by pointer.
     static Permissions readOnly(const char* key) { return refused(key); }
 
+    // STAGE 8 T4 (D8-35): do the engine and the first-party reader read this document DIFFERENTLY -- its pages (the
+    // three `*Disagrees` refusals) or any page's `/Annots` (`annotationDisagreements`)? A copy (`core/doc/Rewrite.h`)
+    // is written from the first-party reading and then drawn by every other reader, so such a document is not copied;
+    // its pictures and its printing are the engine's reading alone and stay allowed.
+    bool readingsDisagree() const noexcept;
+
     bool canEditPages() const noexcept { return editable_; }
     QLatin1String refusalKey() const noexcept { return refusalKey_; }
     const QString& refusalContext() const noexcept { return refusalContext_; }

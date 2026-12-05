@@ -40,13 +40,25 @@
 // free -- the source's own coverage, so a hostile `/Size` of eight million writes no eight million rows. A
 // number nothing listed has no row, which every reader resolves as it resolves a free one: null.
 //
+// -------------------------------------------------------------------------------------------
+// OPTIONS -- Stage 8 T4, D8-4 (`Stage8-SaveExport-Plan.md` §3.1)
+// -------------------------------------------------------------------------------------------
+// `rewrite(source, table, options)` with `WriteOptions{}` IS the rewrite above: it calls it, and nothing else
+// runs, so Stage 7's Save As keeps its bytes (guide A-25 compares them with `37f67bc`'s). Any option writes a
+// COPY (D8-2) -- packed into object streams with a cross-reference stream, renumbered in page order, or under a
+// target header -- through `pdf/cos/WritePlan`, whose header says what each does and what is never packed. What
+// an option changes is answered in `FullRewrite`: the numbers it gave, the header it wrote, and why a target
+// version was not written. Without `renumber` the numbers, generations and free rows are the ones above.
+//
 // PORTABLE (`pdf/cos/` by rule): std C++ and QtCore's hash, built by `portable-asan` and `portable-fuzz`.
 
 #ifndef RAWPAGE_PDF_COS_FULLWRITER_H
 #define RAWPAGE_PDF_COS_FULLWRITER_H
 
 #include "core/Result.h"
+#include "pdf/cos/WritePlan.h"
 
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,6 +72,17 @@ struct FullRewrite {
     long long size = 0;               // the `/Size` its trailer declares
     std::vector<long long> kept;      // ascending: every object written, at its own number
     std::vector<long long> dropped;   // ascending: every number in use in the source and not written
+
+    // Stage 8 T4 (D8-4): what the options did -- each empty, false or 0 for `WriteOptions{}` but `header`.
+    std::string header;                         // the header line written, `%PDF-1.7` and the like
+    std::map<long long, long long> renumbered;  // source number -> written number, when `renumber`
+    bool versionWritten = false;                // `WriteOptions::version` is the header written
+    std::vector<VersionNeed> versionNeeds;      // why it is not: each use of something later
+    bool packingWithheld = false;               // `objectStreams` asked for under a 1.4 target, so not packed
+    long long objectStreams = 0;                // object streams written
+    long long packed = 0;                       // objects written inside them
+    std::vector<long long> adjusted;            // `Linearizer`: source numbers whose VALUE it changed (its header)
+    long long linearizedPages = 0;              // `Linearizer`: the `/N` it wrote
 };
 
 class FullWriter {
@@ -68,6 +91,9 @@ public:
     // (`error.pdf.encrypted`); one with no `/Root` reference (`error.pdf.writeNoRoot`); one whose `/Root` does
     // not fetch (`error.pdf.objectMissing`). Not const, because `XrefTable::fetch` caches.
     static core::Result<FullRewrite> rewrite(std::string_view source, XrefTable& table);
+    // Stage 8 T4: the same with `options` (the header's OPTIONS). Refused as above, and `error.pdf.writeBadVersion` for
+    // a version outside 14 ... 17 and not 0.
+    static core::Result<FullRewrite> rewrite(std::string_view source, XrefTable& table, const WriteOptions& options);
 
     // Every number in use in `table` that its trailer's `/Root` and `/Info` reach, ascending -- the walk the
     // rewrite makes, for a verify that counts what a written file holds against what it reaches. A stream's

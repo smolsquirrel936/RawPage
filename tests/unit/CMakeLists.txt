@@ -142,7 +142,13 @@ add_executable(rawpage_tests
                                   #   taken back through a real sink (A-36's headless half)
     tst_fullwriter.cpp            # Stage 7 T6  -- Save As that rewrites: one revision of what is reached, numbers kept,
                                   #   the file compacted, every undo after it bringing back what it dropped, the signed
-                                  #   question's answers and Save a Copy (S7 guide A-122 ... A-126, headless halves)
+                                  #   question's answers and Save a Copy (S7 guide A-122 ... A-126, headless halves);
+                                  #   from Stage 8 T4 its OPTIONS, and Stage 7's bytes unchanged (S8 guide A-25, A-26)
+    tst_linearize.cpp             # Stage 8 T4  -- every corpus file packed, renumbered, at 1.4 and linearized, held to
+                                  #   its source object for object, each copy kept for qpdf (S8 guide A-24, A-27)
+    tst_rewriter.cpp              # Stage 8 T4  -- D8-3's pipeline and core/doc/CopyRunner: every edited file copied each way
+                                  #   and verified from its path; the tab unmoved; nothing half-written; signed, repaired
+                                  #   and disagreeing documents; a version reported, not claimed (S8 guide A-24 ... A-30)
     tst_merge.cpp                 # Stage 7 T10 -- merge: fields renamed or merged, layers unioned, inputs skipped by
                                   #   key, separators, the outline per file, cancel (S7 guide A-66 ... A-71, headless)
     tst_assembler.cpp             # Stage 7 T7  -- new documents: one revision, a fresh /ID, a balanced tree, the pages
@@ -301,7 +307,9 @@ target_compile_definitions(rawpage_tests PRIVATE
     # Stage 6 T3 (Q8, guide A-31): a copy of every file tst_annotationops saves, for `qpdf --check` --
     # an independent reader of what our writer wrote. The portable-asan CI job runs this suite and then
     # tests/gates/CheckQpdf.cmake over the directory; in the BUILD tree, regenerated every run.
-    RAWPAGE_WRITTEN_DIR="${CMAKE_BINARY_DIR}/written")
+    RAWPAGE_WRITTEN_DIR="${CMAKE_BINARY_DIR}/written"
+    # Stage 8 T4 (guide A-25): checked-in baselines a case compares against, read at run time like the corpus.
+    RAWPAGE_BASELINES_DIR="${CMAKE_SOURCE_DIR}/tests/baselines")
 
 target_include_directories(rawpage_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 

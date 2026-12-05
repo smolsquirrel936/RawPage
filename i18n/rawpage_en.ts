@@ -4125,6 +4125,54 @@
         <source>error.layer.viewNotShown</source>
         <translation>The layers could not be shown as chosen.</translation>
     </message>
+    <message>
+        <source>error.rewrite.busy</source>
+        <translation>A copy is already being written.</translation>
+    </message>
+    <message>
+        <source>error.rewrite.ownFile</source>
+        <translation>%1 is this document's own file. A copy is written to another file.</translation>
+    </message>
+    <message>
+        <source>error.rewrite.targetOpen</source>
+        <translation>%1 is open in another tab. Close it there, or choose another file.</translation>
+    </message>
+    <message>
+        <source>error.rewrite.cancelled</source>
+        <translation>The copy was cancelled. Nothing was written.</translation>
+    </message>
+    <message>
+        <source>error.rewrite.writeFailed</source>
+        <translation>The copy could not be written to %1.</translation>
+    </message>
+    <message>
+        <source>error.rewrite.verifyFailed</source>
+        <translation>The copy did not read back as it was written (%1), so it was not kept.</translation>
+    </message>
+    <message>
+        <source>error.rewrite.readingsDisagree</source>
+        <translation>This document is read two different ways (%1), so no copy is made of it.</translation>
+    </message>
+    <message>
+        <source>error.pdf.writeBadVersion</source>
+        <translation>PDF version %1 is not one a copy can be written as.</translation>
+    </message>
+    <message>
+        <source>error.pdf.linearizeNoPages</source>
+        <translation>A document with no pages cannot be linearized.</translation>
+    </message>
+    <message>
+        <source>error.pdf.linearizeUnsupported</source>
+        <translation>This document cannot be linearized (%1).</translation>
+    </message>
+    <message>
+        <source>error.pdf.linearizeLayout</source>
+        <translation>The linearized file was not laid out as planned (%1).</translation>
+    </message>
+    <message>
+        <source>error.render.noFileVersion</source>
+        <translation>The engine could not read the file's version.</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -8566,6 +8614,25 @@
     <message>
         <source>tags.tooltip.needsTags</source>
         <translation>This document has no tags.</translation>
+    </message>
+</context>
+<context>
+    <name>rewrite</name>
+    <message>
+        <source>rewrite.signatureRemoved</source>
+        <translation>The signature in field %1 was not carried into the copy.</translation>
+    </message>
+    <message>
+        <source>rewrite.permsRemoved</source>
+        <translation>The document's signature permissions were not carried into the copy.</translation>
+    </message>
+    <message>
+        <source>rewrite.versionNeeds</source>
+        <translation>Not written as the version asked for: %1 is used.</translation>
+    </message>
+    <message>
+        <source>rewrite.packingWithheld</source>
+        <translation>Objects were not packed: PDF %1 has no object streams.</translation>
     </message>
 </context>
 </TS>
