@@ -1,13 +1,13 @@
 #include "core/text/DocumentIndex.h"
 
 #include "core/Log.h"
+#include "core/WorkerThread.h"
 #include "core/text/LayoutAnalyzer.h"
 
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
-#include <thread>
 
 namespace rawpage::core::text {
 namespace {
@@ -242,7 +242,7 @@ private:
     bool stopping_ = false;
     bool held_ = false;
     bool busy_ = false;
-    std::thread thread_;   // LAST: it starts in the constructor and reads everything above
+    WorkerThread thread_;   // LAST: it starts in the constructor and reads everything above
 };
 
 void DocumentIndex::release(std::vector<std::shared_ptr<const void>> held)

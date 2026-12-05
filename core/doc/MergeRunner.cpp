@@ -40,7 +40,7 @@ Status MergeRunner::start(std::vector<MergeInput> inputs, MergeOptions options, 
     QObject* context = &context_;
     std::shared_ptr<std::atomic<bool>> cancelled = cancelled_;
     IDocumentBackend* backend = &backend_;
-    worker_ = std::thread([this, context, cancelled, backend, inputs = std::move(inputs), options, progress = std::move(progress),
+    worker_ = WorkerThread([this, context, cancelled, backend, inputs = std::move(inputs), options, progress = std::move(progress),
                            done = std::move(done)]() mutable {
         const MergeProgress step = [context, cancelled, progress](int finished, int total) {
             if (progress) {

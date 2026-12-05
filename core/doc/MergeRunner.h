@@ -15,6 +15,7 @@
 #ifndef RAWPAGE_CORE_DOC_MERGERUNNER_H
 #define RAWPAGE_CORE_DOC_MERGERUNNER_H
 
+#include "core/WorkerThread.h"
 #include "core/backend.h"
 #include "core/doc/Merge.h"
 
@@ -23,7 +24,6 @@
 #include <atomic>
 #include <functional>
 #include <memory>
-#include <thread>
 #include <vector>
 
 namespace rawpage::core {
@@ -49,7 +49,7 @@ private:
 
     IDocumentBackend& backend_;
     QObject context_;   // lives on the starting thread: what the worker posts to, and what drops its posts once gone
-    std::thread worker_;
+    WorkerThread worker_;
     std::shared_ptr<std::atomic<bool>> cancelled_;
     bool running_ = false;
 };

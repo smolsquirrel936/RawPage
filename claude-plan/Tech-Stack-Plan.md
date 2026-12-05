@@ -888,8 +888,40 @@ whatever the band's size, and keeping the page loaded between bands gained nothi
 
 **A2's headroom is 1.18 to 1.27 times the frame budget**, against 1.33 to 1.36 for the code before it that hour. Stage 8's rows were read at the machine's SLOWER speed, at which `text-900.pdf` was outside with nothing exporting before
 the fix too; the export adds no more than it did (1.6 ms at most in both). **Its faster speed, at which the verdict's last set stood, has not been read since the fix.**
-**A lead, measured and not taken:** one 512-pixel tile takes 0.74–0.83 ms where the four 256-pixel ones it replaces take 1.1–1.4 (`TileGrid::Config::tileSize`); a margin costs a larger tile less.
+**The lead that followed, 512-pixel tiles, was tried 2026-12-05 (below).**
 **And I-14's stall was met again, in the code BEFORE the fix**: one column's viewport maximum 414 ms and the export stopped for 418, its slowest engine job 179.8 ms long **with its thread running 0.0 of them**.
+
+**512-PIXEL TILES, TRIED AND MEASURED 2026-12-05, NOT ADOPTED: the user's to decide.** `TileGrid::Config::tileSize` is 256. An experiment build took the size from the environment, so that one binary read both, in turn,
+three runs each unless said, on the machine's slower speed. A probe of its own, for the rows that name no bench, drove the shipped grid, scheduler, cache and backend and was not kept.
+
+| **What it gains** | 256 | 512 |
+|---|---|---|
+| A2's own bench, p95 (one viewport at 288 dpi), five runs | 13.3–14.1 ms | **9.2–9.8 ms** |
+| Stage 8's workload, `pages-900.pdf`: viewer alone / + 300 / + 600 dpi | 14.1–14.9 / 14.7–15.4 / 14.6–15.7 | **10.5–10.6 / 10.4–11.3 / 11.5–11.7** |
+| the same, `text-900.pdf` (outside the budget at this speed since before the margin) | 19.5–20.1 / 19.5–20.3 / 20.4–21.3 | **12.8–13.5 / 13.0–13.7 / 13.9–14.1, inside** |
+| A screen of `text-900.pdf` whole, median: 144 dpi / 288 dpi / 288 dpi at 3840x2160 | 10.7 / 16.4 / 39.6 ms | **7.1 / 10.5 / 18.0 ms** |
+| A screen of a 300 dpi scan (a JPEG a page, decoded again for every tile), one run: 144 / 288 dpi | 659 / 1,170 ms | **210 / 401 ms** |
+| Every tile of 312 corpus pages, one run: 144 / 288 dpi | 2,624 / 10,001 ms | **1,274 / 3,755 ms** |
+| Scrolling `text-900.pdf` at 60 frames a second, 400 px a frame, 288 dpi at 3840x2160: the engine busy; frames not whole | 2,231 ms of 5,000; 1.4–2.0 % | **1,129 ms; none** |
+| Through the shipped panes, two runs: two windows (`--stage4`); the scrolling pane beside the pencil (`--stage6`) | 4.5–4.8; 7.1–7.3 ms | 2.6–2.7; 1.4–1.5 ms |
+
+| **What it costs** | 256 | 512 |
+|---|---|---|
+| The first pixels of a screen, median | 0.34–0.58 ms | 0.62–0.91 ms |
+| The longest single job over the corpus, which nothing can interrupt: 144 / 288 dpi (p99 the same, 2.9–3.1 ms) | 5.9 / 6.2 ms | 6.4 / 7.5 ms |
+| A tile of a page carrying up to 300 ink drawings, median / p95 (`bench_pipeline --stage6`) | 32 / 80 ms | 47 / 80 ms |
+| An edit to its pixels there, p95: the two 900-page files; `objstm-xrefstream.pdf` | 630–1,270; 349–354 ms | 523–543; **469–520 ms** |
+| The wait for that page's own tiles through the shipped panes, p95 (`bench_surface --stage6`, one run) | 35.7 ms | **66.7 ms** |
+| Memory, a 1920x1080 screen of A4 and its ring: 96 / 144 / 288 dpi; 3840x2160 at 288 | 3.4 / 7.2 / 15.6; 25.5 MiB | 3.4 / 7.7 / **21.3**; 29.0 MiB |
+| Such screens a 256 MiB cache holds at 288 dpi | 16.4 | 12.0 |
+
+384 pixels lay between the two in every row it was read for. **The suites at 512:** 2,212 of 2,214 (without the gates and the benches), the two being the experiment's own `getenv` in `core/`, and the CONTROL of A-120's turned pages,
+where tiles of 512 already agree without the margin; pixels over 8 levels off at 288 dpi 2,816 against 2,973. **What adopting it would take:** the constant and `PdfiumRasterizer`'s `kTile` beside it, that control aimed
+elsewhere, `bench_surface`'s viewer-alone columns, which at 512 find every tile already drawn and say *no measurement*, and A2's figures read again. **One `bench_surface --stage7` run of the two at 512 stalled its UI thread
+for 588 and 1,087 ms, the first while nothing was being moved**; the other did not, nor did either at 256 -- Stage 7 guide I-39's shape.
+
+**FOUND BESIDE IT (Stage 8 guide I-16): *A2 at Stage 6*'s edit-to-pixels, not re-read since 2026-10-20, is now p95 9.0–11.2 s** through the shipped panes (`bench_surface --stage6`, ten runs, whatever the tile's size and with
+or without I-11's and I-15's fixes), where Stage 6's last commit reads 0.63–0.77 s on the same machine in the same hour. The scrolling pane beside it is better: 6.7–7.5 ms against 24.5–28.4.
 
 **What this does NOT claim.** One rig; our own generated corpus (D2-11); the bench's request pattern and a consumer that only counts rows,
 not an encoder or a printer -- that reading is T13's and T20's (the guide's A-103); whether reading beside an export feels immediate is M-08's.

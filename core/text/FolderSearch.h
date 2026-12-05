@@ -43,6 +43,7 @@
 #define RAWPAGE_CORE_TEXT_FOLDERSEARCH_H
 
 #include "core/Result.h"
+#include "core/WorkerThread.h"
 #include "core/backend.h"
 #include "core/render/RenderScheduler.h"
 #include "core/text/DocumentIndex.h"
@@ -60,7 +61,6 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <vector>
 
 namespace rawpage::core::text {
@@ -188,7 +188,7 @@ private:
     bool stopping_ = false;
     WakeHandler wakeHandler_;
     PieceObserver pieceObserver_;
-    std::thread helper_;
+    WorkerThread helper_;
 };
 
 } // namespace rawpage::core::text

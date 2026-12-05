@@ -293,6 +293,18 @@ rawpage_add_gate_test(NAME gates.layer_lint.qaction_mention_in_comment_is_allowe
     COMMAND ${LL} --root ${FIXTURES}/layer-lint/qaction-mention-in-comment --rules ${LL_RULES}
     EXPECT_EXIT 0 EXPECT_MATCH "clean")
 
+# Stage 8 guide I-15 (A-123): a layer starts a core::WorkerThread and nothing else. FIVE SPELLINGS, each a line the others'
+# patterns do not match, and the control: what names std::thread and starts none.
+foreach(spelling std-thread-member std-thread-started std-thread-in-vector std-jthread std-async)
+    string(REPLACE "-" "_" spelling_name "${spelling}")
+    rawpage_add_gate_test(NAME gates.layer_lint.${spelling_name}
+        COMMAND ${LL} --root ${FIXTURES}/layer-lint/${spelling} --rules ${LL_RULES}
+        EXPECT_EXIT 1 EXPECT_MATCH "bare-std-thread")
+endforeach()
+rawpage_add_gate_test(NAME gates.layer_lint.std_thread_id_is_allowed
+    COMMAND ${LL} --root ${FIXTURES}/layer-lint/std-thread-id-allowed --rules ${LL_RULES}
+    EXPECT_EXIT 0 EXPECT_MATCH "clean")
+
 # Stage 1 T9. ui/ is granted exactly two single-file looks outward -- platform/platform.h and
 # app/Services.h -- and the whole value of that is that it is two files rather than two layers.
 rawpage_add_gate_test(NAME gates.layer_lint.ui_includes_app_internals

@@ -16,6 +16,8 @@ find_package(Catch2 3 REQUIRED)
 
 add_executable(rawpage_platform_tests
     main.cpp
+    ../support/ThreadStorageCheck.cpp   # Stage 8 guide I-15: no thread of any case may read its storage after it is freed
+    tst_threadstorage.cpp
     tst_platform.cpp
 
     # S2 T12 -- the two interfaces the render policy layer was waiting on. Both suites drive the

@@ -45,6 +45,7 @@
 #define RAWPAGE_CORE_RENDER_PAGERASTERJOB_H
 
 #include "core/Result.h"
+#include "core/WorkerThread.h"
 #include "core/backend.h"
 #include "core/render/RenderRequest.h"
 #include "core/render/RenderScheduler.h"
@@ -55,7 +56,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 
 namespace rawpage::core::render {
 
@@ -128,7 +128,7 @@ private:
     Consumer consumer_;
     bool refused_ = false;   // the consumer answered an error: it is not called for what was already waiting
     bool stopping_ = false;
-    std::thread worker_;
+    WorkerThread worker_;
 };
 
 } // namespace rawpage::core::render

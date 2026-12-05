@@ -18,7 +18,7 @@ FolderSearch::FolderSearch(IDocumentBackend& backend, render::RenderScheduler& s
 {
     // Removed by TOKEN in the destructor -- convention 10's threaded form, as every scheduler client does.
     taskToken_ = scheduler_.subscribeTasks([this](render::RenderTicket ticket) { onTask(ticket); });
-    helper_ = std::thread([this] { helperLoop(); });
+    helper_ = WorkerThread([this] { helperLoop(); });
 }
 
 FolderSearch::~FolderSearch()

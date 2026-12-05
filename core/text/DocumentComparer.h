@@ -68,6 +68,7 @@
 #define RAWPAGE_CORE_TEXT_DOCUMENTCOMPARER_H
 
 #include "core/Geometry.h"
+#include "core/WorkerThread.h"
 #include "core/backend.h"
 #include "core/text/CompareSensitivity.h"
 #include "core/text/TextSelection.h"
@@ -269,7 +270,7 @@ private:
     bool workerFinished_ = false;
     WakeHandler wake_;
     std::thread::id workerId_;
-    std::thread worker_;
+    WorkerThread worker_;
 };
 
 } // namespace rawpage::core::text

@@ -1368,7 +1368,7 @@ void ComparisonRun::setWakeHandler(WakeHandler handler)
 void ComparisonRun::start()
 {
     if (worker_.joinable()) return;
-    worker_ = std::thread([this] {
+    worker_ = WorkerThread([this] {
         {
             const std::lock_guard<std::mutex> lock(mutex_);
             workerId_ = std::this_thread::get_id();

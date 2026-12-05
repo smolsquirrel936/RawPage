@@ -19,6 +19,7 @@
 find_package(Catch2 3 REQUIRED)
 
 add_executable(rawpage_ui_tests
+    ../support/ThreadStorageCheck.cpp   # Stage 8 guide I-15: no thread of any case may read its storage after it is freed
     main.cpp
     tst_theme.cpp
     tst_shell.cpp

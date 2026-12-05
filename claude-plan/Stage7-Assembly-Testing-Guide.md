@@ -1955,7 +1955,10 @@ The user turned ProBalance off the same day; lowered priority by itself moved no
 *Not changed, and the user's to decide:*
 taking the flush off the UI thread would remove the one candidate inside the product, at the cost of `D3-11`'s promise
 (`Stage3-Mutation-Plan.md` §3) that a command is durable before it returns. **Open, S3**; the extended breakdown stays
-armed in every run of A-114.
+armed in every run of A-114. *Met again 2026-12-05*, in one of four runs (an experiment build with 512-pixel tiles, process
+priority untouched): on `text-900.pdf` the UI thread stalled for **588 ms in the column where nothing is dragged** -- no
+drop, so no command and no journal flush -- and for 1,087 ms in the next. So for that run the flush is not what
+stalled it, and neither is anything a command does; the machine, or the thread not running, is what is left.
 
 **I-40 (S3) — under a worker limit, a job could wait for a wake that never came. FIXED 2026-11-30; CLOSED by CI
 run 46329096050.** *Found* by CI run **46319770452** on `dde0164`, the push of this day's fixes: its `Portable ASan + UBSan`

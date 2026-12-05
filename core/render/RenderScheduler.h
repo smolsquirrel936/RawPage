@@ -101,6 +101,7 @@
 #ifndef RAWPAGE_CORE_RENDER_RENDERSCHEDULER_H
 #define RAWPAGE_CORE_RENDER_RENDERSCHEDULER_H
 
+#include "core/WorkerThread.h"
 #include "core/backend.h"
 #include "core/doc/Revision.h"
 #include "core/doc/Scope.h"
@@ -113,7 +114,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -612,7 +612,7 @@ private:
     WakeHandler wake_;
     LatencyProbe latencyProbe_;
 
-    std::vector<std::thread> workers_;
+    std::vector<WorkerThread> workers_;
     int activeWorkerLimit_ = 1;
     bool paused_ = false;
     bool stopping_ = false;

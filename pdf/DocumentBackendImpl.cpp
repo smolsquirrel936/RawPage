@@ -1,6 +1,7 @@
 #include "pdf/DocumentBackendImpl.h"
 
 #include "core/Log.h"
+#include "core/WorkerThread.h"
 #include "core/doc/AnnotationStore.h"
 #include "core/doc/Attachments.h"
 #include "core/doc/CopiedPages.h"
@@ -41,7 +42,6 @@
 #include <map>
 #include <mutex>
 #include <optional>
-#include <thread>
 #include <utility>
 
 namespace rawpage::pdf {
@@ -250,7 +250,7 @@ struct DocumentBackendImpl::Open {
         core::Outline outline;
         core::Destinations destinations;
     };
-    std::thread verifying;
+    core::WorkerThread verifying;
     core::Status verdict;                         // the thread's, read after it is joined
     bool unsettled = false;                       // a verdict `settleEdits` has not answered
     std::vector<core::DocumentHandle> gated;      // every engine the show held behind its gate
@@ -1266,7 +1266,7 @@ core::Status DocumentBackendImpl::showEdits(core::DocumentHandle document,
     entry->gated = std::move(gated);
     entry->replaced = std::move(replaced);
     Open* self = entry;
-    entry->verifying = std::thread([self, gate, update, fault = ops::RevisionWriter::composeFault()] {
+    entry->verifying = core::WorkerThread([self, gate, update, fault = ops::RevisionWriter::composeFault()] {
         const auto verifying = std::chrono::steady_clock::now();
         const ops::MutationSinkImpl& sink = *self->sink;
         core::Status verified = ops::RevisionWriter::verifyUpdate(sink.bytes(), update, sink, fault);

@@ -285,7 +285,7 @@ SearchEngine::~SearchEngine()
         queue_.clear();
     }
     wake_.notify_all();
-    for (std::thread& worker : workers_) worker.join();
+    for (WorkerThread& worker : workers_) worker.join();
 }
 
 std::shared_ptr<const SearchEngine::CommentUnits> SearchEngine::commentUnits(const AnnotationStore& store)

@@ -72,6 +72,7 @@
 #define RAWPAGE_CORE_TEXT_SEARCHENGINE_H
 
 #include "core/Result.h"
+#include "core/WorkerThread.h"
 #include "core/text/DocumentIndex.h"
 #include "core/text/SearchQuery.h"
 #include "core/text/TextSelection.h"
@@ -339,7 +340,7 @@ private:
     bool stopping_ = false;
     WakeHandler wakeHandler_;
     MatchObserver matchObserver_;
-    std::vector<std::thread> workers_;
+    std::vector<WorkerThread> workers_;
 };
 
 // ONE CALLER'S CURRENT SEARCH. A find bar or a search pane holds one: `start` cancels whatever it started

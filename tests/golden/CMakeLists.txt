@@ -25,6 +25,7 @@
 find_package(Catch2 3 REQUIRED)
 
 add_executable(rawpage_golden_tests
+    ../support/ThreadStorageCheck.cpp   # Stage 8 guide I-15: no thread of any case may read its storage after it is freed
     GoldenSuite.cpp
     tst_golden.cpp
     # Stage 6 T8 (D6-6, guide A-64): the appearance baselines -- a declarative spec of pages our builder draws,

@@ -251,6 +251,26 @@
       "message": "Only ui/shell/ActionFactory.cpp may construct a QAction (D1-7). Every action must be a RawPageAction carrying its ActionId, with exactly one receiver on triggered, dispatching through ActionRegistry -- that is what makes the command reachable from the CLI and the Stage 14 batch runner as well as from the button. Ask ActionFactory::create(). A menu item that is genuinely NOT a command goes through ActionFactory::addNonCommandMenuItem()."
     },
     {
+      "kind": "bare-std-thread",
+      "$comment": [
+        "STAGE 8 GUIDE I-15. With this toolchain a std::thread gives back its thread_local storage before",
+        "Windows tells Qt6Core.dll that the thread is ending, so Qt destroys objects that are no longer",
+        "there. Nothing shows it: Windows runs those destructors inside an exception guard of its own.",
+        "core/WorkerThread is the one kind of thread a layer starts, and is a thread Windows itself started.",
+        "",
+        "std::thread::id, std::this_thread and std::thread::hardware_concurrency start nothing and are",
+        "not matched: the patterns are the type followed by what can follow a declaration, a construction",
+        "or a template argument. tests/ and tools/ are no layer and are not read; what catches the fault",
+        "there is tests/support/ThreadStorageCheck, in every Windows suite.",
+        "",
+        "NOT ESCAPABLE: a layer that needs a thread can always have a WorkerThread."
+      ],
+      "patterns": ["std::thread ", "std::thread(", "std::thread{", "std::thread>", "std::thread&", "std::thread*", "std::jthread", "std::async(", "pthread_create("],
+      "allowedPaths": [],
+      "escapable": false,
+      "message": "A thread is started as core::WorkerThread (Stage 8 guide I-15). With this toolchain a std::thread frees its thread_local storage before Qt destroys what it kept there, so any such thread that used Qt -- a QThread::currentThread(), a regular expression -- ends by reading freed memory, and Windows hides the fault. core/WorkerThread.h has the same interface."
+    },
+    {
       "kind": "filesystem-write",
       "patterns": [
         "std::ofstream",

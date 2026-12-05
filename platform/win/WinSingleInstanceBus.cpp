@@ -167,7 +167,7 @@ Status WinSingleInstanceBus::listen(OpenFilesHandler handlerIn)
     }
 
     listening_.store(true);
-    serverThread_ = std::thread([this] { serverLoop(); });
+    serverThread_ = core::WorkerThread([this] { serverLoop(); });
     return {};
 }
 

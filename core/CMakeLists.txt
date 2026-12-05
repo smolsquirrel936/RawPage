@@ -21,6 +21,11 @@ add_library(rawpage_core STATIC
     Geometry.h
     Units.h
 
+    # The one kind of thread the product starts (Stage 8 guide I-15): a std::thread ends badly under this toolchain.
+    # tests/unit/tst_workerthread.cpp, tests/platform/tst_threadstorage.cpp.
+    WorkerThread.h
+    WorkerThread.cpp
+
     # The snap resolver -- S4 T8, D4-6. Page space in, page space out, with a scale so the ONE
     # threshold can be stated in device pixels; no widget and no painter, which is what lets
     # tests/unit/tst_snap.cpp exercise the whole precedence with no display. ui/viewer/GridGuideLayer

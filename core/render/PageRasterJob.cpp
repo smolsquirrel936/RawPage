@@ -11,7 +11,7 @@ namespace rawpage::core::render {
 PageRasterJob::PageRasterJob(RenderScheduler& scheduler) : scheduler_(scheduler), alive_(std::make_shared<bool>(true))
 {
     subscription_ = scheduler_.subscribeConsumed([this](RenderTicket ticket, const ConsumedTile& tile) { onTile(ticket, tile); });
-    worker_ = std::thread([this] { workerLoop(); });
+    worker_ = WorkerThread([this] { workerLoop(); });
 }
 
 PageRasterJob::~PageRasterJob()

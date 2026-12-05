@@ -25,6 +25,7 @@
 find_package(Catch2 3 REQUIRED)
 
 add_executable(rawpage_composition_tests
+    ../support/ThreadStorageCheck.cpp   # Stage 8 guide I-15: no thread of any case may read its storage after it is freed
     main.cpp
 
     # Stage 3 T11 -- guide case A-74: a journal written by rawpage_killprobe and killed with TerminateProcess,

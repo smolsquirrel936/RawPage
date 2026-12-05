@@ -31,13 +31,13 @@
 #define RAWPAGE_PLATFORM_WIN_WINSINGLEINSTANCEBUS_H
 
 #include "platform/platform.h"
+#include "core/WorkerThread.h"
 
 #include <QObject>
 #include <QString>
 
 #include <atomic>
 #include <memory>
-#include <thread>
 
 namespace rawpage::platform::win {
 
@@ -84,7 +84,7 @@ private:
 
     bool primary_ = false;
     std::atomic<bool> listening_{false};
-    std::thread serverThread_;
+    core::WorkerThread serverThread_;
 
     // Owns the thread affinity of the handler delivery. Created on the thread that calls listen().
     std::unique_ptr<QObject> deliveryContext_;

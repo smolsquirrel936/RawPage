@@ -28,6 +28,7 @@
 find_package(Catch2 3 REQUIRED)
 
 add_executable(rawpage_render_tests
+    ../support/ThreadStorageCheck.cpp   # Stage 8 guide I-15: no thread of any case may read its storage after it is freed
     tst_pdfiuminit.cpp            # Stage 2 T2 -- guide cases A-07's engine half, and A-45's first
     tst_pdfiumdoc.cpp             # Stage 2 T9 -- guide cases A-42 and A-43
     tst_docmodels.cpp             # Stage 4 T4 -- guide cases A-25 to A-28 and A-30: what the

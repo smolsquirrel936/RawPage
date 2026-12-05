@@ -49,7 +49,7 @@ RenderScheduler::~RenderScheduler()
     // JOIN BEFORE ANY MEMBER IS DESTROYED. Convention 10's threaded form: a worker still holding
     // `this` while the members it reads are being destroyed is a use-after-free that reproduces
     // once in fifty closes, which is exactly the shape of Stage 1's I-12 with a thread in it.
-    for (std::thread& worker : workers_) {
+    for (WorkerThread& worker : workers_) {
         if (worker.joinable()) worker.join();
     }
 }

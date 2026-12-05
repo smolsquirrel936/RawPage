@@ -17,6 +17,8 @@
 find_package(Catch2 3 REQUIRED)
 
 add_executable(rawpage_tests
+    $<$<PLATFORM_ID:Windows>:../support/ThreadStorageCheck.cpp>   # Stage 8 guide I-15
+    tst_workerthread.cpp          # Stage 8 guide I-15
     tst_result.cpp
     tst_units.cpp
     tst_geometry.cpp
