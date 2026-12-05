@@ -20,12 +20,13 @@ namespace rawpage::pdf::render {
 namespace {
 
 // `core/render/TileGrid`'s tile, and the largest pattern cell any other region is given a margin for.
-constexpr int kTile = 256;
+constexpr int kTile = 512;
 constexpr int kLargestCell = 512;
 // The largest letter PDFium stamps as a picture, in device pixels of its em; a larger one is drawn as an outline.
 constexpr int kLargestStampedLetter = 50;
-// The most of the drawing buffer kept between two regions: a tile with the largest margin it may have, and more.
-constexpr qsizetype kKeptBuffer = 4 << 20;
+// The most of the drawing buffer kept between two regions: a tile with the largest margin it may have, and more --
+// 1,542 pixels square at most, 9.1 MiB; an ordinary tile's 563 by 514 is 1.1.
+constexpr qsizetype kKeptBuffer = 10 << 20;
 
 // THE BUFFER A REGION IS DRAWN INTO, kept from one region to the next: taken for as long as this lives and given back after.
 // One for the process, the render worker being one; a second thread drawing at the same time has a buffer of its own for

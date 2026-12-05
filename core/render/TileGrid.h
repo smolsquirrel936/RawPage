@@ -5,7 +5,7 @@
 // -------------------------------------------------------------------------------------------
 // Guide case A-30 asks for "no allocation proportional to the square of the zoom", and this is the
 // file where that is either true or false. An A4 page at 6400 % on a 192-DPI monitor is 101,621 x
-// 143,647 device pixels -- 222,000 tiles of 256 px, 14.6 gigapixels. A grid that built its tile
+// 143,647 device pixels -- 222,000 tiles of 256 px (55,000 of today's 512), 14.6 gigapixels. A grid that built its tile
 // list and then filtered it by the viewport would allocate all 222,000 `TileRect`s to hand back
 // twelve, and the symptom would be a viewer that gets slower the further you zoom in, which reads
 // as a rendering problem and is a loop bound.
@@ -73,11 +73,16 @@ struct TileSet {
 class TileGrid {
 public:
     struct Config {
-        // 256 x 256 device pixels: 256 KiB of BGRA per tile. Large enough that a 1920x1080 viewport
-        // is ~40 tiles rather than hundreds of scheduler entries, small enough that a cancelled
-        // tile wastes a quarter-megabyte rather than a page. It is a Stage 2 constant rather than a
-        // setting because no user-facing question in Features.md 1.2 asks it.
-        int tileSize = 256;
+        // 512 x 512 device pixels: 1 MiB of BGRA per tile, a 1920x1080 viewport 12 to 20 of them. It
+        // was 256 from Stage 2 until 2026-12-05, when the user chose 512 on a measurement both ways
+        // (`Tech-Stack-Plan.md` §3.3): PDFium's cost a tile is mostly what it does once per call --
+        // the page's objects walked, a picture decoded again for every tile -- and Stage 8 guide
+        // I-11's margin is paid per tile too, so a screen comes 30 to 55 % sooner, a scanned page's
+        // three times sooner. What it costs: the first pixels 0.3 ms later, the longest job nothing
+        // can interrupt 6.2 -> 7.5 ms over the corpus, and up to 37 % more memory for a screen and
+        // its ring at 288 dpi. `pdf/render/PdfiumRasterizer`'s `kTile` is this number. A constant
+        // rather than a setting, because no user-facing question in Features.md 1.2 asks it.
+        int tileSize = 512;
 
         // Rings of tiles around the visible set. One ring is a viewport's worth of scrolling in
         // every direction before anything stalls, at a cost of roughly one extra tile row and

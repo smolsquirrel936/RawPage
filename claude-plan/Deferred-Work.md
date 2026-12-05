@@ -203,7 +203,8 @@ share both costs), **the user chose to keep the verdict, record the figures, and
 - **Re-read 2026-12-05 through the shipped panes, and the edit's half is WORSE** (Stage 8 guide **I-16**): the scrolling
   pane's p95 is 6.7-7.5 ms, inside §3.1, and the release 13 ms; **edit-to-pixels p95 is 9.0-11.2 s**, max 11.2-13.6 s.
   Stage 6's last commit reads 24.5-28.4 ms, 130-136 ms and 0.63-0.77 s in the same hour. A stroke's command no longer holds
-  the UI thread, so the strokes arrive at their full ten a second, and cause (1) is what they outrun.
+  the UI thread, so the strokes arrive at their full ten a second, and cause (1) is what they outrun. At 512-pixel tiles,
+  adopted the same day, one run: the scrolling pane 1.40 ms and edit-to-pixels 10.4 s.
 - **Two causes, measured, neither one the reload:** (1) **a tile of a page carrying hundreds of annotations
   costs ~50 ms by itself** -- PDFium draws every annotation of the page into every tile it renders -- so the
   scrolled pane's tiles queue behind the edited page's; (2) **the journal's show step composes and verifies the

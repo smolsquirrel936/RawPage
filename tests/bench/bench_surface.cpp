@@ -421,6 +421,11 @@ constexpr int kStrokeRow = 24;            // and between two rows
 
 struct Stage6Run {
     std::vector<double> scroll;       // the SCROLLING pane's Visible tiles -- §3.1's viewport figure
+    // THE SCROLLING PANE'S TILES DRAWN AHEAD of it, in another lane, that it was then shown without waiting. Since the
+    // viewer's tiles are 512 pixels (2026-12-05) the ring round a screen holds all of the next one at this bench's pace,
+    // and a column with nothing else to do asks for no tile at Visible at all: `scroll` is then empty because nothing
+    // waited, which these tell from a pane that was given nothing.
+    long long scrollAhead = 0;
     std::vector<double> scope;        // the drawing pane's (page 450) Visible tiles
     std::vector<double> all;          // both
     std::vector<double> toPixels;     // edit -> pixels
@@ -520,6 +525,8 @@ Stage6Run measureStage6(app::CompositionRoot& root, ui::DocumentWindow& tab, ui:
             if (probed.valid && probed.lane == RenderPriority::Visible) {
                 run.all.push_back(probed.ms);
                 (request.pageIndex == kStage6Page ? run.scope : run.scroll).push_back(probed.ms);
+            } else if (probed.valid && request.pageIndex != kStage6Page) {
+                ++run.scrollAhead;
             }
             if (request.document != drawPane.document() || request.pageIndex != kStage6Page) return;
             if (std::abs(request.deviceScale - scale) > 1e-9) return;
@@ -619,7 +626,7 @@ Stage6Run measureStage6(app::CompositionRoot& root, ui::DocumentWindow& tab, ui:
         else if (run.unseen > 0)
             run.refused = std::to_string(run.unseen) + " edit(s) never reached the pixels -- named above";
     }
-    if (run.scroll.empty()) run.refused = "the scrolling pane delivered no visible tile";
+    if (run.scroll.empty() && run.scrollAhead == 0) run.refused = "the scrolling pane was given no tile";
     return run;
 }
 
@@ -637,6 +644,11 @@ constexpr int kStage7ScrollLimit = kStage7RangeFirst - 2;
 
 struct Stage7Run {
     std::vector<double> scroll;       // the SCROLLING pane's Visible tiles -- §3.1's viewport figure
+    // THE SCROLLING PANE'S TILES DRAWN AHEAD of it, in another lane, that it was then shown without waiting. Since the
+    // viewer's tiles are 512 pixels (2026-12-05) the ring round a screen holds all of the next one at this bench's pace,
+    // and a column with nothing else to do asks for no tile at Visible at all: `scroll` is then empty because nothing
+    // waited, which these tell from a pane that was given nothing.
+    long long scrollAhead = 0;
     std::vector<double> parked;       // the parked pane's Visible tiles
     std::vector<double> toPixels;     // drop -> the moved page's pixels
     std::vector<double> dropMs;       // the drop's whole handling: the request, the command run with its compose
@@ -836,6 +848,8 @@ Stage7Run measureStage7(app::CompositionRoot& root, ui::MainWindow& window, ui::
             if (request.document != handle) return;
             if (probed.valid && probed.lane == RenderPriority::Visible && !capturing)
                 (request.pageIndex < kStage7ScrollLimit ? run.scroll : run.parked).push_back(probed.ms);
+            else if (probed.valid && !capturing && request.pageIndex < kStage7ScrollLimit)
+                ++run.scrollAhead;
             // NOT THE WARM-UP'S ONE PIXEL (`RenderScheduler::documentChanged`, A2's named work at T3).
             if (request.tile.width <= 1 || request.tile.height <= 1) return;
             const std::string key = tileKeyOf(request);
@@ -1058,7 +1072,7 @@ Stage7Run measureStage7(app::CompositionRoot& root, ui::MainWindow& window, ui::
     if (run.refused.empty() && run.scrollPageReached >= kStage7ScrollLimit)
         run.refused = "the scrolling pane reached page " + std::to_string(run.scrollPageReached + 1)
                       + ", inside the parked pane's pages -- the panes' tiles cannot be told apart";
-    if (run.refused.empty() && run.scroll.empty()) run.refused = "the scrolling pane delivered no visible tile";
+    if (run.refused.empty() && run.scroll.empty() && run.scrollAhead == 0) run.refused = "the scrolling pane was given no tile";
     return finish();
 }
 
@@ -1440,10 +1454,10 @@ int main(int argc, char** argv)
             if (column.stage6) {
                 const Stage6Run measured = measureStage6(root, *tab, *drawPane, *scrollPane, column.pencil,
                                                          stage6Seconds, pumpMs);
-                std::printf("\n    %-18s SCROLLING pane VISIBLE p95 %7.3f ms  median %7.3f  n %zu   (both panes p95 %.3f,"
-                            " n %zu; page 450's p95 %.3f, n %zu)\n",
+                std::printf("\n    %-18s SCROLLING pane VISIBLE p95 %7.3f ms  median %7.3f  n %zu, drawn ahead %lld   (both panes"
+                            " p95 %.3f, n %zu; page 450's p95 %.3f, n %zu)\n",
                             column.label, percentile(measured.scroll, 0.95), percentile(measured.scroll, 0.50),
-                            measured.scroll.size(), percentile(measured.all, 0.95), measured.all.size(),
+                            measured.scroll.size(), measured.scrollAhead, percentile(measured.all, 0.95), measured.all.size(),
                             percentile(measured.scope, 0.95), measured.scope.size());
                 std::printf("                       %d round(s) of a screen each in the bottom pane; the UI thread's longest"
                             " stall %.1f ms, %d over the frame budget\n",
@@ -1475,10 +1489,10 @@ int main(int argc, char** argv)
             if (column.stage7) {
                 const Stage7Run measured = measureStage7(root, *window, *tab, *drawPane, *scrollPane, column.drag, document,
                                                          stage6Seconds, pumpMs);
-                std::printf("\n    %-18s %s -- SCROLLING pane VISIBLE p95 %7.3f ms  median %7.3f  n %zu   (the parked pane's"
-                            " p95 %.3f, n %zu)\n",
+                std::printf("\n    %-18s %s -- SCROLLING pane VISIBLE p95 %7.3f ms  median %7.3f  n %zu, drawn ahead %lld   (the"
+                            " parked pane's p95 %.3f, n %zu)\n",
                             column.label, column.document, percentile(measured.scroll, 0.95), percentile(measured.scroll, 0.50),
-                            measured.scroll.size(), percentile(measured.parked, 0.95), measured.parked.size());
+                            measured.scroll.size(), measured.scrollAhead, percentile(measured.parked, 0.95), measured.parked.size());
                 std::printf("                       %d round(s) of a screen each in the bottom pane, which reached page %d; the UI"
                             " thread's longest stall %.1f ms, %d over the frame budget\n",
                             measured.rounds, measured.scrollPageReached + 1, measured.longestStallMs, measured.stallsOverBudget);

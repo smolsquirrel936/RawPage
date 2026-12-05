@@ -26,6 +26,7 @@
 #include "core/render/RenderCache.h"
 #include "core/render/RenderRequest.h"
 #include "core/render/RenderScheduler.h"
+#include "core/render/TileGrid.h"
 #include "core/text/SearchUnit.h"
 #include "pdf/DocumentBackendImpl.h"
 #include "platform/win/WinDurableFiles.h"
@@ -200,10 +201,11 @@ TEST_CASE("remap: a page moved keeps the margin its pattern needs", "[remap][S8-
     RenderRequest page = wholePage(live->handle, *live->backend.pages(live->handle), &live->journal->document().pages(), 2, 4.0, live->journal->revision());
     const core::RasterImage whole = rasterOf(live->backend, page);
     long long over = 0;
-    for (int y = 0; y < page.tile.height; y += 256) {
-        for (int x = 0; x < page.tile.width; x += 256) {
+    const int size = core::render::TileGrid().config().tileSize;   // the viewer's
+    for (int y = 0; y < page.tile.height; y += size) {
+        for (int x = 0; x < page.tile.width; x += size) {
             RenderRequest request = page;
-            request.tile = core::render::TileRect{x, y, std::min(256, page.tile.width - x), std::min(256, page.tile.height - y)};
+            request.tile = core::render::TileRect{x, y, std::min(size, page.tile.width - x), std::min(size, page.tile.height - y)};
             const core::RasterImage tile = rasterOf(live->backend, request);
             for (int row = 0; row < request.tile.height; ++row) {
                 for (int byte = 0; byte < request.tile.width * 4; ++byte) {

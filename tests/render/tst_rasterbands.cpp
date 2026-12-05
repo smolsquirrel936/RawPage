@@ -266,15 +266,14 @@ TEST_CASE("raster bands make the page: turned at 300 and 600 dpi", "[.][rasterba
 
 namespace {
 
-// The page as the viewer holds it: 256-pixel tiles, each asked for by itself. `differing` is against the page drawn whole;
-// a seam is a tile's first or last row or column, but where it is the page's own edge.
-Difference tilesAgainstWhole(core::IPageRasterizer& rasterizer, const RenderRequest& page)
+// The page as the viewer holds it: its tiles (`TileGrid`'s size, or `size`), each asked for by itself. `differing` is
+// against the page drawn whole; a seam is a tile's first or last row or column, but where it is the page's own edge.
+Difference tilesAgainstWhole(core::IPageRasterizer& rasterizer, const RenderRequest& page, int size = TileGrid().config().tileSize)
 {
     const auto whole = rasterizer.raster(page);
     REQUIRE(whole);
     const core::RasterImage& image = whole.value();
     Difference out;
-    const int size = TileGrid().config().tileSize;
     for (int y = 0; y < page.tile.height; y += size) {
         for (int x = 0; x < page.tile.width; x += size) {
             RenderRequest request = page;
@@ -441,9 +440,14 @@ TEST_CASE("viewer tiles of a patterned page agree however it is turned", "[rende
         request.tile = TileGrid::pageBounds(*document.value()->pages().at(0), resolution, turned);
         pdf::render::PdfiumRasterizer rasterizer(*document.value());
         pdf::render::PdfiumRasterizer bare(*document.value(), false);
-        const Difference with = tilesAgainstWhole(rasterizer, request), without = tilesAgainstWhole(bare, request);
-        INFO("turned " << static_cast<int>(turned) << ": " << with.over << " with, " << without.over << " without");
+        // THE CONTROL CUTS AT 256 PIXELS, and the margin is asked to hold there too: at the viewer's 512 (since
+        // 2026-12-05) this page's tiles turned a quarter agree with the page without any margin, so a control at that
+        // size proves nothing about it (convention 7).
+        const Difference with = tilesAgainstWhole(rasterizer, request), withFine = tilesAgainstWhole(rasterizer, request, 256),
+                         without = tilesAgainstWhole(bare, request, 256);
+        INFO("turned " << static_cast<int>(turned) << ": " << with.over << " with, " << withFine.over << " with at 256, " << without.over << " without at 256");
         CHECK(with.over < 100);
+        CHECK(withFine.over < 100);
         CHECK(without.over > 500);
     }
 }
