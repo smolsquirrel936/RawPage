@@ -132,14 +132,24 @@ RenderTicket RenderScheduler::enqueue(const RenderRequest& request, RenderPriori
     const std::uint64_t ticket = nextTicketId_++;
 
     auto existing = byRequest_.find(request);
-    // NEVER ONTO A JOB THAT IS RUNNING FOR NOBODY (Stage 8 guide I-13): one cancelled while inside the engine is
-    // dropped when it ends, and a ticket that joined it would be dropped with it. `enqueueText` has had this since
-    // Stage 7 T3.
+    // A JOB RUNNING FOR NOBODY IS REVIVED, never joined as it stands (Stage 8 guide I-13, then I-16). One cancelled
+    // while inside the engine is dropped when it ends, and a ticket that joined it was dropped with it (I-13); it was
+    // then left to end and the tile drawn again from the start. But a view cancels every tile it waits for at each
+    // revision and asks again at once (`ui/viewer/TilePresenter::setDocument`), so a tile the edit did not reach --
+    // re-keyed by `documentChanged` to be kept -- was thrown away, and on a page whose tile took longer than the
+    // time between two strokes no tile of the edited row was ever finished until the strokes stopped (I-16: 9 to
+    // 11 s at p95). Now the ask takes the job back: it is delivered, and drawn once. A job an edit REACHED is not:
+    // its pixels are older than its key says. `enqueueText` keeps the plain rule (Stage 7 T3).
     if (existing != byRequest_.end()) {
         const auto held = jobs_.find(existing->second);
-        if (held == jobs_.end() || (held->second.started && held->second.cancelled)) {
+        if (held == jobs_.end() || (held->second.started && held->second.cancelled && held->second.superseded)) {
             byRequest_.erase(existing);
             existing = byRequest_.end();
+        } else if (held->second.started && held->second.cancelled) {
+            held->second.cancelled = false;
+            held->second.cacheable = false;   // as when first asked: the policy of whoever asks now, below
+            held->second.consumers.clear();
+            ++stats_.revived;
         }
     }
     if (existing != byRequest_.end()) {
@@ -677,9 +687,11 @@ void RenderScheduler::documentChanged(DocumentHandle document, const Scope& scop
         Job& job = it->second;
         if (!job.started || job.kind != JobKind::Raster || !isSupersededLocked(job.request)) continue;
         // A RUNNING tile the scope does not reach is delivered at the new revision; one it reaches, or
-        // one an equal request already waits for, is dropped on delivery as before.
+        // one an equal request already waits for, is not delivered as a tile -- it goes, finished, to the
+        // outdated subscribers (Stage 8 guide I-16): what it shows is older than this edit and no older than its own.
         if (unreached(job.request) && rekeyLocked(it, newRevision)) continue;
         job.superseded = true;
+        job.outdated = true;
     }
 
     // A completion already sitting in the queue for a request the mutation superseded must go too.
@@ -766,6 +778,22 @@ void RenderScheduler::unsubscribeReady(SubscriptionToken token)
                        subscribers_.end());
 }
 
+RenderScheduler::SubscriptionToken RenderScheduler::subscribeOutdated(OutdatedHandler handler)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    const SubscriptionToken token = nextToken_++;
+    outdatedSubscribers_.emplace_back(token, std::move(handler));
+    return token;
+}
+
+void RenderScheduler::unsubscribeOutdated(SubscriptionToken token)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    outdatedSubscribers_.erase(std::remove_if(outdatedSubscribers_.begin(), outdatedSubscribers_.end(),
+                                              [token](const auto& entry) { return entry.first == token; }),
+                               outdatedSubscribers_.end());
+}
+
 RenderScheduler::SubscriptionToken RenderScheduler::subscribeText(TextReadyHandler handler)
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -846,6 +874,7 @@ int RenderScheduler::deliverReady()
 {
     std::deque<Completion> batch;
     std::vector<std::pair<SubscriptionToken, ReadyHandler>> subscribers;
+    std::vector<std::pair<SubscriptionToken, OutdatedHandler>> outdatedSubscribers;
     std::vector<std::pair<SubscriptionToken, TextReadyHandler>> textSubscribers;
     std::vector<std::pair<SubscriptionToken, TaskDoneHandler>> taskSubscribers;
     std::vector<std::pair<SubscriptionToken, ConsumedHandler>> consumedSubscribers;
@@ -856,6 +885,7 @@ int RenderScheduler::deliverReady()
         for (const Completion& completion : batch)
             if (completion.kind == JobKind::Text && completion.usable && completion.textResult) ++delivering_[completion.text];
         subscribers = subscribers_;
+        outdatedSubscribers = outdatedSubscribers_;
         textSubscribers = textSubscribers_;
         taskSubscribers = taskSubscribers_;
         consumedSubscribers = consumedSubscribers_;
@@ -865,8 +895,19 @@ int RenderScheduler::deliverReady()
     int delivered = 0;
     int textDelivered = 0;
     int taskDelivered = 0;
+    int outdatedDelivered = 0;
     for (Completion& completion : batch) {
         if (!completion.usable) continue;
+
+        // STAGE 8 GUIDE I-16: to its own subscribers and nowhere else, and not counted as a delivered tile.
+        if (completion.outdated) {
+            for (const auto& [token, handler] : outdatedSubscribers) {
+                (void)token;
+                if (handler) handler(completion.request, completion.image);
+            }
+            ++outdatedDelivered;
+            continue;
+        }
 
         // STAGE 8 T2: a call for this thread, and a consumer told there will be no tile. Neither is a result, so
         // neither is counted as delivered.
@@ -944,8 +985,9 @@ int RenderScheduler::deliverReady()
         ++delivered;
     }
 
-    if (delivered > 0) {
+    if (delivered > 0 || outdatedDelivered > 0) {
         std::lock_guard<std::mutex> lock(mutex_);
+        stats_.deliveredOutdated += outdatedDelivered;
         stats_.delivered += delivered;
         stats_.textDelivered += textDelivered;
         stats_.taskDelivered += taskDelivered;
@@ -1216,6 +1258,8 @@ void RenderScheduler::workerLoop(int index)
         const RenderRequest delivered = finished != jobs_.end() ? finished->second.request : request;
         const bool superseded =
             (finished != jobs_.end() && finished->second.superseded) || isSupersededLocked(delivered);
+        // Stage 8 guide I-16 -- read before the erase, as the rest.
+        const bool outdated = finished != jobs_.end() && finished->second.outdated && !outdatedSubscribers_.empty();
 
         std::vector<std::uint64_t> consumers;
         if (finished != jobs_.end()) consumers = std::move(finished->second.consumers);
@@ -1227,6 +1271,18 @@ void RenderScheduler::workerLoop(int index)
             // An edit the engine met before this tile's revision was told of it can make the tile impossible (the page
             // is another size now): that is a change, not a page that cannot be drawn.
             (void)loseLocked(consumers, superseded ? ConsumedFate::Changed : ConsumedFate::Failed, result.error());
+        } else if (outdated) {
+            // An edit reached it while it ran: cancelled or not, it goes to the outdated subscribers, and every consumer is
+            // told its tile changed, as before.
+            ++stats_.droppedSuperseded;
+            (void)loseLocked(consumers, ConsumedFate::Changed);
+            Completion completion;
+            completion.request = delivered;
+            completion.image = std::move(result.value());
+            completion.usable = true;
+            completion.cacheable = false;
+            completion.outdated = true;
+            completed_.push_back(std::move(completion));
         } else if (cancelled) {
             ++stats_.droppedCancelled;
         } else if (superseded) {

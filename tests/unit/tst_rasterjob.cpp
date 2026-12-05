@@ -905,11 +905,12 @@ TEST_CASE("render scheduler runs a call on the pumping thread, in order, and wak
     CHECK(order.size() == 3);
 }
 
-TEST_CASE("render scheduler does not join a tile asked for again to the cancelled one still in the engine",
+TEST_CASE("render scheduler delivers a tile asked for again while the cancelled one is still in the engine",
           "[core][render][S8-I-13]")
 {
     // Stage 8 guide I-13. A tile that scrolls out of view is cancelled, and one scrolled straight back is asked for
-    // again -- while the first is still being drawn. It joined that job, and was dropped with it.
+    // again -- while the first is still being drawn. It joined that job, and was dropped with it. Since I-16 the ask
+    // takes the job back: delivered once, and the engine asked once (it was twice, the job let run for nobody).
     Engine engine;
     RenderScheduler scheduler(factoryFor(engine), nullptr);
     int delivered = 0;
@@ -923,5 +924,6 @@ TEST_CASE("render scheduler does not join a tile asked for again to the cancelle
     REQUIRE(scheduler.waitForIdle(kMostMs));
     scheduler.deliverReady();
     CHECK(delivered == 1);
-    CHECK(engine.calls().size() == 2);
+    CHECK(engine.calls().size() == 1);
+    CHECK(scheduler.stats().revived == 1);
 }

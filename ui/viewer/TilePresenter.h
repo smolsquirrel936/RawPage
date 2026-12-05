@@ -237,6 +237,7 @@ private:
     std::unordered_map<core::render::RenderRequest, core::render::RenderTicket> tickets_;
 
     core::render::RenderScheduler::SubscriptionToken subscription_ = 0;
+    core::render::RenderScheduler::SubscriptionToken outdatedSubscription_ = 0;   // Stage 8 guide I-16
     mutable PaintStats lastPaint_;
 };
 

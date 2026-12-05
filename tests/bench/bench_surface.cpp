@@ -426,6 +426,7 @@ struct Stage6Run {
     // and a column with nothing else to do asks for no tile at Visible at all: `scroll` is then empty because nothing
     // waited, which these tell from a pane that was given nothing.
     long long scrollAhead = 0;
+    long long outdatedShown = 0;      // S8 guide I-16: tiles an edit reached while drawn, put up by the drawing pane
     std::vector<double> scope;        // the drawing pane's (page 450) Visible tiles
     std::vector<double> all;          // both
     std::vector<double> toPixels;     // edit -> pixels
@@ -518,16 +519,9 @@ Stage6Run measureStage6(app::CompositionRoot& root, ui::DocumentWindow& tab, ui:
     QElapsedTimer clock;
     clock.start();
     const double scale = drawPane.layoutEngine().layout().presentedScale();
-    const core::render::RenderScheduler::SubscriptionToken token = scheduler.subscribeReady(
-        [&](const core::render::RenderRequest& request, const core::RasterImage& image) {
-            const Last probed = last;
-            last.valid = false;
-            if (probed.valid && probed.lane == RenderPriority::Visible) {
-                run.all.push_back(probed.ms);
-                (request.pageIndex == kStage6Page ? run.scope : run.scroll).push_back(probed.ms);
-            } else if (probed.valid && request.pageIndex != kStage6Page) {
-                ++run.scrollAhead;
-            }
+    // WHAT REACHED THE DRAWING PANE'S PIXELS: a tile delivered, or -- since Stage 8 guide I-16 -- one an edit reached while
+    // it was drawn, which the pane puts up in place of an older one (`TilePresenter`'s outdated subscription below).
+    const auto seen = [&](const core::render::RenderRequest& request, const core::RasterImage& image) {
             if (request.document != drawPane.document() || request.pageIndex != kStage6Page) return;
             if (std::abs(request.deviceScale - scale) > 1e-9) return;
             const std::string key = std::to_string(request.tile.x) + "," + std::to_string(request.tile.y) + ","
@@ -555,6 +549,26 @@ Stage6Run measureStage6(app::CompositionRoot& root, ui::DocumentWindow& tab, ui:
                     ++it;
                 }
             }
+        };
+    const core::render::RenderScheduler::SubscriptionToken token = scheduler.subscribeReady(
+        [&](const core::render::RenderRequest& request, const core::RasterImage& image) {
+            const Last probed = last;
+            last.valid = false;
+            if (probed.valid && probed.lane == RenderPriority::Visible) {
+                run.all.push_back(probed.ms);
+                (request.pageIndex == kStage6Page ? run.scope : run.scroll).push_back(probed.ms);
+            } else if (probed.valid && request.pageIndex != kStage6Page) {
+                ++run.scrollAhead;
+            }
+            seen(request, image);
+        });
+    // Counted only where the pane TOOK it: the presenter subscribed first, so it has already said.
+    const core::render::RenderScheduler::SubscriptionToken outdatedToken = scheduler.subscribeOutdated(
+        [&](const core::render::RenderRequest& request, const core::RasterImage& image) {
+            const std::vector<core::render::RenderRequest> standing = drawPane.tiles().staleRequests();
+            if (std::find(standing.begin(), standing.end(), request) == standing.end()) return;
+            ++run.outdatedShown;
+            seen(request, image);
         });
 
     // THE EVENT LOOP, its slices timed: a gap well past a slice's 10 ms is the UI thread busy -- here, mostly
@@ -608,6 +622,7 @@ Stage6Run measureStage6(app::CompositionRoot& root, ui::DocumentWindow& tab, ui:
                     edit.device.width(), edit.device.height(), static_cast<double>(edit.returnedNs) / 1.0e6);
     }
     scheduler.unsubscribeReady(token);
+    scheduler.unsubscribeOutdated(outdatedToken);
     scheduler.setLatencyProbe({});
 
     if (pencil) {
@@ -1464,10 +1479,11 @@ int main(int argc, char** argv)
                             measured.rounds, measured.longestStallMs, measured.stallsOverBudget);
                 if (column.pencil) {
                     std::printf("                       strokes %d, commands %d; edit->pixels p95 %.1f ms  max %.1f  n %zu;"
-                                " never seen changed %lld; page-450 tiles over an edit unchanged %lld\n",
+                                " never seen changed %lld; page-450 tiles over an edit unchanged %lld; put up while"
+                                " outdated %lld (S8 guide I-16)\n",
                                 measured.strokes, measured.made, percentile(measured.toPixels, 0.95),
                                 percentile(measured.toPixels, 1.0), measured.toPixels.size(), measured.unseen,
-                                measured.unchanged);
+                                measured.unchanged, measured.outdatedShown);
                     std::printf("                       the release (the stroke made and its command run) p50 %.1f  p95 %.1f"
                                 "  max %.1f ms\n",
                                 percentile(measured.releaseMs, 0.50), percentile(measured.releaseMs, 0.95),

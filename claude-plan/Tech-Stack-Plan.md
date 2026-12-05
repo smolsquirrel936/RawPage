@@ -931,6 +931,10 @@ viewer-alone column every tile drawn ahead (915) and none waited for; beside the
 
 **FOUND BESIDE IT (Stage 8 guide I-16): *A2 at Stage 6*'s edit-to-pixels, not re-read since 2026-10-20, is now p95 9.0–11.2 s** through the shipped panes (`bench_surface --stage6`, ten runs, whatever the tile's size and with
 or without I-11's and I-15's fixes), where Stage 6's last commit reads 0.63–0.77 s on the same machine in the same hour. The scrolling pane beside it is better: 6.7–7.5 ms against 24.5–28.4.
+**Fixed the same day (the guide's I-16):** a view cancels and asks again for every tile at each revision, and the tile in the engine an edit did not reach was thrown away and drawn again, so once the
+edited row's tile cost more than the 100 ms between strokes it never finished. **After the fix, at 512-pixel tiles, three runs: edit-to-pixels p95 161–201 ms, max 0.60–1.11 s**, against 9.9–11.3 s
+(two runs, the code before) in the same hour; the scrolling pane 1.41–1.55 ms; both panes 56–61 ms against 35–38, page 450's own tiles 89–101 against 65–67 -- they are now finished. **Still outside
+§3.1's 100 and 250**, where it stood at Stage 6: what is left is the annotated page's tile cost, `DW-4`'s first cause.
 
 **What this does NOT claim.** One rig; our own generated corpus (D2-11); the bench's request pattern and a consumer that only counts rows,
 not an encoder or a printer -- that reading is T13's and T20's (the guide's A-103); whether reading beside an export feels immediate is M-08's.

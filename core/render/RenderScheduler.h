@@ -241,6 +241,14 @@ public:
     // Called from `deliverReady()`, on the pumping thread, never from a worker.
     using ReadyHandler = std::function<void(const RenderRequest&, const RasterImage&)>;
 
+    // STAGE 8 GUIDE I-16. A tile an edit reached WHILE THE ENGINE DREW IT: its pixels are at least as new as its request's
+    // revision, and older than the document's -- a better picture of that place than any held before it, and not the one
+    // asked for now. It went to nobody before, and while edits landed faster than such a tile is drawn, nothing of the
+    // edited place reached the screen until they stopped. Handed here, on the pumping thread, once, under its own (old)
+    // revision; never to the ready subscribers, never into the cache, never to the latency probe, never as a consumer's
+    // tile. Not for a page COMMAND's supersession: which page the engine drew then cannot be said.
+    using OutdatedHandler = std::function<void(const RenderRequest&, const RasterImage&)>;
+
     // Stage 5 T8 (the header). The task runs ON THE WORKER; the handler, on the pumping thread, is told
     // which ticket's task has run. A task cancelled before it started never runs; one cancelled while
     // running is not reported.
@@ -394,6 +402,8 @@ public:
     // repaint of a dead widget.
     SubscriptionToken subscribeReady(ReadyHandler handler);
     void unsubscribeReady(SubscriptionToken token);
+    SubscriptionToken subscribeOutdated(OutdatedHandler handler);   // Stage 8 guide I-16, above
+    void unsubscribeOutdated(SubscriptionToken token);
     SubscriptionToken subscribeText(TextReadyHandler handler);
     void unsubscribeText(SubscriptionToken token);
     SubscriptionToken subscribeTasks(TaskDoneHandler handler);
@@ -454,6 +464,7 @@ public:
         long long enqueuedBackground = 0;   // Stage 5 T2
         long long enqueuedBypassingCache = 0;   // Stage 5 T3 (D5-4): tiles asked for with `Bypass`
         long long coalesced = 0;          // an equal request joined a job already queued or running
+        long long revived = 0;            // S8 guide I-16: ... one cancelled in the engine, which it took back
         long long servedFromCache = 0;
         long long started = 0;
         long long completed = 0;
@@ -463,6 +474,7 @@ public:
         long long warmed = 0;                 // S7 T3: page commands whose reloaded document was asked to warm
         long long droppedCancelled = 0;       // finished, but nobody wants it any more
         long long droppedSuperseded = 0;      // finished at a revision that has since moved
+        long long deliveredOutdated = 0;      // S8 guide I-16: a superseded tile handed to the outdated subscribers
         long long droppedOverflow = 0;        // the queue was full and this was the lowest priority
         long long delivered = 0;
         long long failed = 0;
@@ -517,6 +529,9 @@ private:
         bool started = false;
         bool cancelled = false;
         bool superseded = false;
+        // An EDIT reached it while it ran (not a page command): finished, it goes to the outdated subscribers
+        // (Stage 8 guide I-16), cancelled or not.
+        bool outdated = false;
     };
 
     struct Completion {
@@ -537,6 +552,8 @@ private:
         bool fromCache = false;
         // Stage 5 T3 (D5-4): a tile nobody asked to keep is delivered and not inserted.
         bool cacheable = true;
+        // Stage 8 guide I-16: for the outdated subscribers alone.
+        bool outdated = false;
 
         // Stage 8 T2: the tickets to answer, and for a `Lost` one with what. A `Call` is only its callable.
         std::vector<std::uint64_t> consumers;
@@ -606,6 +623,7 @@ private:
     SubscriptionToken nextToken_ = 1;
 
     std::vector<std::pair<SubscriptionToken, ReadyHandler>> subscribers_;
+    std::vector<std::pair<SubscriptionToken, OutdatedHandler>> outdatedSubscribers_;   // Stage 8 guide I-16
     std::vector<std::pair<SubscriptionToken, TextReadyHandler>> textSubscribers_;
     std::vector<std::pair<SubscriptionToken, TaskDoneHandler>> taskSubscribers_;
     std::vector<std::pair<SubscriptionToken, ConsumedHandler>> consumedSubscribers_;

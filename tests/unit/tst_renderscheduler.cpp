@@ -1556,3 +1556,127 @@ TEST_CASE("render scheduler keeps a tile a mutation did not reach at the new rev
         blind.cancelAll();
     }
 }
+
+// Stage 8 guide I-16: A TILE AN EDIT REACHED WHILE THE ENGINE DREW IT goes to the outdated subscribers -- once, under its own
+// revision, cancelled or not -- and to nothing else: not a ready subscriber, not the cache. Not for a page command, and
+// not for a tile cancelled with no edit. Until then it was dropped, and edits faster than such a tile left the edited place
+// as it was until they stopped.
+TEST_CASE("render scheduler hands a tile an edit reached while drawn to the outdated subscribers alone", "[core][render][S8-I-16]")
+{
+    const Revision r1 = Revision::initial();
+    const Revision r2 = r1.next();
+    struct Rig {
+        RasterizerProbe held;
+        RenderCache cache;
+        std::unique_ptr<RenderScheduler> scheduler;
+        std::vector<RenderRequest> ready, outdated;
+        Rig()
+        {
+            held.hold.store(true);
+            scheduler = std::make_unique<RenderScheduler>(factoryFor(held), &cache);
+            scheduler->subscribeReady([this](const RenderRequest& r, const RasterImage&) { ready.push_back(r); });
+            scheduler->subscribeOutdated([this](const RenderRequest& r, const RasterImage& image) {
+                CHECK(image.isValid());
+                outdated.push_back(r);
+            });
+        }
+        void finish()
+        {
+            held.release();
+            REQUIRE(scheduler->waitForIdle(2000));
+            scheduler->deliverReady();
+        }
+    };
+
+    SECTION("an edit reaches it: outdated, under its own revision, and kept out of the cache")
+    {
+        Rig rig;
+        rig.scheduler->enqueue(requestFor(2, 0, r1), RenderPriority::Visible);
+        REQUIRE(rig.held.waitForCalls(1, 2000));
+        rig.scheduler->documentChanged(kDocA, Scope::page(2), r2);
+        rig.finish();
+        CHECK(rig.ready.empty());
+        REQUIRE(rig.outdated.size() == 1);
+        CHECK(rig.outdated[0] == requestFor(2, 0, r1));
+        CHECK(rig.scheduler->stats().deliveredOutdated == 1);
+        CHECK(rig.scheduler->stats().delivered == 0);
+        CHECK(rig.cache.entryCount() == 0);
+    }
+    SECTION("an edit reaches it and its holder then cancels it, as a view does: outdated still")
+    {
+        Rig rig;
+        const RenderTicket ticket = rig.scheduler->enqueue(requestFor(2, 0, r1), RenderPriority::Visible);
+        REQUIRE(rig.held.waitForCalls(1, 2000));
+        rig.scheduler->documentChanged(kDocA, Scope::page(2), r2);
+        rig.scheduler->cancel(ticket);
+        rig.finish();
+        CHECK(rig.ready.empty());
+        CHECK(rig.outdated.size() == 1);
+    }
+    SECTION("cancelled with no edit -- scrolled away: to nobody")
+    {
+        Rig rig;
+        const RenderTicket ticket = rig.scheduler->enqueue(requestFor(2, 0, r1), RenderPriority::Visible);
+        REQUIRE(rig.held.waitForCalls(1, 2000));
+        rig.scheduler->cancel(ticket);
+        rig.finish();
+        CHECK(rig.ready.empty());
+        CHECK(rig.outdated.empty());
+        CHECK(rig.scheduler->stats().droppedCancelled == 1);
+    }
+    SECTION("a PAGE COMMAND supersedes it: to nobody, since which page the engine drew cannot be said")
+    {
+        Rig rig;
+        rig.scheduler->enqueue(requestFor(2, 0, r1), RenderPriority::Visible);
+        REQUIRE(rig.held.waitForCalls(1, 2000));
+        rig.scheduler->documentChanged(kDocA, Scope::pageCommand(rawpage::core::PageMap::identity(4)), r2);
+        rig.finish();
+        // What `ready` may hold is the command's own warming request -- one pixel of page 0, at the new revision.
+        for (const RenderRequest& request : rig.ready) {
+            INFO("page " << request.pageIndex << ", " << request.tile.width << " x " << request.tile.height);
+            CHECK(request.pageIndex != 2);
+            CHECK(request.revision == r2);
+        }
+        CHECK(rig.outdated.empty());
+    }
+    SECTION("an edit that does not reach it, and its holder cancels it and asks again at the new revision -- as a view "
+            "does at every revision: the same job, drawn once and delivered")
+    {
+        Rig rig;
+        const RenderTicket ticket = rig.scheduler->enqueue(requestFor(6, 0, r1), RenderPriority::Visible);
+        REQUIRE(rig.held.waitForCalls(1, 2000));
+        rig.scheduler->documentChanged(kDocA, Scope::annotationsOf({2}), r2);
+        rig.scheduler->cancel(ticket);
+        REQUIRE(rig.scheduler->enqueue(requestFor(6, 0, r2), RenderPriority::Visible).isValid());
+        rig.finish();
+        REQUIRE(rig.ready.size() == 1);
+        CHECK(rig.ready[0] == requestFor(6, 0, r2));
+        CHECK(rig.held.calls.load() == 1);
+        CHECK(rig.scheduler->stats().revived == 1);
+        CHECK(rig.outdated.empty());
+        CHECK(rig.cache.entryCount() == 1);   // kept, as the asker's policy says
+    }
+    SECTION("an edit that REACHES it, cancelled and asked for again at its old revision: not taken back")
+    {
+        Rig rig;
+        const RenderTicket ticket = rig.scheduler->enqueue(requestFor(2, 0, r1), RenderPriority::Visible);
+        REQUIRE(rig.held.waitForCalls(1, 2000));
+        rig.scheduler->documentChanged(kDocA, Scope::page(2), r2);
+        rig.scheduler->cancel(ticket);
+        rig.scheduler->enqueue(requestFor(2, 0, r1), RenderPriority::Visible);
+        rig.finish();
+        CHECK(rig.scheduler->stats().revived == 0);
+        CHECK(rig.outdated.size() == 1);   // the job the edit reached, once
+    }
+    SECTION("an edit that does not reach it: delivered at the new revision, as before")
+    {
+        Rig rig;
+        rig.scheduler->enqueue(requestFor(6, 0, r1), RenderPriority::Visible);
+        REQUIRE(rig.held.waitForCalls(1, 2000));
+        rig.scheduler->documentChanged(kDocA, Scope::annotationsOf({2}), r2);
+        rig.finish();
+        REQUIRE(rig.ready.size() == 1);
+        CHECK(rig.ready[0].revision == r2);
+        CHECK(rig.outdated.empty());
+    }
+}

@@ -95,6 +95,27 @@ TilePresenter::TilePresenter(core::render::RenderScheduler& scheduler, QObject* 
             }
             emit tilesArrived();
         });
+
+    // STAGE 8 GUIDE I-16: A TILE AN EDIT REACHED WHILE IT WAS DRAWN stands in for its place until the tile asked for now
+    // comes -- it is newer than what stands there. Before, it was dropped, and while edits came faster than such a tile is
+    // drawn (a stroke every 100 ms on a page whose tile takes 30 to 80) the edited place showed none of them until they
+    // stopped: 9 to 11 s at p95. Only where this view still waits for that place and has nothing newer.
+    outdatedSubscription_ = scheduler_.subscribeOutdated(
+        [this](const RenderRequest& request, const core::RasterImage& image) {
+            if (request.document != document_ || !image.isValid()) return;
+            const RenderRequest twin = twinOf(request);
+            if (twin == request || tiles_.count(twin) != 0 || tickets_.count(twin) == 0) return;
+            for (auto it = stale_.begin(); it != stale_.end();) {
+                if (twinOf(it->first) != twin) {
+                    ++it;
+                    continue;
+                }
+                if (it->first.revision.value() >= request.revision.value()) return;   // as new already
+                it = stale_.erase(it);
+            }
+            stale_.insert_or_assign(request, holdRaster(image));
+            emit tilesArrived();
+        });
 }
 
 TilePresenter::~TilePresenter()
@@ -103,6 +124,7 @@ TilePresenter::~TilePresenter()
     // would touch `tickets_` after it had been destroyed -- convention 10 in the form that is a
     // use-after-free rather than a repaint.
     scheduler_.unsubscribeReady(subscription_);
+    scheduler_.unsubscribeOutdated(outdatedSubscription_);
     cancelAll();
 }
 

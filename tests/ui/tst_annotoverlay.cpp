@@ -49,7 +49,12 @@
 #include <QSpinBox>
 #include <QWheelEvent>
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <functional>
+#include <mutex>
+#include <thread>
 
 using namespace rawpage;
 using core::Annotation;
@@ -957,4 +962,131 @@ TEST_CASE("an edit the engine cannot be shown is refused and the status bar says
     a.fixture.backend.failShows = false;
     a.drag(from, from + QPoint(40, 0));   // the control: unrefused, the same drag moves it
     CHECK(a.at(10).rect != before);
+}
+
+// Stage 8 guide I-16: AN EDIT LANDED WHILE ITS PAGE'S TILE WAS BEING DRAWN, and another after it. The tile the engine was
+// drawing shows the first, not the second: the view puts it up in place of the older one it held, and keeps asking for the
+// newest. Until then it was dropped, and a stroke every 100 ms on a page whose tile takes 30 to 80 showed nothing new until
+// the strokes stopped. The fake engine holds page 1's tiles until the case lets one through (`ShellFixture.h`).
+TEST_CASE("an edit made while its page is drawn reaches the screen before the next edit's tile does", "[annotoverlay][S8-I-16]")
+{
+    Annotated a;
+    a.fixture.pumpTiles();
+    const ui::TilePresenter& tiles = a.view->tiles();
+    REQUIRE(tiles.heldTileCount() > 0);
+    core::render::RenderScheduler& scheduler = a.fixture.renderScheduler;
+    struct Release {
+        ~Release() { uitest::fakeHeldPage.store(-1); }
+    } release;
+    uitest::fakeHeldPasses.store(0);
+    uitest::fakeHeldPage.store(0);
+
+    const auto square = [&](double x) {
+        Annotation drawn = core::newAnnotation(AnnotationSubtype::Square, 0, QStringLiteral("Ana"), 1791590400);
+        drawn.rect = box(x, 600, x + 40, 640);
+        drawn.color = {1, 0, 0};
+        REQUIRE(a.journal().run(std::make_unique<core::AddAnnotationCommand>(std::vector<Annotation>{drawn})));
+        QCoreApplication::processEvents();
+    };
+    const auto until = [&](const std::function<bool()>& done) {
+        for (int i = 0; i < 2000 && !done(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            QCoreApplication::processEvents();
+        }
+        return done();
+    };
+
+    square(100);
+    const core::Revision first = a.journal().revision();
+    REQUIRE(until([] { return uitest::fakeHeldWaiting.load() == 1; }));   // its tile, in the engine
+    square(200);                                                           // ... and the next edit lands
+    REQUIRE(a.journal().revision() != first);
+    const long long before = scheduler.stats().droppedSuperseded;
+    uitest::fakeHeldPasses.store(1);                                       // the first edit's tile, and no other
+    REQUIRE(until([&] { return scheduler.stats().droppedSuperseded > before && uitest::fakeHeldWaiting.load() == 1; }));
+    scheduler.deliverReady();
+
+    CHECK(scheduler.stats().deliveredOutdated == 1);
+    bool shown = false;
+    for (const core::render::RenderRequest& request : tiles.staleRequests())
+        shown = shown || (request.pageIndex == 0 && request.revision == first);
+    CHECK(shown);
+    a.view->viewport()->repaint();
+    CHECK(tiles.lastPaint().staleDrawn > 0);
+
+    // And the newest arrives in its turn, and replaces it.
+    uitest::fakeHeldPage.store(-1);
+    a.fixture.pumpTiles();
+    CHECK(tiles.staleTileCount() == 0);
+}
+
+// Stage 8 guide I-16, ITS OTHER HALF: AN EDIT THAT DOES NOT REACH A TILE THE ENGINE IS DRAWING. The view cancels every
+// tile it waits for at each revision and asks again at once; the scheduler had kept that tile for the new revision, and
+// the cancel threw it away -- so it was drawn again from the start, and on a page whose tile took longer than the time
+// between two strokes, the edited row never finished. Now the ask takes the job back. The fake engine lets ONE of page
+// 1's tiles through (`ShellFixture.h`): a second job for it would wait there, and the view would never see it.
+TEST_CASE("an edit on another page while a page is drawn does not make the view draw it again", "[annotoverlay][S8-I-16]")
+{
+    Annotated a;
+    a.fixture.pumpTiles();
+    const ui::TilePresenter& tiles = a.view->tiles();
+    REQUIRE(tiles.heldTileCount() > 0);
+    core::render::RenderScheduler& scheduler = a.fixture.renderScheduler;
+    struct Release {
+        ~Release() { uitest::fakeHeldPage.store(-1); }
+    } release;
+    uitest::fakeHeldPasses.store(0);
+    uitest::fakeHeldPage.store(0);
+
+    const auto square = [&](int page, double x) {
+        Annotation drawn = core::newAnnotation(AnnotationSubtype::Square, page, QStringLiteral("Ana"), 1791590400);
+        drawn.rect = box(x, 600, x + 40, 640);
+        drawn.color = {1, 0, 0};
+        REQUIRE(a.journal().run(std::make_unique<core::AddAnnotationCommand>(std::vector<Annotation>{drawn})));
+        QCoreApplication::processEvents();
+    };
+    const auto until = [&](const std::function<bool()>& done) {
+        for (int i = 0; i < 2000 && !done(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            QCoreApplication::processEvents();
+        }
+        return done();
+    };
+
+    const auto entered = [](const core::render::TileRect& tile) {
+        const std::lock_guard<std::mutex> lock(uitest::fakeHeldMutex);
+        return std::count(uitest::fakeHeldEntered.begin(), uitest::fakeHeldEntered.end(), tile);
+    };
+    {
+        const std::lock_guard<std::mutex> lock(uitest::fakeHeldMutex);
+        uitest::fakeHeldEntered.clear();
+    }
+
+    square(0, 100);                                                        // page 1's tile, asked for again ...
+    REQUIRE(until([] { return uitest::fakeHeldWaiting.load() == 1; }));   // ... and in the engine
+    core::render::TileRect drawing;
+    {
+        const std::lock_guard<std::mutex> lock(uitest::fakeHeldMutex);
+        REQUIRE(uitest::fakeHeldEntered.size() == 1);
+        drawing = uitest::fakeHeldEntered.front();
+    }
+    const long long revivedBefore = scheduler.stats().revived;
+    square(1, 100);                                                        // an edit on page 2 lands
+    CHECK(scheduler.stats().revived > revivedBefore);                      // the view's ask took the job back
+    uitest::fakeHeldPasses.store(1);                                       // that one tile through
+    REQUIRE(until([] { return uitest::fakeHeldPasses.load() == 0; }));
+    for (int i = 0; i < 200; ++i) {   // time for a second job of it, were there one, to reach the engine
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        scheduler.deliverReady();
+        QCoreApplication::processEvents();
+    }
+
+    // Drawn ONCE: before, the view's cancel let it finish for nobody and its ask was a job of its own, drawn again.
+    CHECK(entered(drawing) == 1);
+    CHECK(scheduler.stats().deliveredOutdated == 0);
+
+    // And everything else of page 1 through, and nothing superseded left on screen.
+    uitest::fakeHeldPage.store(-1);
+    a.fixture.pumpTiles();
+    CHECK(tiles.staleTileCount() == 0);
 }

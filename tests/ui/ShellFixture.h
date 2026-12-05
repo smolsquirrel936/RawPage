@@ -70,7 +70,10 @@
 #include <QTemporaryDir>
 
 #include <atomic>
+#include <chrono>
 #include <memory>
+#include <mutex>
+#include <thread>
 #include <span>
 
 namespace rawpage::uitest {
@@ -100,6 +103,15 @@ inline constexpr int kFakeLensBlue = 0xa0;
 // none. What the scheduler and its consumers then do is theirs.
 inline std::atomic<int> fakeFailingPage{-1};
 
+// A PAGE WHOSE TILES WAIT INSIDE THE ENGINE (Stage 8 guide I-16) until a case lets them through, `fakeHeldPasses` at a time --
+// so an edit can land while one is being drawn. -1 for none; `fakeHeldWaiting` counts the tiles waiting now, and
+// `fakeHeldEntered` every tile that came to wait, in order -- the same tile twice is the engine asked to draw it again.
+inline std::atomic<int> fakeHeldPage{-1};
+inline std::atomic<int> fakeHeldPasses{0};
+inline std::atomic<int> fakeHeldWaiting{0};
+inline std::mutex fakeHeldMutex;
+inline std::vector<core::render::TileRect> fakeHeldEntered;
+
 class FakeRasterizer final : public core::IPageRasterizer {
 public:
     core::Result<core::RasterImage> raster(const core::render::RenderRequest& request) override
@@ -107,6 +119,21 @@ public:
         if (!request.isValid()) {
             return core::Error{core::ErrorCode::InvalidArgument,
                                QLatin1String("error.render.badRequest")};
+        }
+
+        if (request.pageIndex == fakeHeldPage.load()) {
+            {
+                const std::lock_guard<std::mutex> lock(fakeHeldMutex);
+                fakeHeldEntered.push_back(request.tile);
+            }
+            ++fakeHeldWaiting;
+            for (;;) {
+                if (fakeHeldPage.load() != request.pageIndex) break;
+                int passes = fakeHeldPasses.load();
+                if (passes > 0 && fakeHeldPasses.compare_exchange_weak(passes, passes - 1)) break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            --fakeHeldWaiting;
         }
 
         if (request.pageIndex == fakeFailingPage.load()) {
