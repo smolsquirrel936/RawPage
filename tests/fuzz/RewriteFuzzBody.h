@@ -15,6 +15,15 @@
 //   * CLEAN   -- and reopened, the copy needs no repair and has the page count the pipeline reported.
 //
 // WHAT IS NOT A FINDING: an input the reader cannot open, or one a writer refuses by key -- no root, a damaged page tree.
+//
+// TWO BOUNDS, AND THE SECOND IS THE ONE THAT BOUNDS THE WORK (Stage 8 guide I-18). The body's cost is linear in the
+// objects the reader finds, not in the input's bytes: an object stream packs them, and every one of the five ways writes,
+// reopens, walks and compares each of them. `annots-900.pdf` is 682 KB holding 10,824 objects, and each way writes ~3.5 MB.
+// Through this body in `x64-release` it took 2.2 s; the same generator at 100, 225, 450 and 900 pages measured each verify
+// at 21, 58, 107 and 216 ms. Under the soak's ASan, UBSan and coverage that file took 26 s against libFuzzer's 30 s
+// `-timeout`, and a mutation forcing a repair took 36 s -- the first soak's failure (run 47645584252). So an input whose
+// table holds more than `kFuzzMaxRewriteObjects` is skipped: `text-900.pdf` and `pages-900.pdf` (1,848) still run.
+// The replay in `tests/unit/tst_rewriter.cpp` passes `kNoObjectBound` and runs every corpus file whole.
 
 #ifndef RAWPAGE_TESTS_FUZZ_REWRITEFUZZBODY_H
 #define RAWPAGE_TESTS_FUZZ_REWRITEFUZZBODY_H
@@ -38,16 +47,31 @@ struct RewriteVerdict {
     bool ok = true;
     std::string failure;
     int copies = 0;   // copies made and verified -- what the replay counts, so a corpus that reaches nothing shows
+    bool skipped = false;   // over a bound: not run at all
 };
 
 // Larger inputs are skipped: one input is a bounded amount of work, and the corpus's largest files are the replay's.
 inline constexpr std::size_t kFuzzMaxRewriteInput = 1u << 20;
+// The bound on the work itself -- the header's TWO BOUNDS. 2,048: the densest file known (`annots-900.pdf`, ~2.4 ms an
+// object under the soak's instrumentation) would take about 5 s here, 7 s repaired, a quarter of the 30 s `-timeout`.
+inline constexpr std::size_t kFuzzMaxRewriteObjects = 2048;
+inline constexpr std::size_t kNoObjectBound = static_cast<std::size_t>(-1);
 
-inline RewriteVerdict rewriteFuzzOnce(const std::uint8_t* data, std::size_t size)
+inline RewriteVerdict rewriteFuzzOnce(const std::uint8_t* data, std::size_t size, std::size_t maxObjects = kFuzzMaxRewriteObjects)
 {
     RewriteVerdict verdict;
-    if (size > kFuzzMaxRewriteInput) return verdict;
+    if (size > kFuzzMaxRewriteInput) {
+        verdict.skipped = true;
+        return verdict;
+    }
     const std::string input(reinterpret_cast<const char*>(data), size);
+    if (maxObjects != kNoObjectBound) {
+        auto counted = pdf::cos::openWithRepair(input);
+        if (counted && counted.value().table.entries().size() > maxObjects) {
+            verdict.skipped = true;
+            return verdict;
+        }
+    }
     const std::vector<core::RewriteOptions> ways{
         {}, {true, true, false, 0}, {false, false, false, 14}, {false, false, true, 0}, {true, false, true, 0},
     };

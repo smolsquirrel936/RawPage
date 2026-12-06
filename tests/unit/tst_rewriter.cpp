@@ -43,6 +43,15 @@
 #include <string>
 #include <vector>
 
+// Under AddressSanitizer -- GCC says so with a macro, clang through `__has_feature` (as `tst_annotstore.cpp` explains).
+#if defined(__SANITIZE_ADDRESS__)
+#define RAWPAGE_TEST_UNDER_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define RAWPAGE_TEST_UNDER_ASAN 1
+#endif
+#endif
+
 using namespace rawpage;
 
 namespace {
@@ -635,7 +644,8 @@ TEST_CASE("rewriter a stream, an object at a later generation and a signature di
 // ==========================================================================================
 // The libFuzzer target runs on Linux only (D2-5); this runs the SAME body (`tests/fuzz/RewriteFuzzBody.h`) here, over
 // every corpus file whole, cut at three places, and with one byte in its middle changed -- inputs every reader of ours
-// has met, which a fuzzer starts from. What it does not cover: the mutations libFuzzer makes, which are the job's.
+// has met, which a fuzzer starts from. What it does not cover: the mutations libFuzzer makes, which are the job's; and
+// the target's object bound, which it lifts (`kNoObjectBound`) so the corpus's largest files run here -- A-126 is the bound's.
 
 TEST_CASE("rewriter fuzz_rewrite's body over the corpus whole, cut and damaged breaks no invariant", "[rewriter][A-31]")
 {
@@ -656,7 +666,7 @@ TEST_CASE("rewriter fuzz_rewrite's body over the corpus whole, cut and damaged b
         for (const auto& [how, bytes] : variants) {
             ++inputs;
             const fuzz::RewriteVerdict verdict =
-                fuzz::rewriteFuzzOnce(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+                fuzz::rewriteFuzzOnce(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size(), fuzz::kNoObjectBound);
             copies += verdict.copies;
             if (!verdict.ok) findings.push_back(relative + " " + how + ": " + verdict.failure);
         }
@@ -665,4 +675,84 @@ TEST_CASE("rewriter fuzz_rewrite's body over the corpus whole, cut and damaged b
     for (const std::string& f : findings) UNSCOPED_INFO(f);
     CHECK(findings.empty());
     CHECK(copies > 1000);
+}
+
+// ==========================================================================================
+// A-126 -- fuzz_rewrite's object bound (Stage 8 guide I-18)
+// ==========================================================================================
+// The first soak of `fuzz_rewrite` (run 47645584252) timed out on a mutation of `annots-900.pdf`, whose 10,824 objects
+// took the body 26 s unmutated under the soak's instrumentation: a bound on the input's BYTES bounded nothing, because
+// the work is linear in the OBJECTS (`tests/fuzz/RewriteFuzzBody.h`, its TWO BOUNDS). What this does not cover
+// (convention 19): the soak's own instrumentation, which only the soak has -- this grades the shipped build's time.
+
+TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file and admits only bounded work",
+          "[rewriter][S8-A-126][S8-I-18][run-serial]")
+{
+    const std::string dense = bytesOf(tests::readAllBytes(tests::corpusFile("ordinary/annots-900.pdf")));
+    auto run = [](const std::string& bytes, std::size_t bound) {
+        return fuzz::rewriteFuzzOnce(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size(), bound);
+    };
+
+    SECTION("the soak's seed, whole and repaired, is skipped -- and unbounded it is copied, so the bound is what took it")
+    {
+        // The soak's input needed a repair, which costs more; a cross-reference offset nothing can use forces one.
+        std::string repaired = dense;
+        const std::size_t at = repaired.rfind("startxref");
+        REQUIRE(at != std::string::npos);
+        repaired.replace(at, std::string::npos, "startxref\n1\n%%EOF\n");
+        auto opened = pdf::cos::openWithRepair(repaired);
+        REQUIRE(opened);
+        REQUIRE_FALSE(opened.value().usedOriginalXref);
+        REQUIRE(opened.value().table.entries().size() > fuzz::kFuzzMaxRewriteObjects);
+
+        for (const std::string* bytes : {&dense, static_cast<const std::string*>(&repaired)}) {
+            const fuzz::RewriteVerdict bounded = run(*bytes, fuzz::kFuzzMaxRewriteObjects);
+            CHECK(bounded.ok);
+            CHECK(bounded.skipped);
+            CHECK(bounded.copies == 0);
+        }
+        // The control: the same file with the bound lifted, as the replay runs it, makes all five copies.
+        const fuzz::RewriteVerdict unbounded = run(dense, fuzz::kNoObjectBound);
+        CHECK(unbounded.ok);
+        CHECK_FALSE(unbounded.skipped);
+        CHECK(unbounded.copies == 5);
+    }
+
+    SECTION("every corpus file the bound admits runs the body inside its budget, the 900-page text files among them")
+    {
+        namespace fs = std::filesystem;
+        int admitted = 0;
+        qint64 slowest = 0;
+        std::string slowestFile;
+        bool textAdmitted = false;
+        for (const auto& entry : fs::recursive_directory_iterator(RAWPAGE_CORPUS_DIR)) {
+            if (!entry.is_regular_file() || entry.path().extension() != ".pdf") continue;
+            const std::string relative = fs::relative(entry.path(), RAWPAGE_CORPUS_DIR).generic_string();
+            const std::string bytes = bytesOf(tests::readAllBytes(tests::corpusFile(relative)));
+            QElapsedTimer clock;
+            clock.start();
+            const fuzz::RewriteVerdict verdict = run(bytes, fuzz::kFuzzMaxRewriteObjects);
+            const qint64 ms = clock.elapsed();
+            if (verdict.skipped) continue;
+            ++admitted;
+            if (relative == "ordinary/text-900.pdf") textAdmitted = verdict.copies == 5;
+            if (ms > slowest) {
+                slowest = ms;
+                slowestFile = relative;
+            }
+        }
+        std::cout << "A-126: " << admitted << " corpus files admitted, the slowest " << slowestFile << " at " << slowest << " ms\n";
+        CHECK(admitted > 100);
+        CHECK(textAdmitted);
+        // THE BUDGET IS THE SHIPPED BUILD'S: 1 s in `x64-release`, about 12 s under the soak's instrumentation (the
+        // ratio `annots-900.pdf` measured, 2.2 s here and 26 s there), so an admitted input stays well inside the 30 s
+        // `-timeout`. `text-900.pdf` measured 123 ms at the fix. Unoptimized and under ASan it proves the run ENDS.
+#if defined(RAWPAGE_TEST_UNDER_ASAN)
+        CHECK(slowest < 30000);
+#elif defined(NDEBUG)
+        CHECK(slowest < 1000);
+#else
+        CHECK(slowest < 10000);
+#endif
+    }
 }
