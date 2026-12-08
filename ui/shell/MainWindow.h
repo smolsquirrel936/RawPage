@@ -674,6 +674,20 @@ public:
     DocumentPropertiesDialog::Properties documentProperties() const;
     void showDocumentProperties();
 
+    // ---------------------------------------------------------------------------------------
+    // METADATA AND REVERT -- Stage 8 T5 (`Stage8-SaveExport-Plan.md` D8-8, D8-10). `ui/shell/MainWindowMetadata.cpp`.
+    // ---------------------------------------------------------------------------------------
+    // The command Document Properties made, run on `document`'s journal: what it did or why not on the status bar.
+    core::Status runMetadataCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
+    // REVERT (D8-10): `document` loaded again from its file, in the same tab, after asking -- what is said before the
+    // question (a file changed on disk) handed to `ask` with it, which answers yes, no, or nothing (nobody to ask). A file
+    // gone is said and nothing is asked. The page and zoom are kept where they still exist; the journal, its recovery files
+    // and the undo history end. Empty `ask`: a message box where somebody can be asked, else refused by key.
+    using RevertAsk = std::function<std::optional<bool>(const QString& text)>;
+    core::Status revertDocument(DocumentWindow* document, const RevertAsk& ask = {});
+    // Whether `document` has a file to revert to: a tab of its own with a path, not untitled, a copy or a companion.
+    static bool canRevert(const DocumentWindow* document);
+
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }
 

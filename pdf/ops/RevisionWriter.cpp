@@ -340,6 +340,9 @@ core::Status verifyModel(cos::OpenedFile& opened, const MutationSinkImpl& sink)
     // And the tag tree (Stage 7 T18): every editable element's type, language, parent and kids, and the document's language.
     if (core::Status tags = sink.reconcileStructure(opened.table); !tags)
         return tags;
+    // And the metadata (Stage 8 T5): the Info dictionary and the packet as the compose wrote them, the date with them.
+    if (core::Status metadata = sink.reconcileMetadata(opened.table); !metadata)
+        return metadata;
     return core::Status{};
 }
 } // namespace

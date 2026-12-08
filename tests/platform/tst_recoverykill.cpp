@@ -617,6 +617,8 @@ TEST_CASE("recovery.kill_rewrite: twenty kills after a Save As that rewrote reco
         for (int k = 1; k <= tests::killsteps::kPageCycle; ++k) REQUIRE(expected.run(tests::killsteps::pageStep(k, expected.document())));
         platform::win::WinDurableFiles files;
         core::SaveCoordinator coordinator(expectedBackend, &files);
+        // AMENDED AT STAGE 8 T5 (D8-9; guide A-36 lists it): the probe's Save As and this one write the same date.
+        coordinator.setClock(tests::killsteps::saveClock);
         auto expectedSave = coordinator.saveAs(expected, expectedSaved);
         REQUIRE(expectedSave);
         REQUIRE(expectedSave.value().form == core::SaveForm::Rewrite);

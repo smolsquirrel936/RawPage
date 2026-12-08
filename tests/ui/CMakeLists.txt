@@ -145,6 +145,8 @@ add_executable(rawpage_ui_tests
     # logical label, the read-only properties dialog, and a reading mode that restores the window it
     # hid rather than a default one.
     tst_properties.cpp
+    tst_metadatadialog.cpp        # S8 T5 -- Document Properties edits: one command per OK, a packet refused in place, a
+                                  #   disagreement shown with neither half chosen, read-only saying why (S8 guide A-37)
 
     # S5 T5 -- the Selection tool and SelectionOverlay as a WIDGET (guide A-24's selection half, A-43's
     # gesture, A-46, A-51 ... A-55): Ctrl+C and Ctrl+A from key events, the Background lane of a copy,

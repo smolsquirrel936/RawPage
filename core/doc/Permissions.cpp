@@ -70,6 +70,7 @@ Status Permissions::may(Operation operation) const
     case Operation::EditOutline:
     case Operation::EditLayers:
     case Operation::EditTags:
+    case Operation::EditMetadata:   // S8 T5 (D8-8)
         if (editable_)
             return Status{};
         return Error{ErrorCode::PermissionDenied, refusalKey_, refusalContext_};

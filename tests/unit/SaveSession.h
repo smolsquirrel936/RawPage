@@ -22,6 +22,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QTimeZone>
 
 #include <filesystem>
 #include <functional>
@@ -49,6 +50,20 @@ inline QByteArray readAllBytes(const QString& path)
 inline std::string sha256(const QByteArray& bytes)
 {
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().toStdString();
+}
+
+// Stage 8 T5 (D8-9): the clock every session's saves read, so what a save writes is the same on every run -- a save
+// beside a change writes this date (`/ModDate`, `xmp:ModifyDate`, `xmp:MetadataDate`).
+inline QDateTime fixedSaveClock()
+{
+    return QDateTime(QDate(2026, 12, 8), QTime(12, 0, 0), QTimeZone::utc());
+}
+
+// And the clock that writes NO date (`SaveCoordinator::setClock`'s seam): for a case comparing a save with bytes written
+// before Stage 8 T5, or with the update the screen was shown -- each listed in the guide's A-36.
+inline QDateTime undatedSaveClock()
+{
+    return QDateTime();
 }
 
 struct SaveSession {
@@ -121,6 +136,7 @@ inline std::unique_ptr<SaveSession> openSession(std::unique_ptr<SaveSession> ses
     session->journal = std::make_unique<core::CommandJournal>(
         std::move(document), session->backend.mutationSink(session->handle));
     session->coordinator = std::make_unique<core::SaveCoordinator>(session->backend, &session->durableFiles);
+    session->coordinator->setClock(fixedSaveClock);   // S8 T5
     return session;
 }
 

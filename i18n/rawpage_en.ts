@@ -2331,6 +2331,90 @@
         <translation>No</translation>
     </message>
     <message>
+        <source>shell.properties.tab.description</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <source>shell.properties.tab.custom</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <source>shell.properties.tab.xmp</source>
+        <translation>XMP</translation>
+    </message>
+    <message>
+        <source>shell.properties.disagree</source>
+        <translation>The Info dictionary says “%1”; XMP says “%2”. Readers differ in which they show.</translation>
+    </message>
+    <message>
+        <source>shell.properties.disagreePlaceholder</source>
+        <translation>The two differ — type here to set both</translation>
+    </message>
+    <message>
+        <source>shell.properties.readOnly</source>
+        <translation>These properties cannot be changed: %1</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.key</source>
+        <translation>Key</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.value</source>
+        <translation>Value</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.add</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.remove</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>shell.properties.packet.absent</source>
+        <translation>This document has no XMP packet.</translation>
+    </message>
+    <message>
+        <source>shell.properties.packet.malformed</source>
+        <translation>The XMP packet cannot be read: %1 It is shown as it is and is never rewritten; an edit is written to the Info dictionary only.</translation>
+    </message>
+    <message>
+        <source>shell.properties.packet.invalid</source>
+        <translation>The packet as typed does not parse: %1</translation>
+    </message>
+    <message>
+        <source>shell.properties.refused</source>
+        <translation>The properties were not changed: %1</translation>
+    </message>
+    <message>
+        <source>shell.properties.done</source>
+        <translation>Document properties changed.</translation>
+    </message>
+    <message>
+        <source>shell.revert.title</source>
+        <translation>Revert</translation>
+    </message>
+    <message>
+        <source>shell.revert.question</source>
+        <translation>Discard every change to %1 since it was last saved, and load it again from disk? This cannot be undone.</translation>
+    </message>
+    <message>
+        <source>shell.revert.changed</source>
+        <translation>The file on disk has changed since it was opened; reverting loads what is there now.</translation>
+    </message>
+    <message>
+        <source>shell.revert.gone</source>
+        <translation>%1 is no longer on disk; there is nothing to revert to.</translation>
+    </message>
+    <message>
+        <source>shell.revert.done</source>
+        <translation>Reverted %1 to the file on disk.</translation>
+    </message>
+    <message>
+        <source>shell.revert.refused</source>
+        <translation>Not reverted: %1</translation>
+    </message>
+    <message>
         <source>shell.status.pageTotalLabelled</source>
         <translation>of %1 (page %2)</translation>
     </message>
@@ -4102,6 +4186,90 @@
         <translation>The tag %1 could not be written into the document.</translation>
     </message>
     <message>
+        <source>error.metadata.noPacket</source>
+        <translation>This document has no XMP packet to edit.</translation>
+    </message>
+    <message>
+        <source>error.metadata.packetInvalid</source>
+        <translation>The XMP packet as typed does not parse.</translation>
+    </message>
+    <message>
+        <source>error.metadata.fieldNotEditable</source>
+        <translation>%1 is written by a save, not edited.</translation>
+    </message>
+    <message>
+        <source>error.metadata.fieldTwice</source>
+        <translation>%1 is set twice in one edit.</translation>
+    </message>
+    <message>
+        <source>error.metadata.invalidText</source>
+        <translation>%1 holds a character a document's metadata cannot hold.</translation>
+    </message>
+    <message>
+        <source>error.metadata.tooManyKeys</source>
+        <translation>Too many custom keys (%1); at most 256.</translation>
+    </message>
+    <message>
+        <source>error.metadata.badKey</source>
+        <translation>“%1” cannot be the name of a custom key.</translation>
+    </message>
+    <message>
+        <source>error.metadata.standardKey</source>
+        <translation>“%1” is one of the document's standard properties, not a custom key.</translation>
+    </message>
+    <message>
+        <source>error.metadata.keyTwice</source>
+        <translation>The custom key “%1” appears twice.</translation>
+    </message>
+    <message>
+        <source>error.metadata.notWritten</source>
+        <translation>The document's metadata could not be written (%1).</translation>
+    </message>
+    <message>
+        <source>error.xmp.dtd</source>
+        <translation>The XMP packet declares a document type or an entity (line %1), which is never read.</translation>
+    </message>
+    <message>
+        <source>error.xmp.notWellFormed</source>
+        <translation>The XMP packet is not well-formed XML (line %1).</translation>
+    </message>
+    <message>
+        <source>error.xmp.encoding</source>
+        <translation>The XMP packet is not UTF-8 or UTF-16 text.</translation>
+    </message>
+    <message>
+        <source>error.xmp.tooLarge</source>
+        <translation>The XMP packet is too large to read (%1 bytes).</translation>
+    </message>
+    <message>
+        <source>error.xmp.notXmp</source>
+        <translation>The packet holds no RDF description.</translation>
+    </message>
+    <message>
+        <source>error.xmp.notEditable</source>
+        <translation>The XMP packet cannot be edited.</translation>
+    </message>
+    <message>
+        <source>error.xmp.invalidCharacter</source>
+        <translation>%1 holds a character XML cannot hold.</translation>
+    </message>
+    <message>
+        <source>error.revert.untitled</source>
+        <translation>This document has no file to revert to.</translation>
+    </message>
+    <message>
+        <source>error.revert.gone</source>
+        <translation>%1 is no longer on disk; there is nothing to revert to.</translation>
+    </message>
+    <message>
+        <source>error.revert.cancelled</source>
+        <translation>Revert cancelled.</translation>
+    </message>
+    <message>
+        <source>error.revert.nobodyToAsk</source>
+        <translation>Reverting needs a person to confirm it.</translation>
+    </message>
+    <message>
         <source>error.tag.rootNotObject</source>
         <translation>This document's tag tree root is not an object of its own, so nothing can be moved to the top level.</translation>
     </message>
@@ -5497,6 +5665,10 @@
     <message>
         <source>command.tag.documentLanguageCleared</source>
         <translation>Clear document language</translation>
+    </message>
+    <message>
+        <source>command.metadata.edit</source>
+        <translation>Edit document properties</translation>
     </message>
 </context>
 <context>

@@ -71,5 +71,6 @@ RAWPAGE_COMMAND(SetLayerPropertiesCommand, "layer.setProperties", "core/cmd/comm
 RAWPAGE_COMMAND(RetagElementCommand, "tag.retype", "core/cmd/commands/StructureCommands.h")
 RAWPAGE_COMMAND(MoveStructureElementCommand, "tag.move", "core/cmd/commands/StructureCommands.h")
 RAWPAGE_COMMAND(SetStructureLanguageCommand, "tag.setLanguage", "core/cmd/commands/StructureCommands.h")
+RAWPAGE_COMMAND(EditMetadataCommand, "metadata.edit", "core/cmd/commands/MetadataCommands.h")
 
 #undef RAWPAGE_COMMAND

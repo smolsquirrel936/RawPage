@@ -185,6 +185,10 @@ add_executable(rawpage_tests
     tst_tags.cpp                  # Stage 7 T18 -- the tag tree read first-party against its label and generator, bounded;
                                   #   the editing half, the overlay numbering, the three commands through the shipped sink,
                                   #   saved and read back, reversible; the export (S7 guide A-110 ... A-112, A-127)
+    tst_xmp.cpp                   # Stage 8 T5  -- core/doc/XmpPacket: each meta-* packet against its label, an edit by span
+                                  #   and nothing else, a property inserted, the forms, hostile packets (S8 guide A-32, A-34, A-39)
+    tst_metadataedit.cpp          # Stage 8 T5  -- both halves read against the labels, EditMetadataCommand through the shipped
+                                  #   sink and SaveCoordinator, saved and read back; the modification date (A-32 ... A-36, A-39)
     tst_layers.cpp                # Stage 7 T17 -- the layers read first-party against their label, bounded; the model's
                                   #   editing half and the view's rule; the four commands through the shipped sink, saved and
                                   #   read back, reversible over the corpus; a view no edit (S7 guide A-105 ... A-107)

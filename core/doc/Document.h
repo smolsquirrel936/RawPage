@@ -26,6 +26,7 @@
 #include "core/doc/Attachments.h"
 #include "core/doc/DocumentId.h"
 #include "core/doc/LayerTree.h"
+#include "core/doc/Metadata.h"
 #include "core/doc/Outline.h"
 #include "core/doc/PageTree.h"
 #include "core/doc/Permissions.h"
@@ -46,7 +47,7 @@ public:
     Status hydrate(const IDocumentBackend& backend, DocumentHandle handle);
 
     // After a save (Stage 3 T8): re-reads the identity and the repair report the backend now holds for
-    // the file on disk, and NOT the page tree -- the model is already what was saved, and the engine's
+    // the file on disk -- and since Stage 8 T5 its metadata, which the save dated (D8-9) -- and NOT the page tree -- the model is already what was saved, and the engine's
     // tree still describes the bytes it loaded (D3-15). Fails, changing nothing, for an unknown handle.
     Status refreshFileState(const IDocumentBackend& backend);
 
@@ -96,6 +97,13 @@ public:
     const TagTree& tags() const noexcept { return tags_; }
     TagTree& tags() noexcept { return tags_; }
 
+    // THE METADATA -- Stage 8 T5 (D8-8): the Info dictionary and the XMP packet. Copied from the backend's reading at
+    // hydration -- first-party where there is a sink, else the engine's, read-only and saying why (`Metadata::refusal`) --
+    // and from then on changed ONLY by `EditMetadataCommand`, and read again after a save (`refreshFileState`), which
+    // writes the modification date (D8-9). A backend that supplies none leaves it refused.
+    const Metadata& metadata() const noexcept { return metadata_; }
+    Metadata& metadata() noexcept { return metadata_; }
+
     const RepairReport& repairReport() const noexcept { return repair_; }
     const Permissions& permissions() const noexcept { return permissions_; }
     // Stage 7 T2: a page command carries the per-page refusals with the pages it moves (D7-21).
@@ -126,6 +134,7 @@ private:
     Destinations destinations_ = Destinations::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     LayerTree layers_ = LayerTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     TagTree tags_ = TagTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
+    Metadata metadata_;
     RepairReport repair_;
     Permissions permissions_;
     Revision revision_ = Revision::invalid();

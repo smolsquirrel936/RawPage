@@ -20,8 +20,9 @@
 // A-122's. A case that captured twice and differed would be a baseline of nothing -- the capture is run twice.
 //
 // WHAT IT DOES NOT COVER (convention 19): an option's output -- `tst_fullwriter`'s option cases and `tst_rewriter`;
-// an encrypted file, which no first-party path writes; and after T5 (D8-9) the date a save writes, which this
-// comparison will meet as a difference to list (A-36).
+// an encrypted file, which no first-party path writes. THE DATE (Stage 8 T5, D8-9): the `saveas` rows are written
+// with a clock that writes none, so they stay Stage 7's bytes; the dated Save As is compared with them object by object
+// in `tst_fullwriter.cpp`, and differs in the date's objects alone (A-25's amendment, listed in A-36).
 
 #ifndef RAWPAGE_TESTS_UNIT_SAVEASBASELINE_H
 #define RAWPAGE_TESTS_UNIT_SAVEASBASELINE_H
@@ -111,10 +112,14 @@ inline core::Annotation highlightOn(SaveSession& session, int page)
     return a;
 }
 
-inline std::string saveAsOf(const std::string& relative)
+// The Save As of `relative` after the move and the highlight -- its bytes in `out` when there are any. UNDATED (Stage 8 T5,
+// D8-9): the session's clock writes no date, so these are the bytes Stage 7 wrote; `dated` writes the fixed clock's, as
+// every other session does. A-25 compares the two object by object.
+inline std::string saveAsOf(const std::string& relative, bool dated = false, QByteArray* out = nullptr)
 {
     auto session = openCopy(relative);
     if (!session) return "not-editable";
+    if (!dated) session->coordinator->setClock(undatedSaveClock);
     const int pages = session->journal->document().pages().count();
     if (pages >= 2) {
         if (core::Status moved = session->journal->run(std::make_unique<core::MovePagesCommand>(std::vector<int>{0}, pages - 1));
@@ -131,7 +136,9 @@ inline std::string saveAsOf(const std::string& relative)
     auto saved = session->coordinator->saveAs(*session->journal, target);
     if (!saved) return keyOf(saved.error());
     if (saved.value().kind != core::SaveOutcome::Kind::Saved) return "save-as-required";
-    return sha256(readAllBytes(target));
+    const QByteArray bytes = readAllBytes(target);
+    if (out != nullptr) *out = bytes;
+    return sha256(bytes);
 }
 
 inline std::vector<Row> compute()

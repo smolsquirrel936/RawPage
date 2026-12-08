@@ -34,6 +34,8 @@ add_executable(rawpage_render_tests
     tst_docmodels.cpp             # Stage 4 T4 -- guide cases A-25 to A-28 and A-30: what the
                                   #   facade actually reads out of a file for core/doc/Outline,
                                   #   Destinations and Metadata
+    tst_metadataengine.cpp        # Stage 8 T5 -- the Info dictionary as PDFium reads it against the first-party reading over
+                                  #   the corpus, both halves through the shipped backend, an edit saved and dated (A-32, A-33)
     tst_contentbox.cpp            # Stage 4 T12 -- guide cases A-11, A-67 and A-68: the union of a
                                   #   page's object bounds through the facade, and the three zooms
                                   #   that close Stage 2's I-28. It is HERE because the observable

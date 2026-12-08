@@ -62,6 +62,7 @@
 #include "core/doc/Rewrite.h"    // Stage 8 T4: `rewriteSource` hands its owner a `unique_ptr` of it
 
 #include <QByteArray>
+#include <QDateTime>      // Stage 8 T5: the modification date a save writes (D8-9)
 #include <QLatin1String>
 #include <QString>
 
@@ -90,7 +91,7 @@ class Permissions;           // core/doc/Permissions.h     -- Stage 3 T4 (pre-fl
 struct DocumentId;           // core/doc/DocumentId.h      -- Stage 3 T4
 class Outline;               // core/doc/Outline.h         -- Stage 4 T4 (read half, D4-3)
 class Destinations;          // core/doc/Destinations.h    -- Stage 4 T4 (read half, D4-3)
-struct Metadata;             // core/doc/Metadata.h        -- Stage 4 T4 (Info only, D4-4)
+struct Metadata;             // core/doc/Metadata.h        -- Stage 4 T4 (Info, D4-4); Info and XMP, edited, Stage 8 T5 (D8-8)
 class PageTransitions;       // core/doc/PageTransitions.h -- Stage 4 T10 (D4-12)
 class AnnotationStore;       // core/doc/AnnotationStore.h -- Stage 6 T2 (read half, D6-3)
 struct Annotation;           // core/doc/Annotation.h      -- Stage 6 T2; the sink's intents from T3
@@ -519,6 +520,16 @@ public:
     // owner. The revert hands the tree before. Refused, with nothing changed, for a tree `core::TagTree::validate`
     // refuses, or an element the disk does not hold.
     virtual Status setStructure(const TagTree& tags) = 0;
+
+    // THE METADATA -- Stage 8 T5 (`Stage8-SaveExport-Plan.md` D8-8). The metadata the document should have, WHOLE, as
+    // the model holds it after the command: the Info dictionary's title, author, subject, keywords and creator, its custom
+    // keys, and the packet. Which objects that means is the sink's, comparing it with what the disk holds: the Info
+    // dictionary again only where one of those differs -- every key the model does not name kept as it is, a document with
+    // none given one -- and the packet's stream again, as the bytes the model holds, unfiltered, only where they differ. The
+    // dates, the producer and the creation date are never written from here: a save writes the modification date
+    // (`writeRevision`'s `modified`, D8-9). The revert hands the metadata before. Refused, with nothing changed, for a
+    // packet where the document has none, or one that does not parse.
+    virtual Status setMetadata(const Metadata& metadata) = 0;
 };
 
 // =======================================================================================
@@ -701,6 +712,11 @@ public:
     // at open: editing them is Stage 7 T11's.
     virtual const Outline* outline(DocumentHandle document) const = 0;
     virtual const Destinations* destinations(DocumentHandle document) const = 0;
+    // THE METADATA -- since Stage 8 T5 (D8-8) read FIRST-PARTY where the document has a sink: the Info dictionary's every
+    // key and the catalog's XMP packet, as the newest revision ON DISK holds them -- read again at `adoptRevision`, so a
+    // save's modification date is what it says. The model's copy is `Document::metadata()`, which commands change; this
+    // one is the file's. A document with no sink (encrypted) has the engine's reading of the eight Info fields, read-only
+    // and saying why (`Metadata::refusal`). `pdfVersion` is the engine's either way.
     virtual const Metadata* metadata(DocumentHandle document) const = 0;
 
     // THE LAYERS -- Stage 7 T17 (D7-9), read ONCE, at open, first-party: no PDFium API names optional content, so there
@@ -941,7 +957,13 @@ public:
     // no sink (`error.save.notRewritable`). A document with NO SINK -- one this build reads and will not edit, an
     // encrypted one -- has no update, and `Append` writes the bytes it opened, verified byte for byte: Save As of it
     // is a copy (guide A-126).
-    virtual Status writeRevision(DocumentHandle document, const QString& temporaryPath, SaveForm form) = 0;
+    //
+    // STAGE 8 T5 (D8-9, the user's Q8): `modified`. When set, and the update holds a change -- never instead of one --
+    // the same update writes it as the Info dictionary's `/ModDate`, and as the packet's `xmp:ModifyDate` and
+    // `xmp:MetadataDate` where there is a parsed packet. A document with no Info dictionary gets one holding it; one with
+    // no packet gets none. Unset, as every caller but `core/doc/SaveCoordinator` leaves it, no date is written.
+    virtual Status writeRevision(DocumentHandle document, const QString& temporaryPath, SaveForm form,
+                                 const std::optional<QDateTime>& modified = std::nullopt) = 0;
 
     // `adoptRevision`: after the replace, `path` holds the newest revision on disk. The sink compares
     // against it from now on, and `repairReport()` and `documentId()` describe it. The ENGINE is not

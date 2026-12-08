@@ -468,6 +468,12 @@ core::Result<WrittenUpdate> write(std::string_view original, const XrefTable& ta
 
     CosObject rootValue = root;
     const CosObject* info = table.trailer().find("Info");
+    // S8 T5 (D8-9): a new Info dictionary this update writes is the one the trailer names.
+    std::optional<CosObject> newInfo;
+    if (delta.info()) {
+        newInfo = CosObject::makeReference(*delta.info(), 0);
+        info = &*newInfo;
+    }
 
     auto trailerEntries = [&](const QByteArray& digest) {
         std::vector<CosObject::Entry> entries;

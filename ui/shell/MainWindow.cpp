@@ -3,6 +3,7 @@
 #include "core/doc/Attachments.h"
 #include "core/cmd/commands/AnnotationCommands.h"
 #include "core/cmd/commands/AttachmentCommands.h"
+#include "core/cmd/commands/MetadataCommands.h"
 #include "core/cmd/commands/PageCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/MergeRunner.h"
@@ -3989,6 +3990,21 @@ void MainWindow::registerMutationActions()
         saveACopy.unavailableText = whyNotEditable(ActionId::FileSaveACopy);
         registerRegistration(ActionId::FileSaveACopy, std::move(saveACopy));
     }
+    // --- file.revert ----------------------------------------------------------------------------
+    // S8 T5 (D8-10), declared since Stage 1: the tab loaded again from its file, after asking. DISABLED for a document
+    // with no file to revert to, and where nobody can be asked (convention 16) -- it discards work, so it never runs
+    // unasked.
+    {
+        core::ActionRegistry::Registration revert;
+        revert.handler = [](KeyContext) {
+            MainWindow* window = activeShell();
+            if (DocumentWindow* document = window ? window->currentDocument() : nullptr) window->revertDocument(document);
+        };
+        revert.enable = [currentDocumentOfActiveShell] {
+            return canRevert(currentDocumentOfActiveShell()) && DocumentPropertiesDialog::canAsk();
+        };
+        registerRegistration(ActionId::FileRevert, std::move(revert));
+    }
 }
 
 namespace {
@@ -4700,7 +4716,18 @@ DocumentPropertiesDialog::Properties MainWindow::documentProperties() const
     const core::DocumentHandle handle = document->handle();
     properties.encrypted = document->isProtected();
 
-    if (const core::Metadata* info = services_.backend.metadata(handle)) properties.info = *info;
+    // S8 T5 (D8-8): THE MODEL'S METADATA where the tab has a journal -- an edit not yet saved is shown -- else the backend's
+    // reading; and whether OK may construct a command, or why not.
+    if (const core::CommandJournal* journal = document->journal()) {
+        properties.info = journal->document().metadata();
+        const core::Status permitted = core::EditMetadataCommand(core::MetadataEdit{}).permitted(journal->document());
+        properties.editable = static_cast<bool>(permitted);
+        if (!permitted)
+            properties.readOnlyReason = catalog::translateError(QString(permitted.error().messageKey), permitted.error().context);
+    } else if (const core::Metadata* info = services_.backend.metadata(handle)) {
+        properties.info = *info;
+        properties.readOnlyReason = catalog::translateError(QStringLiteral("error.command.noSink"), QString());
+    }
 
     // THE IDENTITY TAKEN AT OPEN, not a fresh `QFileInfo` (D3-16). A second read here would
     // describe a file that may have changed since and would disagree with the document on screen --
@@ -4738,7 +4765,10 @@ void MainWindow::showDocumentProperties()
     if (!DocumentPropertiesDialog::canAsk()) return;
 
     DocumentPropertiesDialog dialog(documentProperties(), this);
-    dialog.exec();
+    // S8 T5 (D8-8): OK constructs one command, or none when nothing changed; it runs on the tab that was in front.
+    DocumentWindow* document = currentDocument();
+    if (dialog.exec() != QDialog::Accepted) return;
+    if (std::unique_ptr<core::Command> command = dialog.takeCommand()) runMetadataCommand(document, std::move(command));
 }
 
 void MainWindow::promptForFiles()

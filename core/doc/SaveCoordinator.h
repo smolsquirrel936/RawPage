@@ -71,6 +71,17 @@
 // `saveACopy(target)` -- **Save a Copy** (`file.saveACopy`) -- writes what Save As would write, at `target`, and
 // stops before the adopt: the document stays on its own file, its journal as dirty as it was, and the next Save
 // writes there. A target naming the document's own file is a Save.
+//
+// -------------------------------------------------------------------------------------------
+// THE MODIFICATION DATE -- Stage 8 T5, decision D8-9 (`Stage8-SaveExport-Plan.md` §3.3; the user's Q8)
+// -------------------------------------------------------------------------------------------
+// Every save, Save As and Save a Copy reads THE CLOCK once and hands the backend that date
+// (`IDocumentBackend::writeRevision`'s `modified`), which writes it beside a change -- `/ModDate`, and `xmp:ModifyDate`
+// and `xmp:MetadataDate` where there is a packet -- and never instead of one: a save of a change undone writes
+// nothing at all. The clock is INJECTED here (`setClock`), so a suite's output is reproducible; the product's is the
+// local time with its offset, to the second. Whether the date is written is the backend's to say; when, this one's.
+// A clock that answers an INVALID time writes no date at all: the one seam a case uses to compare a save with bytes
+// written before T5 (Stage 8 guide A-25) or with what the screen was shown (A-36 lists both).
 
 #ifndef RAWPAGE_CORE_DOC_SAVECOORDINATOR_H
 #define RAWPAGE_CORE_DOC_SAVECOORDINATOR_H
@@ -79,6 +90,7 @@
 #include "core/backend.h"
 #include "platform/platform.h"
 
+#include <QDateTime>
 #include <QLatin1String>
 #include <QString>
 
@@ -136,6 +148,10 @@ public:
     // The process id the temporary file is named by. The product's own, unless a test says otherwise.
     void setProcessIdForTesting(qint64 processId) { processId_ = processId; }
 
+    // S8 T5 (D8-9): what a save reads as now -- the header. Empty puts back the product's clock.
+    void setClock(std::function<QDateTime()> clock) { clock_ = std::move(clock); }
+    QDateTime now() const;
+
 private:
     enum class Afterwards { Adopt, LeaveAlone };
     Result<SaveOutcome> writeThrough(CommandJournal& journal, const QString& target, SaveForm form, Afterwards afterwards);
@@ -146,6 +162,7 @@ private:
     IDocumentBackend& backend_;
     platform::IDurableFiles* durableFiles_;
     qint64 processId_;
+    std::function<QDateTime()> clock_;   // S8 T5
 };
 
 } // namespace rawpage::core

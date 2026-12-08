@@ -83,6 +83,8 @@ QByteArray Document::modelHash() const
     buffer.append(layers_.digest());
     // The tag tree (Stage 7 T18): every element and field, the languages, and whether it may be edited.
     buffer.append(tags_.digest());
+    // The metadata (Stage 8 T5): every field a command can change, the custom keys and the packet -- not the dates.
+    buffer.append(metadata_.digest());
     return QCryptographicHash::hash(buffer, QCryptographicHash::Sha256);
 }
 
@@ -96,6 +98,9 @@ Status Document::refreshFileState(const IDocumentBackend& backend)
     }
     repair_ = *repair;
     id_ = *id;
+    // S8 T5 (D8-9): the metadata as the save wrote it -- its modification date among it. A save writes everything the model
+    // holds, so this is the model with the date the file now says.
+    if (const Metadata* metadata = backend.metadata(handle_)) metadata_ = *metadata;
     return Status{};
 }
 
@@ -118,6 +123,7 @@ Status Document::hydrate(const IDocumentBackend& backend, DocumentHandle handle)
     const Destinations* destinations = backend.destinations(handle);
     const LayerTree* layers = backend.layers(handle);
     const TagTree* tags = backend.tags(handle);
+    const Metadata* metadata = backend.metadata(handle);
 
     handle_ = handle;
     pages_ = *pages;
@@ -132,6 +138,12 @@ Status Document::hydrate(const IDocumentBackend& backend, DocumentHandle handle)
                                  : Destinations::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     layers_ = layers ? *layers : LayerTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     tags_ = tags ? *tags : TagTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
+    if (metadata) {
+        metadata_ = *metadata;
+    } else {
+        metadata_ = Metadata{};
+        metadata_.refusal = Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()};
+    }
     revision_ = Revision::initial();
     return Status{};
 }

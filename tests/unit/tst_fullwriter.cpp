@@ -162,10 +162,14 @@ struct Read {
     }
 };
 
+// What the next save composes -- AMENDED AT STAGE 8 T5 (guide A-36): with the save's date, as `SaveCoordinator` hands it
+// (D8-9), so the file a Save As rewrites from carries the modification date the rewrite must keep, object for object.
 QByteArray composedNow(tests::SaveSession& session)
 {
     const bool complete = session.backend.repairReport(session.handle)->requiresSaveAs();
+    session.sink()->setModified(tests::fixedSaveClock());
     auto composed = pdf::ops::RevisionWriter::compose(*session.sink(), complete);
+    session.sink()->setModified(std::nullopt);
     REQUIRE(composed);
     return composed.value().bytes;
 }
@@ -675,6 +679,61 @@ TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the by
     CHECK(compared == before.size());
     CHECK(hashes > 290);
     CHECK(recovered.size() == 20);   // I-17's ten files (`[S8-I-17]` counts them), each a rewrite and a Save As
+
+    // AMENDED AT STAGE 8 T5 (D8-9; guide A-25, listed in A-36): the rows above are written with a clock that writes no date.
+    // With the fixed clock every session reads, the same Save As differs from that ONLY in the date's objects -- the Info
+    // dictionary (a new one where the file had none) and the packet's stream -- every other object value for value.
+    std::size_t datedFiles = 0;
+    std::size_t newInfo = 0;
+    std::size_t packets = 0;
+    std::vector<std::string> undatedDiffers;
+    for (const std::string& relative : tests::saveas_baseline::corpusFiles()) {
+        QByteArray undated;
+        QByteArray dated;
+        const std::string plain = tests::saveas_baseline::saveAsOf(relative, false, &undated);
+        if (plain.size() != 64) continue;   // refused: a key, compared above
+        REQUIRE(tests::saveas_baseline::saveAsOf(relative, true, &dated).size() == 64);
+        Read a(undated);
+        Read b(dated);
+        const pdf::ops::MetadataOps::Reading was = pdf::ops::MetadataOps::read(a.table());
+        const pdf::ops::MetadataOps::Reading now = pdf::ops::MetadataOps::read(b.table());
+        INFO(relative);
+        CHECK(now.metadata.modificationDate == QStringLiteral("D:20261208120000Z"));
+        std::set<long long> allowed;
+        if (now.infoNumber > 0) allowed.insert(now.infoNumber);
+        if (was.packetNumber > 0 && was.metadata.xmp.isParsed()) allowed.insert(was.packetNumber);
+        // A cross-reference STREAM is the section, not content: kept by appending (a signed file), the new Info's number
+        // moves the update's stream up by one, which the sections' own cases hold.
+        const auto content = [](Read& file) {
+            std::set<long long> out;
+            for (const long long number : file.inUse()) {
+                auto fetched = file.table().fetch(number);
+                if (fetched && fetched.value().object.isStream()
+                    && fetched.value().object.get("Type").isName() && fetched.value().object.get("Type").text() == "XRef")
+                    continue;
+                out.insert(number);
+            }
+            return out;
+        };
+        const std::set<long long> held = content(b);
+        const std::set<long long> had = content(a);
+        for (const long long number : held) {
+            if (allowed.count(number) != 0) continue;
+            if (had.count(number) == 0 || !(a.object(number) == b.object(number)))
+                undatedDiffers.push_back(relative + ": object " + std::to_string(number));
+        }
+        for (const long long number : had)
+            if (held.count(number) == 0) undatedDiffers.push_back(relative + ": object " + std::to_string(number) + " gone");
+        ++datedFiles;
+        if (was.infoNumber != now.infoNumber) ++newInfo;
+        if (allowed.count(was.packetNumber) != 0) ++packets;
+    }
+    std::cout << "A-25 (S8 T5): " << datedFiles << " dated Save As compared with the undated, object by object; "
+              << undatedDiffers.size() << " differ outside the date's objects; " << newInfo << " gained an Info dictionary, "
+              << packets << " a dated packet\n";
+    for (const std::string& d : undatedDiffers) UNSCOPED_INFO(d);
+    CHECK(undatedDiffers.empty());
+    CHECK(datedFiles > 140);
 }
 
 // The same rows written to `RAWPAGE_A25_CAPTURE`, for a diagnosis -- NEVER the way the baseline is made (its header).

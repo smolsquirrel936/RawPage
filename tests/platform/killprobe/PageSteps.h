@@ -36,9 +36,19 @@
 #include <memory>
 #include <vector>
 
+#include <QDateTime>
+#include <QTimeZone>
+
 namespace rawpage::tests::killsteps {
 
 inline constexpr int kPageCycle = 5;
+
+// Stage 8 T5 (D8-9): the clock the probe's Save As and the case's expected one both read, so the date a save writes
+// beside a change is the same in both -- two processes reading the real clock differ whenever a second turns.
+inline QDateTime saveClock()
+{
+    return QDateTime(QDate(2026, 12, 8), QTime(12, 0, 0), QTimeZone::utc());
+}
 
 // The insert step's payload, made once per process (see the header). An empty payload -- the file not found -- makes
 // an insert that refuses, which the harness reports as a step that did not run.

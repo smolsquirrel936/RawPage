@@ -92,6 +92,8 @@ add_library(rawpage_core STATIC
     cmd/commands/DecorationCommands.cpp
     cmd/commands/StructureCommands.h       # Stage 7 T17 (D7-9): the layers' four commands; T18 the tags' three
     cmd/commands/StructureCommands.cpp
+    cmd/commands/MetadataCommands.h        # Stage 8 T5 (D8-8): EditMetadataCommand
+    cmd/commands/MetadataCommands.cpp
 
     # Stage 3 T9 (D3-11): what the journal tells a durable recorder, and the recorder -- the recovery
     # directory, one flushed line per operation, discovery and replay by undo step.
@@ -278,6 +280,9 @@ add_library(rawpage_core STATIC
     doc/TableOfContents.cpp
     doc/Metadata.h
     doc/Metadata.cpp
+    # S8 T5 (D8-8): an XMP packet read, and edited in place by span.
+    doc/XmpPacket.h
+    doc/XmpPacket.cpp
 
     # S4 T10 (D4-12) -- the document's own presentation instructions. The model is here like the
     # three above; what is NOT like them is where it is hydrated from, because PDFium has no

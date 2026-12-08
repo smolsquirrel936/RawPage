@@ -510,6 +510,9 @@ TEST_CASE("commands a tile and a save wait for the verify in flight", "[compose]
     CHECK(std::chrono::duration<double, std::milli>(Clock::now() - third).count() >= 100.0);
 
     // 4. A SAVE waits for the last verify, and writes exactly the file it verified.
+    // AMENDED AT STAGE 8 T5 (D8-9; guide A-36 lists it): the screen's composes carry no date, so the save compared with the
+    // last of them writes none either (`SaveCoordinator::setClock`'s seam); a dated save is held to its objects by A-33.
+    live->coordinator->setClock([] { return QDateTime(); });
     auto saved = live->coordinator->save(journal, live->path);
     REQUIRE(saved);
     REQUIRE(saved.value().kind == core::SaveOutcome::Kind::Saved);

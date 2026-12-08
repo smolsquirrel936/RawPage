@@ -48,8 +48,10 @@
 //     stream in our trailer puts it in FRONT of that section, so without those rows the second save
 //     of a hybrid file hands each of them back to the stream -- which is the first save, reverted
 //     (Stage 3 guide I-17, found by `fuzz_cos_roundtrip`'s soak).
-//   * **Never** `/Info` or XMP changes, and never an `/Encrypt`: an encrypted document is refused,
-//     because every string and stream written into it would have to be encrypted (D3-7; Stage 10).
+//   * **Never** an `/Encrypt`: an encrypted document is refused, because every string and stream written into it
+//     would have to be encrypted (D3-7; Stage 10). `/Info` and the XMP packet are objects like any other since Stage 8
+//     T5 (D8-8, D8-9) -- `pdf/ops/MetadataOps` decides what they hold -- and a NEW `/Info` is named in the trailer
+//     (`ObjectDelta::setInfo`).
 //
 // `appendComplete()` is D3-6's other shape, for a REPAIRED document's forced Save-As: the same
 // objects, but a section listing EVERY object at the offset `XrefRepair` verified, and no `/Prev`,
@@ -223,8 +225,15 @@ public:
     long long nextNumber() const noexcept;
     const NumberBook* book() const noexcept { return book_; }
 
+    // THE TRAILER'S `/Info`, NEW -- Stage 8 T5 (D8-9). A document with no Info dictionary gets one when a save writes its
+    // modification date or an edit its title; the trailer then names this object, which the delta must write. Unset, the
+    // trailer carries the merged trailer's `/Info` as it always has.
+    void setInfo(long long number) noexcept { info_ = number; }
+    std::optional<long long> info() const noexcept { return info_; }
+
 private:
     ObjectAllocator allocator_;
+    std::optional<long long> info_;
     NumberBook* book_ = nullptr;
     Revival revival_;
     std::vector<ObjectChange> changes_;

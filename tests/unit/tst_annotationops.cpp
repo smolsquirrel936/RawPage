@@ -855,6 +855,10 @@ TEST_CASE("the update shown after every command is the update the save appends",
 {
     auto session = tests::openCopy("ordinary/annots-mixed.pdf");
     REQUIRE(session);
+    // AMENDED AT STAGE 8 T5 (D8-9; guide A-36 lists it): the screen is never shown a date -- it draws nothing -- so the
+    // update a save appends is the one shown when the save writes no date. `tst_metadataedit.cpp` holds the dated save to
+    // the same objects, its Info dictionary and packet beside them.
+    session->coordinator->setClock(tests::undatedSaveClock);
     showLikeTheProduct(*session);
     const int showsBefore = session->backend.shows();
 

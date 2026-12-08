@@ -177,6 +177,9 @@ public:
             entry->layers = pdf::ops::LayerOps::read(sink.value()->table());
             // S7 T18 (D7-48): the tag tree, first-party -- the shipped backend's reading.
             entry->tags = pdf::ops::StructureOps::read(sink.value()->table());
+            // S8 T5 (D8-8): the metadata, first-party -- the shipped backend's reading.
+            entry->metadata = sink.value()->diskMetadata().metadata;
+            entry->metadata.refusal.reset();
         }
         if (fromBytes)
             entry->permissions = core::Permissions::readOnly(origin == core::BytesOrigin::Assembly ? "error.edit.unsavedAssembly"
@@ -394,7 +397,12 @@ public:
         const auto* entry = find(handle);
         return entry ? &entry->destinations : &destinations_;
     }
-    const core::Metadata* metadata(core::DocumentHandle) const override { return &metadata_; }
+    // S8 T5: the shipped backend's arrangement -- the disk's metadata, read at open and again at every adopt.
+    const core::Metadata* metadata(core::DocumentHandle handle) const override
+    {
+        const auto* entry = find(handle);
+        return entry != nullptr ? &entry->metadata : nullptr;
+    }
     // S7 T17: the layers as read at open; and a view composed as the shipped backend composes it -- over the newest
     // revision and the last update shown -- with no engine to hand it to. `shownView()` is that section.
     // S7 T18: the tag tree as read at open; no engine, so no marked content is measured here (that is
@@ -494,14 +502,14 @@ public:
     core::Outline outline_;
     core::Destinations destinations_;
     int layerViews_ = 0;   // S7 T17
-    core::Metadata metadata_;
     core::PageTransitions transitions_;
 
 
     // Stage 3 T8: the same `pdf/ops/RevisionWriter` the shipped backend calls, so a round trip through
     // this backend exercises the real write, re-read and adopt -- everything but the engine.
     // S7 T6: and the rewrite, as the shipped backend makes it -- the composed file kept for the adopt (D7-29).
-    core::Status writeRevision(core::DocumentHandle handle, const QString& temporaryPath, core::SaveForm form) override
+    core::Status writeRevision(core::DocumentHandle handle, const QString& temporaryPath, core::SaveForm form,
+                               const std::optional<QDateTime>& modified = std::nullopt) override
     {
         if (failWrite_)
             return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.save.writeFailed"), temporaryPath};
@@ -510,6 +518,13 @@ public:
             return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.save.notEditable"), QString()};
         entry->rewrittenFrom.reset();
         lastForm_ = form;
+        lastModified_ = modified;
+        // S8 T5 (D8-9): the shipped backend's arrangement -- this save's date, for this compose only.
+        entry->sink->setModified(modified);
+        struct Undated {
+            pdf::ops::MutationSinkImpl& sink;
+            ~Undated() { sink.setModified(std::nullopt); }
+        } undated{*entry->sink};
         if (form == core::SaveForm::Append)
             return pdf::ops::RevisionWriter::write(*entry->sink, entry->repair.requiresSaveAs(), temporaryPath);
         std::string before;
@@ -525,6 +540,8 @@ public:
         return entry != nullptr && entry->sink ? pdf::ops::SignatureFields::count(entry->sink->table()) : 0;
     }
     std::optional<core::SaveForm> lastSaveForm() const { return lastForm_; }
+    // S8 T5: the date the last `writeRevision` was handed.
+    std::optional<QDateTime> lastModified() const { return lastModified_; }
 
     core::Status adoptRevision(core::DocumentHandle handle, const QString& path) override
     {
@@ -542,6 +559,7 @@ public:
         entry->bytes = std::move(adopted.value().bytes);
         entry->repair = adopted.value().report;
         entry->id = core::DocumentId::of(path, QFileInfo(path).lastModified().toMSecsSinceEpoch(), entry->bytes);
+        entry->metadata = entry->sink->diskMetadata().metadata;   // S8 T5: as the save wrote it
         ++adoptions_;
         return core::Status{};
     }
@@ -632,11 +650,18 @@ public:
     core::IIndexer* indexer() override { return nullptr; }
 
 private:
+    static core::Metadata refusedMetadata()
+    {
+        core::Metadata metadata;
+        metadata.refusal = core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()};
+        return metadata;
+    }
     struct Entry {
         core::AnnotationStore annotations;     // S6 T2
         core::Attachments attachments;         // S6 T11
         core::Outline outline;                 // S7 T11
         core::Destinations destinations;       // S7 T12
+        core::Metadata metadata = refusedMetadata();       // S8 T5
         core::TagTree tags = core::TagTree::refused(
             core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});   // S7 T18
         core::LayerTree layers = core::LayerTree::refused(
@@ -672,6 +697,7 @@ private:
     bool plantedDestinations_ = false;
     bool failWrite_ = false;
     std::optional<core::SaveForm> lastForm_;   // S7 T6: what the last `writeRevision` was asked for
+    std::optional<QDateTime> lastModified_;    // S8 T5: and the date it was handed
     bool failAdopt_ = false;
     int adoptions_ = 0;
     int shows_ = 0;

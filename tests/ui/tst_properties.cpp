@@ -21,6 +21,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/cmd/ActionRegistry.h"
+#include "core/cmd/CommandJournal.h"
+#include "core/cmd/commands/MetadataCommands.h"
+#include "core/doc/Document.h"
 #include "core/doc/Destinations.h"
 #include "core/doc/Metadata.h"
 #include "core/doc/PageTree.h"
@@ -465,9 +468,10 @@ TEST_CASE("Document Properties shows every fact it was given", "[properties]")
     CHECK(dialog.value(DocumentPropertiesDialog::Field::Path)
           == QStringLiteral("d:/corpus/text-a4.pdf"));
 
-    // **NOTHING IS EDITABLE.** Every value is a `QLabel`, not a read-only `QLineEdit` that looks
-    // like a field somebody forgot to enable -- D4-4, and the mechanical form of *this dialog
-    // constructs no command*.
+    // **NOTHING IS EDITABLE IN A DIALOG GIVEN FACTS ALONE.** Every value is a `QLabel`, not a read-only
+    // `QLineEdit` that looks like a field somebody forgot to enable -- D4-4. Since Stage 8 T5 (D8-8) a
+    // dialog told its document may be edited (`Properties::editable`) has fields; that is
+    // `tst_metadatadialog.cpp`'s, and the default this case builds is the read-only one.
     CHECK(dialog.findChildren<QLineEdit*>().isEmpty());
     for (const DocumentPropertiesDialog::Field field :
          {DocumentPropertiesDialog::Field::Title, DocumentPropertiesDialog::Field::Author,
@@ -790,4 +794,44 @@ TEST_CASE("a zoom from a command keeps the reader on their page", "[properties][
     QCoreApplication::processEvents();
     CHECK(view->controller().currentPage() == 5);
     CHECK(view->controller().zoom().factor < 4.0);
+}
+
+// =============================================================================================
+// Stage 8 T5 (D8-8, D8-10) -- guide A-37's shell half and A-38's registration
+// =============================================================================================
+
+TEST_CASE("properties.edit the shell hands the dialog the model, an unsaved edit among it, and registers Revert", "[properties][metadata][A-37][A-38]")
+{
+    Shell shell(3);
+    shell.fixture.backend.editable = true;   // a document the fake backend edits (Stage 3 T10)
+    shell.open();
+    ui::DocumentWindow* document = shell.window->currentDocument();
+    REQUIRE(document != nullptr);
+    REQUIRE(document->journal() != nullptr);
+
+    DocumentPropertiesDialog::Properties before = shell.window->documentProperties();
+    CHECK(before.editable);
+    CHECK(before.readOnlyReason.isEmpty());
+
+    core::MetadataEdit edit;
+    edit.fields = {{core::Metadata::Field::Title, QStringLiteral("Unsaved title")}};
+    REQUIRE(shell.window->runMetadataCommand(document, std::make_unique<core::EditMetadataCommand>(edit)));
+    CHECK(document->isDirty());
+    CHECK(shell.window->documentProperties().info.title == QStringLiteral("Unsaved title"));
+    REQUIRE(document->journal()->undo());
+    CHECK(shell.window->documentProperties().info.title == before.info.title);
+
+    // `file.revert` is registered; offscreen nobody can be asked, so it is DISABLED (convention 16) -- though the tab has
+    // a file to revert to.
+    CHECK(shell.fixture.actions.isRegistered(ActionId::FileRevert));
+    CHECK(ui::MainWindow::canRevert(document));
+    CHECK_FALSE(shell.fixture.actions.isEnabled(ActionId::FileRevert));
+    CHECK_FALSE(ui::MainWindow::canRevert(nullptr));
+
+    // And a document the backend will not edit: read-only, saying why.
+    Shell locked(2);
+    locked.open();
+    const DocumentPropertiesDialog::Properties readOnly = locked.window->documentProperties();
+    CHECK_FALSE(readOnly.editable);
+    CHECK_FALSE(readOnly.readOnlyReason.isEmpty());
 }

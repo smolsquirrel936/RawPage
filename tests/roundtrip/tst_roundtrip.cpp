@@ -112,6 +112,9 @@ TEST_CASE("roundtrip over every editable corpus file saves the rotation and keep
         const int lastPage = session->journal->document().pages().count() - 1;
         REQUIRE(lastPage >= 0);
         const long long pageObject = session->sink()->pages().pages[static_cast<std::size_t>(lastPage)].number;
+        // Stage 8 T5 (D8-9, guide A-36): a save beside a change writes the modification date -- the Info dictionary, a new
+        // one where the file has none, and the packet's stream where it has one that parses.
+        const pdf::ops::MetadataOps::Reading dated = session->sink()->diskMetadata();
         const int expectedRotation = (session->sink()->desiredRotation(lastPage) + 90) % 360;
         const bool repaired = session->journal->document().repairReport().requiresSaveAs();
         REQUIRE(session->rotate(lastPage));
@@ -169,7 +172,18 @@ TEST_CASE("roundtrip over every editable corpus file saves the rotation and keep
                 else
                     ++it;
             }
-            CHECK(written == std::set<long long>{pageObject});
+            // AMENDED AT STAGE 8 T5 (guide A-36): the changed page, and the date's objects beside it -- the Info dictionary
+            // (or the one new object a file with none gains), and the packet where it parses. Nothing else.
+            std::set<long long> want{pageObject};
+            if (dated.infoNumber > 0) want.insert(dated.infoNumber);
+            if (dated.packetNumber > 0 && dated.metadata.xmp.isParsed()) want.insert(dated.packetNumber);
+            if (dated.infoNumber <= 0) {
+                const long long largest = *std::max_element(written.begin(), written.end());
+                CHECK(largest > original->opened.table.largestObjectNumber());   // the new Info, numbered above the file's
+                written.erase(largest);
+            }
+            CHECK(written == want);
+            CHECK(pdf::ops::MetadataOps::read(again->opened.table).metadata.modificationDate == QStringLiteral("D:20261208120000Z"));
         }
         REQUIRE(static_cast<int>(again->walk.pages.size()) == lastPage + 1);
         CHECK(again->walk.pages[static_cast<std::size_t>(lastPage)].effectiveRotate() == expectedRotation);

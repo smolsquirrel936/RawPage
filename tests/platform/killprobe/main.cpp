@@ -140,6 +140,7 @@ int main(int argc, char** argv)
                 if (!journal.run(tests::killsteps::pageStep(current, journal.document()))) return 5;
             }
             core::SaveCoordinator coordinator(backend, &durableFiles);
+            coordinator.setClock(tests::killsteps::saveClock);   // S8 T5: the case's expected save reads the same
             auto saved = coordinator.saveAs(journal, args.at(5));
             if (!saved || saved.value().kind != core::SaveOutcome::Kind::Saved || saved.value().form != core::SaveForm::Rewrite)
                 return 6;

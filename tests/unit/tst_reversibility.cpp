@@ -35,6 +35,7 @@
 #include "core/cmd/commands/BookmarkCommands.h"
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/DestinationCommands.h"
+#include "core/cmd/commands/MetadataCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/cmd/commands/PageCommands.h"
 #include "core/doc/Document.h"
@@ -632,6 +633,30 @@ const Generators& registeredGenerators()
              if (!tags.empty()) {
                  const QString own = document.tags().find(tags.front())->language == QLatin1String("ja") ? QString() : QStringLiteral("ja");
                  out.push_back(std::make_unique<core::SetStructureLanguageCommand>(tags.front(), own));
+             }
+             return out;
+         }},
+        // Stage 8 T5 (D8-8): on a document whose metadata may be edited, the title and the author set and a custom key
+        // added -- both halves -- and, where it has a packet that parses, the packet typed as text with its keywords changed.
+        {"metadata.edit",
+         [](const core::Document& document, int page) {
+             std::vector<std::unique_ptr<Command>> out;
+             if (page != 0 || document.metadata().refusal || !document.permissions().may(core::Operation::EditMetadata))
+                 return out;
+             core::MetadataEdit edit;
+             edit.fields = {{core::Metadata::Field::Title, QStringLiteral("Reversibility — Über")},
+                            {core::Metadata::Field::Author, QStringLiteral("R. Ünder")}};
+             std::vector<core::InfoEntry> custom = document.metadata().custom;
+             custom.push_back(core::InfoEntry{QStringLiteral("RawPage reversibility"), QStringLiteral("yes")});
+             edit.custom = std::move(custom);
+             out.push_back(std::make_unique<core::EditMetadataCommand>(std::move(edit)));
+             if (document.metadata().xmp.isParsed()) {
+                 auto typed = document.metadata().xmp.withValues({{core::XmpField::Keywords, QStringLiteral("typed by hand")}});
+                 if (typed && typed.value() != document.metadata().xmp.bytes()) {
+                     core::MetadataEdit packet;
+                     packet.packet = typed.value();
+                     out.push_back(std::make_unique<core::EditMetadataCommand>(std::move(packet)));
+                 }
              }
              return out;
          }},
@@ -1342,7 +1367,7 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
                                                                           "bates.apply", "bates.remove", "watermark.apply",
                                                                           "watermark.remove", "layer.create", "layer.delete",
                                                                           "layer.merge", "layer.setProperties", "tag.retype",
-                                                                          "tag.move", "tag.setLanguage"});
+                                                                          "tag.move", "tag.setLanguage", "metadata.edit"});
     }
 }
 
@@ -1350,7 +1375,7 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
 // A-43 -- reversibility over the corpus
 // ==========================================================================================
 
-TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand]")
+TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand][revert:EditMetadataCommand]")
 {
     const std::vector<std::string> missing = missingGenerators(registeredGenerators());
     INFO("registered type ids with no generator: " << missing.size());

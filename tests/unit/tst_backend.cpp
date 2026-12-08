@@ -236,7 +236,8 @@ public:
 
 
     // Stage 3 T8: nothing here writes; a save through this backend fails by key.
-    core::Status writeRevision(core::DocumentHandle, const QString&, core::SaveForm) override
+    core::Status writeRevision(core::DocumentHandle, const QString&, core::SaveForm,
+                               const std::optional<QDateTime>& = std::nullopt) override
     {
         return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.save.notEditable"), QString()};
     }

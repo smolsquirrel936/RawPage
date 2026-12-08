@@ -186,6 +186,13 @@
 // with none in force (`withoutMerges`) -- and `table_` reads it as that (`XrefTable::readAs`). So everything here starts from what
 // was on which layer, the merges in force go over it last, and an undo is a smaller map: nothing else knows a save happened.
 //
+// THE METADATA -- Stage 8 T5 (D8-8, D8-9): the metadata a metadata command hands over, WHOLE (`setMetadata`), compared at
+// the compose with what the disk holds (`MetadataOps::read`) and written only where they differ -- the Info dictionary
+// from the disk's, every key the model does not name kept; the packet's stream, the model's bytes. LAST in a compose,
+// so that whether the update holds anything else is known: a save's date (`setModified`) is written beside a change,
+// never instead of one (`MetadataOps::compose`). A save writes all of it, so `adopt` drops the model's copy: the disk
+// is it, dated.
+//
 // THE TAG TREE -- Stage 7 T18 (D7-10, D7-48): the tree a structure command hands over, WHOLE (`setStructure`), compared at
 // the compose with the tree the disk holds as the model last knew it (`structureBaseline_`) in what a command can change
 // -- type, language, parent, the order of each list's element kids -- and written only where they differ
@@ -224,6 +231,7 @@
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
 #include "pdf/ops/DestinationReader.h"
+#include "pdf/ops/MetadataOps.h"
 #include "pdf/ops/OutlineReader.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/ReferenceRepair.h"
@@ -392,6 +400,19 @@ public:
     // THE CHECK `RevisionWriter::verify` AND `adopt()` SHARE (`StructureOps::reconcile`): what `written` holds of every
     // editable element, as the desired tree says.
     core::Status reconcileStructure(cos::XrefTable& written) const;
+
+    // --- The metadata (Stage 8 T5) -- see `setMetadata` in `core/backend.h` and the header ------------------------------
+    core::Status setMetadata(const core::Metadata& metadata) override;
+    bool hasMetadataChanges() const noexcept { return metadata_.has_value(); }
+    // What the newest revision on disk holds -- the backend's `metadata()` reading, read again after every adopt.
+    const MetadataOps::Reading& diskMetadata();
+    // D8-9: the date the NEXT compose writes beside a change, set by the backend for a save and cleared after it. The
+    // screen's composes (`showEdits`) carry none: a date draws nothing.
+    // Out of line, by const reference: inlined, the sanitizer build's -O2 read a moved optional<QDateTime> as maybe
+    // uninitialized (-Werror, measured at T5).
+    void setModified(const std::optional<QDateTime>& modified);
+    // THE CHECK `RevisionWriter::verify` makes: what the last compose wrote of the Info dictionary and the packet.
+    core::Status reconcileMetadata(cos::XrefTable& written) const;
 
     // --- The outline (Stage 7 T11) -- see the header ----------------------------------------------------------
     core::Status setOutline(const core::Outline& outline) override;
@@ -1016,6 +1037,12 @@ private:
     const core::TagTree& structureBaseline();
     std::optional<core::TagTree> structure_;            // desired, once a structure command ran
     std::optional<core::TagTree> structureBaseline_;    // the disk's as the model knows it; read lazily, set by adopt
+
+    // --- The metadata (Stage 8 T5) -- see the header ----------------------------------------------------------------------
+    std::optional<core::Metadata> metadata_;            // desired, once a metadata command ran; dropped by a save
+    std::optional<MetadataOps::Reading> diskMetadata_;  // read lazily, dropped by adopt
+    std::optional<QDateTime> modified_;                 // the save's date (D8-9)
+    MetadataOps::Expected composedMetadata_;            // what the last compose wrote
 };
 
 } // namespace rawpage::pdf::ops

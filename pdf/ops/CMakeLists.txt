@@ -62,6 +62,11 @@ add_library(rawpage_ops STATIC
     StructureOps.h
     StructureOps.cpp
 
+    # S8 T5 (D8-8, D8-9): the Info dictionary and the XMP packet read first-party, an edit composed into both, and the
+    # modification date a save writes.
+    MetadataOps.h
+    MetadataOps.cpp
+
     # S7 T6 (D7-20's reading, D7-25): how many signatures a document carries -- what Save As that rewrites asks about.
     SignatureFields.h
     SignatureFields.cpp

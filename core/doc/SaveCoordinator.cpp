@@ -206,7 +206,11 @@ Result<SaveOutcome> SaveCoordinator::writeThrough(CommandJournal& journal, const
         return outcome;
     };
     notePhase(Phase::Writing, temporary);
-    if (const Status written = backend_.writeRevision(handle, temporary, form); !written)
+    // S8 T5 (D8-9): the clock read once per save; the backend writes it beside a change and never instead of one.
+    const QDateTime when = now();
+    if (const Status written = backend_.writeRevision(handle, temporary, form,
+                                                      when.isValid() ? std::optional<QDateTime>(when) : std::nullopt);
+        !written)
         return abandon(written.error());
     notePhase(Phase::Written, temporary);
     if (const Status flushed = durableFiles_->syncToDisk(temporary); !flushed)
@@ -241,6 +245,14 @@ Result<SaveOutcome> SaveCoordinator::writeThrough(CommandJournal& journal, const
     outcome.path = target;
     outcome.form = form;
     return outcome;
+}
+
+QDateTime SaveCoordinator::now() const
+{
+    if (clock_) return clock_();
+    // To the second, in local time with its offset: what both halves write (`Metadata::pdfDate`, `xmpDate`).
+    const QDateTime local = QDateTime::currentDateTime();
+    return local.addMSecs(-local.time().msec());
 }
 
 void SaveCoordinator::setPhaseObserverForTesting(std::function<void(Phase, const QString&)> observer)

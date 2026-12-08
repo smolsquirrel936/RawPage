@@ -2331,6 +2331,90 @@
         <translation>否</translation>
     </message>
     <message>
+        <source>shell.properties.tab.description</source>
+        <translation>摘要</translation>
+    </message>
+    <message>
+        <source>shell.properties.tab.custom</source>
+        <translation>自訂</translation>
+    </message>
+    <message>
+        <source>shell.properties.tab.xmp</source>
+        <translation>XMP</translation>
+    </message>
+    <message>
+        <source>shell.properties.disagree</source>
+        <translation>Info 字典為「%1」；XMP 為「%2」。各閱讀程式顯示的可能不同。</translation>
+    </message>
+    <message>
+        <source>shell.properties.disagreePlaceholder</source>
+        <translation>兩者不同 — 在此輸入可同時設定兩者</translation>
+    </message>
+    <message>
+        <source>shell.properties.readOnly</source>
+        <translation>無法變更這些內容：%1</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.key</source>
+        <translation>鍵</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.value</source>
+        <translation>值</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.add</source>
+        <translation>新增</translation>
+    </message>
+    <message>
+        <source>shell.properties.custom.remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <source>shell.properties.packet.absent</source>
+        <translation>此文件沒有 XMP 封包。</translation>
+    </message>
+    <message>
+        <source>shell.properties.packet.malformed</source>
+        <translation>無法讀取 XMP 封包：%1 封包會照原樣顯示且不會被改寫；編輯只會寫入 Info 字典。</translation>
+    </message>
+    <message>
+        <source>shell.properties.packet.invalid</source>
+        <translation>輸入的封包無法剖析：%1</translation>
+    </message>
+    <message>
+        <source>shell.properties.refused</source>
+        <translation>內容未變更：%1</translation>
+    </message>
+    <message>
+        <source>shell.properties.done</source>
+        <translation>文件內容已變更。</translation>
+    </message>
+    <message>
+        <source>shell.revert.title</source>
+        <translation>還原</translation>
+    </message>
+    <message>
+        <source>shell.revert.question</source>
+        <translation>要捨棄 %1 自上次儲存以來的所有變更，並從磁碟重新載入嗎？此動作無法復原。</translation>
+    </message>
+    <message>
+        <source>shell.revert.changed</source>
+        <translation>磁碟上的檔案在開啟後已變更；還原會載入目前磁碟上的內容。</translation>
+    </message>
+    <message>
+        <source>shell.revert.gone</source>
+        <translation>%1 已不在磁碟上；沒有可還原的內容。</translation>
+    </message>
+    <message>
+        <source>shell.revert.done</source>
+        <translation>已將 %1 還原為磁碟上的檔案。</translation>
+    </message>
+    <message>
+        <source>shell.revert.refused</source>
+        <translation>未還原：%1</translation>
+    </message>
+    <message>
         <source>shell.status.pageTotalLabelled</source>
         <translation>／共 %1 頁（第 %2 頁）</translation>
     </message>
@@ -4102,6 +4186,90 @@
         <translation>無法將標籤 %1 寫入文件。</translation>
     </message>
     <message>
+        <source>error.metadata.noPacket</source>
+        <translation>此文件沒有可編輯的 XMP 封包。</translation>
+    </message>
+    <message>
+        <source>error.metadata.packetInvalid</source>
+        <translation>輸入的 XMP 封包無法剖析。</translation>
+    </message>
+    <message>
+        <source>error.metadata.fieldNotEditable</source>
+        <translation>%1 由儲存寫入，無法編輯。</translation>
+    </message>
+    <message>
+        <source>error.metadata.fieldTwice</source>
+        <translation>%1 在同一次編輯中設定了兩次。</translation>
+    </message>
+    <message>
+        <source>error.metadata.invalidText</source>
+        <translation>%1 含有文件中繼資料無法容納的字元。</translation>
+    </message>
+    <message>
+        <source>error.metadata.tooManyKeys</source>
+        <translation>自訂鍵過多（%1）；最多 256 個。</translation>
+    </message>
+    <message>
+        <source>error.metadata.badKey</source>
+        <translation>「%1」不能作為自訂鍵的名稱。</translation>
+    </message>
+    <message>
+        <source>error.metadata.standardKey</source>
+        <translation>「%1」是文件的標準內容之一，不是自訂鍵。</translation>
+    </message>
+    <message>
+        <source>error.metadata.keyTwice</source>
+        <translation>自訂鍵「%1」出現了兩次。</translation>
+    </message>
+    <message>
+        <source>error.metadata.notWritten</source>
+        <translation>無法寫入文件的中繼資料（%1）。</translation>
+    </message>
+    <message>
+        <source>error.xmp.dtd</source>
+        <translation>XMP 封包宣告了文件類型或實體（第 %1 行），這類內容一律不讀取。</translation>
+    </message>
+    <message>
+        <source>error.xmp.notWellFormed</source>
+        <translation>XMP 封包不是格式正確的 XML（第 %1 行）。</translation>
+    </message>
+    <message>
+        <source>error.xmp.encoding</source>
+        <translation>XMP 封包不是 UTF-8 或 UTF-16 文字。</translation>
+    </message>
+    <message>
+        <source>error.xmp.tooLarge</source>
+        <translation>XMP 封包過大，無法讀取（%1 位元組）。</translation>
+    </message>
+    <message>
+        <source>error.xmp.notXmp</source>
+        <translation>封包中沒有 RDF 描述。</translation>
+    </message>
+    <message>
+        <source>error.xmp.notEditable</source>
+        <translation>無法編輯 XMP 封包。</translation>
+    </message>
+    <message>
+        <source>error.xmp.invalidCharacter</source>
+        <translation>%1 含有 XML 無法容納的字元。</translation>
+    </message>
+    <message>
+        <source>error.revert.untitled</source>
+        <translation>此文件沒有可還原的檔案。</translation>
+    </message>
+    <message>
+        <source>error.revert.gone</source>
+        <translation>%1 已不在磁碟上；沒有可還原的內容。</translation>
+    </message>
+    <message>
+        <source>error.revert.cancelled</source>
+        <translation>已取消還原。</translation>
+    </message>
+    <message>
+        <source>error.revert.nobodyToAsk</source>
+        <translation>還原需要使用者確認。</translation>
+    </message>
+    <message>
         <source>error.tag.rootNotObject</source>
         <translation>此文件的標籤樹根不是獨立物件，因此無法將任何標籤移到最上層。</translation>
     </message>
@@ -5497,6 +5665,10 @@
     <message>
         <source>command.tag.documentLanguageCleared</source>
         <translation>清除文件語言</translation>
+    </message>
+    <message>
+        <source>command.metadata.edit</source>
+        <translation>編輯文件內容</translation>
     </message>
 </context>
 <context>

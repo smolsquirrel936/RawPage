@@ -19,6 +19,7 @@
 #include "core/cmd/commands/BookmarkCommands.h"
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/DestinationCommands.h"
+#include "core/cmd/commands/MetadataCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/Stamps.h"
 #include "pdf/ops/ObjectGraphCopier.h"
@@ -626,6 +627,22 @@ const std::map<std::string, std::function<std::vector<std::unique_ptr<Command>>(
              out.push_back(std::make_unique<core::SetStructureLanguageCommand>(7, QStringLiteral("zh-Hant-TW")));
              return out;
          }},
+        // Stage 8 T5 (D8-8): fields alone, custom keys alone, and a packet typed as text with a field over it.
+        {"metadata.edit",
+         [] {
+             std::vector<std::unique_ptr<Command>> out;
+             core::MetadataEdit fields;
+             fields.fields = {{core::Metadata::Field::Title, QStringLiteral("Título")}, {core::Metadata::Field::Keywords, QString()}};
+             out.push_back(std::make_unique<core::EditMetadataCommand>(fields));
+             core::MetadataEdit custom;
+             custom.custom = std::vector<core::InfoEntry>{{QStringLiteral("Case number"), QStringLiteral("2026/0831")}};
+             out.push_back(std::make_unique<core::EditMetadataCommand>(custom));
+             core::MetadataEdit packet;
+             packet.packet = QByteArray("<?xpacket begin=\"\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/>");
+             packet.fields = {{core::Metadata::Field::Author, QStringLiteral("Ana")}};
+             out.push_back(std::make_unique<core::EditMetadataCommand>(packet));
+             return out;
+         }},
         // Stage 6 T13 (D6-20): an import that only adds -- an exchange's names, an Acrobat-shaped one among them --
         // one that only replaces, and one that does both.
         {"annot.import",
@@ -673,7 +690,7 @@ bool catalogHas(const char* file, QLatin1String key)
 // A-42 -- the registry round-trips what it registered and refuses what it did not
 // ==========================================================================================
 
-TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][serialize][serialize:RotatePageCommand][serialize:AddAnnotationCommand][serialize:DeleteAnnotationCommand][serialize:EditAnnotationCommand][serialize:MoveAnnotationCommand][serialize:SetAnnotationAppearanceCommand][serialize:LockAnnotationCommand][serialize:ReplyToAnnotationCommand][serialize:SetAnnotationStatusCommand][serialize:AddAttachmentCommand][serialize:DeleteAttachmentCommand][serialize:ImportAnnotationsCommand][serialize:MovePagesCommand][serialize:DeletePagesCommand][serialize:DuplicatePagesCommand][serialize:InsertPagesCommand][serialize:ReplacePagesCommand][serialize:CropPagesCommand][serialize:ResizePagesCommand][serialize:RenumberPagesCommand][serialize:SetEmbeddedThumbnailsCommand][serialize:CreateBookmarkCommand][serialize:EditBookmarkCommand][serialize:DeleteBookmarkCommand][serialize:ReparentBookmarkCommand][serialize:SetBookmarkTargetCommand][serialize:GenerateBookmarksCommand][serialize:CreateDestinationCommand][serialize:RenameDestinationCommand][serialize:DeleteDestinationCommand][serialize:ApplyHeaderFooterCommand][serialize:RemoveHeaderFooterCommand][serialize:ApplyBatesCommand][serialize:RemoveBatesCommand][serialize:ApplyWatermarkCommand][serialize:RemoveWatermarkCommand]")
+TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][serialize][serialize:RotatePageCommand][serialize:AddAnnotationCommand][serialize:DeleteAnnotationCommand][serialize:EditAnnotationCommand][serialize:MoveAnnotationCommand][serialize:SetAnnotationAppearanceCommand][serialize:LockAnnotationCommand][serialize:ReplyToAnnotationCommand][serialize:SetAnnotationStatusCommand][serialize:AddAttachmentCommand][serialize:DeleteAttachmentCommand][serialize:ImportAnnotationsCommand][serialize:MovePagesCommand][serialize:DeletePagesCommand][serialize:DuplicatePagesCommand][serialize:InsertPagesCommand][serialize:ReplacePagesCommand][serialize:CropPagesCommand][serialize:ResizePagesCommand][serialize:RenumberPagesCommand][serialize:SetEmbeddedThumbnailsCommand][serialize:CreateBookmarkCommand][serialize:EditBookmarkCommand][serialize:DeleteBookmarkCommand][serialize:ReparentBookmarkCommand][serialize:SetBookmarkTargetCommand][serialize:GenerateBookmarksCommand][serialize:CreateDestinationCommand][serialize:RenameDestinationCommand][serialize:DeleteDestinationCommand][serialize:ApplyHeaderFooterCommand][serialize:RemoveHeaderFooterCommand][serialize:ApplyBatesCommand][serialize:RemoveBatesCommand][serialize:ApplyWatermarkCommand][serialize:RemoveWatermarkCommand][serialize:EditMetadataCommand]")
 {
     const auto typeIds = CommandRegistry::typeIds();
     REQUIRE_FALSE(typeIds.empty());
@@ -717,7 +734,8 @@ TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][s
     // watermark apply 3 (text, an image update, a kept page) and its remove 2 (one chosen, every one). Stage 7 T17: the
     // layers' four -- create 2, delete 2, merge 1, properties 1. Stage 7 T18: the tags' three -- retype 2, move 2, language 3.
     CHECK(roundTrips == 16 + 3 + 4 + 2 + 2 + 2 + 2 + 2 + 2 + 3 + 2 + 2 + 3 + 3 + 2 + 2 + 2 + 1 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 12 + 2
-                            + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3 + 2 + 2 + 2 + 1 + 1 + 2 + 2 + 3);
+                            + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3 + 2 + 2 + 2 + 1 + 1 + 2 + 2 + 3
+                            + 3);   // Stage 8 T5: metadata.edit's three
 }
 
 // Stage 6 T13 (D6-20): an import is a journal line carrying two sets -- what it adds must be what an add accepts,

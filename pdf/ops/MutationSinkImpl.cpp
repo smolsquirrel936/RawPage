@@ -626,6 +626,13 @@ core::Result<cos::ObjectDelta> MutationSinkImpl::delta()
         }
     }
     revive(delta);   // S7 T6 (D7-29): what a rewrite dropped and this update reaches again
+    // S8 T5 (D8-8, D8-9): the metadata LAST, so the date goes beside a change and never instead of one.
+    {
+        const bool changed = !delta.isEmpty();
+        auto metadata = MetadataOps::compose(table_, diskMetadata(), metadata_ ? &*metadata_ : nullptr, modified_, changed, delta);
+        if (!metadata) return metadata.error();
+        composedMetadata_ = std::move(metadata).value();
+    }
     // S7 T4: the round ends HERE, before anything is written -- a name this compose did not ask for gives its number
     // back now, so the update's `/Size` and its free rows are the ones the next compose of the same state writes
     // (found by guide A-128: ended after the write, a deleted annotation's numbers were still counted by the update
@@ -2118,6 +2125,11 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     // is gone from the model too (`TagTree::applyPageMap`), and pages are never compared.
     if (structure_) structureBaseline_ = structure_;
     else structureBaseline_.reset();
+    // S8 T5: the save wrote the metadata the model held, and dated it -- the disk is it now.
+    metadata_.reset();
+    diskMetadata_.reset();
+    modified_.reset();
+    composedMetadata_ = MetadataOps::Expected{};
     outlineComposed_.clear();
     outlineRootComposed_.reset();
     diskOutline_.reset();
@@ -5742,6 +5754,41 @@ core::Status MutationSinkImpl::reconcileStructure(cos::XrefTable& written) const
 {
     if (!structure_) return core::Status{};
     return StructureOps::reconcile(written, *structure_);
+}
+
+// ==========================================================================================
+// The metadata (Stage 8 T5, D8-8, D8-9) -- see the header
+// ==========================================================================================
+
+const MetadataOps::Reading& MutationSinkImpl::diskMetadata()
+{
+    if (!diskMetadata_) diskMetadata_ = MetadataOps::read(table_);
+    return *diskMetadata_;
+}
+
+core::Status MutationSinkImpl::setMetadata(const core::Metadata& metadata)
+{
+    const MetadataOps::Reading& disk = diskMetadata();
+    if (metadata.xmp.bytes() != disk.metadata.xmp.bytes()) {
+        // A packet only where the document has one, and only one that parses (D8-8).
+        if (disk.packetNumber <= 0 || metadata.xmp.isAbsent())
+            return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.metadata.noPacket"), QString()};
+        if (!metadata.xmp.isParsed())
+            return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.metadata.packetInvalid"), QString()};
+    }
+    metadata_ = metadata;
+    return core::Status{};
+}
+
+void MutationSinkImpl::setModified(const std::optional<QDateTime>& modified)
+{
+    if (modified) modified_ = *modified;
+    else modified_.reset();
+}
+
+core::Status MutationSinkImpl::reconcileMetadata(cos::XrefTable& written) const
+{
+    return MetadataOps::reconcile(written, composedMetadata_);
 }
 
 } // namespace rawpage::pdf::ops

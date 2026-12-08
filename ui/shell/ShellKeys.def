@@ -347,6 +347,29 @@ RAWPAGE_SHELL_STRING(PropertiesSecurityNone,     "shell.properties.securityNone"
 RAWPAGE_SHELL_STRING(PropertiesSecurityPassword, "shell.properties.securityPassword")
 RAWPAGE_SHELL_STRING(PropertiesRepairedYes,      "shell.properties.repairedYes")
 RAWPAGE_SHELL_STRING(PropertiesRepairedNo,       "shell.properties.repairedNo")
+// Stage 8 T5 (D8-8) -- the dialog edits: its tabs, both halves where they disagree, the custom keys, the packet as text.
+RAWPAGE_SHELL_STRING(PropertiesTabDescription,      "shell.properties.tab.description")
+RAWPAGE_SHELL_STRING(PropertiesTabCustom,           "shell.properties.tab.custom")
+RAWPAGE_SHELL_STRING(PropertiesTabXmp,              "shell.properties.tab.xmp")
+RAWPAGE_SHELL_STRING(PropertiesDisagree,            "shell.properties.disagree")
+RAWPAGE_SHELL_STRING(PropertiesDisagreePlaceholder, "shell.properties.disagreePlaceholder")
+RAWPAGE_SHELL_STRING(PropertiesReadOnly,            "shell.properties.readOnly")
+RAWPAGE_SHELL_STRING(PropertiesCustomKey,           "shell.properties.custom.key")
+RAWPAGE_SHELL_STRING(PropertiesCustomValue,         "shell.properties.custom.value")
+RAWPAGE_SHELL_STRING(PropertiesCustomAdd,           "shell.properties.custom.add")
+RAWPAGE_SHELL_STRING(PropertiesCustomRemove,        "shell.properties.custom.remove")
+RAWPAGE_SHELL_STRING(PropertiesPacketAbsent,        "shell.properties.packet.absent")
+RAWPAGE_SHELL_STRING(PropertiesPacketMalformed,     "shell.properties.packet.malformed")
+RAWPAGE_SHELL_STRING(PropertiesPacketInvalid,       "shell.properties.packet.invalid")
+RAWPAGE_SHELL_STRING(PropertiesRefused,             "shell.properties.refused")
+RAWPAGE_SHELL_STRING(PropertiesDone,                "shell.properties.done")
+// Stage 8 T5 (D8-10) -- Revert: the question, what is said before it, and after.
+RAWPAGE_SHELL_STRING(RevertTitle,                   "shell.revert.title")
+RAWPAGE_SHELL_STRING(RevertQuestion,                "shell.revert.question")
+RAWPAGE_SHELL_STRING(RevertChanged,                 "shell.revert.changed")
+RAWPAGE_SHELL_STRING(RevertGone,                    "shell.revert.gone")
+RAWPAGE_SHELL_STRING(RevertDone,                    "shell.revert.done")
+RAWPAGE_SHELL_STRING(RevertRefused,                 "shell.revert.refused")
 
 // The page box, once a document carries `/PageLabels`. `pageTotalLabelled` is what makes the
 // physical index visible beside the label: a document with roman front matter has two page 1s, and

@@ -358,6 +358,18 @@ public:
     core::TagTree structureSet;
     int structureCommands = 0;
     bool refuseStructure = false;
+    // Stage 8 T5: the metadata as last handed, and how many times; `refuseMetadata` refuses as a sink would.
+    core::Status setMetadata(const core::Metadata& metadata) override
+    {
+        ++calls;
+        ++metadataCommands;
+        if (refuseMetadata) return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.metadata.notWritten"), QString()};
+        metadataSet = metadata;
+        return {};
+    }
+    core::Metadata metadataSet;
+    int metadataCommands = 0;
+    bool refuseMetadata = false;
     bool refuseLayers = false;
     std::map<int, core::PageBoxes> pageBoxes;
     std::map<QString, std::vector<std::pair<int, std::optional<core::PageBoxes>>>> boxStash;
@@ -404,6 +416,7 @@ public:
     bool failVerify = false;     // the composed bytes fail their own re-read -- `Corrupted`, OUR BYTES (refused)
     int writes = 0;
     std::vector<core::SaveForm> forms;        // S7 T6: each `writeRevision`'s form, in order
+    std::vector<std::optional<QDateTime>> dates;   // S8 T5: and the date each was handed
     std::map<std::uint64_t, int> signatures;  // S7 T6: what `signatureCount` answers, by handle; 0 when absent
     int signatureCount(core::DocumentHandle handle) const override
     {
@@ -1074,9 +1087,11 @@ public:
     // Stage 3 T10: the opened file's bytes plus a line naming the save, so a saved file differs from the one
     // before it -- enough for `SaveCoordinator`'s identity check and for the chrome's dirty marker.
     // S7 T6: the form asked for is recorded, and a rewrite writes the same bytes -- this backend has no COS to rewrite.
-    core::Status writeRevision(core::DocumentHandle handle, const QString& temporaryPath, core::SaveForm form) override
+    core::Status writeRevision(core::DocumentHandle handle, const QString& temporaryPath, core::SaveForm form,
+                               const std::optional<QDateTime>& modified = std::nullopt) override
     {
         forms.push_back(form);
+        dates.push_back(modified);   // S8 T5
         const auto found = edits.find(handle.id);
         if (found == edits.end() || !found->second->permissions.canEditPages())
             return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.save.notEditable"), QString()};

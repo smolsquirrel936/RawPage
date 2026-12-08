@@ -306,6 +306,9 @@ struct DocumentBackendImpl::Open {
     // S7 T18 (D7-10, D7-48): THE TAG TREE, read first-party at open -- the editing reading; refused, with the reason,
     // where the walk read nothing.
     core::TagTree tags;
+    // S8 T5 (D8-8): THE METADATA as the newest revision on disk holds it -- first-party where there is a sink, read again
+    // at every adopt; the engine's reading, read-only and saying why, where there is none. `pdfVersion` the engine's.
+    core::Metadata metadata;
     std::optional<std::vector<core::LayerId>> hiddenLayers;
     // S8 guide I-01: whether any annotation may be on a layer -- as read at open, or since a command wrote an `/OC` -- and
     // the ones the view last handed hides. Never unset again: a document that had one is looked through.
@@ -708,6 +711,18 @@ core::Result<core::DocumentHandle> DocumentBackendImpl::assemble(Opening& openin
                         reading == core::CosReading::Encrypted ? QLatin1String("error.edit.encrypted") : QLatin1String("error.edit.noPageMap"),
                         QString()});
     }
+    // S8 T5 (D8-8): THE METADATA -- the Info dictionary's every key and the XMP packet, first-party; the engine's reading of
+    // the eight Info fields where there is no sink, read-only and saying why.
+    if (sink) {
+        entry->metadata = sink.value()->diskMetadata().metadata;
+    } else {
+        entry->metadata = entry->document->metadata();
+        entry->metadata.refusal = core::Error{
+            core::ErrorCode::PermissionDenied,
+            reading == core::CosReading::Encrypted ? QLatin1String("error.edit.encrypted") : QLatin1String("error.edit.noPageMap"),
+            QString()};
+    }
+    entry->metadata.pdfVersion = entry->document->metadata().pdfVersion;
     // S8 guide I-01: AN ANNOTATION ON A LAYER THE FILE HIDES is not drawn from the first tile on -- the one thing a document
     // opened and not touched is shown with. Nothing to show, and no reload, for a document with none.
     if (entry->annotationsOnLayers) {
@@ -1031,7 +1046,7 @@ core::IPageRasterizer* DocumentBackendImpl::rasterizer(core::DocumentHandle docu
 // every tile behind the disk. The entry itself is only destroyed by `close()`, which the UI thread --
 // the same thread that saves -- calls.
 core::Status DocumentBackendImpl::writeRevision(core::DocumentHandle document, const QString& temporaryPath,
-                                               core::SaveForm form)
+                                               core::SaveForm form, const std::optional<QDateTime>& modified)
 {
     Open* entry = nullptr;
     {
@@ -1064,6 +1079,12 @@ core::Status DocumentBackendImpl::writeRevision(core::DocumentHandle document, c
     awaitVerify(*entry);   // S7 T4: the journal settled before the save; this is the sink's own guard
     const bool complete = entry->savedReport ? entry->savedReport->requiresSaveAs()
                                              : entry->document->repairReport().requiresSaveAs();
+    // S8 T5 (D8-9): this save's date, for this compose only -- the screen's composes carry none.
+    entry->sink->setModified(modified);
+    struct Undated {
+        ops::MutationSinkImpl& sink;
+        ~Undated() { sink.setModified(std::nullopt); }
+    } undated{*entry->sink};
     if (form == core::SaveForm::Append) return ops::RevisionWriter::write(*entry->sink, complete, temporaryPath);
     std::string before;
     if (core::Status rewritten = ops::RevisionWriter::rewrite(*entry->sink, complete, temporaryPath, before); !rewritten)
@@ -1114,6 +1135,14 @@ core::Status DocumentBackendImpl::adoptRevision(core::DocumentHandle document, c
     entry->bytes = std::move(adopted.value().bytes);
     entry->savedReport = adopted.value().report;
     entry->id = core::DocumentId::of(path, QFileInfo(path).lastModified().toMSecsSinceEpoch(), entry->bytes);
+    // S8 T5 (D8-9): the metadata as the save wrote it, its date among it.
+    {
+        const QString version = entry->metadata.pdfVersion;
+        core::Metadata metadata = entry->sink->diskMetadata().metadata;
+        metadata.pdfVersion = version;
+        const std::lock_guard<std::mutex> guard(mutex_);
+        entry->metadata = std::move(metadata);
+    }
     RAWPAGE_LOG_INFO(core::LogSubsystem::Save)
         << "backend: handle" << static_cast<int>(document.id) << "adopted the revision saved at" << path
         << "(" << entry->bytes.size() << "bytes)";
@@ -1577,7 +1606,7 @@ const core::Metadata* DocumentBackendImpl::metadata(core::DocumentHandle documen
 {
     const std::lock_guard<std::mutex> guard(mutex_);
     const Open* entry = find(document);
-    return entry ? &entry->document->metadata() : nullptr;
+    return entry ? &entry->metadata : nullptr;
 }
 
 const core::PageTransitions* DocumentBackendImpl::pageTransitions(core::DocumentHandle document) const
