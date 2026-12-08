@@ -4226,6 +4226,22 @@
         <translation>無法寫入文件的中繼資料（%1）。</translation>
     </message>
     <message>
+        <source>error.flatten.nothing</source>
+        <translation>這些頁面上沒有可平面化的內容。</translation>
+    </message>
+    <message>
+        <source>error.flatten.pages</source>
+        <translation>這些頁面不屬於此文件。</translation>
+    </message>
+    <message>
+        <source>error.flatten.needAppearances</source>
+        <translation>此表單要求閱讀程式自行產生欄位外觀（包括 %1）；RawPage 尚未產生外觀，因此未平面化任何內容。</translation>
+    </message>
+    <message>
+        <source>error.flatten.nothingAsked</source>
+        <translation>請選擇註解、表單欄位，或兩者。</translation>
+    </message>
+    <message>
         <source>error.xmp.dtd</source>
         <translation>XMP 封包宣告了文件類型或實體（第 %1 行），這類內容一律不讀取。</translation>
     </message>
@@ -5669,6 +5685,10 @@
     <message>
         <source>command.metadata.edit</source>
         <translation>編輯文件內容</translation>
+    </message>
+    <message>
+        <source>command.flatten.content</source>
+        <translation>平面化</translation>
     </message>
 </context>
 <context>
@@ -8805,6 +8825,69 @@
     <message>
         <source>rewrite.packingWithheld</source>
         <translation>未壓縮物件：PDF %1 不支援物件串流。</translation>
+    </message>
+</context>
+<context>
+    <name>flatten</name>
+    <message>
+        <source>flatten.title</source>
+        <translation>平面化</translation>
+    </message>
+    <message>
+        <source>flatten.pages</source>
+        <translation>頁面</translation>
+    </message>
+    <message>
+        <source>flatten.allPages</source>
+        <translation>所有頁面</translation>
+    </message>
+    <message>
+        <source>flatten.currentPage</source>
+        <translation>目前頁面</translation>
+    </message>
+    <message>
+        <source>flatten.range</source>
+        <translation>頁面範圍：</translation>
+    </message>
+    <message>
+        <source>flatten.reading</source>
+        <translation>平面化的內容</translation>
+    </message>
+    <message>
+        <source>flatten.onScreen</source>
+        <translation>依螢幕顯示</translation>
+    </message>
+    <message>
+        <source>flatten.asPrinted</source>
+        <translation>依列印結果</translation>
+    </message>
+    <message>
+        <source>flatten.comments</source>
+        <translation>註解</translation>
+    </message>
+    <message>
+        <source>flatten.fields</source>
+        <translation>表單欄位</translation>
+    </message>
+    <message>
+        <source>flatten.removeHidden</source>
+        <translation>同時移除隱藏的註解與欄位</translation>
+    </message>
+    <message>
+        <source>flatten.done</source>
+        <translation>已將 %1 個項目平面化至 %2 頁；移除 %3 個隱藏項目。</translation>
+    </message>
+    <message>
+        <source>flatten.repliesLost</source>
+        <translation>%1 則回覆的文字已不在文件中。</translation>
+    </message>
+    <message>
+        <source>flatten.fieldsRefused</source>
+        <translation>未平面化（沒有外觀）：%1。</translation>
+    </message>
+    <message>
+        <source>flatten.refused</source>
+        <translation>未平面化：%1</translation>
     </message>
 </context>
 </TS>

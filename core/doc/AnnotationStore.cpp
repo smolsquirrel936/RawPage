@@ -54,6 +54,13 @@ AnnotationStore::AnnotationStore()
 {
 }
 
+const WidgetFacts* AnnotationStore::widgetFacts(const AnnotationId& id) const
+{
+    if (id.kind != AnnotationId::Kind::Object) return nullptr;
+    const auto found = widgets_.find(id.object);
+    return found == widgets_.end() ? nullptr : &found->second;
+}
+
 AnnotationStore AnnotationStore::fromReading(Reading reading)
 {
     AnnotationStore store;
@@ -61,6 +68,8 @@ AnnotationStore AnnotationStore::fromReading(Reading reading)
     store.annotations_ = std::move(reading.annotations);
     store.pages_ = std::move(reading.pages);
     store.readingNotes_ = std::move(reading.notes);
+    store.widgets_ = std::move(reading.widgets);
+    store.needAppearances_ = reading.needAppearances;
     store.reindex();
     return store;
 }

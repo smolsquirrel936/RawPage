@@ -370,6 +370,23 @@ RAWPAGE_SHELL_STRING(RevertChanged,                 "shell.revert.changed")
 RAWPAGE_SHELL_STRING(RevertGone,                    "shell.revert.gone")
 RAWPAGE_SHELL_STRING(RevertDone,                    "shell.revert.done")
 RAWPAGE_SHELL_STRING(RevertRefused,                 "shell.revert.refused")
+// Stage 8 T6 (D8-11) -- Flatten: the dialog, and what is said after. Its own family, `flatten.`, which no command or
+// action id spells (`Stage8-SaveExport-Plan.md` §4).
+RAWPAGE_SHELL_STRING(FlattenTitle,                  "flatten.title")
+RAWPAGE_SHELL_STRING(FlattenPages,                  "flatten.pages")
+RAWPAGE_SHELL_STRING(FlattenAllPages,               "flatten.allPages")
+RAWPAGE_SHELL_STRING(FlattenCurrentPage,            "flatten.currentPage")
+RAWPAGE_SHELL_STRING(FlattenRange,                  "flatten.range")
+RAWPAGE_SHELL_STRING(FlattenReading,                "flatten.reading")
+RAWPAGE_SHELL_STRING(FlattenOnScreen,               "flatten.onScreen")
+RAWPAGE_SHELL_STRING(FlattenAsPrinted,              "flatten.asPrinted")
+RAWPAGE_SHELL_STRING(FlattenComments,               "flatten.comments")
+RAWPAGE_SHELL_STRING(FlattenFields,                 "flatten.fields")
+RAWPAGE_SHELL_STRING(FlattenRemoveHidden,           "flatten.removeHidden")
+RAWPAGE_SHELL_STRING(FlattenDone,                   "flatten.done")
+RAWPAGE_SHELL_STRING(FlattenRepliesLost,            "flatten.repliesLost")
+RAWPAGE_SHELL_STRING(FlattenFieldsRefused,          "flatten.fieldsRefused")
+RAWPAGE_SHELL_STRING(FlattenRefused,                "flatten.refused")
 
 // The page box, once a document carries `/PageLabels`. `pageTotalLabelled` is what makes the
 // physical index visible beside the label: a document with roman front matter has two page 1s, and

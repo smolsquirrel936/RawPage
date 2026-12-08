@@ -94,6 +94,8 @@ add_library(rawpage_core STATIC
     cmd/commands/StructureCommands.cpp
     cmd/commands/MetadataCommands.h        # Stage 8 T5 (D8-8): EditMetadataCommand
     cmd/commands/MetadataCommands.cpp
+    cmd/commands/FlattenCommands.h         # Stage 8 T6 (D8-11): FlattenContentCommand
+    cmd/commands/FlattenCommands.cpp
 
     # Stage 3 T9 (D3-11): what the journal tells a durable recorder, and the recorder -- the recovery
     # directory, one flushed line per operation, discovery and replay by undo step.
@@ -283,6 +285,9 @@ add_library(rawpage_core STATIC
     # S8 T5 (D8-8): an XMP packet read, and edited in place by span.
     doc/XmpPacket.h
     doc/XmpPacket.cpp
+    # S8 T6 (D8-11): what a flatten bakes, removes and leaves, planned on the model.
+    doc/Flatten.h
+    doc/Flatten.cpp
 
     # S4 T10 (D4-12) -- the document's own presentation instructions. The model is here like the
     # three above; what is NOT like them is where it is hydrated from, because PDFium has no

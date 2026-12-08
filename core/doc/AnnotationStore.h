@@ -86,6 +86,12 @@ struct AnnotationStateChange {
     PdfDate date;              // its /M, else its /CreationDate
 };
 
+// A widget's field, as flattening needs it (Stage 8 T6).
+struct WidgetFacts {
+    QString field;   // the full name, `parent.child`
+    QString type;    // `Tx`, `Btn`, `Ch`, `Sig`; empty when no ancestor says
+};
+
 class AnnotationStore {
 public:
     struct Reading {
@@ -95,6 +101,11 @@ public:
         // An annotation names a layer in `/OC` (Stage 8 guide I-01): whether the view has annotations to look for. Which
         // ones are hidden is the view's to say (`IDocumentBackend::annotationsOffScreen`), so the store keeps nothing.
         bool onLayers = false;
+        // Stage 8 T6 (D8-11): what flattening needs of each WIDGET that is an indirect object -- its field's full name and
+        // type (`/FT`, inherited) -- and whether the form asks every reader to build appearances (`/NeedAppearances`).
+        // Facts of the file, not of the model: no command changes them, so they stay out of `Annotation`.
+        std::map<long long, WidgetFacts> widgets;
+        bool needAppearances = false;
     };
 
     // Unread: refused as not assessed, like a default `Permissions`.
@@ -107,6 +118,9 @@ public:
     Status status() const;
 
     std::size_t size() const noexcept { return annotations_.size(); }
+    // Stage 8 T6: the reading's facts of a widget, by its object; and the form's `/NeedAppearances`.
+    const WidgetFacts* widgetFacts(const AnnotationId& id) const;
+    bool needAppearances() const noexcept { return needAppearances_; }
     const Annotation& at(std::size_t index) const { return annotations_.at(index); }
     const std::vector<Annotation>& all() const noexcept { return annotations_; }
     std::optional<std::size_t> find(const AnnotationId& id) const;
@@ -300,6 +314,8 @@ private:
     // T9: a created identity found as fast as an object's -- `find` is asked for every reply's parent at every
     // rebuild of the threads, and a comment RawPage made is named by its `/NM`.
     std::map<QString, std::size_t> byCreated_;
+    std::map<long long, WidgetFacts> widgets_;   // S8 T6
+    bool needAppearances_ = false;
     std::vector<std::optional<std::size_t>> parent_;
     std::vector<std::vector<std::size_t>> children_;
 };

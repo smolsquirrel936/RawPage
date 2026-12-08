@@ -103,6 +103,8 @@ CosObject DecorationOps::formDictionary(const core::PageDecoration& decoration, 
 
 std::string DecorationOps::drawContent(const core::PageDecoration& decoration, const QString& id)
 {
+    // S8 T6 (D8-11): what a flatten bakes is the page's content now, not an artifact of pagination.
+    if (decoration.kind == core::DecorationKind::Flatten) return "q /" + resourceName(id) + " Do Q\n";
     std::string properties = "<< /Type /Pagination";
     if (!decoration.subtype.isEmpty()) properties += " /Subtype /" + decoration.subtype.toStdString();
     properties += " >>";

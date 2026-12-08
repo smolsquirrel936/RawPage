@@ -19,6 +19,7 @@
 #include "core/cmd/commands/BookmarkCommands.h"
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/DestinationCommands.h"
+#include "core/cmd/commands/FlattenCommands.h"
 #include "core/cmd/commands/MetadataCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/Stamps.h"
@@ -628,6 +629,20 @@ const std::map<std::string, std::function<std::vector<std::unique_ptr<Command>>(
              return out;
          }},
         // Stage 8 T5 (D8-8): fields alone, custom keys alone, and a packet typed as text with a field over it.
+        // Stage 8 T6 (D8-11): every page on screen, and a page set as printed removing hidden ones, a layer's one named.
+        {"content.flatten",
+         [] {
+             std::vector<std::unique_ptr<Command>> out;
+             out.push_back(std::make_unique<core::FlattenContentCommand>(core::FlattenOptions{}, QStringLiteral("flat-1")));
+             core::FlattenOptions printed;
+             printed.pages = {0, 2};
+             printed.reading = core::FlattenReading::Print;
+             printed.fields = false;
+             printed.removeHidden = true;
+             printed.hiddenByLayer = {core::AnnotationId::ofObject(21)};
+             out.push_back(std::make_unique<core::FlattenContentCommand>(printed, QStringLiteral("flat-2")));
+             return out;
+         }},
         {"metadata.edit",
          [] {
              std::vector<std::unique_ptr<Command>> out;
@@ -690,7 +705,7 @@ bool catalogHas(const char* file, QLatin1String key)
 // A-42 -- the registry round-trips what it registered and refuses what it did not
 // ==========================================================================================
 
-TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][serialize][serialize:RotatePageCommand][serialize:AddAnnotationCommand][serialize:DeleteAnnotationCommand][serialize:EditAnnotationCommand][serialize:MoveAnnotationCommand][serialize:SetAnnotationAppearanceCommand][serialize:LockAnnotationCommand][serialize:ReplyToAnnotationCommand][serialize:SetAnnotationStatusCommand][serialize:AddAttachmentCommand][serialize:DeleteAttachmentCommand][serialize:ImportAnnotationsCommand][serialize:MovePagesCommand][serialize:DeletePagesCommand][serialize:DuplicatePagesCommand][serialize:InsertPagesCommand][serialize:ReplacePagesCommand][serialize:CropPagesCommand][serialize:ResizePagesCommand][serialize:RenumberPagesCommand][serialize:SetEmbeddedThumbnailsCommand][serialize:CreateBookmarkCommand][serialize:EditBookmarkCommand][serialize:DeleteBookmarkCommand][serialize:ReparentBookmarkCommand][serialize:SetBookmarkTargetCommand][serialize:GenerateBookmarksCommand][serialize:CreateDestinationCommand][serialize:RenameDestinationCommand][serialize:DeleteDestinationCommand][serialize:ApplyHeaderFooterCommand][serialize:RemoveHeaderFooterCommand][serialize:ApplyBatesCommand][serialize:RemoveBatesCommand][serialize:ApplyWatermarkCommand][serialize:RemoveWatermarkCommand][serialize:EditMetadataCommand]")
+TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][serialize][serialize:RotatePageCommand][serialize:AddAnnotationCommand][serialize:DeleteAnnotationCommand][serialize:EditAnnotationCommand][serialize:MoveAnnotationCommand][serialize:SetAnnotationAppearanceCommand][serialize:LockAnnotationCommand][serialize:ReplyToAnnotationCommand][serialize:SetAnnotationStatusCommand][serialize:AddAttachmentCommand][serialize:DeleteAttachmentCommand][serialize:ImportAnnotationsCommand][serialize:MovePagesCommand][serialize:DeletePagesCommand][serialize:DuplicatePagesCommand][serialize:InsertPagesCommand][serialize:ReplacePagesCommand][serialize:CropPagesCommand][serialize:ResizePagesCommand][serialize:RenumberPagesCommand][serialize:SetEmbeddedThumbnailsCommand][serialize:CreateBookmarkCommand][serialize:EditBookmarkCommand][serialize:DeleteBookmarkCommand][serialize:ReparentBookmarkCommand][serialize:SetBookmarkTargetCommand][serialize:GenerateBookmarksCommand][serialize:CreateDestinationCommand][serialize:RenameDestinationCommand][serialize:DeleteDestinationCommand][serialize:ApplyHeaderFooterCommand][serialize:RemoveHeaderFooterCommand][serialize:ApplyBatesCommand][serialize:RemoveBatesCommand][serialize:ApplyWatermarkCommand][serialize:RemoveWatermarkCommand][serialize:EditMetadataCommand][serialize:FlattenContentCommand]")
 {
     const auto typeIds = CommandRegistry::typeIds();
     REQUIRE_FALSE(typeIds.empty());
@@ -735,7 +750,8 @@ TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][s
     // layers' four -- create 2, delete 2, merge 1, properties 1. Stage 7 T18: the tags' three -- retype 2, move 2, language 3.
     CHECK(roundTrips == 16 + 3 + 4 + 2 + 2 + 2 + 2 + 2 + 2 + 3 + 2 + 2 + 3 + 3 + 2 + 2 + 2 + 1 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 12 + 2
                             + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3 + 2 + 2 + 2 + 1 + 1 + 2 + 2 + 3
-                            + 3);   // Stage 8 T5: metadata.edit's three
+                            + 3     // Stage 8 T5: metadata.edit's three
+                            + 2);   // Stage 8 T6: content.flatten's two
 }
 
 // Stage 6 T13 (D6-20): an import is a journal line carrying two sets -- what it adds must be what an add accepts,

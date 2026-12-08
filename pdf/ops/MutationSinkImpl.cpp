@@ -2,6 +2,8 @@
 
 #include "pdf/ops/MutationSinkImpl.h"
 
+#include "pdf/ops/FlattenOps.h"
+
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/OutlineOps.h"
 #include "pdf/ops/StructureOps.h"
@@ -600,6 +602,8 @@ core::Result<cos::ObjectDelta> MutationSinkImpl::delta()
         return annotations.error();
     if (core::Status files = composeFiles(delta, pageDictionaries); !files)   // Stage 6 T11
         return files.error();
+    // S8 T6 (D8-11): the form without the fields whose widgets a flatten in force baked.
+    if (core::Status fields = composeFlattenedFields(pageDictionaries); !fields) return fields.error();
     composeMerges(delta, pageDictionaries);   // S8 guide I-02: last, so no step above writes a merged group back
 
     std::set<long long> reserved;   // S7 T2: a new page is DEFINED at the number its compose reserved
@@ -3894,6 +3898,19 @@ core::Status MutationSinkImpl::addPageDecorations(const std::vector<int>& pages,
         }
         if (decoration.wrap) wrapsOf(pages[i]).push_back(WrapLayer{key, decoration.wrap, decoration.kind, std::nullopt});
     }
+    // S8 T6 (D8-11): a flatten that bakes widgets takes their fields out of the form -- the tree as it was kept once.
+    std::set<long long> widgets;
+    for (const core::PageDecoration& decoration : decorations) {
+        if (!decoration.flatten) continue;
+        for (const core::Annotation& annotation : decoration.flatten->annotations) {
+            if (annotation.subtype == core::AnnotationSubtype::Widget && annotation.id.kind == core::AnnotationId::Kind::Object)
+                widgets.insert(annotation.id.object);
+        }
+    }
+    if (!widgets.empty()) {
+        captureFormLedger();
+        flattenedWidgets_[key] = std::move(widgets);
+    }
     return core::Status{};
 }
 
@@ -3913,6 +3930,7 @@ core::Status MutationSinkImpl::removePageDecorations(const std::vector<int>& pag
         std::vector<WrapLayer>& w = wrapsOf(page);
         w.erase(std::remove_if(w.begin(), w.end(), [&key](const WrapLayer& l) { return l.id == key; }), w.end());
     }
+    flattenedWidgets_.erase(key);   // S8 T6: its fields back in the form
     return core::Status{};
 }
 
@@ -4345,6 +4363,14 @@ core::Status MutationSinkImpl::composeContentLayers(int index, cos::CosObject& p
             }
             form = delta.add(name + ":form", DecorationOps::watermarkFormDictionary(*layer->drawing, layer->id, source, group),
                              DecorationOps::watermarkContent(*w));
+        } else if (layer->drawing->flatten) {
+            // S8 T6 (D8-11): each baked annotation's own appearance, placed as a reader places it.
+            auto built = flattenForm(*layer->drawing, layer->id, delta, shared, name);
+            if (!built) {
+                failure = built.error();
+                return false;
+            }
+            form = delta.add(name + ":form", std::move(built.value().first), std::move(built.value().second));
         } else {
             const cos::CosObject formDictionary = DecorationOps::formDictionary(*layer->drawing, layer->id, shared);
             form = delta.add(name + ":form", formDictionary, DecorationOps::formContent(*layer->drawing));
@@ -5789,6 +5815,196 @@ void MutationSinkImpl::setModified(const std::optional<QDateTime>& modified)
 core::Status MutationSinkImpl::reconcileMetadata(cos::XrefTable& written) const
 {
     return MetadataOps::reconcile(written, composedMetadata_);
+}
+
+// ==========================================================================================
+// Flattening (Stage 8 T6, D8-11) -- see the header
+// ==========================================================================================
+
+core::Result<std::optional<std::pair<cos::CosObject, cos::CosObject>>>
+MutationSinkImpl::flattenAppearance(const core::Annotation& annotation, cos::ObjectDelta& delta, AppearanceObjects& shared,
+                                    const std::string& name)
+{
+    using Answer = std::optional<std::pair<cos::CosObject, cos::CosObject>>;
+    // Ours to draw: a comment not yet saved, or an edit that redraws -- what the screen shows of it (D6-2).
+    const Edit* edit = editOf(annotation.id);
+    const bool ours = annotation.id.kind == core::AnnotationId::Kind::Created || (edit != nullptr && edit->redraw && !edit->restore);
+    if (ours) {
+        auto appearance = AppearanceStreamBuilder::normal(annotation, shared);
+        if (!appearance) return appearance.error();
+        cos::CosObject dictionary = appearance.value().dictionary;
+        const long long number = delta.add(name + ":ap", std::move(appearance.value().dictionary), std::move(appearance.value().data));
+        return Answer{std::make_pair(cos::CosObject::makeReference(number, 0), std::move(dictionary))};
+    }
+    // The file's: its dictionary as it is drawn now -- a version an undo restored, else the object, else as listed.
+    std::optional<cos::CosObject> dictionary;
+    if (edit != nullptr && edit->restore) {
+        dictionary = *edit->restore;
+    } else if (annotation.id.kind == core::AnnotationId::Kind::Object) {
+        auto fetched = table_.fetch(annotation.id.object);
+        if (fetched && fetched.value().object.isDictionary()) dictionary = withoutSpans(fetched.value().object);
+    } else {
+        dictionary = dictionaryOnDisk(annotation.id);
+    }
+    if (!dictionary) return Answer{};
+    const auto resolved = [this](const cos::CosObject& value) -> std::optional<cos::CosObject> {
+        if (!value.isReference()) return value;
+        auto fetched = table_.fetch(value.reference().number);
+        if (!fetched) return std::nullopt;
+        return withoutSpans(fetched.value().object);
+    };
+    const std::optional<cos::CosObject> ap = resolved(dictionary->get("AP"));
+    if (!ap || !ap->isDictionary()) return Answer{};
+    cos::CosObject normal = ap->get("N");
+    if (!normal.isReference()) {
+        // A dictionary of states, chosen by `/AS`; a stream is never direct.
+        const std::optional<cos::CosObject> states = resolved(normal);
+        const cos::CosObject& state = dictionary->get("AS");
+        if (!states || states->isStream() || !states->isDictionary() || !state.isName()) return Answer{};
+        normal = states->get(state.text());
+        if (!normal.isReference()) return Answer{};
+    } else {
+        auto target = table_.fetch(normal.reference().number);
+        if (target && target.value().object.type() == cos::CosType::Dictionary) {
+            const cos::CosObject& state = dictionary->get("AS");
+            if (!state.isName()) return Answer{};
+            normal = target.value().object.get(state.text());
+            if (!normal.isReference()) return Answer{};
+        }
+    }
+    auto form = table_.fetch(normal.reference().number);
+    if (!form || !form.value().object.isStream()) return Answer{};
+    return Answer{std::make_pair(normal, withoutSpans(form.value().object))};
+}
+
+core::Result<std::pair<cos::CosObject, std::string>> MutationSinkImpl::flattenForm(const core::PageDecoration& decoration,
+                                                                                    const QString& id, cos::ObjectDelta& delta,
+                                                                                    AppearanceObjects& shared, const std::string& name)
+{
+    std::vector<cos::CosObject::Entry> xobjects;
+    std::string content;
+    int index = 0;
+    for (const core::Annotation& annotation : decoration.flatten->annotations) {
+        auto appearance = flattenAppearance(annotation, delta, shared, name + ":" + std::to_string(index));
+        if (!appearance) return appearance.error();
+        if (!appearance.value()) continue;
+        const std::optional<FlattenOps::FormGeometry> geometry = FlattenOps::geometryOf(appearance.value()->second);
+        if (!geometry) continue;
+        const std::optional<std::array<double, 6>> placed = FlattenOps::placement(*geometry, annotation.rect);
+        if (!placed) continue;
+        const std::string resource = FlattenOps::resourceName(index++);
+        xobjects.push_back({resource, appearance.value()->first});
+        const std::optional<std::array<double, 6>> turned =
+            (annotation.flags & core::AnnotationFlag::NoRotate) != 0 ? FlattenOps::upright(annotation.rect, decoration.flatten->rotation)
+                                                                     : std::nullopt;
+        content += FlattenOps::drawing(resource, *placed, turned);
+    }
+    const cos::CosObject mark = DecorationOps::markedDictionary(id, decoration.kind);
+    std::vector<cos::CosObject::Entry> entries{
+        {"Type", cos::CosObject::makeName("XObject")},
+        {"Subtype", cos::CosObject::makeName("Form")},
+        {"BBox", cos::CosObject::makeArray({cos::CosObject::makeReal(decoration.box.left()), cos::CosObject::makeReal(decoration.box.bottom()),
+                                            cos::CosObject::makeReal(decoration.box.right()), cos::CosObject::makeReal(decoration.box.top())})},
+        {"Resources", cos::CosObject::makeDictionary({{"XObject", cos::CosObject::makeDictionary(std::move(xobjects))}})},
+    };
+    for (const cos::CosObject::Entry& entry : mark.entries()) entries.push_back(entry);
+    return std::make_pair(cos::CosObject::makeStream(std::move(entries), cos::CosStreamData{}), std::move(content));
+}
+
+std::set<long long> MutationSinkImpl::flattenedWidgets() const
+{
+    std::set<long long> out;
+    for (const auto& [key, widgets] : flattenedWidgets_) out.insert(widgets.begin(), widgets.end());
+    return out;
+}
+
+void MutationSinkImpl::captureFormLedger()
+{
+    if (formHolder_ > 0) return;   // once: the tree as it was before any flatten
+    const cos::CosObject& root = table_.trailer().get("Root");
+    if (!root.isReference()) return;
+    auto catalog = table_.fetch(root.reference().number);
+    if (!catalog || !catalog.value().object.isDictionary()) return;
+    const cos::CosObject& form = catalog.value().object.get("AcroForm");
+    long long holder = root.reference().number;
+    cos::CosObject formValue = form;
+    if (form.isReference()) {
+        holder = form.reference().number;
+        auto fetched = table_.fetch(holder);
+        if (!fetched || !fetched.value().object.isDictionary()) return;
+        formValue = fetched.value().object;
+        formLedger_.emplace(holder, withoutSpans(formValue));
+    } else if (form.isDictionary()) {
+        formLedger_.emplace(holder, withoutSpans(catalog.value().object));
+    } else {
+        return;
+    }
+    // Every node of the field tree, bounded.
+    std::vector<long long> pending;
+    for (const cos::CosObject& field : formValue.get("Fields").items()) {
+        if (field.isReference()) pending.push_back(field.reference().number);
+    }
+    while (!pending.empty() && formLedger_.size() < 100000) {
+        const long long number = pending.back();
+        pending.pop_back();
+        if (formLedger_.count(number) != 0) continue;
+        auto fetched = table_.fetch(number);
+        if (!fetched || !fetched.value().object.isDictionary()) continue;
+        formLedger_.emplace(number, withoutSpans(fetched.value().object));
+        for (const cos::CosObject& kid : fetched.value().object.get("Kids").items()) {
+            if (kid.isReference()) pending.push_back(kid.reference().number);
+        }
+    }
+    formHolder_ = holder;
+}
+
+core::Status MutationSinkImpl::composeFlattenedFields(std::map<long long, cos::CosObject>& pending)
+{
+    if (formHolder_ <= 0) return core::Status{};
+    // The holder may be the catalog another step of this compose changed: its other keys as that step left them.
+    std::map<long long, cos::CosObject> ledger = formLedger_;
+    if (const auto held = pending.find(formHolder_); held != pending.end()) {
+        const cos::CosObject& form = formLedger_.at(formHolder_).get("AcroForm");
+        if (form.isDictionary()) ledger[formHolder_] = AnnotationOps::withEntry(held->second, "AcroForm", form);
+    }
+    const std::map<long long, cos::CosObject> wanted = FlattenOps::withoutFields(ledger, formHolder_, flattenedWidgets());
+    for (const auto& [number, value] : wanted) {
+        if (const auto held = pending.find(number); held != pending.end()) {
+            if (!(held->second == value)) held->second = value;
+            continue;
+        }
+        auto fetched = table_.fetch(number);
+        if (fetched && withoutSpans(fetched.value().object) == value) continue;
+        pending.emplace(number, value);
+    }
+    return core::Status{};
+}
+
+core::Status MutationSinkImpl::reconcileFlattenedFields(cos::XrefTable& written) const
+{
+    if (formHolder_ <= 0) return core::Status{};
+    const std::set<long long> baked = flattenedWidgets();
+    if (baked.empty()) return core::Status{};
+    auto holder = written.fetch(formHolder_);
+    if (!holder || !holder.value().object.isDictionary()) return core::Status{};
+    const cos::CosObject form = holder.value().object.has("Fields") ? holder.value().object : holder.value().object.get("AcroForm");
+    std::vector<long long> pending;
+    std::set<long long> seen;
+    for (const cos::CosObject& field : form.get("Fields").items())
+        if (field.isReference()) pending.push_back(field.reference().number);
+    while (!pending.empty() && seen.size() < 100000) {
+        const long long number = pending.back();
+        pending.pop_back();
+        if (!seen.insert(number).second) continue;
+        if (baked.count(number) != 0)
+            return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.save.verifyFailed"),
+                               QStringLiteral("flatten:field:%1").arg(number)};
+        auto fetched = written.fetch(number);
+        if (!fetched) continue;
+        for (const cos::CosObject& kid : fetched.value().object.get("Kids").items())
+            if (kid.isReference()) pending.push_back(kid.reference().number);
+    }
+    return core::Status{};
 }
 
 } // namespace rawpage::pdf::ops

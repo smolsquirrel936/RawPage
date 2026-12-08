@@ -67,6 +67,10 @@ add_library(rawpage_ops STATIC
     MetadataOps.h
     MetadataOps.cpp
 
+    # S8 T6 (D8-11): a flatten's placement by ISO 32000-1 12.5.5, its drawing, and a form's fields taken out with their widgets.
+    FlattenOps.h
+    FlattenOps.cpp
+
     # S7 T6 (D7-20's reading, D7-25): how many signatures a document carries -- what Save As that rewrites asks about.
     SignatureFields.h
     SignatureFields.cpp

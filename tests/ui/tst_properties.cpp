@@ -824,6 +824,9 @@ TEST_CASE("properties.edit the shell hands the dialog the model, an unsaved edit
     // `file.revert` is registered; offscreen nobody can be asked, so it is DISABLED (convention 16) -- though the tab has
     // a file to revert to.
     CHECK(shell.fixture.actions.isRegistered(ActionId::FileRevert));
+    // S8 T6: `save.flatten` likewise -- a dialog, so disabled where nobody can be asked.
+    CHECK(shell.fixture.actions.isRegistered(ActionId::SaveFlatten));
+    CHECK_FALSE(shell.fixture.actions.isEnabled(ActionId::SaveFlatten));
     CHECK(ui::MainWindow::canRevert(document));
     CHECK_FALSE(shell.fixture.actions.isEnabled(ActionId::FileRevert));
     CHECK_FALSE(ui::MainWindow::canRevert(nullptr));

@@ -4,6 +4,7 @@
 #include "core/cmd/commands/AnnotationCommands.h"
 #include "core/cmd/commands/AttachmentCommands.h"
 #include "core/cmd/commands/MetadataCommands.h"
+#include "ui/dialogs/FlattenDialog.h"
 #include "core/cmd/commands/PageCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/MergeRunner.h"
@@ -3989,6 +3990,22 @@ void MainWindow::registerMutationActions()
         };
         saveACopy.unavailableText = whyNotEditable(ActionId::FileSaveACopy);
         registerRegistration(ActionId::FileSaveACopy, std::move(saveACopy));
+    }
+    // --- save.flatten ---------------------------------------------------------------------------
+    // S8 T6 (D8-11): comments and fields baked into their pages. A dialog: disabled where nobody can be asked (convention
+    // 16), and for a document with no journal to run its command on.
+    {
+        core::ActionRegistry::Registration flatten;
+        flatten.handler = [](KeyContext) {
+            MainWindow* window = activeShell();
+            if (DocumentWindow* document = window ? window->currentDocument() : nullptr) window->flattenDocument(document);
+        };
+        flatten.enable = [currentDocumentOfActiveShell] {
+            const DocumentWindow* document = currentDocumentOfActiveShell();
+            return document != nullptr && document->journal() != nullptr && document->isEditable() && FlattenDialog::canAsk();
+        };
+        flatten.unavailableText = whyNotEditable(ActionId::SaveFlatten);
+        registerRegistration(ActionId::SaveFlatten, std::move(flatten));
     }
     // --- file.revert ----------------------------------------------------------------------------
     // S8 T5 (D8-10), declared since Stage 1: the tab loaded again from its file, after asking. DISABLED for a document

@@ -72,5 +72,6 @@ RAWPAGE_COMMAND(RetagElementCommand, "tag.retype", "core/cmd/commands/StructureC
 RAWPAGE_COMMAND(MoveStructureElementCommand, "tag.move", "core/cmd/commands/StructureCommands.h")
 RAWPAGE_COMMAND(SetStructureLanguageCommand, "tag.setLanguage", "core/cmd/commands/StructureCommands.h")
 RAWPAGE_COMMAND(EditMetadataCommand, "metadata.edit", "core/cmd/commands/MetadataCommands.h")
+RAWPAGE_COMMAND(FlattenContentCommand, "content.flatten", "core/cmd/commands/FlattenCommands.h")
 
 #undef RAWPAGE_COMMAND

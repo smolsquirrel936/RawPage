@@ -185,6 +185,8 @@ add_executable(rawpage_tests
     tst_tags.cpp                  # Stage 7 T18 -- the tag tree read first-party against its label and generator, bounded;
                                   #   the editing half, the overlay numbering, the three commands through the shipped sink,
                                   #   saved and read back, reversible; the export (S7 guide A-110 ... A-112, A-127)
+    tst_flatten.cpp               # Stage 8 T6  -- FlattenContentCommand through the shipped sink: who goes and stays by the
+                                  #   label, fields out of the form, refusals by name, undo, replay (S8 guide A-41 ... A-43)
     tst_xmp.cpp                   # Stage 8 T5  -- core/doc/XmpPacket: each meta-* packet against its label, an edit by span
                                   #   and nothing else, a property inserted, the forms, hostile packets (S8 guide A-32, A-34, A-39)
     tst_metadataedit.cpp          # Stage 8 T5  -- both halves read against the labels, EditMetadataCommand through the shipped

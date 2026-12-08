@@ -69,8 +69,9 @@ class PageTree;
 
 // ---- What a decoration is to the sink (D7-7) ---------------------------------------------------------------------
 
-// The three kinds Stage 7 writes, each its own mark: removing one kind never touches another.
-enum class DecorationKind : std::uint8_t { HeaderFooter, Bates, Watermark };
+// The three kinds Stage 7 writes, each its own mark: removing one kind never touches another. Stage 8 T6 (D8-11) adds a
+// fourth: the annotations and fields a flatten baked into a page, drawn by their own appearances (`FlattenDrawing`).
+enum class DecorationKind : std::uint8_t { HeaderFooter, Bates, Watermark, Flatten };
 // `HeaderFooter`, `Bates`, `Watermark` -- the name the mark writes (`/RawPageDecoration /Kind`).
 QLatin1String decorationKindName(DecorationKind kind) noexcept;
 std::optional<DecorationKind> decorationKindByName(QStringView name) noexcept;
@@ -114,6 +115,18 @@ struct WatermarkDrawing {
     friend bool operator==(const WatermarkDrawing&, const WatermarkDrawing&) = default;
 };
 
+// Stage 8 T6 (D8-11): what a flatten bakes into one page -- each annotation as the model holds it when the command ran,
+// in the page's listing order, drawn by its OWN normal appearance under ISO 32000-1 §12.5.5's matrix. Which appearance
+// that is -- the file's, by `/AS` for one with states, or the one RawPage draws for a comment not yet saved -- is the
+// sink's to resolve (`pdf/ops/FlattenOps`).
+struct FlattenDrawing {
+    std::vector<Annotation> annotations;
+    // The page's own `/Rotate` when it was flattened: a `NoRotate` annotation is baked turned back by it, upright as the
+    // reader drew it (ISO 32000-1 §12.5.3) -- fixed from then on, as everything baked is.
+    int rotation = 0;
+    friend bool operator==(const FlattenDrawing&, const FlattenDrawing&) = default;
+};
+
 struct PageDecoration {
     DecorationKind kind = DecorationKind::HeaderFooter;
     PdfRect box;                                    // the form's /BBox: what the page shows, in its own space
@@ -126,6 +139,8 @@ struct PageDecoration {
     std::optional<PageContentWrap> wrap;
     // Stage 7 T15: a watermark draws this, not `lines`.
     std::optional<WatermarkDrawing> watermark;
+    // Stage 8 T6: a flatten draws this, not `lines`.
+    std::optional<FlattenDrawing> flatten;
     friend bool operator==(const PageDecoration&, const PageDecoration&) = default;
 };
 

@@ -4226,6 +4226,22 @@
         <translation>The document's metadata could not be written (%1).</translation>
     </message>
     <message>
+        <source>error.flatten.nothing</source>
+        <translation>There is nothing to flatten on those pages.</translation>
+    </message>
+    <message>
+        <source>error.flatten.pages</source>
+        <translation>Those pages are not pages of this document.</translation>
+    </message>
+    <message>
+        <source>error.flatten.needAppearances</source>
+        <translation>The form asks every reader to build its fields' appearances (%1 among them); RawPage does not build them yet, so nothing is flattened.</translation>
+    </message>
+    <message>
+        <source>error.flatten.nothingAsked</source>
+        <translation>Choose comments, form fields, or both.</translation>
+    </message>
+    <message>
         <source>error.xmp.dtd</source>
         <translation>The XMP packet declares a document type or an entity (line %1), which is never read.</translation>
     </message>
@@ -5669,6 +5685,10 @@
     <message>
         <source>command.metadata.edit</source>
         <translation>Edit document properties</translation>
+    </message>
+    <message>
+        <source>command.flatten.content</source>
+        <translation>Flatten</translation>
     </message>
 </context>
 <context>
@@ -8805,6 +8825,69 @@
     <message>
         <source>rewrite.packingWithheld</source>
         <translation>Objects were not packed: PDF %1 has no object streams.</translation>
+    </message>
+</context>
+<context>
+    <name>flatten</name>
+    <message>
+        <source>flatten.title</source>
+        <translation>Flatten</translation>
+    </message>
+    <message>
+        <source>flatten.pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>flatten.allPages</source>
+        <translation>All pages</translation>
+    </message>
+    <message>
+        <source>flatten.currentPage</source>
+        <translation>Current page</translation>
+    </message>
+    <message>
+        <source>flatten.range</source>
+        <translation>Pages:</translation>
+    </message>
+    <message>
+        <source>flatten.reading</source>
+        <translation>What is baked</translation>
+    </message>
+    <message>
+        <source>flatten.onScreen</source>
+        <translation>As shown on screen</translation>
+    </message>
+    <message>
+        <source>flatten.asPrinted</source>
+        <translation>As printed</translation>
+    </message>
+    <message>
+        <source>flatten.comments</source>
+        <translation>Comments</translation>
+    </message>
+    <message>
+        <source>flatten.fields</source>
+        <translation>Form fields</translation>
+    </message>
+    <message>
+        <source>flatten.removeHidden</source>
+        <translation>Also remove hidden comments and fields</translation>
+    </message>
+    <message>
+        <source>flatten.done</source>
+        <translation>Flattened %1 into %2 page(s); %3 hidden removed.</translation>
+    </message>
+    <message>
+        <source>flatten.repliesLost</source>
+        <translation>The words of %1 reply/replies are no longer in the document.</translation>
+    </message>
+    <message>
+        <source>flatten.fieldsRefused</source>
+        <translation>Not flattened, no appearance: %1.</translation>
+    </message>
+    <message>
+        <source>flatten.refused</source>
+        <translation>Not flattened: %1</translation>
     </message>
 </context>
 </TS>

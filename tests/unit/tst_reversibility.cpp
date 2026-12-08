@@ -35,6 +35,8 @@
 #include "core/cmd/commands/BookmarkCommands.h"
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/DestinationCommands.h"
+#include "core/cmd/commands/FlattenCommands.h"
+#include "core/doc/Flatten.h"
 #include "core/cmd/commands/MetadataCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/cmd/commands/PageCommands.h"
@@ -638,6 +640,17 @@ const Generators& registeredGenerators()
          }},
         // Stage 8 T5 (D8-8): on a document whose metadata may be edited, the title and the author set and a custom key
         // added -- both halves -- and, where it has a packet that parses, the packet typed as text with its keywords changed.
+        // Stage 8 T6 (D8-11): the page's comments and fields flattened on screen -- where the planner finds anything to do.
+        {"content.flatten",
+         [](const core::Document& document, int page) {
+             std::vector<std::unique_ptr<Command>> out;
+             if (!document.permissions().mayEditPage(page) || !document.permissions().mayAnnotate(page)) return out;
+             core::FlattenOptions options;
+             options.pages = {page};
+             if (!core::planFlatten(document, options)) return out;
+             out.push_back(std::make_unique<core::FlattenContentCommand>(options));
+             return out;
+         }},
         {"metadata.edit",
          [](const core::Document& document, int page) {
              std::vector<std::unique_ptr<Command>> out;
@@ -1367,7 +1380,8 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
                                                                           "bates.apply", "bates.remove", "watermark.apply",
                                                                           "watermark.remove", "layer.create", "layer.delete",
                                                                           "layer.merge", "layer.setProperties", "tag.retype",
-                                                                          "tag.move", "tag.setLanguage", "metadata.edit"});
+                                                                          "tag.move", "tag.setLanguage", "metadata.edit",
+                                                                          "content.flatten"});
     }
 }
 
@@ -1375,7 +1389,7 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
 // A-43 -- reversibility over the corpus
 // ==========================================================================================
 
-TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand][revert:EditMetadataCommand]")
+TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand][revert:EditMetadataCommand][revert:FlattenContentCommand]")
 {
     const std::vector<std::string> missing = missingGenerators(registeredGenerators());
     INFO("registered type ids with no generator: " << missing.size());

@@ -687,6 +687,12 @@ public:
     core::Status revertDocument(DocumentWindow* document, const RevertAsk& ask = {});
     // Whether `document` has a file to revert to: a tab of its own with a path, not untitled, a copy or a companion.
     static bool canRevert(const DocumentWindow* document);
+    // FLATTEN (Stage 8 T6, D8-11): the dialog, handed what the view's layers hide; its command run on `document`, and what
+    // it baked, removed and refused said on the status bar -- the replies whose words left the document among it.
+    core::Status flattenDocument(DocumentWindow* document);
+    core::Status runFlattenCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
+    // The annotations the view of `document` hides by their layer, by identity (guide I-01's rule).
+    std::vector<core::AnnotationId> hiddenByLayer(const DocumentWindow* document) const;
 
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }

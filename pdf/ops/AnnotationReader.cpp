@@ -419,6 +419,33 @@ ParsedEntry parse(cos::XrefTable& table, const CosObject& d)
     return out;
 }
 
+// S8 T6 (D8-11): a widget's field -- `/FT` the first an ancestor writes, the name each level's `/T` joined by dots, from
+// the field up -- through `/Parent`, at most 64 levels and never a node twice.
+core::WidgetFacts widgetFacts(cos::XrefTable& table, const CosObject& widget)
+{
+    core::WidgetFacts facts;
+    QStringList names;
+    std::set<long long> visited;
+    std::optional<cos::IndirectObject> holder;
+    const CosObject* node = &widget;
+    for (int depth = 0; node != nullptr && node->isDictionary() && depth < 64; ++depth) {
+        if (facts.type.isEmpty()) {
+            const CosObject& type = node->get("FT");
+            if (type.isName()) facts.type = QString::fromLatin1(type.text().data(), static_cast<qsizetype>(type.text().size()));
+        }
+        const CosObject& title = node->get("T");
+        if (title.isString()) names.prepend(EmbeddedFileReader::decodeTextString(title.text()));
+        const CosObject* parent = node->find("Parent");
+        if (parent == nullptr || !parent->isReference() || !visited.insert(parent->reference().number).second) break;
+        auto fetched = table.fetch(parent->reference().number);
+        if (!fetched) break;
+        holder = std::move(fetched).value();
+        node = &holder->object;
+    }
+    facts.field = names.join(QLatin1Char('.'));
+    return facts;
+}
+
 } // namespace
 
 core::AnnotationStore::Reading AnnotationReader::read(cos::XrefTable& table, const PageWalk& walk)
@@ -478,6 +505,9 @@ core::AnnotationStore::Reading AnnotationReader::read(cos::XrefTable& table, con
                 }
                 ParsedEntry parsed = parse(table, object.value().object);
                 reading.onLayers = reading.onLayers || object.value().object.find("OC") != nullptr;
+                // S8 T6 (D8-11): a widget's field -- its full name and type, each through `/Parent`, bounded.
+                if (parsed.annotation.subtype == core::AnnotationSubtype::Widget)
+                    reading.widgets.emplace(number, widgetFacts(table, object.value().object));
                 parsed.annotation.id = core::AnnotationId::ofObject(number);
                 parsed.annotation.page = page;
                 if (parsed.nonFiniteRect) note(AnnotationNoteKind::NonFiniteRect, page, number);
@@ -506,6 +536,18 @@ core::AnnotationStore::Reading AnnotationReader::read(cos::XrefTable& table, con
                 note(AnnotationNoteKind::EntryNotDictionary, page, -1);
             }
             reading.pages[pageIndex].push_back(listed);
+        }
+    }
+
+    // S8 T6: whether the form asks every reader to build its appearances.
+    if (const CosObject& root = table.trailer().get("Root"); root.isReference()) {
+        if (auto catalog = table.fetch(root.reference().number); catalog && catalog.value().object.isDictionary()) {
+            std::optional<cos::IndirectObject> formHolder;
+            const CosObject* form = resolve(table, catalog.value().object.find("AcroForm"), formHolder);
+            if (form != nullptr && form->isDictionary()) {
+                const CosObject& need = form->get("NeedAppearances");
+                reading.needAppearances = need.isBoolean() && need.booleanValue();
+            }
         }
     }
 

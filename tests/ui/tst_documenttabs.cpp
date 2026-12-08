@@ -420,13 +420,14 @@ TEST_CASE("a Global command acts on the window that is active", "[tabs]")
     // D7-10, D7-11), and by 8 at Stage 7 T12 (links and named destinations, D7-12, D7-35), and the
     // point of asserting it here is unchanged: this case is about registration happening once per
     // REGISTRY rather than once per window, and a count is how "once" is stated.
-    CHECK(fixture.actions.registeredCount() == 238);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 239);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
                                                        // +5 at S7 T14 (`headerFooter.add/update/remove`, `bates.add/remove`);
                                                        // +3 at S7 T15 (`watermark.add/update/remove`);
                                                        // +2 at S7 T16 (`imposition.booklet`, `imposition.nUp`);
                                                        // +9 at S7 T17 (`pane.layers` and eight `layer.*`);
                                                        // +6 at S7 T18 (`pane.tags` and five `tag.*`)
                                                        // +1 at S8 T5 (`file.revert`, D8-10)
+                                                       // +1 at S8 T6 (`save.flatten`, D8-11)
 
     second.raiseToForeground();
     CHECK(ui::MainWindow::activeShell() == &second);

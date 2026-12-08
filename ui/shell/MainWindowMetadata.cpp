@@ -1,4 +1,5 @@
-// ui/shell/MainWindowMetadata.cpp -- Document Properties' command and Revert. Stage 8 T5, decisions D8-8 and D8-10
+// ui/shell/MainWindowMetadata.cpp -- Document Properties' command and Revert, Stage 8 T5 (D8-8, D8-10); and Flatten's
+// dialog and command, Stage 8 T6 (D8-11). Decisions
 // (`Stage8-SaveExport-Plan.md` §3.3).
 //
 // THE COMMAND. `DocumentPropertiesDialog` constructs one `EditMetadataCommand` for one *OK* (none when nothing changed);
@@ -21,7 +22,11 @@
 #include "app/Services.h"
 #include "core/Log.h"
 #include "core/cmd/CommandJournal.h"
+#include "core/cmd/commands/FlattenCommands.h"
+#include "core/doc/AnnotationStore.h"
+#include "core/doc/Document.h"
 #include "core/doc/DocumentId.h"
+#include "ui/dialogs/FlattenDialog.h"
 #include "ui/dialogs/PasswordDialog.h"
 #include "ui/shell/Catalog.h"
 #include "ui/shell/DocumentWindow.h"
@@ -157,6 +162,71 @@ core::Status MainWindow::revertDocument(DocumentWindow* document, const RevertAs
     say(catalog::translate(catalog::key::RevertDone).arg(reverted->title()));
     RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "revert:" << path << "loaded again as handle" << static_cast<int>(opened.value().id);
     return core::Status{};
+}
+
+// =====================================================================================================================
+// Flatten (Stage 8 T6, D8-11) -- the dialog, what the view hides, and what is said
+// =====================================================================================================================
+
+std::vector<core::AnnotationId> MainWindow::hiddenByLayer(const DocumentWindow* document) const
+{
+    std::vector<core::AnnotationId> out;
+    if (document == nullptr || document->journal() == nullptr) return out;
+    const core::AnnotationStore& store = document->journal()->document().annotations();
+    for (const core::AnnotationPlacement& at : services_.backend.annotationsOffScreen(document->handle())) {
+        if (at.page < 0 || at.page >= store.pageCount()) continue;
+        const std::vector<core::AnnotationListingEntry>& listing = store.listing(at.page);
+        if (at.position < 0 || at.position >= static_cast<int>(listing.size())) continue;
+        if (const std::optional<std::size_t> index = listing[static_cast<std::size_t>(at.position)].annotation)
+            out.push_back(store.at(*index).id);
+    }
+    return out;
+}
+
+core::Status MainWindow::flattenDocument(DocumentWindow* document)
+{
+    if (document == nullptr || document->journal() == nullptr) return refusal("error.command.noSink");
+    if (!FlattenDialog::canAsk()) return refusal("error.revert.nobodyToAsk");
+    const int current = document->view() ? document->view()->controller().currentPage() : 0;
+    FlattenDialog dialog(current, document->pageCount(), hiddenByLayer(document), this);
+    if (dialog.exec() != QDialog::Accepted) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.revert.cancelled"), QString()};
+    return runFlattenCommand(document, dialog.takeCommand());
+}
+
+core::Status MainWindow::runFlattenCommand(DocumentWindow* document, std::unique_ptr<core::Command> command)
+{
+    const auto say = [this](const QString& text) {
+        if (status_) status_->setMessage(text);
+    };
+    auto* flatten = dynamic_cast<core::FlattenContentCommand*>(command.get());
+    if (document == nullptr || document->journal() == nullptr || flatten == nullptr) {
+        const core::Error error = refusal("error.command.noSink");
+        say(catalog::translate(catalog::key::FlattenRefused).arg(catalog::translateError(QString(error.messageKey), error.context)));
+        return error;
+    }
+    // The journal keeps the command: its report is read through this pointer while the journal holds it.
+    const core::Status status = document->journal()->run(std::move(command));
+    if (!status) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "flatten refused --" << status.error().messageKey << status.error().context;
+        say(catalog::translate(catalog::key::FlattenRefused)
+                .arg(catalog::translateError(QString(status.error().messageKey), status.error().context)));
+        return status;
+    }
+    const core::FlattenReport& report = flatten->report();
+    QString text = catalog::translate(catalog::key::FlattenDone)
+                       .arg(report.baked)
+                       .arg(static_cast<int>(report.pages.size()))
+                       .arg(report.removedHidden);
+    if (report.repliesLost > 0) text += QLatin1Char(' ') + catalog::translate(catalog::key::FlattenRepliesLost).arg(report.repliesLost);
+    if (!report.fieldsWithoutAppearance.empty()) {
+        QStringList names;
+        for (const QString& name : report.fieldsWithoutAppearance) names << name;
+        text += QLatin1Char(' ') + catalog::translate(catalog::key::FlattenFieldsRefused).arg(names.join(QStringLiteral(", ")));
+    }
+    say(text);
+    RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "flatten: baked" << report.baked << "removed" << report.removedHidden << "replies lost"
+                                       << report.repliesLost;
+    return status;
 }
 
 } // namespace rawpage::ui

@@ -145,6 +145,7 @@ add_executable(rawpage_ui_tests
     # logical label, the read-only properties dialog, and a reading mode that restores the window it
     # hid rather than a default one.
     tst_properties.cpp
+    tst_flattendialog.cpp         # S8 T6 -- what save.flatten asks and the one command its OK makes (S8 guide A-44)
     tst_metadatadialog.cpp        # S8 T5 -- Document Properties edits: one command per OK, a packet refused in place, a
                                   #   disagreement shown with neither half chosen, read-only saying why (S8 guide A-37)
 

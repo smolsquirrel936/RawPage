@@ -367,6 +367,8 @@ add_library(rawpage_ui STATIC
     # /ModDate policy and the XMP writer that have to stay consistent with it.
     dialogs/DocumentPropertiesDialog.h
     dialogs/DocumentPropertiesDialog.cpp
+    dialogs/FlattenDialog.h            # S8 T6 (D8-11): what save.flatten asks
+    dialogs/FlattenDialog.cpp
 
     # Stage 3 T11. The recovery prompt's question -- recover, discard or decide later, per document -- and
     # nothing else: app/RecoveryPrompt discovers, and MainWindow::recoverDocument replays.

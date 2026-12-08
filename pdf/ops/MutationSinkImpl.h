@@ -193,6 +193,14 @@
 // never instead of one (`MetadataOps::compose`). A save writes all of it, so `adopt` drops the model's copy: the disk
 // is it, dated.
 //
+// FLATTENING -- Stage 8 T6 (D8-11): a decoration of kind `Flatten`, held, written and taken out as every other one is, whose
+// form paints each baked annotation's OWN normal appearance (`flattenAppearance`): the file's `/AP /N` -- by `/AS` where it
+// has states -- for one the file holds and no edit redrew, else the one `AppearanceStreamBuilder` draws for it (a comment
+// not yet saved, an edit that redraws), placed by ISO 32000-1 §12.5.5 (`FlattenOps`). A flatten that bakes widgets is
+// recorded by its key (`flattenedWidgets_`), and the field tree as it was before any is kept once (`formLedger_`), so the
+// form's `/Fields`, `/Kids` and `/CO` are composed from it without the widgets in force -- before a save or after one, an
+// undo writing the ledger's value back by the same rule.
+//
 // THE TAG TREE -- Stage 7 T18 (D7-10, D7-48): the tree a structure command hands over, WHOLE (`setStructure`), compared at
 // the compose with the tree the disk holds as the model last knew it (`structureBaseline_`) in what a command can change
 // -- type, language, parent, the order of each list's element kids -- and written only where they differ
@@ -413,6 +421,8 @@ public:
     void setModified(const std::optional<QDateTime>& modified);
     // THE CHECK `RevisionWriter::verify` makes: what the last compose wrote of the Info dictionary and the packet.
     core::Status reconcileMetadata(cos::XrefTable& written) const;
+    // Stage 8 T6 (D8-11): no field the written form lists is a widget a flatten in force baked.
+    core::Status reconcileFlattenedFields(cos::XrefTable& written) const;
 
     // --- The outline (Stage 7 T11) -- see the header ----------------------------------------------------------
     core::Status setOutline(const core::Outline& outline) override;
@@ -1043,6 +1053,24 @@ private:
     std::optional<MetadataOps::Reading> diskMetadata_;  // read lazily, dropped by adopt
     std::optional<QDateTime> modified_;                 // the save's date (D8-9)
     MetadataOps::Expected composedMetadata_;            // what the last compose wrote
+
+    // --- Flattening (Stage 8 T6) -- see the header ----------------------------------------------------------------------
+    // The form XObject a flatten decoration paints -- each baked annotation's own appearance, placed by §12.5.5 -- and its
+    // content, for a decoration not yet on disk.
+    core::Result<std::pair<cos::CosObject, std::string>> flattenForm(const core::PageDecoration& decoration, const QString& id,
+                                                                     cos::ObjectDelta& delta, AppearanceObjects& shared,
+                                                                     const std::string& name);
+    // One annotation's normal appearance as it draws now: a reference to the form, and its geometry; nothing for none.
+    core::Result<std::optional<std::pair<cos::CosObject, cos::CosObject>>> flattenAppearance(const core::Annotation& annotation,
+                                                                                             cos::ObjectDelta& delta,
+                                                                                             AppearanceObjects& shared,
+                                                                                             const std::string& name);
+    void captureFormLedger();
+    core::Status composeFlattenedFields(std::map<long long, cos::CosObject>& pending);
+    std::set<long long> flattenedWidgets() const;
+    std::map<QString, std::set<long long>> flattenedWidgets_;   // by the command's key: the widgets it baked
+    std::map<long long, cos::CosObject> formLedger_;          // the field tree before any flatten, kept across saves
+    long long formHolder_ = -1;                               // the object holding /AcroForm's fields
 };
 
 } // namespace rawpage::pdf::ops

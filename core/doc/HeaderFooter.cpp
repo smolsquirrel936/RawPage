@@ -95,13 +95,15 @@ QLatin1String decorationKindName(DecorationKind kind) noexcept
     case DecorationKind::HeaderFooter: return QLatin1String("HeaderFooter");
     case DecorationKind::Bates: return QLatin1String("Bates");
     case DecorationKind::Watermark: return QLatin1String("Watermark");
+    case DecorationKind::Flatten: return QLatin1String("Flatten");
     }
     return QLatin1String("HeaderFooter");
 }
 
 std::optional<DecorationKind> decorationKindByName(QStringView name) noexcept
 {
-    for (const DecorationKind kind : {DecorationKind::HeaderFooter, DecorationKind::Bates, DecorationKind::Watermark}) {
+    for (const DecorationKind kind : {DecorationKind::HeaderFooter, DecorationKind::Bates, DecorationKind::Watermark,
+                                      DecorationKind::Flatten}) {
         if (name == decorationKindName(kind)) return kind;
     }
     return std::nullopt;

@@ -224,13 +224,14 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     // The count is asserted as well as the names on purpose: a name-only check stays green when a
     // forty-ninth registration is added by accident, and "the window registers exactly what it can
     // service" is a claim about the whole set rather than about four members of it.
-    CHECK(fixture.actions.registeredCount() == 238);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 239);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
                                                        // +5 at S7 T14 (`headerFooter.add/update/remove`, `bates.add/remove`);
                                                        // +3 at S7 T15 (`watermark.add/update/remove`);
                                                        // +2 at S7 T16 (`imposition.booklet`, `imposition.nUp`);
                                                        // +9 at S7 T17 (`pane.layers` and eight `layer.*`);
                                                        // +6 at S7 T18 (`pane.tags` and five `tag.*`)
                                                        // +1 at S8 T5 (`file.revert`, D8-10)
+                                                       // +1 at S8 T6 (`save.flatten`, D8-11)
     CHECK(fixture.actions.isRegistered(core::ActionId::ImpositionBooklet));      // S7 T16
     CHECK(fixture.actions.isRegistered(core::ActionId::ImpositionNUp));          // S7 T16
     CHECK(fixture.actions.isRegistered(core::ActionId::WatermarkRemove));        // S7 T15

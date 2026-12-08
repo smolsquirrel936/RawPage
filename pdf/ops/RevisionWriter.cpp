@@ -343,6 +343,9 @@ core::Status verifyModel(cos::OpenedFile& opened, const MutationSinkImpl& sink)
     // And the metadata (Stage 8 T5): the Info dictionary and the packet as the compose wrote them, the date with them.
     if (core::Status metadata = sink.reconcileMetadata(opened.table); !metadata)
         return metadata;
+    // And the form (Stage 8 T6): no field it lists is a widget a flatten baked.
+    if (core::Status fields = sink.reconcileFlattenedFields(opened.table); !fields)
+        return fields;
     return core::Status{};
 }
 } // namespace
