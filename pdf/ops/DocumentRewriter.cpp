@@ -8,7 +8,9 @@
 #include "pdf/cos/WritePlan.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/cos/XrefTable.h"
+#include "pdf/ops/OptimizeOps.h"
 #include "pdf/ops/PageOps.h"
+#include "pdf/ops/SpaceAudit.h"
 #include "pdf/ops/SignatureFields.h"
 
 #include <QFile>
@@ -106,7 +108,7 @@ void DocumentRewriter::setWriteFaultForTesting(WriteFault fault)
 }
 
 core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view source, const core::RewriteOptions& options,
-                                                            const core::RewriteProgress& progress)
+                                                            const core::RewriteProgress& progress, const core::EngineImageDecoder& engine)
 {
     if (!proceed(progress, 0)) return cancelled();
     Made made;
@@ -154,6 +156,24 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
             auto update = cos::IncrementalWriter::appendComplete(made.prepared, opened->table, delta);
             if (!update) return update.error();
             opened.reset();   // its table views the buffer the append is about to move
+            made.prepared += update.value().bytes;
+            auto again = cos::openWithRepair(made.prepared);
+            if (!again) return again.error();
+            opened.emplace(std::move(again).value());
+        }
+    }
+
+    // --- Stage 8 T7: the optimizing passes (D8-14, D8-16), one complete section over what the passes before left. ------
+    if (options.optimize.any()) {
+        cos::ObjectDelta delta(opened->table);
+        std::vector<core::RewriteEntry> entries;
+        if (core::Status ran = OptimizeOps::run(opened->table, options.optimize, engine, delta, entries); !ran) return ran.error();
+        made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
+        if (!delta.isEmpty() || delta.infoDropped()) {
+            cos::IncrementalWriter::protectOriginal(opened->table, delta);
+            auto update = cos::IncrementalWriter::appendComplete(made.prepared, opened->table, delta);
+            if (!update) return update.error();
+            opened.reset();
             made.prepared += update.value().bytes;
             auto again = cos::openWithRepair(made.prepared);
             if (!again) return again.error();
@@ -290,7 +310,7 @@ core::Status DocumentRewriter::verify(std::string_view written, const Made& made
     return core::Status{};
 }
 
-core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes)
+core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes, core::EngineImageDecoder engine)
 {
     auto opened = cos::openWithRepair(bytes);
     if (!opened) return opened.error();
@@ -299,14 +319,25 @@ core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source
     std::unique_ptr<Source> source(new Source());
     if (auto walk = PageOps::walk(opened.value().table)) source->pages_ = static_cast<int>(walk.value().pages.size());
     source->signatures_ = SignatureFields::count(opened.value().table);
+    source->engine_ = std::move(engine);
     source->bytes_ = std::move(bytes);   // `opened` views the buffer moved from; it is not used again
     return source;
+}
+
+core::Result<core::RewriteSource::Audits> DocumentRewriter::Source::audit()
+{
+    Audits out;
+    out.asSaved = SpaceAuditor::read(bytes_);
+    auto made = make(bytes_, core::RewriteOptions{});
+    if (!made) return made.error();
+    out.asCopied = SpaceAuditor::read(made.value().file.bytes);
+    return out;
 }
 
 core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,
                                                                   const core::RewriteProgress& progress)
 {
-    auto made = make(bytes_, options, progress);
+    auto made = make(bytes_, options, progress, engine_);
     if (!made) return made.error();
     std::string bytes = made.value().file.bytes;
     {

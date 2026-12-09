@@ -21,13 +21,83 @@
 #define RAWPAGE_CORE_DOC_REWRITE_H
 
 #include "core/Result.h"
+#include "core/doc/SpaceAudit.h"
 
 #include <QString>
 
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace rawpage::core {
+
+// -------------------------------------------------------------------------------------------
+// OPTIMIZING (Stage 8 T7: D8-14 images, D8-16 discards and clean-up)
+// -------------------------------------------------------------------------------------------
+// What an image of one class becomes (D8-14). An image is judged at the LARGEST size it is drawn at anywhere in the
+// document (`pdf/ops/ContentWalker`); above `thresholdPpi` there it is resampled to `targetPpi`; then it is written by
+// the class's codec -- and only if that is smaller than it was.
+struct ImageClassOptions {
+    double targetPpi = 0.0;      // 0: never resampled
+    double thresholdPpi = 0.0;   // resampled only above this (at least `targetPpi`)
+    int jpegQuality = 0;         // colour and grey: 1 ... 100 offers JPEG beside Flate, the smaller kept; 0: Flate alone
+                                 // (lossless), and an image already JPEG or JPEG 2000 is left as it is
+    bool operator==(const ImageClassOptions&) const = default;
+};
+
+struct ImageOptions {
+    bool enabled = false;
+    ImageClassOptions colour;       // three or four components
+    ImageClassOptions grey;         // one component of more than one bit
+    ImageClassOptions monochrome;   // one bit: always CCITT Group 4
+    bool operator==(const ImageOptions&) const = default;
+};
+
+// D8-16's closed list, each with its meaning in `pdf/ops/OptimizeOps.h`. Discarding for size is NOT sanitizing.
+enum Discard : unsigned {
+    DiscardFormFields = 1u << 0,        // `/AcroForm` and every widget: REMOVED -- flattening is `content.flatten`'s
+    DiscardScripts = 1u << 1,           // document, page, field and link JavaScript
+    DiscardThumbnails = 1u << 2,
+    DiscardAlternateImages = 1u << 3,
+    DiscardLinks = 1u << 4,
+    DiscardComments = 1u << 5,          // every annotation that is not a link or a widget, pop-ups with them
+    DiscardBookmarks = 1u << 6,
+    DiscardMetadata = 1u << 7,          // the catalog's XMP packet and the Info dictionary
+    DiscardAttachments = 1u << 8,       // embedded files, `/AF`, file-attachment annotations
+    DiscardPrivateData = 1u << 9,       // `/PieceInfo`
+    DiscardStructureTree = 1u << 10,    // `/StructTreeRoot`, `/MarkInfo`, every `/StructParent(s)`
+};
+inline constexpr unsigned kDiscardAll = (1u << 11) - 1u;
+
+struct OptimizeOptions {
+    ImageOptions images;
+    unsigned discard = 0;              // `Discard` flags
+    bool flateWasteful = false;        // a stream stored with ASCIIHex, ASCII85 or LZW written with Flate
+    bool balancePageTree = false;      // a page tree whose pages are at different depths, or a node of too many kids,
+                                       // rebuilt balanced
+    bool any() const noexcept { return images.enabled || discard != 0 || flateWasteful || balancePageTree; }
+    bool operator==(const OptimizeOptions&) const = default;
+
+    // The three built-in profiles (D8-17; T9 makes them a `ProfileStore` kind). Each cleans up and keeps everything:
+    // a profile discards nothing a person did not ask to lose.
+    //   *Lossless*: no image resampled and no lossy codec -- a Flate image written again with a predictor, a one-bit one
+    //               in Group 4, each only where smaller; JPEG and JPEG 2000 left as they are.
+    //   *Standard*: colour and grey to 150 ppi above 225, JPEG at 80 or Flate, the smaller; one-bit to 300 above 450.
+    //   *Smallest*: colour and grey to 96 ppi above 144, JPEG at 60 or Flate; one-bit to 200 above 300.
+    static OptimizeOptions lossless() { return profile({}, {}, {}); }
+    static OptimizeOptions standard() { return profile({150.0, 225.0, 80}, {150.0, 225.0, 80}, {300.0, 450.0, 0}); }
+    static OptimizeOptions smallest() { return profile({96.0, 144.0, 60}, {96.0, 144.0, 60}, {200.0, 300.0, 0}); }
+
+private:
+    static OptimizeOptions profile(ImageClassOptions colour, ImageClassOptions grey, ImageClassOptions monochrome)
+    {
+        OptimizeOptions options;
+        options.images = ImageOptions{true, colour, grey, monochrome};
+        options.flateWasteful = true;
+        options.balancePageTree = true;
+        return options;
+    }
+};
 
 // What a copy is written as (D8-4, D8-5). All false and 0 is an ordinary rewrite, every number kept -- Stage 7's
 // Save As, here for a copy that changes nothing but its file.
@@ -36,9 +106,22 @@ struct RewriteOptions {
     bool renumber = false;        // numbered from 1 in page order, with no gap
     bool linearize = false;       // ISO 32000-1 Annex F; implies `renumber`
     int version = 0;              // 0: the document's own; 14 ... 17: PDF 1.4 ... 1.7, claimed only when true
+    OptimizeOptions optimize{};   // Stage 8 T7: the passes before the writer; none by default
 
     bool operator==(const RewriteOptions&) const = default;
 };
+
+// AN IMAGE ONLY THE ENGINE CAN DECODE (D8-14): a JBIG2 one, for which there is no permissible decoder (Stage 2 guide
+// I-06). `pdf/ops/` names no engine (§5.1), so the pipeline hands the backend a ONE-PAGE PDF that draws the image alone
+// -- the image's stream and what its dictionary names, copied -- and the backend answers with the pixels PDFium decoded:
+// one byte each, 0 black and 255 white, rows top first, at the image's own size. Empty: no engine, the image is left
+// and listed (`optimize.imageLeft`, `notDecoded`).
+struct EnginePixels {
+    int width = 0;
+    int height = 0;
+    std::vector<unsigned char> grey;
+};
+using EngineImageDecoder = std::function<Result<EnginePixels>(const std::string& onePagePdf)>;
 
 // One fact of a copy, by catalog key: what a pass changed, or why an option was not honoured. `object` is in the
 // SOURCE's numbering (-1 for none), `context` the key's argument -- a feature, a field's name.
@@ -46,6 +129,14 @@ struct RewriteOptions {
 //   * `rewrite.permsRemoved`       -- the catalog's `/Perms`, which named a removed signature
 //   * `rewrite.versionNeeds`       -- why the target version was not written: `context` the feature and the version
 //   * `rewrite.packingWithheld`    -- object streams asked for under a 1.4 target, which has none
+// Stage 8 T7's passes (`pdf/ops/OptimizeOps.h` says when each is written):
+//   * `optimize.imageWritten`      -- an image written again; `context` "<codec> <width>x<height> <bytes before> <after>"
+//   * `optimize.imageKept`         -- an image the codec did not make smaller, left as it was; `context` its size
+//   * `optimize.imageLeft`         -- an image the pass will not touch; `context` why: `colourSpace <family>`,
+//                                     `colourKey`, `alternates`, `notDecoded`, `decode`, `mask`
+//   * `optimize.discarded`         -- what a box took out; `context` its category and how many: "scripts 6"
+//   * `optimize.flated`            -- a stream stored with ASCII or LZW written with Flate
+//   * `optimize.pageTreeBalanced`  -- the page tree rebuilt; `context` the depth it was
 struct RewriteEntry {
     QString key;
     long long object = -1;
@@ -83,6 +174,15 @@ public:
     // (`error.pdf.*`). Callable from any thread, once at a time: the snapshot is the source's own.
     virtual Result<RewriteReport> write(const RewriteOptions& options, const QString& temporaryPath,
                                         const RewriteProgress& progress) = 0;
+
+    // Stage 8 T7 (D8-13): where the source's bytes are -- as a save would write it (`asSaved`: the file on disk with
+    // the unsaved update after it), and as a plain copy would (`asCopied`: what its trailer reaches, written once). Pure
+    // reading; any thread, once at a time, as `write`.
+    struct Audits {
+        SpaceAudit asSaved;
+        SpaceAudit asCopied;
+    };
+    virtual Result<Audits> audit() = 0;
 };
 
 } // namespace rawpage::core

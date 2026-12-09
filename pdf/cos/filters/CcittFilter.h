@@ -36,9 +36,11 @@
 // OUTPUT. One bit per pixel, packed MSB-first, **each row padded to a byte boundary** -- so a
 // 1728-pixel row is 216 bytes and a 100-pixel row is 13, not 12.5 rounded somewhere later.
 //
-// DECODE ONLY. CCITT is lossless, so an encoder COULD be held to A-18's round-trip -- but Stage 2
-// is a reader (D2-4), the corpus already has an encoder in Python for generating fixtures, and a
-// second one here would have no caller until Stage 12's export. `encodeFilter` says so by name.
+// DECODE ONLY until Stage 8 T7, which gave it its first caller: the optimizer's monochrome images are written in
+// Group 4 (D8-14), by `ccittEncodeG4` below -- T.6's coding procedure over the same tables, held to an exact round
+// trip with this decoder and with libtiff's (`Stage8-SaveExport-Testing-Guide.md` A-49). Group 4 only: nothing writes
+// Group 3. The generic `encodeFilter(Ccitt, ...)` still refuses by name, because a `DecodeParms` alone does not say
+// how many rows the samples hold, and Stage 2's A-18 asserts the filters' round trip over `isLossless`.
 
 #ifndef RAWPAGE_PDF_COS_FILTERS_CCITTFILTER_H
 #define RAWPAGE_PDF_COS_FILTERS_CCITTFILTER_H
@@ -54,6 +56,12 @@ namespace rawpage::pdf::cos::filters {
 // which is the whole argument `FlateFilter` makes about truncation, and the reason a damaged scan
 // still shows its top half.
 core::Result<Bytes> ccittDecode(std::string_view input, const DecodeParms& parms);
+
+// Group 4 (`/K -1`) of `height` rows of `width` one-bit samples, packed MSB-first, each row padded to a byte -- what
+// `ccittDecode` gives back. A sample is BLACK where its bit is 1 under `blackIs1` and 0 without it, so the stream
+// decodes with that `/BlackIs1` to exactly these samples. Ends with an EOFB, padded to a byte. Refused: no pixels, or
+// fewer samples than the rows hold.
+core::Result<Bytes> ccittEncodeG4(std::string_view samples, int width, int height, bool blackIs1);
 
 } // namespace rawpage::pdf::cos::filters
 

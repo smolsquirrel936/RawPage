@@ -187,6 +187,9 @@ add_library(rawpage_core STATIC
     doc/Rewrite.h
     doc/CopyRunner.h
     doc/CopyRunner.cpp
+    # Stage 8 T7 (D8-13) -- where a file's bytes are: the sixteen categories, every byte in one.
+    doc/SpaceAudit.h
+    doc/SpaceAudit.cpp
     # Stage 7 T14 (D7-7, D7-14, D7-44) -- a header, a footer or a Bates number: its fields expanded and its lines placed
     # per page as shown, and one Bates number line shared by several documents.
     doc/HeaderFooter.h

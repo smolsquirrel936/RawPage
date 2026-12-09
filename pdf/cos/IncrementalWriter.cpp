@@ -474,6 +474,7 @@ core::Result<WrittenUpdate> write(std::string_view original, const XrefTable& ta
         newInfo = CosObject::makeReference(*delta.info(), 0);
         info = &*newInfo;
     }
+    if (delta.infoDropped()) info = nullptr;   // S8 T7 (D8-16): the metadata discarded
 
     auto trailerEntries = [&](const QByteArray& digest) {
         std::vector<CosObject::Entry> entries;

@@ -3354,6 +3354,10 @@
         <translation>The document was changed while page %1 was being drawn.</translation>
     </message>
     <message>
+        <source>error.render.imageNotDecoded</source>
+        <translation>The engine could not decode the image.</translation>
+    </message>
+    <message>
         <source>error.text.extractFailed</source>
         <translation>The text of page %1 could not be read.</translation>
     </message>
@@ -8825,6 +8829,33 @@
     <message>
         <source>rewrite.packingWithheld</source>
         <translation>Objects were not packed: PDF %1 has no object streams.</translation>
+    </message>
+</context>
+<context>
+    <name>optimize</name>
+    <message>
+        <source>optimize.imageWritten</source>
+        <translation>An image was written again (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.imageKept</source>
+        <translation>An image was kept as it was: written again, it was no smaller (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.imageLeft</source>
+        <translation>An image was left as it was (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.discarded</source>
+        <translation>Discarded: %1.</translation>
+    </message>
+    <message>
+        <source>optimize.flated</source>
+        <translation>A stream stored with ASCII or LZW encoding was written with Flate (%1 bytes before and after).</translation>
+    </message>
+    <message>
+        <source>optimize.pageTreeBalanced</source>
+        <translation>The page tree was rebuilt balanced; it was %1 levels deep.</translation>
     </message>
 </context>
 <context>

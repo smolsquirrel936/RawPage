@@ -13,6 +13,7 @@
 #include "pdf/cos/filters/RunLengthFilter.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 namespace rawpage::pdf::cos {
@@ -270,6 +271,64 @@ core::Result<Bytes> decodeFilter(FilterKind kind, std::string_view input, const 
     }
     return filterError(core::ErrorCode::Unsupported, "error.pdf.filterUnsupported",
                        QStringLiteral("?"));
+}
+
+Bytes applyPngPredictor(const Bytes& samples, int colors, int bitsPerComponent, long long columns)
+{
+    const long long rowBits = static_cast<long long>(colors) * bitsPerComponent * columns;
+    const auto rowBytes = static_cast<std::size_t>((rowBits + 7) / 8);
+    if (rowBytes == 0) return {};
+    const auto pixelBytes = static_cast<std::size_t>(std::max(1, colors * bitsPerComponent / 8));
+    Bytes out;
+    out.reserve(samples.size() + samples.size() / rowBytes + 1);
+    std::vector<std::uint8_t> previous(rowBytes, 0);
+    std::vector<std::uint8_t> current(rowBytes, 0);
+    std::array<std::vector<std::uint8_t>, 5> trial;
+    for (auto& t : trial) t.resize(rowBytes);
+    for (std::size_t at = 0; at < samples.size(); at += rowBytes) {
+        std::fill(current.begin(), current.end(), std::uint8_t{0});
+        const std::size_t available = std::min(rowBytes, samples.size() - at);
+        std::copy(samples.begin() + static_cast<std::ptrdiff_t>(at), samples.begin() + static_cast<std::ptrdiff_t>(at + available),
+                  current.begin());
+        // Each of PNG's five filters, and the one whose bytes, read as signed, sum smallest -- PNG's own heuristic.
+        std::size_t best = 0;
+        unsigned long long bestCost = ~0ull;
+        for (std::size_t type = 0; type < trial.size(); ++type) {
+            unsigned long long cost = 0;
+            for (std::size_t index = 0; index < rowBytes; ++index) {
+                const int raw = current[index];
+                const int left = index >= pixelBytes ? current[index - pixelBytes] : 0;
+                const int up = previous[index];
+                const int upLeft = index >= pixelBytes ? previous[index - pixelBytes] : 0;
+                int predicted = 0;
+                switch (type) {
+                case 1: predicted = left; break;
+                case 2: predicted = up; break;
+                case 3: predicted = (left + up) >> 1; break;
+                case 4: {
+                    const int p = left + up - upLeft;
+                    const int pa = std::abs(p - left);
+                    const int pb = std::abs(p - up);
+                    const int pc = std::abs(p - upLeft);
+                    predicted = (pa <= pb && pa <= pc) ? left : (pb <= pc ? up : upLeft);
+                    break;
+                }
+                default: break;
+                }
+                const auto value = static_cast<std::uint8_t>(raw - predicted);
+                trial[type][index] = value;
+                cost += static_cast<unsigned long long>(std::abs(static_cast<int>(static_cast<std::int8_t>(value))));
+            }
+            if (cost < bestCost) {
+                bestCost = cost;
+                best = type;
+            }
+        }
+        out.push_back(static_cast<std::uint8_t>(best));
+        out.insert(out.end(), trial[best].begin(), trial[best].end());
+        previous.swap(current);
+    }
+    return out;
 }
 
 core::Result<Bytes> encodeFilter(FilterKind kind, std::string_view input, const DecodeParms& parms)

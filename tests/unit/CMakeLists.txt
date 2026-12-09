@@ -149,6 +149,10 @@ add_executable(rawpage_tests
     tst_rewriter.cpp              # Stage 8 T4  -- D8-3's pipeline and core/doc/CopyRunner: every edited file copied each way
                                   #   and verified from its path; the tab unmoved; nothing half-written; signed, repaired
                                   #   and disagreeing documents; a version reported, not claimed (S8 guide A-24 ... A-30)
+    tst_spaceaudit.cpp            # Stage 8 T7  -- where a file's bytes are: the sum over every corpus file, both readings,
+                                  #   and each object's place against dead-weight's label and the files' own text (A-45, A-46)
+    tst_optimize.cpp              # Stage 8 T7  -- the images each as its label says, the two encoders, JBIG2 and K > 0,
+                                  #   each discard and nothing beside it (S8 guide A-47, A-49 ... A-51, headless halves)
     tst_merge.cpp                 # Stage 7 T10 -- merge: fields renamed or merged, layers unioned, inputs skipped by
                                   #   key, separators, the outline per file, cancel (S7 guide A-66 ... A-71, headless)
     tst_assembler.cpp             # Stage 7 T7  -- new documents: one revision, a fresh /ID, a balanced tree, the pages
@@ -319,10 +323,18 @@ target_compile_definitions(rawpage_tests PRIVATE
 
 target_include_directories(rawpage_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 
+# Stage 8 T7 (guide A-49): two ORACLES for the encoders, linked by the tests alone -- libtiff's own CCITT decoder reads
+# every Group 4 stream ours writes, and libjpeg's tables say what quality a JPEG of ours was written at. Both are in the
+# vcpkg `codecs` feature on the Windows and Linux presets; pdf/ links libjpeg itself and nothing links libtiff before T12.
+find_package(TIFF REQUIRED)
+find_package(JPEG REQUIRED)
+
 target_link_libraries(rawpage_tests PRIVATE
     rawpage_core
     rawpage_cos
     rawpage_ops        # Stage 3 T3 (D3-3): portable, no engine -- gates.headless_assert.ops_* prove it
+    TIFF::TIFF
+    JPEG::JPEG
     Catch2::Catch2WithMain
 )
 

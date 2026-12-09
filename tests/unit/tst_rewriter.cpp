@@ -22,6 +22,7 @@
 #include "core/doc/Annotation.h"
 #include "core/doc/AnnotationGeometry.h"
 #include "core/doc/CopyRunner.h"
+#include "pdf/cos/FullWriter.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/ops/DocumentRewriter.h"
 #include "pdf/ops/PageOps.h"
@@ -711,11 +712,11 @@ TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file 
             CHECK(bounded.skipped);
             CHECK(bounded.copies == 0);
         }
-        // The control: the same file with the bound lifted, as the replay runs it, makes all five copies.
+        // The control: the same file with the bound lifted, as the replay runs it, makes every way's copy.
         const fuzz::RewriteVerdict unbounded = run(dense, fuzz::kNoObjectBound);
         CHECK(unbounded.ok);
         CHECK_FALSE(unbounded.skipped);
-        CHECK(unbounded.copies == 5);
+        CHECK(unbounded.copies == fuzz::kRewriteWays);
     }
 
     SECTION("every corpus file the bound admits runs the body inside its budget, the 900-page text files among them")
@@ -735,7 +736,7 @@ TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file 
             const qint64 ms = clock.elapsed();
             if (verdict.skipped) continue;
             ++admitted;
-            if (relative == "ordinary/text-900.pdf") textAdmitted = verdict.copies == 5;
+            if (relative == "ordinary/text-900.pdf") textAdmitted = verdict.copies == fuzz::kRewriteWays;
             if (ms > slowest) {
                 slowest = ms;
                 slowestFile = relative;
@@ -798,7 +799,7 @@ std::string documentWithFirstObject(const std::string& fontEntries)
 TEST_CASE("rewriter a copy whose first object only mentions Linearized is not taken for a linearized one",
           "[rewriter][S8-A-127][S8-I-19]")
 {
-    SECTION("the word as a name, a key, a key with a length that is not the file's, and inside a string: all five ways")
+    SECTION("the word as a name, a key, a key with a length that is not the file's, and inside a string: every way")
     {
         for (const std::string& entries : {std::string("/Encoding /Linearized"), std::string("/Linearized 1"),
                                            std::string("/Linearized 1 /L 1 /N 1"), std::string("/Note (/Linearized)")}) {
@@ -817,7 +818,7 @@ TEST_CASE("rewriter a copy whose first object only mentions Linearized is not ta
                 fuzz::rewriteFuzzOnce(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
             CHECK(verdict.failure.empty());
             CHECK(verdict.ok);
-            CHECK(verdict.copies == 5);
+            CHECK(verdict.copies == fuzz::kRewriteWays);
         }
     }
     SECTION("the controls: a linearized copy verified as a plain one, and a plain one as linearized, are refused")
@@ -844,4 +845,67 @@ TEST_CASE("rewriter a copy whose first object only mentions Linearized is not ta
         auto stale = pdf::ops::DocumentRewriter::verify(grown, linearized.value(), linearizedWay);
         REQUIRE_FALSE(stale);
     }
+}
+
+// ==========================================================================================
+// A-128 -- a dangling reference past /Size, in a copy packed with its numbers kept (Stage 8 guide I-20)
+// ==========================================================================================
+// Found by `fuzz_rewrite`'s replay at T7, the first way of the body that PACKS WITHOUT RENUMBERING: a file cut short still
+// names an object the cut removed, and the object stream the copy added took that number -- `/Size` -- so the dangling
+// reference, which every reader resolves as null, named the object stream, and the copy's own verify refused it by
+// `reach`. Renumbered copies write a dangling reference `null` (D8-4) and never met it. What it does not cover (convention
+// 19): a linearized copy, which is always renumbered.
+
+TEST_CASE("rewriter a packed copy keeping its numbers gives no new object a number a dangling reference names",
+          "[rewriter][S8-A-128][S8-I-20]")
+{
+    namespace fs = std::filesystem;
+    int copies = 0;
+    int dangling = 0;
+    std::vector<std::string> failures;
+    for (const auto& entry : fs::recursive_directory_iterator(RAWPAGE_CORPUS_DIR)) {
+        if (!entry.is_regular_file() || entry.path().extension() != ".pdf") continue;
+        const std::string relative = fs::relative(entry.path(), RAWPAGE_CORPUS_DIR).generic_string();
+        const std::string whole = bytesOf(tests::readAllBytes(tests::corpusFile(relative)));
+        if (whole.size() > fuzz::kFuzzMaxRewriteInput) continue;
+        for (const double cut : {0.5, 0.9, 1.0}) {
+            const std::string bytes = whole.substr(0, static_cast<std::size_t>(static_cast<double>(whole.size()) * cut));
+            const core::RewriteOptions packed{true, false, false, 0};
+            auto made = pdf::ops::DocumentRewriter::make(bytes, packed);
+            if (!made) continue;
+            if (core::Status verified = pdf::ops::DocumentRewriter::verify(made.value().file.bytes, made.value(), packed); !verified) {
+                failures.push_back(relative + " cut " + std::to_string(cut) + ": " + verified.error().context.toStdString());
+                continue;
+            }
+            ++copies;
+            // Every number the source names and does not define names nothing in the copy either.
+            auto source = pdf::cos::openWithRepair(made.value().prepared);
+            auto copy = pdf::cos::openWithRepair(made.value().file.bytes);
+            REQUIRE(source);
+            REQUIRE(copy);
+            for (const long long number : pdf::cos::FullWriter::reachable(source.value().table)) {
+                auto fetched = source.value().table.fetch(number);
+                if (!fetched) continue;
+                std::vector<const pdf::cos::CosObject*> stack{&fetched.value().object};
+                while (!stack.empty()) {
+                    const pdf::cos::CosObject* value = stack.back();
+                    stack.pop_back();
+                    if (value->isReference() && !source.value().table.fetch(value->reference().number)) {
+                        ++dangling;
+                        if (copy.value().table.fetch(value->reference().number))
+                            failures.push_back(relative + " cut " + std::to_string(cut) + ": dangling "
+                                               + std::to_string(value->reference().number) + " names an object in the copy");
+                    }
+                    for (const auto& item : value->items()) stack.push_back(&item);
+                    for (const auto& kv : value->entries()) stack.push_back(&kv.value);
+                }
+            }
+        }
+    }
+    std::cout << "A-128: " << copies << " packed copies keeping their numbers, " << dangling << " dangling references, "
+              << failures.size() << " failures\n";
+    for (const std::string& f : failures) UNSCOPED_INFO(f);
+    CHECK(failures.empty());
+    CHECK(copies > 250);   // 274 measured 2026-12-09
+    CHECK(dangling > 0);   // the case met what it is about
 }

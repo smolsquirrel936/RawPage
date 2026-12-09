@@ -126,6 +126,11 @@ core::Result<Bytes> decodeStream(const CosObject& stream, std::string_view sourc
 // second copy is a second place to get the row stride wrong.
 core::Result<Bytes> undoPredictor(const Bytes& input, const DecodeParms& parms);
 
+// Stage 8 T7 (D8-14): the PNG predictor APPLIED, for an image the optimizer writes as Flate -- each row prefixed by the
+// filter of PNG's five whose bytes, read as signed, sum smallest. `undoPredictor` with `/Predictor 15` and the same
+// colours, bits and columns gives `samples` back exactly. A partial last row is padded with zeros.
+Bytes applyPngPredictor(const Bytes& samples, int colors, int bitsPerComponent, long long columns);
+
 } // namespace rawpage::pdf::cos
 
 #endif // RAWPAGE_PDF_COS_FILTERS_FILTER_H

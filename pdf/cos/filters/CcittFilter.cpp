@@ -1,6 +1,7 @@
 #include "pdf/cos/filters/CcittFilter.h"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <utility>
 #include <vector>
@@ -367,6 +368,126 @@ core::Result<Bytes> ccittDecode(std::string_view input, const DecodeParms& parms
                            QStringLiteral("CCITTFaxDecode: no row decoded")};
     }
     return out;
+}
+
+// =============================================================================================
+// THE GROUP 4 ENCODER -- Stage 8 T7 (D8-14). T.6 section 2.2's coding procedure, over the same tables
+// the decoder above reads, and held to an exact round trip with it and with libtiff's (guide A-49).
+// =============================================================================================
+namespace {
+
+class BitWriter {
+public:
+    void put(unsigned value, int bits)
+    {
+        for (int index = bits - 1; index >= 0; --index) {
+            if (used_ == 0) out_.push_back(0);
+            if ((value >> index) & 1u) out_.back() |= static_cast<std::uint8_t>(0x80u >> used_);
+            used_ = (used_ + 1) & 7;
+        }
+    }
+    Bytes take() { return std::move(out_); }
+
+private:
+    Bytes out_;
+    int used_ = 0;
+};
+
+const Code* findCode(const Code* first, const Code* last, int run)
+{
+    for (const Code* code = first; code != last; ++code)
+        if (code->run == run) return code;
+    return nullptr;
+}
+
+// One run: make-up codes while it is 64 or more -- 2560 at a time past 2560 -- then the terminating code.
+void writeRun(BitWriter& writer, int run, bool white)
+{
+    const Code* table = white ? kWhiteCodes : kBlackCodes;
+    const Code* end = table + (white ? std::size(kWhiteCodes) : std::size(kBlackCodes));
+    while (run >= 2560) {
+        const Code* code = findCode(std::begin(kExtendedCodes), std::end(kExtendedCodes), 2560);
+        writer.put(code->value, code->bits);
+        run -= 2560;
+    }
+    if (run >= 64) {
+        const int makeUp = run - run % 64;
+        const Code* code = makeUp >= 1792 ? findCode(std::begin(kExtendedCodes), std::end(kExtendedCodes), makeUp)
+                                          : findCode(table, end, makeUp);
+        writer.put(code->value, code->bits);
+        run -= makeUp;
+    }
+    const Code* code = findCode(table, end, run);
+    writer.put(code->value, code->bits);
+}
+
+} // namespace
+
+core::Result<Bytes> ccittEncodeG4(std::string_view samples, int width, int height, bool blackIs1)
+{
+    if (width <= 0 || height <= 0)
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.pdf.filterFailed"),
+                           QStringLiteral("CCITTFaxEncode: no pixels")};
+    const auto rowBytes = static_cast<std::size_t>((width + 7) / 8);
+    if (samples.size() < rowBytes * static_cast<std::size_t>(height))
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.pdf.filterFailed"),
+                           QStringLiteral("CCITTFaxEncode: too few samples")};
+    BitWriter writer;
+    std::vector<int> reference;   // the line above, as transitions: the imaginary white line is none
+    std::vector<int> current;
+    const unsigned blackBit = blackIs1 ? 1u : 0u;
+    for (int y = 0; y < height; ++y) {
+        // The coding line's changing elements: where a pixel's colour differs from the one before it, the
+        // pixel before the first being white. Even entries turn black, odd ones white -- the decoder's parity.
+        current.clear();
+        const auto* row = reinterpret_cast<const std::uint8_t*>(samples.data()) + rowBytes * static_cast<std::size_t>(y);
+        int colourBefore = 0;
+        for (int x = 0; x < width; ++x) {
+            const int black = ((row[x >> 3] >> (7 - (x & 7))) & 1u) == blackBit ? 1 : 0;
+            if (black != colourBefore) {
+                current.push_back(x);
+                colourBefore = black;
+            }
+        }
+        auto next = [&](int a0) {   // the first changing element of the coding line right of a0
+            const auto found = std::upper_bound(current.begin(), current.end(), a0);
+            return found == current.end() ? width : *found;
+        };
+        int a0 = -1;
+        int colour = 0;
+        while (a0 < width) {
+            const int a1 = next(a0);
+            const std::size_t b1index = findB1(reference, a0, colour);
+            const int b1 = at(reference, b1index, width);
+            const int b2 = at(reference, b1index + 1, width);
+            if (b2 < a1) {
+                writer.put(0b0001, 4);   // pass
+                a0 = b2;
+            } else if (a1 - b1 >= -3 && a1 - b1 <= 3) {
+                switch (a1 - b1) {       // T.6 Table 4's vertical codes
+                case 0: writer.put(0b1, 1); break;
+                case 1: writer.put(0b011, 3); break;
+                case -1: writer.put(0b010, 3); break;
+                case 2: writer.put(0b000011, 6); break;
+                case -2: writer.put(0b000010, 6); break;
+                case 3: writer.put(0b0000011, 7); break;
+                default: writer.put(0b0000010, 7); break;
+                }
+                a0 = a1;
+                colour ^= 1;
+            } else {
+                const int a2 = next(a1);
+                writer.put(0b001, 3);    // horizontal
+                writeRun(writer, a1 - std::max(a0, 0), colour == 0);
+                writeRun(writer, a2 - a1, colour != 0);
+                a0 = a2;
+            }
+        }
+        reference = current;
+    }
+    writer.put(0x001, 12);   // EOFB: two EOLs
+    writer.put(0x001, 12);
+    return writer.take();
 }
 
 } // namespace rawpage::pdf::cos::filters

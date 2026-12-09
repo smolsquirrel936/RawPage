@@ -230,10 +230,15 @@ public:
     // trailer carries the merged trailer's `/Info` as it always has.
     void setInfo(long long number) noexcept { info_ = number; }
     std::optional<long long> info() const noexcept { return info_; }
+    // Stage 8 T7 (D8-16): the trailer names NO Info dictionary -- an optimized copy that discards the metadata. The
+    // object is then reached by nothing, and a full rewrite drops it. `setInfo` after it names one again.
+    void dropInfo() noexcept { infoDropped_ = true; info_.reset(); }
+    bool infoDropped() const noexcept { return infoDropped_ && !info_; }
 
 private:
     ObjectAllocator allocator_;
     std::optional<long long> info_;
+    bool infoDropped_ = false;
     NumberBook* book_ = nullptr;
     Revival revival_;
     std::vector<ObjectChange> changes_;

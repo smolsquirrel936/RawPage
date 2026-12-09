@@ -2,6 +2,7 @@
 
 #include <csetjmp>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 extern "C" {
@@ -116,6 +117,58 @@ core::Result<Bytes> dctDecode(std::string_view input, DctInfo& info)
             sample = static_cast<std::uint8_t>(255u - sample);
     }
 
+    return out;
+}
+
+// Stage 8 T7 (D8-14): the encoder. A 3-component image is written as libjpeg writes RGB -- YCbCr, which `/DCTDecode`'s
+// default `/ColorTransform 1` undoes. A 4-component one is written WITHOUT the Adobe marker, so its samples are read
+// as given -- by `dctDecode` above, which inverts only behind that marker, and by PDFium.
+core::Result<Bytes> dctEncode(std::string_view samples, int width, int height, int components, int quality)
+{
+    if (width <= 0 || height <= 0 || (components != 1 && components != 3 && components != 4) || quality < 1 || quality > 100)
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.pdf.filterFailed"), QStringLiteral("DCTEncode: arguments")};
+    const auto rowBytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(components);
+    if (samples.size() < rowBytes * static_cast<std::size_t>(height))
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.pdf.filterFailed"), QStringLiteral("DCTEncode: too few samples")};
+
+    jpeg_compress_struct compressor{};
+    ErrorManager manager{};
+    unsigned char* buffer = nullptr;
+    unsigned long size = 0;
+    compressor.err = jpeg_std_error(&manager.base);
+    manager.base.error_exit = &dctErrorExit;
+    manager.base.emit_message = &dctEmitMessage;
+    if (setjmp(manager.escape) != 0) {
+        jpeg_destroy_compress(&compressor);
+        std::free(buffer);
+        return failed(manager.message[0] != '\0' ? manager.message : "encode failed");
+    }
+    jpeg_create_compress(&compressor);
+    jpeg_mem_dest(&compressor, &buffer, &size);
+    compressor.image_width = static_cast<JDIMENSION>(width);
+    compressor.image_height = static_cast<JDIMENSION>(height);
+    compressor.input_components = components;
+    compressor.in_color_space = components == 1 ? JCS_GRAYSCALE : components == 3 ? JCS_RGB : JCS_CMYK;
+    jpeg_set_defaults(&compressor);
+    jpeg_set_quality(&compressor, quality, TRUE);
+    compressor.optimize_coding = TRUE;
+    if (components == 4) compressor.write_Adobe_marker = FALSE;
+    // 4:4:4 -- every component at full resolution. libjpeg's default halves the chroma both ways, and a PDF image is
+    // often drawn larger than its pixels: a checker and a hard colour edge drawn at 16 ppi lost 5 % of their pixels by
+    // more than 32 levels to it at quality 80 (Stage 8 guide A-48, `ordinary/image-dct-rgb.pdf`).
+    for (int c = 0; c < compressor.num_components; ++c) {
+        compressor.comp_info[c].h_samp_factor = 1;
+        compressor.comp_info[c].v_samp_factor = 1;
+    }
+    jpeg_start_compress(&compressor, TRUE);
+    while (compressor.next_scanline < compressor.image_height) {
+        JSAMPROW row = const_cast<JSAMPROW>(reinterpret_cast<const JSAMPLE*>(samples.data()) + rowBytes * compressor.next_scanline);
+        jpeg_write_scanlines(&compressor, &row, 1);
+    }
+    jpeg_finish_compress(&compressor);
+    Bytes out(buffer, buffer + size);
+    jpeg_destroy_compress(&compressor);
+    std::free(buffer);
     return out;
 }
 

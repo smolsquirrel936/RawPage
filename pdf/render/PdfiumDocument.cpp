@@ -858,6 +858,50 @@ core::Result<int> PdfiumDocument::fileVersion() const
     return version;
 }
 
+core::Result<core::EnginePixels> PdfiumDocument::imagePixels(const std::string& onePagePdf)
+{
+    const core::Error notDecoded{core::ErrorCode::ParseFailure, QLatin1String("error.render.imageNotDecoded"), QString()};
+    if (core::Status ready = ensure(); !ready) return ready.error();
+    const std::lock_guard<EngineMutex> guard(engineLock());
+    FPDF_DOCUMENT document = FPDF_LoadMemDocument64(onePagePdf.data(), onePagePdf.size(), nullptr);
+    if (document == nullptr) return notDecoded;
+    core::Result<core::EnginePixels> out = notDecoded;
+    if (FPDF_PAGE page = FPDF_LoadPage(document, 0); page != nullptr) {
+        const int count = FPDFPage_CountObjects(page);
+        for (int i = 0; i < count; ++i) {
+            FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, i);
+            if (object == nullptr || FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_IMAGE) continue;
+            FPDF_BITMAP bitmap = FPDFImageObj_GetBitmap(object);
+            if (bitmap == nullptr) break;
+            const int width = FPDFBitmap_GetWidth(bitmap);
+            const int height = FPDFBitmap_GetHeight(bitmap);
+            const int stride = FPDFBitmap_GetStride(bitmap);
+            const int format = FPDFBitmap_GetFormat(bitmap);
+            const auto* buffer = static_cast<const unsigned char*>(FPDFBitmap_GetBuffer(bitmap));
+            const int step = format == FPDFBitmap_Gray ? 1 : format == FPDFBitmap_BGR ? 3 : format == FPDFBitmap_BGRx || format == FPDFBitmap_BGRA ? 4 : 0;
+            if (buffer != nullptr && step > 0 && width > 0 && height > 0) {
+                core::EnginePixels pixels;
+                pixels.width = width;
+                pixels.height = height;
+                pixels.grey.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+                for (int y = 0; y < height; ++y) {
+                    const unsigned char* row = buffer + static_cast<std::ptrdiff_t>(y) * stride;
+                    for (int x = 0; x < width; ++x) {
+                        const unsigned char* p = row + static_cast<std::ptrdiff_t>(x) * step;
+                        pixels.grey.push_back(step == 1 ? p[0] : static_cast<unsigned char>((p[0] * 29u + p[1] * 150u + p[2] * 77u + 128u) >> 8));
+                    }
+                }
+                out = std::move(pixels);
+            }
+            FPDFBitmap_Destroy(bitmap);
+            break;
+        }
+        FPDF_ClosePage(page);
+    }
+    FPDF_CloseDocument(document);
+    return out;
+}
+
 core::Result<int> PdfiumDocument::signatureValues() const
 {
     const std::lock_guard<EngineMutex> guard(engineLock());

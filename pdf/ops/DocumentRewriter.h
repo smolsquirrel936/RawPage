@@ -14,6 +14,9 @@
 //      one pass is D8-35's: **a signature's VALUE is not carried into a copy** -- the copy's bytes are not the bytes it
 //      signed, so it would be a broken signature -- and every signed field loses its `/V`, the catalog its `/Perms`,
 //      each named in the report. The empty fields stay: a place to sign is not a signature.
+//      **Stage 8 T7's passes** follow it, as a second complete section, when `RewriteOptions::optimize` asks for any:
+//      the discards, the images and the clean-up of `pdf/ops/OptimizeOps` (D8-14, D8-16), each stated in the report.
+//      The verify below holds the copy to what the passes LEFT, as it holds it to what the signature pass left.
 //   2. **The writer**: `pdf/cos/FullWriter` with the options, or `pdf/cos/Linearizer`.
 //   3. **The file**: written to the temporary path under a name nothing holds -- a file there already is refused,
 //      never replaced -- and READ BACK FROM IT.
@@ -65,8 +68,9 @@ public:
     };
 
     // Steps 1 and 2, in memory. `progress` is asked before each (0 and 1 of `kSteps`); false: `error.rewrite.cancelled`.
+    // Stage 8 T7: `engine` decodes what only the engine can (JBIG2, D8-14); empty, such an image is left and listed.
     static core::Result<Made> make(std::string_view source, const core::RewriteOptions& options,
-                                   const core::RewriteProgress& progress = {});
+                                   const core::RewriteProgress& progress = {}, const core::EngineImageDecoder& engine = {});
 
     // Step 4: `written` against what `made` planned (the header). Pure.
     static core::Status verify(std::string_view written, const Made& made, const core::RewriteOptions& options);
@@ -74,16 +78,20 @@ public:
     class Source final : public core::RewriteSource {
     public:
         // `bytes`, a whole file. Refused: what the reader cannot open; an encrypted file (`error.pdf.encrypted`).
-        static core::Result<std::unique_ptr<Source>> open(std::string bytes);
+        // `engine`: the backend's JBIG2 decoder (Stage 8 T7), empty where there is no engine.
+        static core::Result<std::unique_ptr<Source>> open(std::string bytes, core::EngineImageDecoder engine = {});
 
         int pageCount() const override { return pages_; }
         int signatureCount() const override { return signatures_; }
         core::Result<core::RewriteReport> write(const core::RewriteOptions& options, const QString& temporaryPath,
                                                 const core::RewriteProgress& progress) override;
+        // Stage 8 T7 (D8-13): this source as a save would write it, and as a plain copy would.
+        core::Result<Audits> audit() override;
 
     private:
         Source() = default;
         std::string bytes_;
+        core::EngineImageDecoder engine_;
         int pages_ = 0;
         int signatures_ = 0;
     };

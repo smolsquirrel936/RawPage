@@ -4,7 +4,9 @@
 // THE PIPELINE, AS T4 BUILDS IT: bytes -> `pdf/cos/` (`openWithRepair`) -> `pdf/ops/DocumentRewriter::make` -- its one
 // pass, D8-35's signature values, then `FullWriter` with its options or `Linearizer` -- five ways: as Stage 7's rewrite,
 // packed and renumbered, at version 1.4, linearized, and linearized and packed. T7 and T8 add their passes to the same
-// body (D8-32: "every pass of D8-3 except the engine's").
+// body (D8-32: "every pass of D8-3 except the engine's"). **Stage 8 T7 adds two ways**: the *Smallest* profile with every
+// discard, packed; and the *Standard* profile alone -- the images resampled and recompressed, the clean-up -- with no
+// engine, so a JBIG2 image is left (`OptimizeOps`); and an AUDIT invariant below.
 //
 // THE INVARIANTS, each a defect the writers could plausibly have:
 //   * REFUSAL -- a copy refused is refused by a reader's or a writer's own key (`error.pdf.*`), never by the
@@ -13,6 +15,7 @@
 //                structures, it is packed and linearized as reported, it reaches exactly what it was given, renumbered,
 //                each object the same value for value, page for page;
 //   * CLEAN   -- and reopened, the copy needs no repair and has the page count the pipeline reported.
+//   * AUDIT   -- (Stage 8 T7, D8-13) the space audit's categories sum to the input's size, and to each copy's.
 //
 // WHAT IS NOT A FINDING: an input the reader cannot open, or one a writer refuses by key -- no root, a damaged page tree.
 //
@@ -32,6 +35,7 @@
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/ops/DocumentRewriter.h"
 #include "pdf/ops/PageOps.h"
+#include "pdf/ops/SpaceAudit.h"
 
 #include <QString>
 
@@ -56,6 +60,9 @@ inline constexpr std::size_t kFuzzMaxRewriteInput = 1u << 20;
 // object under the soak's instrumentation) would take about 5 s here, 7 s repaired, a quarter of the 30 s `-timeout`.
 inline constexpr std::size_t kFuzzMaxRewriteObjects = 2048;
 inline constexpr std::size_t kNoObjectBound = static_cast<std::size_t>(-1);
+// How many ways each input is copied -- what a case expects `copies` to be of an input every way accepts. Five at T4,
+// seven from T7 (its header).
+inline constexpr int kRewriteWays = 7;
 
 inline RewriteVerdict rewriteFuzzOnce(const std::uint8_t* data, std::size_t size, std::size_t maxObjects = kFuzzMaxRewriteObjects)
 {
@@ -72,8 +79,18 @@ inline RewriteVerdict rewriteFuzzOnce(const std::uint8_t* data, std::size_t size
             return verdict;
         }
     }
+    if (const core::SpaceAudit audit = pdf::ops::SpaceAuditor::read(input); audit.total() != static_cast<qint64>(size)) {
+        verdict.ok = false;
+        verdict.failure = "AUDIT: the input's categories sum to " + std::to_string(audit.total());
+        return verdict;
+    }
+    core::RewriteOptions smallest{true, false, false, 0};
+    smallest.optimize = core::OptimizeOptions::smallest();
+    smallest.optimize.discard = core::kDiscardAll;
+    core::RewriteOptions standard;
+    standard.optimize = core::OptimizeOptions::standard();
     const std::vector<core::RewriteOptions> ways{
-        {}, {true, true, false, 0}, {false, false, false, 14}, {false, false, true, 0}, {true, false, true, 0},
+        {}, {true, true, false, 0}, {false, false, false, 14}, {false, false, true, 0}, {true, false, true, 0}, smallest, standard,
     };
     for (const core::RewriteOptions& options : ways) {
         auto made = pdf::ops::DocumentRewriter::make(input, options);
@@ -104,6 +121,12 @@ inline RewriteVerdict rewriteFuzzOnce(const std::uint8_t* data, std::size_t size
         if (walk ? static_cast<int>(walk.value().pages.size()) != made.value().report.pages : made.value().report.pages != 0) {
             verdict.ok = false;
             verdict.failure = "CLEAN: the copy's page count is not the one reported";
+            return verdict;
+        }
+        if (const core::SpaceAudit audit = pdf::ops::SpaceAuditor::read(made.value().file.bytes);
+            audit.total() != static_cast<qint64>(made.value().file.bytes.size())) {
+            verdict.ok = false;
+            verdict.failure = "AUDIT: a copy's categories do not sum to its size";
             return verdict;
         }
         ++verdict.copies;

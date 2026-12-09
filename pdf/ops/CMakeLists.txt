@@ -49,6 +49,12 @@ add_library(rawpage_ops STATIC
     # the file read back from its path and verified.
     DocumentRewriter.h
     DocumentRewriter.cpp
+    # S8 T7 (D8-13, D8-14, D8-16): where a file's bytes are; and a copy's passes -- the discards, the images written
+    # again at the size they are drawn, the clean-up.
+    SpaceAudit.h
+    SpaceAudit.cpp
+    OptimizeOps.h
+    OptimizeOps.cpp
     # S7 T16 (D7-8, D7-46): every page made one form, drawn onto sheets n-up or as a booklet as core/doc/Imposition plans
     # them, with the marks -- built and verified by the assembler.
     ImpositionOps.h

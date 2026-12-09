@@ -3354,6 +3354,10 @@
         <translation>繪製第 %1 頁時，文件已變更。</translation>
     </message>
     <message>
+        <source>error.render.imageNotDecoded</source>
+        <translation>引擎無法解碼此影像。</translation>
+    </message>
+    <message>
         <source>error.text.extractFailed</source>
         <translation>無法讀取第 %1 頁的文字。</translation>
     </message>
@@ -8825,6 +8829,33 @@
     <message>
         <source>rewrite.packingWithheld</source>
         <translation>未壓縮物件：PDF %1 不支援物件串流。</translation>
+    </message>
+</context>
+<context>
+    <name>optimize</name>
+    <message>
+        <source>optimize.imageWritten</source>
+        <translation>已重新寫入影像（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.imageKept</source>
+        <translation>影像保持原狀：重新寫入後並未變小（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.imageLeft</source>
+        <translation>影像未經處理（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.discarded</source>
+        <translation>已捨棄：%1。</translation>
+    </message>
+    <message>
+        <source>optimize.flated</source>
+        <translation>以 ASCII 或 LZW 編碼儲存的串流已改以 Flate 寫入（前後位元組數 %1）。</translation>
+    </message>
+    <message>
+        <source>optimize.pageTreeBalanced</source>
+        <translation>已將頁面樹重建為平衡結構；原本深度為 %1 層。</translation>
     </message>
 </context>
 <context>

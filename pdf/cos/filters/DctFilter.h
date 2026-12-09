@@ -50,6 +50,12 @@ core::Result<Bytes> dctDecode(std::string_view input, DctInfo& info);
 // decompressing forty megapixels.
 core::Result<DctInfo> dctInspect(std::string_view input);
 
+// STAGE 8 T7 ADDS AN ENCODER (D8-14), and the reasoning above still holds for the filter chain: `encodeFilter(Dct, ...)`
+// still refuses, because no round trip can be asserted of it. This is the optimizer's: `components` (1, 3 or 4) 8-bit
+// samples a pixel, interleaved, top row first, at libjpeg's `quality` (1 ... 100), Huffman tables optimized. Guide A-49
+// holds what it writes -- its size, components and quality -- by libjpeg-turbo's decoder and by PDFium's.
+core::Result<Bytes> dctEncode(std::string_view samples, int width, int height, int components, int quality);
+
 } // namespace rawpage::pdf::cos::filters
 
 #endif // RAWPAGE_PDF_COS_FILTERS_DCTFILTER_H

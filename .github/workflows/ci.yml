@@ -500,6 +500,8 @@ jobs:
       # corpus/export/, whose operators.pdf ends a page inside a string on purpose; every other file there qpdf accepts.
       # Stage 8 T4: every COPY too -- tst_linearize's six ways over the corpus and tst_rewriter's five over edited files
       # (S8 guide A-24) -- a copy of a damaged file named copy-<way>-<folder>-<source> for the same rule.
+      # Stage 8 T7: and every OPTIMIZED copy, tst_optimize's three profiles with every discard over the corpus (S8 guide
+      # A-51), named optimize-<profile>-<folder>-<source>.
       - name: A-31 -- qpdf judges every file the suite wrote
         run: |
           sudo apt-get install -y qpdf
@@ -508,6 +510,9 @@ jobs:
           for way in packed renumbered packed-renumbered v14 linearized linearized-packed \
                      edited-plain edited-packed edited-renumbered edited-linearized edited-together; do
             sources="$sources --source copy-$way-malformed-=corpus/malformed --source copy-$way-export-=corpus/export"
+          done
+          for profile in lossless standard smallest; do
+            sources="$sources --source optimize-$profile-malformed-=corpus/malformed --source optimize-$profile-export-=corpus/export"
           done
           python3 tests/gates/check-qpdf.py --qpdf qpdf $sources build/portable-asan/written/*.pdf
 

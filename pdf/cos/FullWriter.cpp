@@ -283,6 +283,7 @@ core::Result<FullRewrite> FullWriter::rewrite(std::string_view source, XrefTable
     // The rows a number keeps without the object: as the rewrite above when numbers are kept, none when renumbered.
     std::map<long long, writeplan::XrefRow> rows;
     long long size = 0;
+    std::set<long long> named;   // numbers at or past /Size that a written object names: never given to a new object
     if (!options.renumber) {
         long long largest = 0;
         for (const auto& [number, entry] : table.entries()) {
@@ -294,6 +295,22 @@ core::Result<FullRewrite> FullWriter::rewrite(std::string_view source, XrefTable
             }
         }
         size = largest + 1;
+        // A NUMBER A WRITTEN OBJECT NAMES AND NOTHING DEFINES (Stage 8 guide I-20): a dangling `5 0 R` means null, and
+        // an object stream or cross-reference stream this copy adds must not take its number and give it a meaning --
+        // a cut file's copy, packed with its numbers kept, reached its own object stream through one. So the numbers
+        // the new objects take, from `/Size` up, skip every number a written object names (`named`, below) -- skipped
+        // rather than raised past, so a hostile reference near the largest number allowed does not push them out of it.
+        std::vector<const CosObject*> stack;
+        for (const auto& [number, planned] : written) {
+            stack.assign(1, &planned.value);
+            while (!stack.empty()) {
+                const CosObject* value = stack.back();
+                stack.pop_back();
+                if (value->isReference() && value->reference().number >= size) named.insert(value->reference().number);
+                for (const CosObject& item : value->items()) stack.push_back(&item);
+                for (const CosObject::Entry& entry : value->entries()) stack.push_back(&entry.value);
+            }
+        }
         for (const auto& [number, entry] : table.entries()) {
             if (number <= 0 || number >= size || entry.type != XrefEntryType::Free || rows.count(number) != 0
                 || written.count(number) != 0)
@@ -312,12 +329,16 @@ core::Result<FullRewrite> FullWriter::rewrite(std::string_view source, XrefTable
     bytes = version.header;
     bytes += "\n%\xE2\xE3\xCF\xD3\n";
     long long nextNumber = size;
+    auto take = [&nextNumber, &named]() {
+        while (named.count(nextNumber) != 0) ++nextNumber;
+        return nextNumber++;
+    };
     std::vector<std::pair<long long, const CosObject*>> group;
     auto flush = [&]() -> core::Status {
         if (group.empty()) return core::Status{};
         auto stream = writeplan::pack(group);
         if (!stream) return stream.error();
-        const long long streamNumber = nextNumber++;
+        const long long streamNumber = take();
         rows[streamNumber] = {1, static_cast<long long>(bytes.size()), 0};
         bytes += serializeIndirect(streamNumber, 0, stream.value().dictionary, stream.value().data);
         for (std::size_t i = 0; i < group.size(); ++i)
@@ -384,7 +405,7 @@ core::Result<FullRewrite> FullWriter::rewrite(std::string_view source, XrefTable
         bytes += serializeObject(CosObject::makeDictionary(trailerEntries(out.size)));
         bytes += '\n';
     } else {
-        const long long xrefNumber = nextNumber++;
+        const long long xrefNumber = take();
         out.size = nextNumber;
         rows[xrefNumber] = {1, static_cast<long long>(sectionOffset), 0};
         const writeplan::XrefStreamRows table2 = writeplan::xrefStreamRows(rows);

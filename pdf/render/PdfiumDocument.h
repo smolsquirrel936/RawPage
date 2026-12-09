@@ -116,6 +116,14 @@ public:
     static core::Result<std::unique_ptr<PdfiumDocument>> openBytes(
         QByteArray bytes, const QString& displayPath, const core::PasswordCallback& password);
 
+    // STAGE 8 T7 (D8-14): THE PIXELS OF AN IMAGE ONLY THE ENGINE DECODES -- a JBIG2 one, for which there is no
+    // permissible decoder of our own (Stage 2 guide I-06). `onePagePdf` draws the image alone
+    // (`pdf/ops/OptimizeOps::onePagePdf`); its first image object is decoded by `FPDFImageObj_GetBitmap` at its own size and
+    // answered as grey, 0 black and 255 white -- `core::EngineImageDecoder`'s contract. Under the engine lock, from any
+    // thread; the document is opened and closed here. Refused by key: the bytes do not open
+    // (`error.render.imageNotDecoded`), or hold no image the engine decodes.
+    static core::Result<core::EnginePixels> imagePixels(const std::string& onePagePdf);
+
     // THE SAME OPEN, IN PIECES -- Stage 5 T9 (D5-13 as amended at T3). `openBytes` IS this, run to the
     // end in one call, so there is one open and not two to keep in agreement. Each `step()` is one piece:
     //
