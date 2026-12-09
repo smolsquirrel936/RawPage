@@ -19,7 +19,9 @@
 //      never replaced -- and READ BACK FROM IT.
 //   4. **The verify**, of what was read back (`verify`): it opens through its own cross-reference structures with no
 //      repair; its header is the one planned; it is packed exactly as reported and linearized when asked, its
-//      `/Linearized` dictionary stating its own length and page count; it has the page count of what the writer was
+//      `/Linearized` dictionary stating its own length and page count -- and when not asked, no reader takes it for
+//      linearized (its first object is no such dictionary, Annex F's test, not a search for the word: Stage 8 guide
+//      I-19); it has the page count of what the writer was
 //      given; what its trailer reaches is exactly what that reached, renumbered, each object the same value for value
 //      (`Linearizer`'s adjusted pages read every inheritable attribute as before); and the report's claims hold in
 //      the bytes -- no signature value where it says it removed them, the target header where it says it wrote one.

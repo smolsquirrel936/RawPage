@@ -756,3 +756,92 @@ TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file 
 #endif
     }
 }
+
+// ==========================================================================================
+// A-127 -- what makes a copy linearized is a reader's test, not a word (Stage 8 guide I-19)
+// ==========================================================================================
+// The soak of 2026-12-08 (run 48079555005) inserted the NAME `/Linearized` into a font's `/Encoding`, object 1 of its
+// file. The plain copy writes objects in number order, so that font was its first object, and the verify -- which asked
+// whether the first object's TEXT held `/Linearized` -- refused a sound copy. A reader takes a file as linearized when its
+// first object is a dictionary with a `/Linearized` entry whose `/L` is the file's length (ISO 32000-1 Annex F); the
+// verify now asks that. What this does not cover (convention 19): what PDFium or any other reader makes of such a first
+// object -- `tests/render/tst_copyengine.cpp` draws the corpus's copies, not these.
+
+namespace {
+
+// Object 1 is a font holding `fontEntries`, so the plain copy writes it first; 2 the catalog, 3 the pages, 4 the page.
+std::string documentWithFirstObject(const std::string& fontEntries)
+{
+    std::string body = "%PDF-1.7\n";
+    std::vector<std::size_t> at(5, 0);
+    auto add = [&](int number, const std::string& text) {
+        at[static_cast<std::size_t>(number)] = body.size();
+        body += std::to_string(number) + " 0 obj\n" + text + "\nendobj\n";
+    };
+    add(1, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica " + fontEntries + " >>");
+    add(2, "<< /Type /Catalog /Pages 3 0 R >>");
+    add(3, "<< /Type /Pages /Kids [4 0 R] /Count 1 >>");
+    add(4, "<< /Type /Page /Parent 3 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 1 0 R >> >> >>");
+    const std::size_t xref = body.size();
+    body += "xref\n0 5\n0000000000 65535 f \n";
+    for (int n = 1; n <= 4; ++n) {
+        char line[24];
+        std::snprintf(line, sizeof line, "%010zu 00000 n \n", at[static_cast<std::size_t>(n)]);
+        body += line;
+    }
+    body += "trailer\n<< /Size 5 /Root 2 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
+    return body;
+}
+
+} // namespace
+
+TEST_CASE("rewriter a copy whose first object only mentions Linearized is not taken for a linearized one",
+          "[rewriter][S8-A-127][S8-I-19]")
+{
+    SECTION("the word as a name, a key, a key with a length that is not the file's, and inside a string: all five ways")
+    {
+        for (const std::string& entries : {std::string("/Encoding /Linearized"), std::string("/Linearized 1"),
+                                           std::string("/Linearized 1 /L 1 /N 1"), std::string("/Note (/Linearized)")}) {
+            INFO(entries);
+            const std::string bytes = documentWithFirstObject(entries);
+            // The plain copy's first object IS the font, or this case proves nothing.
+            auto plain = pdf::ops::DocumentRewriter::make(bytes, {});
+            REQUIRE(plain);
+            const std::string& written = plain.value().file.bytes;
+            const std::size_t first = written.find(" obj");
+            REQUIRE(first != std::string::npos);
+            CHECK(written.substr(written.rfind('\n', first) + 1, first - written.rfind('\n', first) - 1) == "1 0");
+            CHECK(written.find("/Linearized", first) < written.find("endobj", first));
+
+            const fuzz::RewriteVerdict verdict =
+                fuzz::rewriteFuzzOnce(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+            CHECK(verdict.failure.empty());
+            CHECK(verdict.ok);
+            CHECK(verdict.copies == 5);
+        }
+    }
+    SECTION("the controls: a linearized copy verified as a plain one, and a plain one as linearized, are refused")
+    {
+        const std::string bytes = documentWithFirstObject("/Encoding /WinAnsiEncoding");
+        const core::RewriteOptions plainWay{};
+        const core::RewriteOptions linearizedWay{false, false, true, 0};
+        auto linearized = pdf::ops::DocumentRewriter::make(bytes, linearizedWay);
+        REQUIRE(linearized);
+        REQUIRE(pdf::ops::DocumentRewriter::verify(linearized.value().file.bytes, linearized.value(), linearizedWay));
+        auto asPlain = pdf::ops::DocumentRewriter::verify(linearized.value().file.bytes, linearized.value(), plainWay);
+        REQUIRE_FALSE(asPlain);
+        CHECK(keyOf(asPlain.error()) == "error.rewrite.verifyFailed linearization");
+
+        auto plain = pdf::ops::DocumentRewriter::make(bytes, plainWay);
+        REQUIRE(plain);
+        REQUIRE(pdf::ops::DocumentRewriter::verify(plain.value().file.bytes, plain.value(), plainWay));
+        auto asLinearized = pdf::ops::DocumentRewriter::verify(plain.value().file.bytes, plain.value(), linearizedWay);
+        REQUIRE_FALSE(asLinearized);
+        CHECK(keyOf(asLinearized.error()) == "error.rewrite.verifyFailed linearization");
+
+        // And a linearized copy whose `/L` no longer states its length -- one byte appended -- is no longer one.
+        std::string grown = linearized.value().file.bytes + "\n";
+        auto stale = pdf::ops::DocumentRewriter::verify(grown, linearized.value(), linearizedWay);
+        REQUIRE_FALSE(stale);
+    }
+}

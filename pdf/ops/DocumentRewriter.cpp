@@ -210,20 +210,24 @@ core::Status DocumentRewriter::verify(std::string_view written, const Made& made
     if (packed != made.file.packed || static_cast<long long>(streams.size()) != made.file.objectStreams) return verifyFailed("packing");
     if (packed > 0 && !options.objectStreams) return verifyFailed("packing");
 
-    // Linearization: the first object states the file's own length and page count, or no object does.
+    // Linearization, as a reader decides it (ISO 32000-1 Annex F): the file is linearized when its FIRST object is a
+    // dictionary with a `/Linearized` entry whose `/L` is the file's own length -- a copy asked for one is that, and
+    // states its page count; any other is not. Not the word in the first object's text: a copy keeps the source's
+    // objects, and one that only MENTIONS it -- a name, a key with no true length, a string -- is not a claim (Stage 8
+    // guide I-19: the soak put the name in a font's `/Encoding`, object 1, and the plain copy writes it first).
     {
         const std::size_t at = written.find(" obj");
-        const std::size_t end = at == std::string_view::npos ? at : written.find("endobj", at);
-        const bool claims = end != std::string_view::npos && written.substr(at, end - at).find("/Linearized") != std::string_view::npos;
-        if (claims != options.linearize) return verifyFailed("linearization");
-        if (claims) {
+        std::optional<cos::CosObject> first;
+        if (at != std::string_view::npos) {
             const std::size_t start = written.rfind('\n', at);
             cos::Parser parser(written);
-            auto first = parser.parseIndirectObjectAt(start == std::string_view::npos ? 0 : start + 1);
-            if (!first || first.value().object.get("L").integerValue(-1) != static_cast<long long>(written.size())
-                || first.value().object.get("N").integerValue(-1) != made.file.linearizedPages)
-                return verifyFailed("linearization");
+            if (auto parsed = parser.parseIndirectObjectAt(start == std::string_view::npos ? 0 : start + 1))
+                first = std::move(parsed).value().object;
         }
+        const bool claims = first && first->isDictionary() && !first->isStream() && first->has("Linearized")
+                            && first->get("L").integerValue(-1) == static_cast<long long>(written.size());
+        if (claims != options.linearize) return verifyFailed("linearization");
+        if (claims && first->get("N").integerValue(-1) != made.file.linearizedPages) return verifyFailed("linearization");
     }
 
     // What the trailer reaches: exactly what the writer was given reached, renumbered, each object the same.
