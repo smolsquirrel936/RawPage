@@ -49,6 +49,13 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>   // the live heap, A-131's Windows half (HeapWalk)
+#endif
+
 using rawpage::pdf::cos::Bytes;
 using rawpage::pdf::cos::CosObject;
 using rawpage::pdf::cos::decodeFilter;
@@ -540,6 +547,92 @@ TEST_CASE("cos filters decode the DCT images at their declared size", "[cos][fil
         CHECK(decoded.value().size()
               == static_cast<std::size_t>(width * height * info.value().components));
     }
+}
+
+// Stage 8 guide I-24 (A-131): the nightly soak's `fuzz_rewrite` (run 48349776033) leaked 576 bytes in two allocations
+// from `dctDecode` -- the row buffer, made after `setjmp` and skipped by libjpeg's `longjmp` -- and the rows decoded
+// before the stop were read back from a local the jump had left indeterminate. The soak's input was the corpus's own
+// `image-dct-rgb.pdf` with 43 bytes of 0xFF inserted 814 bytes into its JPEG and `/Length` unchanged, so the stream
+// the decoder gets is that, cut at its old length; it is rebuilt here rather than committed.
+namespace {
+
+std::string damagedJpeg()
+{
+    const std::string file = readFile(corpus("ordinary/image-dct-rgb.pdf"));
+    const CosObject image = findImage(file);
+    if (!image.isStream()) return {};
+    const std::string_view whole = image.rawStreamData(file);
+    std::string damaged(whole);
+    damaged.insert(814, std::string(43, '\xff'));
+    damaged.resize(whole.size());
+    return damaged;
+}
+
+#ifdef _WIN32
+// The sum of every busy block in every heap of this process: the live heap (convention 23), never private bytes.
+long long liveHeapBytes()
+{
+    HANDLE heaps[256];
+    const DWORD count = GetProcessHeaps(256, heaps);
+    long long busy = 0;
+    for (DWORD i = 0; i < count && i < 256; ++i) {
+        if (!HeapLock(heaps[i])) continue;
+        PROCESS_HEAP_ENTRY entry{};
+        while (HeapWalk(heaps[i], &entry))
+            if ((entry.wFlags & PROCESS_HEAP_ENTRY_BUSY) != 0) busy += static_cast<long long>(entry.cbData);
+        HeapUnlock(heaps[i]);
+    }
+    return busy;
+}
+#endif
+
+} // namespace
+
+TEST_CASE("cos filters keep the rows a damaged JPEG decoded and leak nothing when libjpeg stops",
+          "[cos][filters][corpus][S8-A-131][S8-I-24]")
+{
+    const std::string file = readFile(corpus("ordinary/image-dct-rgb.pdf"));
+    const CosObject image = findImage(file);
+    REQUIRE(image.isStream());
+    const auto whole = rawpage::pdf::cos::filters::dctDecode(image.rawStreamData(file));
+    REQUIRE(whole);
+    const std::size_t rowBytes = static_cast<std::size_t>(image.get("Width").integerValue()) * 3u;
+    REQUIRE(whole.value().size() == rowBytes * static_cast<std::size_t>(image.get("Height").integerValue()));
+
+    // libjpeg STOPS on this one -- its `error_exit`, not a warning -- or the case would prove nothing about the jump.
+    // Measured: the 0xFF run ends the scan's data, the rows after it come out filled, and the stop is in
+    // `jpeg_finish_decompress`, reading the marker the run made; so every row is kept.
+    const std::string damaged = damagedJpeg();
+    REQUIRE(damaged.size() == image.rawStreamData(file).size());
+    REQUIRE(rawpage::pdf::cos::filters::dctInspect(damaged));
+    rawpage::pdf::cos::filters::DctInfo info;
+    const auto kept = rawpage::pdf::cos::filters::dctDecode(damaged, info);
+    REQUIRE(kept);
+    INFO("kept " << kept.value().size() << " bytes of " << whole.value().size());
+    REQUIRE(info.stopped);
+    CHECK(info.components == 3);
+    // The rows produced before the stop, kept -- the first of them the undamaged image's, the later ones not (the
+    // damage reached the samples), which a buffer the jump had left indeterminate need not be.
+    CHECK(kept.value().size() == whole.value().size());
+    CHECK(std::equal(kept.value().begin(), kept.value().begin() + static_cast<std::ptrdiff_t>(rowBytes), whole.value().begin()));
+    const bool sameAsWhole = kept.value() == whole.value();   // a bool: Catch2 would print 20,736 samples twice
+    CHECK_FALSE(sameAsWhole);
+    // And the undamaged image decodes without a stop.
+    rawpage::pdf::cos::filters::DctInfo clean;
+    REQUIRE(rawpage::pdf::cos::filters::dctDecode(image.rawStreamData(file), clean));
+    CHECK_FALSE(clean.stopped);
+
+#ifdef _WIN32
+    // THE LEAK, on this platform: 2,000 decodes that each lost the row buffer (288 bytes) would hold some 576 KB more
+    // live heap after than before; the bound is a tenth of that. Under `portable-asan` LeakSanitizer is the judge and
+    // this half does not run.
+    for (int i = 0; i < 50; ++i) (void)rawpage::pdf::cos::filters::dctDecode(damaged);   // the allocator's first growth
+    const long long before = liveHeapBytes();
+    for (int i = 0; i < 2000; ++i) (void)rawpage::pdf::cos::filters::dctDecode(damaged);
+    const long long grown = liveHeapBytes() - before;
+    INFO("live heap grew " << grown << " bytes over 2,000 decodes");
+    CHECK(grown < 2000 * static_cast<long long>(rowBytes) / 10);
+#endif
 }
 
 TEST_CASE("cos filters reach OpenJPEG for the JPX image", "[cos][filters][corpus]")

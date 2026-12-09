@@ -18,7 +18,10 @@
 // THREE THINGS THAT ARE EASY TO GET WRONG, each handled here:
 //
 //   1. **libjpeg reports errors by longjmp**, and its default handler calls `exit()`. A PDF reader
-//      that exits on a malformed image is not a reader. The error manager below replaces both.
+//      that exits on a malformed image is not a reader. The error manager below replaces both --
+//      and the jump runs no destructor, so the function that calls `setjmp` holds nothing that has
+//      one and reads no local it changed (the .cpp's `decodeRows`; Stage 8 guide I-24, where a row
+//      buffer was lost on every damaged image).
 //   2. **CMYK JPEGs written by Adobe are stored INVERTED.** The APP14 marker says so, and a
 //      decoder that ignores it produces a photographic negative — a bug that looks like a colour
 //      management problem and is not one.
@@ -40,6 +43,7 @@ struct DctInfo {
     int height = 0;
     int components = 0;
     bool adobeInverted = false;   // CMYK stored inverted, per the APP14 marker
+    bool stopped = false;         // libjpeg ended the decode with an error; the samples are the rows it had produced
 };
 
 core::Result<Bytes> dctDecode(std::string_view input);
