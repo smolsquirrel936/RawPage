@@ -68,9 +68,10 @@ public:
     };
 
     // Steps 1 and 2, in memory. `progress` is asked before each (0 and 1 of `kSteps`); false: `error.rewrite.cancelled`.
-    // Stage 8 T7: `engine` decodes what only the engine can (JBIG2, D8-14); empty, such an image is left and listed.
+    // Stage 8 T7: `engine` decodes what only the engine can (JBIG2, D8-14); T8: and answers a face for a font the file
+    // does not carry (D8-15). Either empty: what it would have served is left and listed.
     static core::Result<Made> make(std::string_view source, const core::RewriteOptions& options,
-                                   const core::RewriteProgress& progress = {}, const core::EngineImageDecoder& engine = {});
+                                   const core::RewriteProgress& progress = {}, const core::RewriteEngine& engine = {});
 
     // Step 4: `written` against what `made` planned (the header). Pure.
     static core::Status verify(std::string_view written, const Made& made, const core::RewriteOptions& options);
@@ -78,8 +79,8 @@ public:
     class Source final : public core::RewriteSource {
     public:
         // `bytes`, a whole file. Refused: what the reader cannot open; an encrypted file (`error.pdf.encrypted`).
-        // `engine`: the backend's JBIG2 decoder (Stage 8 T7), empty where there is no engine.
-        static core::Result<std::unique_ptr<Source>> open(std::string bytes, core::EngineImageDecoder engine = {});
+        // `engine`: the backend's JBIG2 decoder (Stage 8 T7) and face source (T8), empty where there is no engine.
+        static core::Result<std::unique_ptr<Source>> open(std::string bytes, core::RewriteEngine engine = {});
 
         int pageCount() const override { return pages_; }
         int signatureCount() const override { return signatures_; }
@@ -91,7 +92,7 @@ public:
     private:
         Source() = default;
         std::string bytes_;
-        core::EngineImageDecoder engine_;
+        core::RewriteEngine engine_;
         int pages_ = 0;
         int signatures_ = 0;
     };

@@ -105,11 +105,20 @@ VcpkgManifest loadManifest(const InventoryInputs& inputs) {
         overrides[name] = std::move(entry);
     }
 
-    // Which features count as part of this build. Explicit --feature flags win; otherwise
-    // it is default-features from vcpkg.json, which is literally what vcpkg installs.
-    std::vector<std::string> activeFeatures = inputs.activeFeatures;
-    if (activeFeatures.empty()) {
-        activeFeatures = root["default-features"].asStringList();
+    // Which features count as part of this build: default-features from vcpkg.json, which
+    // vcpkg always installs, PLUS each --feature the build names (VCPKG_MANIFEST_FEATURES,
+    // passed by cmake/RawPageChecks.cmake). vcpkg ADDS manifest features to the defaults, so
+    // the union is what it installs. And a declared port found in the installed tree is
+    // active whatever the flags say (addPort, below).
+    //
+    // Stage 8 guide I-21: until 2026-12-09 nothing passed --feature, so only `tests` counted,
+    // and every port of `codecs` (Stage 2 T7 on) and `subsetting` (Stage 8 T8) was judged
+    // "declared but not built" -- a non-blocking WARNING -- in the very build that linked it.
+    // Measured: HarfBuzz planted as GPL-3.0-only in a copy of the map, the audit said "clean".
+    std::vector<std::string> activeFeatures = root["default-features"].asStringList();
+    for (const std::string& feature : inputs.activeFeatures) {
+        if (std::find(activeFeatures.begin(), activeFeatures.end(), feature) == activeFeatures.end())
+            activeFeatures.push_back(feature);
     }
     auto isActiveFeature = [&](const std::string& feature) {
         if (feature.empty()) return true;      // a top-level dependency is always installed
@@ -118,6 +127,17 @@ VcpkgManifest loadManifest(const InventoryInputs& inputs) {
 
     auto addPort = [&](const std::string& port, const std::string& featureGroup) {
         if (port.empty()) return;
+        // A port two features declare is ONE component (HarfBuzz: `subsetting` from Stage 8 T8, `shaping` later),
+        // built when either is: one row, not two in the report and in THIRD-PARTY.md.
+        // Its feature is the one this build installs, where either is.
+        for (Dependency& known : manifest.dependencies) {
+            if (known.name != port) continue;
+            if (isActiveFeature(featureGroup) && !isActiveFeature(known.featureGroup)) {
+                known.active = true;
+                known.featureGroup = featureGroup;
+            }
+            return;
+        }
         Dependency dep;
         dep.name = port;
         dep.origin = "vcpkg";
@@ -131,6 +151,9 @@ VcpkgManifest loadManifest(const InventoryInputs& inputs) {
             dep.upstream = facts.downloadLocation;
             dep.hasNotice = hasNoticeFile(inputs.vcpkgInstalledDir, port);
             dep.noticeChecked = true;
+            // vcpkg installed it, so this build has it, whichever feature declared it -- the
+            // closure loop below says the same of a port nobody declared (I-21).
+            dep.active = true;
         }
 
         auto it = overrides.find(port);

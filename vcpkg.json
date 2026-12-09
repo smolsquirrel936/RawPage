@@ -87,6 +87,17 @@
       ]
     },
 
+    "subsetting": {
+      "description": "Font subsetting for optimized and conforming copies (Stage 8 T8, Stage8-SaveExport-Plan.md Q3 and D8-15): HarfBuzz's hb-subset, linked PRIVATE into rawpage_ops",
+      "dependencies": [
+        {
+          "name": "harfbuzz",
+          "default-features": false,
+          "$comment": "NO default features, so no FreeType and no ICU: the subsetter reads a font's tables and needs neither a rasterizer nor Unicode data (Q3). Its licence is 'MIT-Modern-Variant AND MIT', as the port and upstream COPYING say -- owned by tools/license-audit/spdx-map.json's row."
+        }
+      ]
+    },
+
     "shaping": {
       "description": "Complex-script shaping and collation (Stage 5)",
       "dependencies": [

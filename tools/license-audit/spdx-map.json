@@ -142,9 +142,11 @@
     },
 
     "harfbuzz": {
-      "spdx": "MIT",
+      "spdx": "MIT-Modern-Variant AND MIT",
       "origin": "vcpkg",
-      "upstream": "https://harfbuzz.github.io/"
+      "upstream": "https://harfbuzz.github.io/",
+      "election": "Re-read at Stage 8 T8 (2026-12-09), before anything linked it (Stage8-SaveExport-Plan.md Q3): this row said MIT, and the port's manifest says 'MIT-Modern-Variant AND MIT'. Both texts are in the port's installed copyright file: the top-level COPYING is the 'Old MIT' text SPDX names MIT-Modern-Variant (permission 'without written agreement and without license or royalty fees', the notice and two disclaimer paragraphs kept in all copies), and src/ms-use/COPYING is Microsoft's MIT for the Universal Shaping Engine data. Both are permissive: keep the notices, no copyleft, no source-disclosure obligation. Linked PRIVATE by rawpage_ops as libharfbuzz-subset and libharfbuzz, the `subsetting` feature, no default features (no FreeType, no ICU).",
+      "noticeRequired": false
     },
 
     "leptonica": {

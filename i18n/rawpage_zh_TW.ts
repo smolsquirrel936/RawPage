@@ -3358,6 +3358,10 @@
         <translation>引擎無法解碼此影像。</translation>
     </message>
     <message>
+        <source>error.font.refused</source>
+        <translation>無法讀取或裁減此字型程式。</translation>
+    </message>
+    <message>
         <source>error.text.extractFailed</source>
         <translation>無法讀取第 %1 頁的文字。</translation>
     </message>
@@ -8856,6 +8860,30 @@
     <message>
         <source>optimize.pageTreeBalanced</source>
         <translation>已將頁面樹重建為平衡結構；原本深度為 %1 層。</translation>
+    </message>
+    <message>
+        <source>optimize.fontSubset</source>
+        <translation>已將字型裁減為文件所顯示的字符（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.fontKept</source>
+        <translation>字型保持完整（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.fontUnembedded</source>
+        <translation>已移除標準字型的內嵌程式：%1。</translation>
+    </message>
+    <message>
+        <source>optimize.fontStandardKept</source>
+        <translation>具有標準名稱的字型保留其程式（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.fontEmbedded</source>
+        <translation>已內嵌檔案原本未攜帶的字型（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.fontRefused</source>
+        <translation>檔案未攜帶的字型未被內嵌（%1）。</translation>
     </message>
 </context>
 <context>

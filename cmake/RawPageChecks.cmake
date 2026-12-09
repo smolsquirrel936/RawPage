@@ -25,6 +25,13 @@ function(rawpage_add_checks_target)
         --spdx-map "${CMAKE_SOURCE_DIR}/tools/license-audit/spdx-map.json"
         --emit "${CMAKE_SOURCE_DIR}/THIRD-PARTY.md")
 
+    # The features this build installs (Stage 8 guide I-21): without them only vcpkg.json's
+    # default `tests` counted as built, and a licence finding in `codecs` or `subsetting` was a
+    # warning. The installed tree says the same thing port by port; this says it with no tree.
+    foreach(feature IN LISTS VCPKG_MANIFEST_FEATURES)
+        list(APPEND license_args --feature "${feature}")
+    endforeach()
+
     if(EXISTS "${CMAKE_BINARY_DIR}/qt-modules.txt")
         list(APPEND license_args --qt-modules "${CMAKE_BINARY_DIR}/qt-modules.txt")
     endif()

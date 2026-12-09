@@ -114,7 +114,7 @@ std::map<long long, std::vector<core::RewriteEntry>> entriesByObject(const core:
     return out;
 }
 
-pdf::ops::DocumentRewriter::Made made(const std::string& source, const core::RewriteOptions& options, const core::EngineImageDecoder& engine = {})
+pdf::ops::DocumentRewriter::Made made(const std::string& source, const core::RewriteOptions& options, const core::RewriteEngine& engine = {})
 {
     auto result = pdf::ops::DocumentRewriter::make(source, options, {}, engine);
     REQUIRE(result);
@@ -454,7 +454,8 @@ TEST_CASE("optimize a JBIG2 image is left without an engine, and written in Grou
     SECTION("a stand-in engine: handed the image alone, answered with the twin's pixels")
     {
         int asked = 0;
-        const core::EngineImageDecoder engine = [&](const std::string& onePage) -> core::Result<core::EnginePixels> {
+        core::RewriteEngine engine;
+        engine.images = [&](const std::string& onePage) -> core::Result<core::EnginePixels> {
             ++asked;
             // What it is handed: a file of one page whose one image is the JBIG2 stream, byte for byte, and its globals.
             auto opened = pdf::cos::openWithRepair(onePage);

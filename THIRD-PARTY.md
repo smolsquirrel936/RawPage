@@ -19,13 +19,15 @@ Project: rawpage 0.1.0
 | freetype | *(not resolved)* | `FTL` | vcpkg | fonts | licence text | https://freetype.org/ |
 | tesseract | *(not resolved)* | `Apache-2.0` | vcpkg | ocr | licence text, NOTICE not checked | https://github.com/tesseract-ocr/tesseract |
 | leptonica | *(not resolved)* | `BSD-2-Clause` | vcpkg | ocr | licence text | https://github.com/DanBloomberg/leptonica |
-| harfbuzz | *(not resolved)* | `MIT` | vcpkg | shaping | licence text | https://harfbuzz.github.io/ |
+| harfbuzz | 14.3.1 | `MIT-Modern-Variant AND MIT` | vcpkg | subsetting | licence text | https://harfbuzz.github.io/ |
 | icu | *(not resolved)* | `Unicode-DFS-2016` | vcpkg | shaping | licence text | https://icu.unicode.org/ |
 | hunspell | *(not resolved)* | `LGPL-3.0` | vcpkg | spelling | licence text | https://github.com/hunspell/hunspell |
 | catch2 | 3.15.3 | `BSL-1.0` | vcpkg | tests | licence text | https://github.com/catchorg/Catch2 |
 | liblzma | 5.8.3 | `0BSD` | vcpkg | (transitive) | licence text | https://tukaani.org/xz/ |
 | vcpkg-cmake | 2025-08-07 | `MIT` | vcpkg | (transitive) | licence text | git+https://github.com/microsoft/vcpkg@16b9390dfeaca6df7288ba3f827e40e48e5fc942 |
 | vcpkg-cmake-config | 2026-07-21 | `MIT` | vcpkg | (transitive) | licence text | git+https://github.com/microsoft/vcpkg@51befcb03097f8d19c1c59f9ec3625e69d85322a |
+| vcpkg-cmake-get-vars | 2025-05-29 | `MIT` | vcpkg | (transitive) | licence text | git+https://github.com/microsoft/vcpkg@d6510f888dd526c7828f6b973349e7f30be51254 |
+| vcpkg-tool-meson | 1.9.0#10 | `Apache-2.0` | vcpkg | (transitive) | licence text | git+https://github.com/microsoft/vcpkg@86a0d388e3e72719eadc392e359ee80f2f8d8a16 |
 | gcc-runtime | 13.1.0 | `GPL-3.0-or-later WITH GCC-exception-3.1` | toolchain | always | licence text | https://gcc.gnu.org/ |
 | mingw-w64-runtime | 11.0 (rt_v11-rev1) | `Zlib` | toolchain | always | licence text | https://www.mingw-w64.org/ |
 | pdfium | 153.0.8009.0 | `BSD-3-Clause` | prebuilt | always | licence text | https://pdfium.googlesource.com/pdfium/ |
@@ -41,6 +43,7 @@ Where a component is offered under more than one licence, the one we take is rec
 
 - **libjpeg-turbo** — libjpeg-turbo is offered under IJG / BSD-3-Clause / zlib. We ELECT IJG, matching Tech-Stack-Plan.md 6.2.
 - **freetype** — FreeType is dual-licensed FTL / GPL-2.0. We ELECT FTL. FTL requires a credit in the documentation, which the Third-Party Notices dialog provides.
+- **harfbuzz** — Re-read at Stage 8 T8 (2026-12-09), before anything linked it (Stage8-SaveExport-Plan.md Q3): this row said MIT, and the port's manifest says 'MIT-Modern-Variant AND MIT'. Both texts are in the port's installed copyright file: the top-level COPYING is the 'Old MIT' text SPDX names MIT-Modern-Variant (permission 'without written agreement and without license or royalty fees', the notice and two disclaimer paragraphs kept in all copies), and src/ms-use/COPYING is Microsoft's MIT for the Universal Shaping Engine data. Both are permissive: keep the notices, no copyleft, no source-disclosure obligation. Linked PRIVATE by rawpage_ops as libharfbuzz-subset and libharfbuzz, the `subsetting` feature, no default features (no FreeType, no ICU).
 - **hunspell** — Hunspell is tri-licensed 'MPL-1.1 OR LGPL-2.1-or-later OR GPL-2.0-or-later' (verified against upstream license.hunspell and vcpkg's port manifest, 2026-08-18). We ELECT the LGPL branch, and because that grant is '2.1 OR LATER' we take it specifically as LGPL-3.0 -- the same licence as Qt. That means one obligation model covers both libraries: dynamic linking, user-replaceable binaries, and a corresponding-source offer. Electing MPL-1.1 would have been lighter (file-level copyleft, no relinking obligation) but would add a second, differently-shaped set of obligations to track and release-gate.
 - **liblzma** — TRANSITIVE, not declared: liblzma arrives with `tiff`, which arrives with the `codecs` feature (Stage 2 T7). vcpkg concludes `LicenseRef-vcpkg-null` for it -- it could not determine a licence -- so the identifier here is OURS, verified 2026-08-31 against XZ Utils 5.8.3's own COPYING, which says in as many words that liblzma is under the BSD Zero Clause License. The xzgrep/xzdiff SCRIPTS and parts of the build system are GPLv2+; the port ships the library, so none of that is linked. This row exists so the no-GPL rule is enforced with NO installed tree as well as with one -- see I-02 and the closure loop in Inventory.cpp.
 - **gcc-runtime** — libstdc++-6.dll, libgcc_s_seh-1.dll and libwinpthread-1.dll are shipped beside the executable, never statically linked. The Runtime Library Exception permits distributing a program under any licence, INCLUDING PROPRIETARY, provided it was produced by an Eligible Compilation Process -- i.e. stock GCC with no non-free plugin. TA-9 and license-audit both check that condition.

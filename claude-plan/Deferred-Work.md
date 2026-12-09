@@ -157,13 +157,21 @@ record the gap here (`Stage6-Annotations-Plan.md` D6-7).
   I-47): Acrobat DC without Adobe's optional font pack lacks the predefined CJK CMaps and draws none of
   RawPage's CJK typed comments; Firefox and SumatraPDF draw them. The user accepted it rather than embed —
   so the non-embedded CJK faces, too, are what an embedded subset would replace.
-- `vcpkg.json`'s `shaping` feature (HarfBuzz and ICU) is **off** (`Stage5-TextSearch-Plan.md` D5-5).
-- No first-party code reads, subsets or writes a font program -- T7 writes font DICTIONARIES naming the
-  base-14 Helvetica and the four CJK collections, and no program.
+- `vcpkg.json`'s `shaping` feature (HarfBuzz and ICU) is **off** (`Stage5-TextSearch-Plan.md` D5-5). **Since
+  Stage 8 T8 (2026-12-09) HarfBuzz is linked all the same, by the `subsetting` feature, its subsetter alone** (no
+  FreeType, no ICU), PRIVATE to `rawpage_ops` (`Stage8-SaveExport-Plan.md` Q3; it does not take this entry).
+- **Since Stage 8 T8 a SUBSETTER exists** -- `pdf/ops/FontSubsetter`, HarfBuzz's `hb-subset` with glyph ids kept -- and
+  a copy's font pass (`pdf/ops/OptimizeOps`, D8-15) can EMBED a face the backend hands it: it checks
+  `OS/2.fsType` and the face's advances against the document's `/Widths`, cuts it to the glyphs shown and refuses
+  the font by name otherwise. What it embeds is a simple font's face in place of one the file names and does not
+  carry; it writes no `/ToUnicode` and no new font, and the backend lends it no face yet (T11's). Typed comments
+  and Stage 7's drawn text still embed nothing: Stage 6 T7 writes font DICTIONARIES naming the base-14 Helvetica and
+  the four CJK collections, and no program.
 
-**What is absent:** a font subsetter; a policy for choosing a system face per script and checking its
-embedding permission (`OS/2.fsType`); `/ToUnicode` generation for an embedded subset; and any measurement
-of how Acrobat and Firefox draw a subset RawPage embeds. The stage that takes this decides.
+**What is absent:** a policy for choosing a system face per SCRIPT; shaping, for the scripts that need it;
+`/ToUnicode` generation for an embedded subset; a font written for typed text at all; and any measurement of how
+Acrobat and Firefox draw a subset RawPage embeds. (A subsetter and an `OS/2.fsType` check exist since Stage 8 T8,
+above.) The stage that takes this decides.
 
 **Taken by:** —
 

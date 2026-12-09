@@ -49,6 +49,14 @@ const std::vector<std::string> kSpdxAllowlist = {
     // the Tech-Stack-Plan.md 8.2 line, in one change, because this list's own comment says
     // it is the only copy.
     "bzip2-1.0.6",
+    // MIT-Modern-Variant AND MIT -- HarfBuzz, linked by `pdf/ops/` for font subsetting from
+    // Stage 8 T8 (the `subsetting` feature). Added as the WHOLE expression the port declares,
+    // not as `MIT-Modern-Variant` alone, because matching is on whole expressions and this is
+    // the one component that carries it. MIT-Modern-Variant is HarfBuzz's "Old MIT" text:
+    // permission without fee, the notice and the disclaimers kept in all copies -- no copyleft,
+    // no source-disclosure obligation, no stronger a condition than MIT's. Added with the
+    // spdx-map.json row and the Tech-Stack-Plan.md 8.2 line, in one change.
+    "MIT-Modern-Variant AND MIT",
     "Apache-2.0",
     "Zlib",
     "BSL-1.0",

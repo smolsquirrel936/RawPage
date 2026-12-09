@@ -1,0 +1,15 @@
+{
+  "$comment": [
+    "Stage 8 guide I-21: a port vcpkg INSTALLED that vcpkg.json declares only under a feature the",
+    "gate was not told about. Installed means built, so its GPL licence must block."
+  ],
+  "packages": [
+    {
+      "name": "fixture-feature-gpl",
+      "versionInfo": "9.9.9",
+      "downloadLocation": "https://example.invalid/fixture-feature-gpl",
+      "licenseConcluded": "GPL-3.0-only",
+      "licenseDeclared": "GPL-3.0-only"
+    }
+  ]
+}

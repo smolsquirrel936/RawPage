@@ -12,6 +12,7 @@
 #include "pdf/cos/filters/FlateFilter.h"
 #include "pdf/cos/filters/JpxFilter.h"
 #include "pdf/ops/ContentWalker.h"
+#include "pdf/ops/FontSubsetter.h"
 #include "pdf/ops/PageOps.h"
 
 #include <algorithm>
@@ -196,7 +197,7 @@ struct Edit {
 
 class Optimizer {
 public:
-    Optimizer(cos::XrefTable& table, const core::OptimizeOptions& options, const core::EngineImageDecoder& engine,
+    Optimizer(cos::XrefTable& table, const core::OptimizeOptions& options, const core::RewriteEngine& engine,
               cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries)
         : table_(table), options_(options), engine_(engine), delta_(delta), entries_(entries)
     {
@@ -206,6 +207,7 @@ public:
     {
         if (options_.discard != 0) discard();
         if (options_.images.enabled) images();
+        if (options_.fonts.any()) fonts();
         if (options_.flateWasteful) flateWasteful();
         if (options_.balancePageTree) balance();
         for (auto& [number, edit] : edits_) {
@@ -542,9 +544,9 @@ private:
         // What each image is drawn at, at its largest -- trusted only where every page was read whole.
         std::map<long long, std::pair<double, double>> drawn;
         bool whole = false;
-        if (auto use = ContentWalker::document(table_)) {
-            whole = use.value().complete();
-            for (const auto& [key, image] : use.value().images)
+        if (const ContentUse* use = walked()) {
+            whole = use->complete();
+            for (const auto& [key, image] : use->images)
                 if (key.place.empty() && !image.isInline) drawn[key.object] = {image.widest, image.tallest};
         }
         // Masks follow their image.
@@ -602,8 +604,8 @@ private:
         if (!source || !source->isStream()) return left(number, QStringLiteral("notDecoded"));
         if (jbig2) {
             if (stencil || space.components != 1 || bits != 1 || space.indexed || dict.has("Decode")) return left(number, QStringLiteral("notDecoded"));
-            if (!engine_) return left(number, QStringLiteral("notDecoded"));
-            auto pixels = engine_(OptimizeOps::onePagePdf(table_, number));
+            if (!engine_.images) return left(number, QStringLiteral("notDecoded"));
+            auto pixels = engine_.images(OptimizeOps::onePagePdf(table_, number));
             if (!pixels || pixels.value().width != width || pixels.value().height != height
                 || pixels.value().grey.size() != static_cast<std::size_t>(width * height))
                 return left(number, QStringLiteral("notDecoded"));
@@ -925,6 +927,443 @@ private:
         note("optimize.pageTreeBalanced", rootNode, QString::number(deepest));
     }
 
+    // --- D8-15: fonts ------------------------------------------------------------------------------
+    const ContentUse* walked()
+    {
+        if (!walkedOnce_) {
+            walkedOnce_ = true;
+            if (auto use = ContentWalker::document(table_)) use_ = std::move(use).value();
+        }
+        return use_ ? &*use_ : nullptr;
+    }
+
+    // A dictionary held directly or by reference: the dictionary and its number (-1 when direct).
+    std::pair<const CosObject*, long long> held(const CosObject* owner, std::string_view key)
+    {
+        if (owner == nullptr) return {nullptr, -1};
+        const CosObject* value = owner->find(key);
+        if (value == nullptr) return {nullptr, -1};
+        if (value->isReference()) return {current(value->reference().number), value->reference().number};
+        return {value, -1};
+    }
+
+    // The fonts a person will type more letters in: every one `/AcroForm /DR` holds, and every one a `/DA` names --
+    // through the form's `/DR`, the annotation's own, and the resources of each state of its normal appearance.
+    std::set<long long> typedFonts()
+    {
+        std::set<long long> out;
+        auto addAll = [&out, this](const CosObject* fontDict) {
+            const CosObject* fonts = fontDict != nullptr ? resolve(*fontDict) : nullptr;
+            if (fonts == nullptr || !fonts->isDictionary()) return;
+            for (const CosObject::Entry& entry : fonts->entries())
+                if (entry.value.isReference()) out.insert(entry.value.reference().number);
+        };
+        const long long catalog = root();
+        const CosObject* form = held(current(catalog), "AcroForm").first;
+        const CosObject* formFonts = nullptr;
+        if (form != nullptr) {
+            if (const CosObject* dr = held(form, "DR").first; dr != nullptr) formFonts = resolve(dr->get("Font"));
+            addAll(formFonts);
+        }
+        auto named = [&](const CosObject* fonts, const std::string& key) {
+            if (fonts == nullptr || !fonts->isDictionary()) return;
+            if (const CosObject* font = fonts->find(key); font != nullptr && font->isReference()) out.insert(font->reference().number);
+        };
+        for (const long long page : pages()) {
+            const CosObject* annots = held(current(page), "Annots").first;
+            if (annots == nullptr || !annots->isArray()) continue;
+            for (const CosObject& item : annots->items()) {
+                const CosObject* annot = resolve(item);
+                if (annot == nullptr || !annot->isDictionary()) continue;
+                const CosObject& da = annot->get("DA");
+                if (!da.isString()) continue;
+                // `/Name size Tf`: the name before the last `Tf`'s size.
+                const std::string& text = da.text();
+                const std::size_t tf = text.rfind("Tf");
+                const std::size_t slash = tf == std::string::npos ? std::string::npos : text.rfind('/', tf);
+                if (slash == std::string::npos) continue;
+                std::size_t end = slash + 1;
+                while (end < tf && std::string_view(" \t\r\n").find(text[end]) == std::string_view::npos) ++end;
+                const std::string key = text.substr(slash + 1, end - slash - 1);
+                named(formFonts, key);
+                if (const CosObject* dr = held(annot, "DR").first; dr != nullptr) named(resolve(dr->get("Font")), key);
+                const CosObject* ap = held(annot, "AP").first;
+                const CosObject* normal = ap != nullptr ? resolve(ap->get("N")) : nullptr;
+                std::vector<const CosObject*> states;
+                if (normal != nullptr && normal->isStream()) states.push_back(normal);
+                else if (normal != nullptr && normal->isDictionary())
+                    for (const CosObject::Entry& state : normal->entries()) states.push_back(resolve(state.value));
+                for (const CosObject* state : states) {
+                    if (state == nullptr || !state->isStream()) continue;
+                    const CosObject* resources = resolve(state->get("Resources"));
+                    if (resources != nullptr && resources->isDictionary()) named(resolve(resources->get("Font")), key);
+                }
+            }
+        }
+        return out;
+    }
+
+    // A simple font's encoding, as the subsetter reads it.
+    SimpleEncoding simpleEncoding(const CosObject& font)
+    {
+        SimpleEncoding out;
+        auto base = [&out](const CosObject& value) {
+            if (!value.isName()) return value.isNull();
+            const std::string& n = value.text();
+            if (n == "WinAnsiEncoding") out.base = SimpleEncoding::Base::WinAnsi;
+            else if (n == "MacRomanEncoding") out.base = SimpleEncoding::Base::MacRoman;
+            else if (n == "StandardEncoding") out.base = SimpleEncoding::Base::Standard;
+            else return false;
+            return true;
+        };
+        const CosObject* encoding = resolve(font.get("Encoding"));
+        if (encoding == nullptr || encoding->isNull()) return out;
+        if (encoding->isName()) {
+            out.known = base(*encoding);
+            return out;
+        }
+        if (!encoding->isDictionary()) {
+            out.known = false;
+            return out;
+        }
+        out.known = base(encoding->get("BaseEncoding"));
+        const CosObject* differences = resolve(encoding->get("Differences"));
+        if (differences != nullptr && differences->isArray()) {
+            long long code = -1;
+            for (const CosObject& item : differences->items()) {
+                if (item.isInteger()) code = item.integerValue();
+                else if (item.isName() && code >= 0 && code <= 255) out.differences[static_cast<unsigned>(code++)] = item.text();
+            }
+        }
+        return out;
+    }
+
+    struct FontFacts {
+        long long font = -1;
+        bool composite = false;
+        std::string subtype;
+        std::string baseFont;
+        long long descendant = -1;        // a Type0's
+        long long descriptor = -1;
+        long long program = -1;
+        std::string programKey;           // FontFile, FontFile2 or FontFile3
+        std::optional<ProgramKind> kind;  // none: a program this does not cut (Type 1, a FontFile3 of another subtype)
+    };
+
+    std::optional<FontFacts> factsOf(long long number)
+    {
+        const CosObject* font = current(number);
+        if (font == nullptr || !font->isDictionary()) return std::nullopt;
+        FontFacts out;
+        out.font = number;
+        out.subtype = font->get("Subtype").isName() ? font->get("Subtype").text() : std::string();
+        out.baseFont = font->get("BaseFont").isName() ? font->get("BaseFont").text() : std::string();
+        const CosObject* described = font;
+        if (out.subtype == "Type0") {
+            out.composite = true;
+            const CosObject* descendants = resolve(font->get("DescendantFonts"));
+            if (descendants == nullptr || !descendants->isArray() || descendants->items().empty()
+                || !descendants->items()[0].isReference())
+                return out;
+            out.descendant = descendants->items()[0].reference().number;
+            described = current(out.descendant);
+            if (described == nullptr) return out;
+        }
+        const CosObject& descriptor = described->get("FontDescriptor");
+        if (!descriptor.isReference()) return out;
+        out.descriptor = descriptor.reference().number;
+        const CosObject* desc = current(out.descriptor);
+        if (desc == nullptr || !desc->isDictionary()) return out;
+        for (const char* key : {"FontFile", "FontFile2", "FontFile3"}) {
+            const CosObject& file = desc->get(key);
+            if (!file.isReference()) continue;
+            out.program = file.reference().number;
+            out.programKey = key;
+            const CosObject* stream = current(out.program);
+            const std::string sub = stream != nullptr && stream->get("Subtype").isName() ? stream->get("Subtype").text() : std::string();
+            if (out.programKey == "FontFile2" || (out.programKey == "FontFile3" && sub == "OpenType")) out.kind = ProgramKind::Sfnt;
+            else if (out.programKey == "FontFile3" && (sub == "Type1C" || sub == "CIDFontType0C")) out.kind = ProgramKind::Cff;
+            break;
+        }
+        return out;
+    }
+
+    std::optional<std::string> decoded(long long number)
+    {
+        const std::optional<CosObject> value = original(number);
+        if (!value || !value->isStream()) return std::nullopt;
+        auto bytes = cos::decodeStream(*value, table_.sourceOf(number));
+        if (!bytes) return std::nullopt;
+        return std::string(bytes.value().begin(), bytes.value().end());
+    }
+
+    QString fontText(const FontFacts& facts, const char* why) { return QStringLiteral("%1 %2").arg(text(facts.baseFont), QLatin1String(why)); }
+
+    // Unembedding (D8-15): a standard-14 name, and that face's widths code by code. Answers whether it was done.
+    bool unembed(const FontFacts& facts, const std::map<long long, int>& descriptorUsers)
+    {
+        if (facts.composite || facts.subtype == "Type3" || facts.program < 0 || !isStandardName(facts.baseFont)) return false;
+        const CosObject* font = current(facts.font);
+        auto kept = [&](const char* why) {
+            note("optimize.fontStandardKept", facts.font, fontText(facts, why));
+            return false;
+        };
+        const SimpleEncoding encoding = simpleEncoding(*font);
+        if (!encoding.known || encoding.base != SimpleEncoding::Base::WinAnsi || !encoding.differences.empty()) return kept("encoding");
+        const CosObject* widths = resolve(font->get("Widths"));
+        const long long first = font->get("FirstChar").integerValue(-1);
+        if (widths == nullptr || !widths->isArray() || first < 0) return kept("widths");
+        for (std::size_t i = 0; i < widths->items().size(); ++i) {
+            const CosObject* width = resolve(widths->items()[i]);
+            const double w = width != nullptr ? width->numberValue(0.0) : 0.0;
+            const auto standard = standardWidth(facts.baseFont, static_cast<unsigned>(first + static_cast<long long>(i)));
+            if (!standard) {
+                if (w != 0.0) return kept(isStandardName(facts.baseFont) && facts.baseFont != "Helvetica" && facts.baseFont.rfind("Courier", 0) != 0 ? "metrics" : "widths");
+                continue;
+            }
+            if (w != 0.0 && std::fabs(w - *standard) > 1.0) return kept("widths");
+        }
+        if (const auto users = descriptorUsers.find(facts.descriptor); users != descriptorUsers.end() && users->second > 1) return kept("shared");
+        set(facts.descriptor, without(*current(facts.descriptor), {"FontFile", "FontFile2", "FontFile3", "CharSet", "CIDSet"}));
+        note("optimize.fontUnembedded", facts.font, text(facts.baseFont));
+        return true;
+    }
+
+    void fonts()
+    {
+        const core::FontOptions& options = options_.fonts;
+        const ContentUse* use = walked();
+        if (use == nullptr) return;
+        const std::set<long long> typed = typedFonts();
+
+        // Every font shown, and how many fonts share each descriptor.
+        std::vector<std::pair<FontFacts, const FontUse*>> shown;
+        std::map<long long, int> descriptorUsers;
+        for (const auto& [key, fontUse] : use->fonts) {
+            if (!key.place.empty()) {
+                const CosObject& descriptor = fontUse.dictionary.get("FontDescriptor");
+                if (options.subset && descriptor.isReference()) note("optimize.fontKept", -1, QStringLiteral("%1 direct").arg(text(
+                    fontUse.dictionary.get("BaseFont").isName() ? fontUse.dictionary.get("BaseFont").text() : std::string("?"))));
+                continue;
+            }
+            auto facts = factsOf(key.object);
+            if (!facts) continue;
+            if (facts->descriptor >= 0) ++descriptorUsers[facts->descriptor];
+            shown.push_back({std::move(*facts), &fontUse});
+        }
+
+        struct Program {
+            ProgramKind kind = ProgramKind::Sfnt;
+            std::string key;
+            std::vector<FontFacts> fonts;
+            std::set<unsigned> glyphs;
+            std::map<long long, std::set<unsigned>> cids;            // by descriptor
+            std::map<long long, std::set<std::string>> names;        // by descriptor
+            const char* why = nullptr;                               // a reason it stays whole
+            std::optional<FontProgram> read;
+        };
+        std::map<long long, Program> programs;
+
+        for (auto& [facts, fontUse] : shown) {
+            if (facts.subtype == "Type3") {
+                if (options.subset) note("optimize.fontKept", facts.font, fontText(facts, "type3"));
+                continue;
+            }
+            if (facts.program < 0) {
+                if (options.embedMissing) embed(facts, *fontUse);
+                continue;
+            }
+            if (options.unembedStandard && typed.count(facts.font) == 0 && unembed(facts, descriptorUsers)) continue;
+            if (!options.subset) continue;
+            Program& program = programs[facts.program];
+            program.fonts.push_back(facts);
+            auto whole = [&program](const char* why) {
+                if (program.why == nullptr) program.why = why;
+            };
+            if (!facts.kind) { whole("kind"); continue; }
+            program.kind = *facts.kind;
+            program.key = facts.programKey;
+            if (typed.count(facts.font) != 0) { whole("form"); continue; }
+            if (!use->complete()) { whole("incomplete"); continue; }
+            if (!fontUse->codesKnown) { whole("codes"); continue; }
+            if (!program.read) {
+                std::optional<std::string> bytes = decoded(facts.program);
+                if (!bytes) { whole("refused"); continue; }
+                auto read = FontProgram::read(std::move(*bytes), *facts.kind);
+                if (!read) { whole("refused"); continue; }
+                program.read = std::move(read).value();
+            }
+            const FontProgram& read = *program.read;
+            std::optional<GlyphsShown> glyphs;
+            const CosObject* font = current(facts.font);
+            if (facts.composite) {
+                const CosObject* encoding = resolve(font->get("Encoding"));
+                std::optional<CidMapping> mapping;
+                if (encoding != nullptr && encoding->isName() && (encoding->text() == "Identity-H" || encoding->text() == "Identity-V"))
+                    mapping = CidMapping::identity();
+                else if (encoding != nullptr && encoding->isStream() && font->get("Encoding").isReference())
+                    if (auto cmap = decoded(font->get("Encoding").reference().number)) mapping = CidMapping::fromProgram(*cmap);
+                if (!mapping) { whole("glyphs"); continue; }
+                const CosObject* descendant = current(facts.descendant);
+                const std::string descendantType = descendant != nullptr && descendant->get("Subtype").isName() ? descendant->get("Subtype").text() : std::string();
+                std::optional<std::string> cidToGid;
+                const CosObject& map = descendant != nullptr ? descendant->get("CIDToGIDMap") : CosObject::makeNull();
+                if (map.isReference()) {
+                    cidToGid = decoded(map.reference().number);
+                    if (!cidToGid) { whole("glyphs"); continue; }
+                } else if (!map.isNull() && !(map.isName() && map.text() == "Identity")) {
+                    whole("glyphs");
+                    continue;
+                }
+                glyphs = compositeGlyphs(read, descendantType == "CIDFontType2", *mapping, cidToGid, fontUse->codes);
+            } else {
+                const CosObject* descriptor = current(facts.descriptor);
+                const bool symbolic = (descriptor->get("Flags").integerValue(0) & 4) != 0;
+                glyphs = simpleGlyphs(read, facts.subtype == "TrueType" || facts.kind == ProgramKind::Sfnt, symbolic, simpleEncoding(*font), fontUse->codes);
+            }
+            if (!glyphs) { whole("glyphs"); continue; }
+            program.glyphs.insert(glyphs->glyphs.begin(), glyphs->glyphs.end());
+            const long long cidHolder = facts.descriptor;
+            program.cids[cidHolder].insert(glyphs->cids.begin(), glyphs->cids.end());
+            program.names[cidHolder].insert(glyphs->names.begin(), glyphs->names.end());
+        }
+
+        for (auto& [number, program] : programs) {
+            auto keptAll = [&](const char* why) {
+                for (const FontFacts& facts : program.fonts) note("optimize.fontKept", facts.font, fontText(facts, why));
+            };
+            if (program.why != nullptr) { keptAll(program.why); continue; }
+            if (!program.read) continue;
+            auto cut = program.read->subset(program.glyphs);
+            if (!cut) { keptAll("refused"); continue; }
+            // It must read back, as a program of the same glyphs.
+            auto reread = FontProgram::read(cut.value(), program.kind);
+            if (!reread || reread.value().glyphCount() <= *program.glyphs.rbegin()) { keptAll("refused"); continue; }
+            auto flated = cos::filters::flateEncode(cut.value());
+            const std::string before = rawData(number);
+            if (!flated || flated.value().size() >= before.size()) { keptAll("notSmaller"); continue; }
+            const CosObject* stream = current(number);
+            CosObject next = without(*stream, {"Filter", "DecodeParms", "Length", "Length1", "Length2", "Length3", "DL"});
+            next.insert("Filter", name("FlateDecode"));
+            if (program.key == "FontFile2") next.insert("Length1", integer(static_cast<long long>(cut.value().size())));
+            setStream(number, std::move(next), std::string(flated.value().begin(), flated.value().end()));
+            const std::string tag = subsetTag(number, program.glyphs);
+            for (const FontFacts& facts : program.fonts) {
+                const std::string tagged = tag + "+" + std::string(withoutTag(facts.baseFont));
+                const CosObject* font = current(facts.font);
+                if (font != nullptr && font->get("BaseFont").isName()) set(facts.font, with(*font, "BaseFont", CosObject::makeName(tagged)));
+                if (facts.descendant >= 0)
+                    if (const CosObject* descendant = current(facts.descendant); descendant != nullptr && descendant->get("BaseFont").isName())
+                        set(facts.descendant, with(*descendant, "BaseFont", CosObject::makeName(tag + "+" + std::string(withoutTag(descendant->get("BaseFont").text())))));
+                if (const CosObject* descriptor = current(facts.descriptor); descriptor != nullptr) {
+                    CosObject nextDescriptor = *descriptor;
+                    if (nextDescriptor.get("FontName").isName())
+                        nextDescriptor = with(nextDescriptor, "FontName", CosObject::makeName(tag + "+" + std::string(withoutTag(nextDescriptor.get("FontName").text()))));
+                    if (nextDescriptor.get("CharSet").isString() && program.kind == ProgramKind::Cff && !facts.composite) {
+                        std::string charSet;
+                        for (const std::string& glyphName : program.names[facts.descriptor]) charSet += "/" + glyphName;
+                        nextDescriptor = with(nextDescriptor, "CharSet", CosObject::makeString(charSet));
+                    }
+                    set(facts.descriptor, std::move(nextDescriptor));
+                    // `/CIDSet`: a bit for each CID the subset holds.
+                    if (const CosObject& cidSet = current(facts.descriptor)->get("CIDSet"); facts.composite && cidSet.isReference()) {
+                        const std::set<unsigned>& cids = program.cids[facts.descriptor];
+                        std::string bits(cids.empty() ? 1 : (*cids.rbegin() / 8 + 1), '\0');
+                        for (const unsigned cid : cids) bits[cid / 8] = static_cast<char>(static_cast<unsigned char>(bits[cid / 8]) | (0x80u >> (cid % 8)));
+                        if (auto bitsFlated = cos::filters::flateEncode(bits)) {
+                            const CosObject* setObject = current(cidSet.reference().number);
+                            if (setObject != nullptr && setObject->isStream()) {
+                                CosObject nextSet = without(*setObject, {"Filter", "DecodeParms", "Length", "DL"});
+                                nextSet.insert("Filter", name("FlateDecode"));
+                                setStream(cidSet.reference().number, std::move(nextSet), std::string(bitsFlated.value().begin(), bitsFlated.value().end()));
+                            }
+                        }
+                    }
+                }
+                note("optimize.fontSubset", facts.font, QStringLiteral("%1 %2 %3 %4 %5").arg(text(tagged)).arg(program.glyphs.size())
+                                                                .arg(program.read->glyphCount()).arg(before.size()).arg(flated.value().size()));
+            }
+        }
+    }
+
+    // Embedding (D8-15, PDF/A): the face the backend answers, if it permits embedding and its advances are the
+    // document's widths; cut to what is shown unless it forbids subsetting.
+    void embed(const FontFacts& facts, const FontUse& fontUse)
+    {
+        auto refuse = [&](const char* why) { note("optimize.fontRefused", facts.font, fontText(facts, why)); };
+        if (facts.composite || (facts.subtype != "TrueType" && facts.subtype != "Type1") || facts.descriptor < 0) return refuse("kind");
+        if (!engine_.fonts) return refuse("none");
+        const CosObject* font = current(facts.font);
+        const CosObject* descriptor = current(facts.descriptor);
+        if (font == nullptr || descriptor == nullptr) return refuse("kind");
+        const long long flags = descriptor->get("Flags").integerValue(0);
+        core::FontFaceRequest request;
+        std::string family(withoutTag(facts.baseFont));
+        const std::size_t comma = family.find(',');
+        const bool boldName = family.find("Bold") != std::string::npos;
+        if (comma != std::string::npos) family = family.substr(0, comma);
+        request.family = text(family);
+        request.weight = static_cast<int>(descriptor->get("FontWeight").numberValue(boldName ? 700 : 400));
+        request.italic = (flags & 64) != 0 || descriptor->get("ItalicAngle").numberValue(0.0) != 0.0;
+        request.serif = (flags & 2) != 0;
+        request.fixedPitch = (flags & 1) != 0;
+        request.symbolic = (flags & 4) != 0;
+        auto bytes = engine_.fonts(request);
+        if (!bytes || bytes.value().empty()) return refuse("none");
+        auto read = FontProgram::read(std::move(bytes).value(), ProgramKind::Sfnt);
+        if (!read) return refuse("refused");
+        const FontProgram& face = read.value();
+        const unsigned fsType = face.fsType().value_or(0);
+        if ((fsType & 0x000f) == 0x0002 || (fsType & 0x0200) != 0) return refuse("fsType");
+        if (!face.hasGlyf()) return refuse("kind");
+        if (!fontUse.codesKnown) return refuse("glyphs");
+        const SimpleEncoding encoding = simpleEncoding(*font);
+        const bool symbolic = (flags & 4) != 0;
+        auto glyphs = simpleGlyphs(face, true, symbolic, encoding, fontUse.codes);
+        if (!glyphs) return refuse("glyphs");
+        // Each code's glyphs advance as the document says, to a thousandth of an em.
+        const CosObject* widths = resolve(font->get("Widths"));
+        const long long first = font->get("FirstChar").integerValue(-1);
+        if (widths == nullptr || !widths->isArray() || first < 0) return refuse("widths");
+        for (const CharCode& code : fontUse.codes) {
+            const long long at = static_cast<long long>(code.value) - first;
+            if (at < 0 || at >= static_cast<long long>(widths->items().size())) return refuse("widths");
+            const CosObject* width = resolve(widths->items()[static_cast<std::size_t>(at)]);
+            const double w = width != nullptr ? width->numberValue(0.0) : 0.0;
+            auto one = simpleGlyphs(face, true, symbolic, encoding, {code});
+            if (!one) return refuse("glyphs");
+            for (const unsigned glyph : one->glyphs) {
+                if (glyph == 0) continue;
+                const auto advance = face.advance(glyph);
+                if (!advance || std::fabs(*advance * 1000.0 / face.unitsPerEm() - w) > 1.0) return refuse("widths");
+            }
+        }
+        // A face that forbids subsetting (bit 8) is refused too: D8-15 embeds a face cut to what is shown, and a
+        // whole system face in every conforming copy is not what a person asked for.
+        if ((fsType & 0x0100) != 0) return refuse("fsType");
+        auto cut = face.subset(glyphs->glyphs);
+        if (!cut) return refuse("refused");
+        const std::string program = std::move(cut).value();
+        auto flated = cos::filters::flateEncode(program);
+        if (!flated) return refuse("refused");
+        const long long stream = delta_.reserve();
+        auto& edit = edits_[stream];
+        edit.value = CosObject::makeStream(std::vector<CosObject::Entry>{{"Filter", name("FlateDecode")}, {"Length1", integer(static_cast<long long>(program.size()))}},
+                                           cos::CosStreamData{});
+        edit.data = std::string(flated.value().begin(), flated.value().end());
+        edit.fresh = true;
+        const std::string tag = subsetTag(stream, glyphs->glyphs);
+        const std::string tagged = tag + "+" + family;
+        CosObject nextDescriptor = without(*descriptor, {"FontFile", "FontFile2", "FontFile3", "CharSet", "CIDSet"});
+        nextDescriptor.insert("FontFile2", CosObject::makeReference(stream, 0));
+        nextDescriptor = with(nextDescriptor, "FontName", CosObject::makeName(tagged));
+        set(facts.descriptor, std::move(nextDescriptor));
+        CosObject nextFont = with(*font, "BaseFont", CosObject::makeName(tagged));
+        if (facts.subtype == "Type1") nextFont = with(nextFont, "Subtype", name("TrueType"));
+        set(facts.font, std::move(nextFont));
+        note("optimize.fontEmbedded", facts.font, QStringLiteral("%1 %2").arg(text(tagged)).arg(flated.value().size()));
+    }
+
     void setParent(long long member, long long parent, bool isPage)
     {
         if (isPage) pageValues_[member] = with(pageValues_.at(member), "Parent", CosObject::makeReference(parent, 0));
@@ -933,8 +1372,10 @@ private:
 
     cos::XrefTable& table_;
     const core::OptimizeOptions& options_;
-    const core::EngineImageDecoder& engine_;
+    const core::RewriteEngine& engine_;
     cos::ObjectDelta& delta_;
+    bool walkedOnce_ = false;
+    std::optional<ContentUse> use_;
     std::vector<core::RewriteEntry>& entries_;
     std::map<long long, Edit> edits_;
     std::map<long long, std::optional<CosObject>> cache_;
@@ -946,7 +1387,7 @@ private:
 
 } // namespace
 
-core::Status OptimizeOps::run(cos::XrefTable& table, const core::OptimizeOptions& options, const core::EngineImageDecoder& engine,
+core::Status OptimizeOps::run(cos::XrefTable& table, const core::OptimizeOptions& options, const core::RewriteEngine& engine,
                               cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries)
 {
     if (!delta.isEmpty())

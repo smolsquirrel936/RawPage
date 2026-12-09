@@ -3358,6 +3358,10 @@
         <translation>The engine could not decode the image.</translation>
     </message>
     <message>
+        <source>error.font.refused</source>
+        <translation>The font program could not be read or cut.</translation>
+    </message>
+    <message>
         <source>error.text.extractFailed</source>
         <translation>The text of page %1 could not be read.</translation>
     </message>
@@ -8856,6 +8860,30 @@
     <message>
         <source>optimize.pageTreeBalanced</source>
         <translation>The page tree was rebuilt balanced; it was %1 levels deep.</translation>
+    </message>
+    <message>
+        <source>optimize.fontSubset</source>
+        <translation>A font was cut to the glyphs the document shows (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.fontKept</source>
+        <translation>A font was kept whole (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.fontUnembedded</source>
+        <translation>A standard font's embedded program was taken out: %1.</translation>
+    </message>
+    <message>
+        <source>optimize.fontStandardKept</source>
+        <translation>A font with a standard name keeps its program (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.fontEmbedded</source>
+        <translation>A font the file did not carry was embedded (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.fontRefused</source>
+        <translation>A font the file does not carry was not embedded (%1).</translation>
     </message>
 </context>
 <context>

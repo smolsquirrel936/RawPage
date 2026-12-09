@@ -83,7 +83,7 @@ public:
     // Every pass `options` asks for, over `table` (loaded over the buffer it reads), into `delta` -- which must be EMPTY
     // and made over `table`: what changes is replaced, a new page-tree node added. What each pass did is appended to
     // `entries`. Refused only for a delta that is not empty; a pass that cannot read something leaves it and says so.
-    static core::Status run(cos::XrefTable& table, const core::OptimizeOptions& options, const core::EngineImageDecoder& engine,
+    static core::Status run(cos::XrefTable& table, const core::OptimizeOptions& options, const core::RewriteEngine& engine,
                             cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries);
 
     // The one-page PDF that draws image `number` alone -- its stream and the `/JBIG2Globals` it names -- at its own size,

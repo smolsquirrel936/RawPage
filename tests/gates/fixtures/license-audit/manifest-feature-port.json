@@ -1,0 +1,13 @@
+{
+  "$comment": "Stage 8 guide I-21: a port declared ONLY under a non-default feature, as `codecs` and `subsetting` declare theirs. Whether it is blocking depends on whether this build installs it -- named by --feature, or found in the installed tree -- never on vcpkg.json's default-features alone.",
+  "name": "fixture-feature-port",
+  "version": "0.0.0",
+  "dependencies": [],
+  "default-features": [],
+  "features": {
+    "extra": {
+      "description": "Stands in for codecs or subsetting",
+      "dependencies": [ "fixture-feature-gpl" ]
+    }
+  }
+}

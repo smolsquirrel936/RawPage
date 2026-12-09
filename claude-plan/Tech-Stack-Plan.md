@@ -1365,7 +1365,7 @@ for later, and its fixture set must include "a build that links Qt Charts" as a 
 | libtiff | libtiff (BSD-like) | TIFF import/export |
 | libpng | libpng | PNG import/export |
 | FreeType | FTL or GPL-2 → **take FTL** | Document glyph rasterization for embedded fonts |
-| HarfBuzz | MIT *(its vcpkg port says `MIT-Modern-Variant AND MIT`; settled with its text at Stage 8 T8, before anything links it)* | Font subsetting in `pdf/ops/` (Stage 8, `Stage8-SaveExport-Plan.md` Q3); complex-script shaping in the reflow engine (Stage 13) |
+| HarfBuzz | `MIT-Modern-Variant AND MIT` *(settled with its text at Stage 8 T8, 2026-12-09, before anything linked it: the "Old MIT" text and Microsoft's MIT for the shaping data; §8.2)* | Font subsetting in `pdf/ops/` (Stage 8, `Stage8-SaveExport-Plan.md` Q3); complex-script shaping in the reflow engine (Stage 13) |
 | ICU | Unicode-DFS | Collation, boundary analysis, transliteration, encoding conversion |
 | Hunspell | **LGPL-3.0** — upstream is `MPL-1.1 OR LGPL-2.1-or-later OR GPL-2.0-or-later`; **we elect the LGPL branch, taken as 3.0** (see note) | Spell checking in Write mode and in comments |
 | OpenSSL 3.x | Apache-2.0 | PDF encryption primitives, PKCS#7/CMS signatures, OCSP, timestamps |
@@ -1582,7 +1582,7 @@ silently disappeared from the register is a defect at any stage; one that is wri
 unfinished is not. §8.3 is where it stops being acceptable — the release gate below turns each entry
 into a URL that must resolve and serve the exact shipped version.
 The build fails if a dependency's SPDX identifier is not on the allowlist
-(`BSD-2-Clause, BSD-3-Clause, MIT, 0BSD, bzip2-1.0.6, Apache-2.0, Zlib, BSL-1.0, Unicode-DFS-2016,
+(`BSD-2-Clause, BSD-3-Clause, MIT, 0BSD, bzip2-1.0.6, MIT-Modern-Variant AND MIT, Apache-2.0, Zlib, BSL-1.0, Unicode-DFS-2016,
 FTL, LGPL-3.0, libpng-2.0, libtiff, IJG, MS-RL, ZPL-2.1, GPL-3.0-or-later WITH
 GCC-exception-3.1`) — which is what mechanically enforces D4. **`0BSD` was added at Stage 2 T7** with
 `liblzma`, which arrives transitively with `tiff` under the `codecs` feature; it is BSD-2-Clause with
@@ -1594,6 +1594,13 @@ ports the `text` feature would have pulled — even though **Stage 2 links none 
 `objdump -p` on the built executable measured rather than assumed. The rows are here so that the first
 run after Stage 5 turns `fonts` on is a pass rather than a discovery. The identifier is named after
 bzip2 1.0.6 while the port is 1.0.8, and that mismatch is SPDX's convention rather than an error.
+**`MIT-Modern-Variant AND MIT` was added at Stage 8 T8** (2026-12-09), the whole expression HarfBuzz's port declares,
+before anything linked it (`Stage8-SaveExport-Plan.md` Q3): the map had said `MIT`, and the installed copyright file
+holds HarfBuzz's own "Old MIT" text -- SPDX's `MIT-Modern-Variant`, permission without fee with the notice and
+disclaimers kept -- beside Microsoft's MIT for the shaping data; neither is copyleft. **The same task found the gate
+judging only the default feature** (`Stage8-SaveExport-Testing-Guide.md` I-21): nothing told it which features a build
+installs, so every port of `codecs` and `subsetting` had been a non-blocking warning; a port found in the installed tree
+is now built, and `checks` passes the build's features.
 The last entry is the GCC runtime and is allowed **only** in that exact
 expression: bare `GPL-3.0-or-later` is a build failure, so dropping the exception (by adding a
 non-free compiler plugin, or by pulling a differently-licensed runtime) fails the audit rather than

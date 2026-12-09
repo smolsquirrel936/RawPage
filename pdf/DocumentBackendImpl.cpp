@@ -973,9 +973,12 @@ core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteS
         if (!composed) return composed.error();
         whole = std::move(composed.value().bytes);
     }
-    // Stage 8 T7 (D8-14): a JBIG2 image's pixels are the engine's (Stage 2 guide I-06).
+    // Stage 8 T7 (D8-14): a JBIG2 image's pixels are the engine's (Stage 2 guide I-06). Stage 8 T8: no face source yet
+    // -- embedding a font the file does not carry is a conforming copy's (T11), and nothing before it asks.
+    core::RewriteEngine engine;
+    engine.images = [](const std::string& onePage) { return render::PdfiumDocument::imagePixels(onePage); };
     auto source = ops::DocumentRewriter::Source::open(std::string(whole.constData(), static_cast<std::size_t>(whole.size())),
-                                                      [](const std::string& onePage) { return render::PdfiumDocument::imagePixels(onePage); });
+                                                      std::move(engine));
     if (!source) return source.error();
     RAWPAGE_LOG_INFO(core::LogSubsystem::Save)
         << "backend: a copy source of handle" << static_cast<int>(document.id) << "--" << source.value()->pageCount()

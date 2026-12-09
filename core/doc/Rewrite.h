@@ -69,17 +69,28 @@ enum Discard : unsigned {
 };
 inline constexpr unsigned kDiscardAll = (1u << 11) - 1u;
 
+// What happens to a copy's fonts (D8-15, Stage 8 T8; each rule is `pdf/ops/FontSubsetter.h`'s header).
+struct FontOptions {
+    bool subset = false;            // an embedded TrueType, CFF or CID program cut to the glyphs shown, glyph ids kept
+    bool unembedStandard = false;   // a standard-14 name with that face's widths: its program taken out
+    bool embedMissing = false;      // a font not embedded given the face `RewriteEngine::fonts` answers (PDF/A, T11)
+    bool any() const noexcept { return subset || unembedStandard || embedMissing; }
+    bool operator==(const FontOptions&) const = default;
+};
+
 struct OptimizeOptions {
     ImageOptions images;
+    FontOptions fonts;
     unsigned discard = 0;              // `Discard` flags
     bool flateWasteful = false;        // a stream stored with ASCIIHex, ASCII85 or LZW written with Flate
     bool balancePageTree = false;      // a page tree whose pages are at different depths, or a node of too many kids,
                                        // rebuilt balanced
-    bool any() const noexcept { return images.enabled || discard != 0 || flateWasteful || balancePageTree; }
+    bool any() const noexcept { return images.enabled || fonts.any() || discard != 0 || flateWasteful || balancePageTree; }
     bool operator==(const OptimizeOptions&) const = default;
 
     // The three built-in profiles (D8-17; T9 makes them a `ProfileStore` kind). Each cleans up and keeps everything:
-    // a profile discards nothing a person did not ask to lose.
+    // a profile discards nothing a person did not ask to lose. Each SUBSETS fonts (T8), which changes no pixel, and
+    // none unembeds: a reader's Helvetica is not the program the file carried, so the page would look different.
     //   *Lossless*: no image resampled and no lossy codec -- a Flate image written again with a predictor, a one-bit one
     //               in Group 4, each only where smaller; JPEG and JPEG 2000 left as they are.
     //   *Standard*: colour and grey to 150 ppi above 225, JPEG at 80 or Flate, the smaller; one-bit to 300 above 450.
@@ -93,6 +104,7 @@ private:
     {
         OptimizeOptions options;
         options.images = ImageOptions{true, colour, grey, monochrome};
+        options.fonts.subset = true;
         options.flateWasteful = true;
         options.balancePageTree = true;
         return options;
@@ -123,6 +135,26 @@ struct EnginePixels {
 };
 using EngineImageDecoder = std::function<Result<EnginePixels>(const std::string& onePagePdf)>;
 
+// A FACE FOR A FONT THE FILE DOES NOT CARRY (D8-15, embedding; T11 asks for it). Only `pdf/render/` may reach
+// `platform::IFontResolver` (Stage 2 T16), so the pipeline asks the backend, which answers with the face's BYTES: one
+// face of an sfnt (TrueType or OpenType), whatever collection it came from. Empty bytes, or a refusal: none. The pass
+// checks what the face permits (`OS/2.fsType`) and its advances itself -- the answer is a candidate, not a verdict.
+struct FontFaceRequest {
+    QString family;          // `/BaseFont`, its subset tag and style suffix taken off
+    int weight = 400;
+    bool italic = false;
+    bool serif = false;
+    bool fixedPitch = false;
+    bool symbolic = false;
+};
+using EngineFontSource = std::function<Result<std::string>(const FontFaceRequest&)>;
+
+// What the backend lends a copy's passes: either may be empty, and what it would have served is then left and listed.
+struct RewriteEngine {
+    EngineImageDecoder images;
+    EngineFontSource fonts;
+};
+
 // One fact of a copy, by catalog key: what a pass changed, or why an option was not honoured. `object` is in the
 // SOURCE's numbering (-1 for none), `context` the key's argument -- a feature, a field's name.
 //   * `rewrite.signatureRemoved`   -- a signature field's value, not carried over (D8-35); `context` its name
@@ -137,6 +169,16 @@ using EngineImageDecoder = std::function<Result<EnginePixels>(const std::string&
 //   * `optimize.discarded`         -- what a box took out; `context` its category and how many: "scripts 6"
 //   * `optimize.flated`            -- a stream stored with ASCII or LZW written with Flate
 //   * `optimize.pageTreeBalanced`  -- the page tree rebuilt; `context` the depth it was
+// Stage 8 T8's (`pdf/ops/FontSubsetter.h`), `object` the font dictionary's:
+//   * `optimize.fontSubset`        -- a program cut; `context` "<BaseFont> <glyphs kept> <glyphs> <bytes before> <after>"
+//   * `optimize.fontKept`          -- an embedded font left whole; `context` "<BaseFont> <why>": `form`, `type3`,
+//                                     `refused`, `notSmaller`, `glyphs`, `codes`, `incomplete`, `direct`, `kind`
+//   * `optimize.fontUnembedded`    -- a standard-14 font's program taken out; `context` its name
+//   * `optimize.fontStandardKept`  -- a standard name whose program stays; `context` "<BaseFont> <why>": `widths`,
+//                                     `encoding`, `metrics`, `shared`
+//   * `optimize.fontEmbedded`      -- a face embedded; `context` "<BaseFont> <bytes>"
+//   * `optimize.fontRefused`       -- a font not embedded; `context` "<BaseFont> <why>": `none`, `fsType`, `widths`,
+//                                     `kind`, `refused`
 struct RewriteEntry {
     QString key;
     long long object = -1;

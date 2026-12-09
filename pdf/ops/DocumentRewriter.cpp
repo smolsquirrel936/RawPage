@@ -108,7 +108,7 @@ void DocumentRewriter::setWriteFaultForTesting(WriteFault fault)
 }
 
 core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view source, const core::RewriteOptions& options,
-                                                            const core::RewriteProgress& progress, const core::EngineImageDecoder& engine)
+                                                            const core::RewriteProgress& progress, const core::RewriteEngine& engine)
 {
     if (!proceed(progress, 0)) return cancelled();
     Made made;
@@ -310,7 +310,7 @@ core::Status DocumentRewriter::verify(std::string_view written, const Made& made
     return core::Status{};
 }
 
-core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes, core::EngineImageDecoder engine)
+core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes, core::RewriteEngine engine)
 {
     auto opened = cos::openWithRepair(bytes);
     if (!opened) return opened.error();

@@ -153,6 +153,8 @@ add_executable(rawpage_tests
                                   #   and each object's place against dead-weight's label and the files' own text (A-45, A-46)
     tst_optimize.cpp              # Stage 8 T7  -- the images each as its label says, the two encoders, JBIG2 and K > 0,
                                   #   each discard and nothing beside it (S8 guide A-47, A-49 ... A-51, headless halves)
+    tst_fonts.cpp                 # Stage 8 T8  -- fonts: each face cut to its label's glyphs, what stays whole and why,
+                                  #   unembedding by name and width, embedding a stand-in's face (S8 guide A-52 ... A-55)
     tst_merge.cpp                 # Stage 7 T10 -- merge: fields renamed or merged, layers unioned, inputs skipped by
                                   #   key, separators, the outline per file, cancel (S7 guide A-66 ... A-71, headless)
     tst_assembler.cpp             # Stage 7 T7  -- new documents: one revision, a fresh /ID, a balanced tree, the pages

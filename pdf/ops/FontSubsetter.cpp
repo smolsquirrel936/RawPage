@@ -1,0 +1,773 @@
+// pdf/ops/FontSubsetter -- implementation. Stage 8 T8, D8-15. The header says what is kept and why.
+
+#include "pdf/ops/FontSubsetter.h"
+
+#include "core/doc/TypedText.h"
+
+#include <hb-subset.h>
+#include <hb.h>
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstdint>
+#include <cstring>
+#include <utility>
+
+namespace rawpage::pdf::ops {
+namespace {
+
+core::Error refused(QString what) { return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.font.refused"), std::move(what)}; }
+
+unsigned be16(std::string_view data, std::size_t at)
+{
+    if (at + 2 > data.size()) return 0;
+    return (static_cast<unsigned>(static_cast<unsigned char>(data[at])) << 8) | static_cast<unsigned char>(data[at + 1]);
+}
+std::uint32_t be32(std::string_view data, std::size_t at)
+{
+    if (at + 4 > data.size()) return 0;
+    return (static_cast<std::uint32_t>(be16(data, at)) << 16) | be16(data, at + 2);
+}
+std::uint32_t beN(std::string_view data, std::size_t at, int size)
+{
+    std::uint32_t out = 0;
+    for (int i = 0; i < size; ++i) {
+        if (at + static_cast<std::size_t>(i) >= data.size()) return 0;
+        out = (out << 8) | static_cast<unsigned char>(data[at + static_cast<std::size_t>(i)]);
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A bare CFF, read as far as the subsetter needs: how many glyphs, whether CID-keyed, and its charset.
+// ---------------------------------------------------------------------------------------------
+struct Cff {
+    unsigned glyphs = 0;
+    bool cidKeyed = false;
+    std::vector<unsigned> charset;   // glyph -> SID or CID; empty for a predefined charset
+};
+
+// An INDEX at `at`: the offsets of its items (count + 1 of them, absolute), and where it ends.
+bool readIndex(std::string_view data, std::size_t at, std::vector<std::size_t>& items, std::size_t& end)
+{
+    items.clear();
+    const unsigned count = be16(data, at);
+    if (at + 2 > data.size()) return false;
+    if (count == 0) {
+        end = at + 2;
+        return true;
+    }
+    if (at + 3 > data.size()) return false;
+    const int size = static_cast<unsigned char>(data[at + 2]);
+    if (size < 1 || size > 4) return false;
+    const std::size_t offsets = at + 3;
+    const std::size_t base = offsets + (static_cast<std::size_t>(count) + 1) * static_cast<std::size_t>(size) - 1;
+    if (base > data.size()) return false;
+    for (unsigned i = 0; i <= count; ++i) {
+        const std::uint32_t offset = beN(data, offsets + static_cast<std::size_t>(i) * static_cast<std::size_t>(size), size);
+        if (offset == 0) return false;
+        const std::size_t absolute = base + offset;
+        if (absolute > data.size()) return false;
+        items.push_back(absolute);
+    }
+    end = items.back();
+    return true;
+}
+
+// A Top DICT's operators that matter, by operator: 15 charset, 16 encoding, 17 CharStrings, 1230 ROS.
+std::map<int, std::vector<double>> readDict(std::string_view dict)
+{
+    std::map<int, std::vector<double>> out;
+    std::vector<double> operands;
+    std::size_t i = 0;
+    while (i < dict.size()) {
+        const int b0 = static_cast<unsigned char>(dict[i]);
+        if (b0 <= 21) {
+            int op = b0;
+            ++i;
+            if (b0 == 12) {
+                if (i >= dict.size()) break;
+                op = 1200 + static_cast<unsigned char>(dict[i]);
+                ++i;
+            }
+            out[op] = operands;
+            operands.clear();
+        } else if (b0 == 28) {
+            operands.push_back(static_cast<double>(static_cast<std::int16_t>(be16(dict, i + 1))));
+            i += 3;
+        } else if (b0 == 29) {
+            operands.push_back(static_cast<double>(static_cast<std::int32_t>(be32(dict, i + 1))));
+            i += 5;
+        } else if (b0 == 30) {
+            ++i;   // a real: nibbles to an `f`; its value matters to none of the four operators
+            while (i < dict.size()) {
+                const int b = static_cast<unsigned char>(dict[i++]);
+                if ((b & 0x0f) == 0x0f || (b >> 4) == 0x0f) break;
+            }
+            operands.push_back(0.0);
+        } else if (b0 >= 32 && b0 <= 246) {
+            operands.push_back(b0 - 139);
+            ++i;
+        } else if (b0 >= 247 && b0 <= 250) {
+            if (i + 1 >= dict.size()) break;
+            operands.push_back((b0 - 247) * 256 + static_cast<unsigned char>(dict[i + 1]) + 108);
+            i += 2;
+        } else if (b0 >= 251 && b0 <= 254) {
+            if (i + 1 >= dict.size()) break;
+            operands.push_back(-(b0 - 251) * 256 - static_cast<unsigned char>(dict[i + 1]) - 108);
+            i += 2;
+        } else {
+            ++i;   // 22 ... 27, 31, 255: reserved
+        }
+    }
+    return out;
+}
+
+std::optional<Cff> readCff(std::string_view data)
+{
+    if (data.size() < 4 || data[0] != 1) return std::nullopt;
+    const std::size_t header = static_cast<unsigned char>(data[2]);
+    std::vector<std::size_t> names, dicts;
+    std::size_t end = 0;
+    if (!readIndex(data, header, names, end) || names.size() < 2) return std::nullopt;
+    if (!readIndex(data, end, dicts, end) || dicts.size() < 2) return std::nullopt;
+    const auto top = readDict(data.substr(dicts[0], dicts[1] - dicts[0]));
+    Cff out;
+    out.cidKeyed = top.count(1230) != 0;
+    const auto charStrings = top.find(17);
+    if (charStrings == top.end() || charStrings->second.empty()) return std::nullopt;
+    std::vector<std::size_t> glyphs;
+    const auto at = static_cast<std::size_t>(charStrings->second.back());
+    if (at >= data.size() || !readIndex(data, at, glyphs, end) || glyphs.size() < 2) return std::nullopt;
+    out.glyphs = static_cast<unsigned>(glyphs.size() - 1);
+    const auto charset = top.find(15);
+    const std::size_t offset = charset == top.end() || charset->second.empty() ? 0 : static_cast<std::size_t>(charset->second.back());
+    if (offset <= 2) return out;   // a predefined charset (ISOAdobe, Expert, ExpertSubset)
+    if (offset >= data.size()) return std::nullopt;
+    out.charset.assign(1, 0);
+    const int format = static_cast<unsigned char>(data[offset]);
+    std::size_t p = offset + 1;
+    while (out.charset.size() < out.glyphs) {
+        if (format == 0) {
+            if (p + 2 > data.size()) return std::nullopt;
+            out.charset.push_back(be16(data, p));
+            p += 2;
+        } else if (format == 1 || format == 2) {
+            const std::size_t width = format == 1 ? 3 : 4;
+            if (p + width > data.size()) return std::nullopt;
+            const unsigned first = be16(data, p);
+            const unsigned left = format == 1 ? static_cast<unsigned char>(data[p + 2]) : be16(data, p + 2);
+            p += width;
+            for (unsigned i = 0; i <= left && out.charset.size() < out.glyphs; ++i) out.charset.push_back(first + i);
+        } else {
+            return std::nullopt;
+        }
+    }
+    return out;
+}
+
+// The sfnt HarfBuzz reads a bare CFF as: the CFF and a `maxp` counting its glyphs.
+std::string wrapCff(const std::string& cff, unsigned glyphs)
+{
+    hb_face_t* builder = hb_face_builder_create();
+    hb_blob_t* table = hb_blob_create(cff.data(), static_cast<unsigned>(cff.size()), HB_MEMORY_MODE_READONLY, nullptr, nullptr);
+    hb_face_builder_add_table(builder, HB_TAG('C', 'F', 'F', ' '), table);
+    hb_blob_destroy(table);
+    const std::array<char, 6> maxp{0, 0, 0x50, 0, static_cast<char>((glyphs >> 8) & 0xff), static_cast<char>(glyphs & 0xff)};
+    hb_blob_t* count = hb_blob_create(maxp.data(), static_cast<unsigned>(maxp.size()), HB_MEMORY_MODE_DUPLICATE, nullptr, nullptr);
+    hb_face_builder_add_table(builder, HB_TAG('m', 'a', 'x', 'p'), count);
+    hb_blob_destroy(count);
+    hb_blob_t* whole = hb_face_reference_blob(builder);
+    unsigned length = 0;
+    const char* bytes = hb_blob_get_data(whole, &length);
+    std::string out(bytes != nullptr ? bytes : "", length);
+    hb_blob_destroy(whole);
+    hb_face_destroy(builder);
+    return out;
+}
+
+std::string tableOf(hb_face_t* face, hb_tag_t tag)
+{
+    hb_blob_t* blob = hb_face_reference_table(face, tag);
+    unsigned length = 0;
+    const char* bytes = hb_blob_get_data(blob, &length);
+    std::string out(bytes != nullptr ? bytes : "", length);
+    hb_blob_destroy(blob);
+    return out;
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------------------------
+// FontProgram
+// ---------------------------------------------------------------------------------------------
+struct FontProgram::Data {
+    ProgramKind kind = ProgramKind::Sfnt;
+    std::string cff;    // a bare CFF's own bytes
+    std::string sfnt;   // what HarfBuzz reads
+    hb_blob_t* blob = nullptr;
+    hb_face_t* face = nullptr;
+    hb_font_t* font = nullptr;
+    unsigned glyphs = 0;
+    bool cidKeyed = false;
+    std::map<unsigned, unsigned> glyphOfCid;
+    std::string cmap;
+    std::map<std::pair<int, int>, std::size_t> subtables;   // (platform, encoding) -> offset in `cmap`
+
+    ~Data()
+    {
+        if (font != nullptr) hb_font_destroy(font);
+        if (face != nullptr) hb_face_destroy(face);
+        if (blob != nullptr) hb_blob_destroy(blob);
+    }
+};
+
+FontProgram::FontProgram(std::unique_ptr<Data> data) : d_(std::move(data)) {}
+FontProgram::~FontProgram() = default;
+FontProgram::FontProgram(FontProgram&&) noexcept = default;
+FontProgram& FontProgram::operator=(FontProgram&&) noexcept = default;
+
+core::Result<FontProgram> FontProgram::read(std::string bytes, ProgramKind kind)
+{
+    auto data = std::make_unique<Data>();
+    data->kind = kind;
+    if (kind == ProgramKind::Cff) {
+        const std::optional<Cff> cff = readCff(bytes);
+        if (!cff || cff->glyphs == 0 || cff->glyphs > 65535) return refused(QStringLiteral("cff"));
+        data->cidKeyed = cff->cidKeyed;
+        if (cff->cidKeyed) {
+            if (cff->charset.empty()) {
+                for (unsigned g = 0; g < cff->glyphs; ++g) data->glyphOfCid.emplace(g, g);
+            } else {
+                for (unsigned g = 0; g < cff->charset.size(); ++g) data->glyphOfCid.emplace(cff->charset[g], g);
+            }
+        }
+        data->cff = std::move(bytes);
+        data->sfnt = wrapCff(data->cff, cff->glyphs);
+    } else {
+        data->sfnt = std::move(bytes);
+    }
+    data->blob = hb_blob_create(data->sfnt.data(), static_cast<unsigned>(data->sfnt.size()), HB_MEMORY_MODE_READONLY, nullptr, nullptr);
+    data->face = hb_face_create(data->blob, 0);
+    data->glyphs = hb_face_get_glyph_count(data->face);
+    if (data->glyphs == 0) return refused(QStringLiteral("glyphs"));
+    if (kind == ProgramKind::Sfnt && tableOf(data->face, HB_TAG('g', 'l', 'y', 'f')).empty()
+        && tableOf(data->face, HB_TAG('C', 'F', 'F', ' ')).empty())
+        return refused(QStringLiteral("outlines"));
+    data->font = hb_font_create(data->face);
+    data->cmap = tableOf(data->face, HB_TAG('c', 'm', 'a', 'p'));
+    const std::string_view cmap = data->cmap;
+    const unsigned tables = be16(cmap, 2);
+    for (unsigned i = 0; i < tables; ++i) {
+        const std::size_t record = 4 + static_cast<std::size_t>(i) * 8;
+        if (record + 8 > cmap.size()) break;
+        const std::uint32_t offset = be32(cmap, record + 4);
+        if (offset + 4 > cmap.size()) continue;
+        data->subtables.emplace(std::pair<int, int>{static_cast<int>(be16(cmap, record)), static_cast<int>(be16(cmap, record + 2))}, offset);
+    }
+    return FontProgram(std::move(data));
+}
+
+ProgramKind FontProgram::kind() const noexcept { return d_->kind; }
+unsigned FontProgram::glyphCount() const noexcept { return d_->glyphs; }
+bool FontProgram::cidKeyed() const noexcept { return d_->cidKeyed; }
+bool FontProgram::hasGlyf() const noexcept { return !tableOf(d_->face, HB_TAG('g', 'l', 'y', 'f')).empty(); }
+unsigned FontProgram::unitsPerEm() const noexcept { return hb_face_get_upem(d_->face); }
+
+std::optional<unsigned> FontProgram::fsType() const noexcept
+{
+    const std::string os2 = tableOf(d_->face, HB_TAG('O', 'S', '/', '2'));
+    if (os2.size() < 10) return std::nullopt;
+    return be16(os2, 8);
+}
+
+std::optional<unsigned> FontProgram::glyphOfCid(unsigned cid) const
+{
+    const auto found = d_->glyphOfCid.find(cid);
+    if (found == d_->glyphOfCid.end()) return std::nullopt;
+    return found->second;
+}
+
+std::optional<unsigned> FontProgram::glyphOfName(std::string_view name) const
+{
+    if (name.empty() || name.size() > 255) return std::nullopt;
+    hb_codepoint_t glyph = 0;
+    if (!hb_font_get_glyph_from_name(d_->font, name.data(), static_cast<int>(name.size()), &glyph)) return std::nullopt;
+    if (glyph >= d_->glyphs) return std::nullopt;
+    return glyph;
+}
+
+std::string FontProgram::glyphName(unsigned glyph) const
+{
+    std::array<char, 256> buffer{};
+    if (!hb_font_get_glyph_name(d_->font, glyph, buffer.data(), static_cast<unsigned>(buffer.size()))) return {};
+    return std::string(buffer.data());
+}
+
+bool FontProgram::hasCmap(int platform, int encoding) const { return d_->subtables.count({platform, encoding}) != 0; }
+bool FontProgram::hasAnyCmap() const { return !d_->subtables.empty(); }
+
+std::optional<unsigned> FontProgram::glyphOfCode(int platform, int encoding, unsigned code) const
+{
+    const auto found = d_->subtables.find({platform, encoding});
+    if (found == d_->subtables.end()) return std::nullopt;
+    const std::string_view cmap = d_->cmap;
+    const std::size_t at = found->second;
+    unsigned glyph = 0;
+    switch (be16(cmap, at)) {
+    case 0:
+        if (code < 256 && at + 6 + code < cmap.size()) glyph = static_cast<unsigned char>(cmap[at + 6 + code]);
+        break;
+    case 4: {
+        if (code > 0xffff) break;
+        const unsigned segments = be16(cmap, at + 6) / 2;
+        const std::size_t ends = at + 14;
+        const std::size_t starts = ends + 2 * static_cast<std::size_t>(segments) + 2;
+        const std::size_t deltas = starts + 2 * static_cast<std::size_t>(segments);
+        const std::size_t ranges = deltas + 2 * static_cast<std::size_t>(segments);
+        for (unsigned s = 0; s < segments; ++s) {
+            if (be16(cmap, ends + 2 * static_cast<std::size_t>(s)) < code) continue;
+            const unsigned start = be16(cmap, starts + 2 * static_cast<std::size_t>(s));
+            if (start > code) break;
+            const unsigned delta = be16(cmap, deltas + 2 * static_cast<std::size_t>(s));
+            const std::size_t rangeAt = ranges + 2 * static_cast<std::size_t>(s);
+            const unsigned range = be16(cmap, rangeAt);
+            if (range == 0) {
+                glyph = (code + delta) & 0xffffu;
+            } else {
+                const unsigned raw = be16(cmap, rangeAt + range + 2 * static_cast<std::size_t>(code - start));
+                glyph = raw == 0 ? 0 : ((raw + delta) & 0xffffu);
+            }
+            break;
+        }
+        break;
+    }
+    case 6: {
+        const unsigned first = be16(cmap, at + 6);
+        const unsigned count = be16(cmap, at + 8);
+        if (code >= first && code < first + count) glyph = be16(cmap, at + 10 + 2 * static_cast<std::size_t>(code - first));
+        break;
+    }
+    case 12: {
+        const std::uint32_t groups = be32(cmap, at + 12);
+        for (std::uint32_t g = 0; g < groups && g < 1'000'000; ++g) {
+            const std::size_t group = at + 16 + static_cast<std::size_t>(g) * 12;
+            if (group + 12 > cmap.size()) break;
+            const std::uint32_t low = be32(cmap, group);
+            const std::uint32_t high = be32(cmap, group + 4);
+            if (code >= low && code <= high) {
+                glyph = be32(cmap, group + 8) + (code - low);
+                break;
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    if (glyph == 0 || glyph >= d_->glyphs) return std::nullopt;
+    return glyph;
+}
+
+std::optional<int> FontProgram::advance(unsigned glyph) const
+{
+    if (glyph >= d_->glyphs) return std::nullopt;
+    return static_cast<int>(hb_font_get_glyph_h_advance(d_->font, glyph));
+}
+
+bool FontProgram::drawsSomething(unsigned glyph) const
+{
+    if (glyph >= d_->glyphs) return false;
+    hb_glyph_extents_t extents{};
+    if (!hb_font_get_glyph_extents(d_->font, glyph, &extents)) return false;
+    return extents.width != 0 && extents.height != 0;
+}
+
+core::Result<std::string> FontProgram::subset(const std::set<unsigned>& glyphs) const
+{
+    hb_subset_input_t* input = hb_subset_input_create_or_fail();
+    if (input == nullptr) return refused(QStringLiteral("input"));
+    hb_set_t* wanted = hb_subset_input_glyph_set(input);
+    hb_set_add(wanted, 0);
+    for (const unsigned glyph : glyphs)
+        if (glyph < d_->glyphs) hb_set_add(wanted, glyph);
+    hb_set_t* whole = hb_subset_input_set(input, HB_SUBSET_SETS_NO_SUBSET_TABLE_TAG);
+    hb_set_add(whole, HB_TAG('c', 'm', 'a', 'p'));
+    hb_set_add(whole, HB_TAG('O', 'S', '/', '2'));
+    hb_subset_input_set_flags(input, HB_SUBSET_FLAGS_RETAIN_GIDS
+                                         | HB_SUBSET_FLAGS_NOTDEF_OUTLINE | HB_SUBSET_FLAGS_GLYPH_NAMES
+                                         | HB_SUBSET_FLAGS_PASSTHROUGH_UNRECOGNIZED | HB_SUBSET_FLAGS_NAME_LEGACY
+                                         | HB_SUBSET_FLAGS_NO_PRUNE_UNICODE_RANGES | HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE
+                                         | HB_SUBSET_FLAGS_NO_BIDI_CLOSURE);
+    hb_face_t* cut = hb_subset_or_fail(d_->face, input);
+    hb_subset_input_destroy(input);
+    if (cut == nullptr) return refused(QStringLiteral("subset"));
+    std::string out;
+    if (d_->kind == ProgramKind::Cff) {
+        out = tableOf(cut, HB_TAG('C', 'F', 'F', ' '));
+    } else {
+        hb_blob_t* blob = hb_face_reference_blob(cut);
+        unsigned length = 0;
+        const char* bytes = hb_blob_get_data(blob, &length);
+        out.assign(bytes != nullptr ? bytes : "", length);
+        hb_blob_destroy(blob);
+    }
+    hb_face_destroy(cut);
+    if (out.empty()) return refused(QStringLiteral("empty"));
+    return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Names
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+// WinAnsiEncoding (ISO 32000-1 Annex D), codes 32 ... 255; empty where it defines nothing.
+constexpr std::array<const char*, 224> kWinAnsi = {
+    "space", "exclam", "quotedbl", "numbersign", "dollar", "percent", "ampersand", "quotesingle",
+    "parenleft", "parenright", "asterisk", "plus", "comma", "hyphen", "period", "slash",
+    "zero", "one", "two", "three", "four", "five", "six", "seven",
+    "eight", "nine", "colon", "semicolon", "less", "equal", "greater", "question",
+    "at", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
+    "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "bracketleft", "backslash", "bracketright", "asciicircum", "underscore",
+    "grave", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o",
+    "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "braceleft", "bar", "braceright", "asciitilde", "",
+    // 128 ... 159
+    "Euro", "", "quotesinglbase", "florin", "quotedblbase", "ellipsis", "dagger", "daggerdbl",
+    "circumflex", "perthousand", "Scaron", "guilsinglleft", "OE", "", "Zcaron", "",
+    "", "quoteleft", "quoteright", "quotedblleft", "quotedblright", "bullet", "endash", "emdash",
+    "tilde", "trademark", "scaron", "guilsinglright", "oe", "", "zcaron", "Ydieresis",
+    // 160 ... 255
+    "space", "exclamdown", "cent", "sterling", "currency", "yen", "brokenbar", "section",
+    "dieresis", "copyright", "ordfeminine", "guillemotleft", "logicalnot", "hyphen", "registered", "macron",
+    "degree", "plusminus", "twosuperior", "threesuperior", "acute", "mu", "paragraph", "periodcentered",
+    "cedilla", "onesuperior", "ordmasculine", "guillemotright", "onequarter", "onehalf", "threequarters", "questiondown",
+    "Agrave", "Aacute", "Acircumflex", "Atilde", "Adieresis", "Aring", "AE", "Ccedilla",
+    "Egrave", "Eacute", "Ecircumflex", "Edieresis", "Igrave", "Iacute", "Icircumflex", "Idieresis",
+    "Eth", "Ntilde", "Ograve", "Oacute", "Ocircumflex", "Otilde", "Odieresis", "multiply",
+    "Oslash", "Ugrave", "Uacute", "Ucircumflex", "Udieresis", "Yacute", "Thorn", "germandbls",
+    "agrave", "aacute", "acircumflex", "atilde", "adieresis", "aring", "ae", "ccedilla",
+    "egrave", "eacute", "ecircumflex", "edieresis", "igrave", "iacute", "icircumflex", "idieresis",
+    "eth", "ntilde", "ograve", "oacute", "ocircumflex", "otilde", "odieresis", "divide",
+    "oslash", "ugrave", "uacute", "ucircumflex", "udieresis", "yacute", "thorn", "ydieresis",
+};
+
+// Windows code page 1252's characters for 128 ... 159 (0: none); every other code is itself.
+constexpr std::array<char16_t, 32> kCp1252High = {
+    0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
+    0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
+
+std::optional<char32_t> cp1252(unsigned code)
+{
+    if (code < 32 || code > 255) return std::nullopt;
+    if (code >= 128 && code < 160) {
+        const char16_t c = kCp1252High[code - 128];
+        if (c == 0) return std::nullopt;
+        return static_cast<char32_t>(c);
+    }
+    if (code == 127) return std::nullopt;
+    return static_cast<char32_t>(code);
+}
+
+const std::map<std::string_view, char32_t>& namedUnicode()
+{
+    static const std::map<std::string_view, char32_t> table = [] {
+        std::map<std::string_view, char32_t> out;
+        for (unsigned code = 32; code < 256; ++code) {
+            const std::string_view name = kWinAnsi[code - 32];
+            if (name.empty() || out.count(name) != 0) continue;   // `space` and `hyphen` are first at their ASCII codes
+            if (const auto c = cp1252(code)) out.emplace(name, *c);
+        }
+        out.emplace("nbspace", 0x00A0);
+        out.emplace("sfthyphen", 0x00AD);
+        out.emplace("middot", 0x00B7);
+        out.emplace("quoteleft", 0x2018);
+        out.emplace("quoteright", 0x2019);
+        return out;
+    }();
+    return table;
+}
+
+std::optional<char32_t> hexValue(std::string_view digits)
+{
+    char32_t value = 0;
+    for (const char c : digits) {
+        int d = -1;
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else return std::nullopt;   // AGL: uppercase only
+        value = value * 16 + static_cast<char32_t>(d);
+    }
+    return value;
+}
+
+} // namespace
+
+std::string_view winAnsiName(unsigned code) noexcept
+{
+    if (code < 32 || code > 255) return {};
+    return kWinAnsi[code - 32];
+}
+
+std::optional<char32_t> unicodeOfName(std::string_view name) noexcept
+{
+    if (const auto found = namedUnicode().find(name); found != namedUnicode().end()) return found->second;
+    if (name.size() >= 7 && name.substr(0, 3) == "uni") return hexValue(name.substr(3, 4));
+    if (name.size() >= 5 && name.size() <= 7 && name[0] == 'u') return hexValue(name.substr(1));
+    return std::nullopt;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Codes to glyphs
+// ---------------------------------------------------------------------------------------------
+std::optional<GlyphsShown> simpleGlyphs(const FontProgram& program, bool trueType, bool symbolic,
+                                        const SimpleEncoding& encoding, const std::set<CharCode>& codes)
+{
+    if (!encoding.known) return std::nullopt;
+    GlyphsShown out;
+    out.glyphs.insert(0);
+    for (const CharCode& shown : codes) {
+        if (shown.bytes != 1 || shown.value > 255) return std::nullopt;
+        const unsigned code = shown.value;
+        std::vector<std::string> names;
+        const auto different = encoding.differences.find(code);
+        if (different != encoding.differences.end()) {
+            names.push_back(different->second);
+        } else if (encoding.base == SimpleEncoding::Base::WinAnsi) {
+            if (const std::string_view name = winAnsiName(code); !name.empty()) names.emplace_back(name);
+        } else if (code >= 32 && code <= 126) {
+            names.emplace_back(winAnsiName(code));
+            if (encoding.base == SimpleEncoding::Base::Standard || encoding.base == SimpleEncoding::Base::None) {
+                if (code == 39) names.emplace_back("quoteright");
+                if (code == 96) names.emplace_back("quoteleft");
+            }
+        }
+        std::set<unsigned> found;
+        auto add = [&found](std::optional<unsigned> glyph) {
+            if (glyph) found.insert(*glyph);
+        };
+        if (trueType) {
+            std::set<char32_t> unicodes;
+            for (const std::string& name : names)
+                if (const auto u = unicodeOfName(name)) unicodes.insert(*u);
+            if (different == encoding.differences.end() && encoding.base == SimpleEncoding::Base::WinAnsi)
+                if (const auto u = cp1252(code)) unicodes.insert(*u);
+            for (const char32_t u : unicodes) {
+                add(program.glyphOfCode(3, 1, u));
+                add(program.glyphOfCode(3, 10, u));
+                for (int e = 0; e <= 6; ++e) add(program.glyphOfCode(0, e, u));
+                if (u < 128) add(program.glyphOfCode(1, 0, u));
+            }
+            for (const std::string& name : names) add(program.glyphOfName(name));
+            for (const unsigned high : {0u, 0xF000u, 0xF100u, 0xF200u}) add(program.glyphOfCode(3, 0, high + code));
+            add(program.glyphOfCode(1, 0, code));
+            if (!program.hasAnyCmap() && code < program.glyphCount()) found.insert(code);
+            // A symbolic font a reader reaches by the code alone; a non-symbolic one whose name had no Unicode here
+            // and no glyph by its name is not told -- its reader's way is the one not modelled.
+            if (!symbolic && !names.empty()) {
+                bool byName = false;
+                for (const std::string& name : names) byName = byName || unicodeOfName(name).has_value() || program.glyphOfName(name).has_value();
+                if (!byName) return std::nullopt;
+            }
+        } else {
+            for (const std::string& name : names) {
+                const auto glyph = program.glyphOfName(name);
+                if (!glyph) continue;
+                found.insert(*glyph);
+                out.names.insert(name);
+            }
+        }
+        // A TrueType code no way reaches draws `.notdef` in every reader, and that glyph is kept. A Type1C name the font
+        // lacks may still be found by a reader through its glyph names' Unicode, which this does not model: whole.
+        if (found.empty() && !trueType) return std::nullopt;
+        out.glyphs.insert(found.begin(), found.end());
+    }
+    return out;
+}
+
+CidMapping CidMapping::identity()
+{
+    CidMapping out;
+    out.identity_ = true;
+    return out;
+}
+
+std::optional<CidMapping> CidMapping::fromProgram(std::string_view program)
+{
+    // Tokens: hex strings, names, numbers and words.
+    std::vector<std::string_view> tokens;
+    std::size_t i = 0;
+    while (i < program.size() && tokens.size() < 1'000'000) {
+        const char c = program[i];
+        if (c == '%') {
+            while (i < program.size() && program[i] != '\n' && program[i] != '\r') ++i;
+        } else if (c == '<' && i + 1 < program.size() && program[i + 1] != '<') {
+            const std::size_t end = program.find('>', i);
+            if (end == std::string_view::npos) break;
+            tokens.push_back(program.substr(i, end - i + 1));
+            i = end + 1;
+        } else if (c == '(') {
+            int depth = 0;
+            const std::size_t start = i;
+            for (; i < program.size(); ++i) {
+                if (program[i] == '\\') { ++i; continue; }
+                if (program[i] == '(') ++depth;
+                if (program[i] == ')' && --depth == 0) { ++i; break; }
+            }
+            tokens.push_back(program.substr(start, i - start));
+        } else if (std::strchr(" \t\r\n\f", c) != nullptr || c == '\0') {
+            ++i;
+        } else if (std::strchr("[]{}", c) != nullptr || c == '<' || c == '>') {
+            tokens.push_back(program.substr(i, c == '<' || c == '>' ? 2 : 1));
+            i += c == '<' || c == '>' ? 2 : 1;
+        } else {
+            const std::size_t start = i;
+            ++i;
+            while (i < program.size() && std::strchr(" \t\r\n\f[]{}<>()/%", program[i]) == nullptr && program[i] != '\0') ++i;
+            tokens.push_back(program.substr(start, i - start));
+        }
+    }
+    auto hex = [](std::string_view token, int& bytes) -> std::optional<std::uint32_t> {
+        if (token.size() < 2 || token.front() != '<' || token.back() != '>') return std::nullopt;
+        std::string digits;
+        for (const char c : token.substr(1, token.size() - 2))
+            if (std::isxdigit(static_cast<unsigned char>(c))) digits.push_back(c);
+        if (digits.empty() || digits.size() > 8 || digits.size() % 2 != 0) return std::nullopt;
+        bytes = static_cast<int>(digits.size() / 2);
+        return static_cast<std::uint32_t>(std::stoul(digits, nullptr, 16));
+    };
+    auto number = [](std::string_view token) -> std::optional<unsigned> {
+        if (token.empty() || token.size() > 9) return std::nullopt;
+        unsigned value = 0;
+        for (const char c : token) {
+            if (c < '0' || c > '9') return std::nullopt;
+            value = value * 10 + static_cast<unsigned>(c - '0');
+        }
+        return value;
+    };
+    CidMapping out;
+    for (std::size_t t = 0; t < tokens.size(); ++t) {
+        const std::string_view token = tokens[t];
+        if (token == "usecmap") {
+            if (t == 0) return std::nullopt;
+            const std::string_view base = tokens[t - 1];
+            if (base != "/Identity-H" && base != "/Identity-V") return std::nullopt;
+            out.identity_ = true;
+        } else if (token == "begincidrange" || token == "beginnotdefrange") {
+            const bool notdef = token == "beginnotdefrange";
+            const std::string_view close = notdef ? "endnotdefrange" : "endcidrange";
+            ++t;
+            while (t + 2 < tokens.size() && tokens[t] != close) {
+                int lowBytes = 0, highBytes = 0;
+                const auto low = hex(tokens[t], lowBytes);
+                const auto high = hex(tokens[t + 1], highBytes);
+                const auto cid = number(tokens[t + 2]);
+                if (!low || !high || !cid || lowBytes != highBytes) return std::nullopt;
+                // A notdef range maps every code in it to ONE CID: written as a range of one CID per code would be wrong.
+                if (notdef) {
+                    for (std::uint32_t code = *low; code <= *high && code - *low < 65536; ++code)
+                        out.ranges_.push_back({lowBytes, code, code, *cid});
+                } else {
+                    out.ranges_.push_back({lowBytes, *low, *high, *cid});
+                }
+                t += 3;
+            }
+        } else if (token == "begincidchar") {
+            ++t;
+            while (t + 1 < tokens.size() && tokens[t] != "endcidchar") {
+                int bytes = 0;
+                const auto code = hex(tokens[t], bytes);
+                const auto cid = number(tokens[t + 1]);
+                if (!code || !cid) return std::nullopt;
+                out.ranges_.push_back({bytes, *code, *code, *cid});
+                t += 2;
+            }
+        }
+    }
+    return out;
+}
+
+unsigned CidMapping::cidOf(const CharCode& code) const
+{
+    for (auto range = ranges_.rbegin(); range != ranges_.rend(); ++range)
+        if (range->bytes == code.bytes && code.value >= range->low && code.value <= range->high)
+            return range->cid + (code.value - range->low);
+    return identity_ ? code.value : 0;
+}
+
+std::optional<GlyphsShown> compositeGlyphs(const FontProgram& program, bool trueType, const CidMapping& mapping,
+                                           const std::optional<std::string>& cidToGid, const std::set<CharCode>& codes)
+{
+    if (!trueType && !program.cidKeyed()) return std::nullopt;
+    GlyphsShown out;
+    out.glyphs.insert(0);
+    out.cids.insert(0);
+    for (const CharCode& code : codes) {
+        const unsigned cid = mapping.cidOf(code);
+        out.cids.insert(cid);
+        std::optional<unsigned> glyph;
+        if (!trueType) {
+            glyph = program.glyphOfCid(cid);
+        } else if (!cidToGid) {
+            glyph = cid;
+        } else {
+            const std::size_t at = static_cast<std::size_t>(cid) * 2;
+            glyph = at + 1 < cidToGid->size() ? be16(*cidToGid, at) : 0;
+        }
+        // A CID with no glyph draws `.notdef`, which is kept.
+        if (glyph && *glyph < program.glyphCount()) out.glyphs.insert(*glyph);
+    }
+    return out;
+}
+
+std::string subsetTag(long long program, const std::set<unsigned>& glyphs)
+{
+    std::uint64_t hash = 14695981039346656037ull;
+    auto mix = [&hash](std::uint64_t value) {
+        for (int i = 0; i < 8; ++i) {
+            hash ^= (value >> (i * 8)) & 0xffu;
+            hash *= 1099511628211ull;
+        }
+    };
+    mix(static_cast<std::uint64_t>(program));
+    for (const unsigned glyph : glyphs) mix(glyph);
+    std::string out;
+    for (int i = 0; i < 6; ++i) {
+        out.push_back(static_cast<char>('A' + hash % 26));
+        hash /= 26;
+    }
+    return out;
+}
+
+std::string_view withoutTag(std::string_view name) noexcept
+{
+    if (name.size() > 7 && name[6] == '+'
+        && std::all_of(name.begin(), name.begin() + 6, [](char c) { return c >= 'A' && c <= 'Z'; }))
+        return name.substr(7);
+    return name;
+}
+
+bool isStandardName(std::string_view name) noexcept
+{
+    static constexpr std::array<std::string_view, 14> kNames = {
+        "Times-Roman", "Times-Bold", "Times-Italic", "Times-BoldItalic",
+        "Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique",
+        "Courier", "Courier-Bold", "Courier-Oblique", "Courier-BoldOblique",
+        "Symbol", "ZapfDingbats"};
+    return std::find(kNames.begin(), kNames.end(), name) != kNames.end();
+}
+
+std::optional<int> standardWidth(std::string_view name, unsigned code) noexcept
+{
+    if (code < 32 || code > 255 || winAnsiName(code).empty()) return std::nullopt;
+    if (name == "Helvetica") {
+        const int width = core::helveticaWidth(static_cast<std::uint8_t>(code));
+        if (width == 0) return std::nullopt;
+        return width;
+    }
+    if (name.substr(0, 7) == "Courier") return 600;
+    return std::nullopt;
+}
+
+} // namespace rawpage::pdf::ops

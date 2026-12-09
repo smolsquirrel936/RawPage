@@ -49,6 +49,13 @@
       "$note": "Absent from the installed tree -> renders 'not checked'. Before I-17 this was also '**MISSING**', which hid the real blocker among routine rows."
     },
 
+    "fixture-feature-gpl": {
+      "spdx": "GPL-3.0-only",
+      "origin": "vcpkg",
+      "upstream": "https://example.invalid/fixture-feature-gpl",
+      "$note": "Stage 8 guide I-21: declared only under manifest-feature-port.json's feature `extra`. Blocking when the build installs it, a warning when it does not."
+    },
+
     "fixture-lgpl-lib": {
       "spdx": "LGPL-3.0",
       "origin": "vcpkg",

@@ -419,6 +419,26 @@ rawpage_add_gate_test(NAME gates.license_audit.undeclared_transitive_permissive
             --vcpkg-installed ${FIXTURES}/license-audit/installed-tree-permissive
     EXPECT_EXIT 0 EXPECT_MATCH "1 components")
 
+# --- Stage 8 guide I-21: a FEATURE's port is judged by whether this build installs it --------
+# Until 2026-12-09 `checks` passed no --feature, so only vcpkg.json's default `tests` counted as
+# built and every port of `codecs` and `subsetting` was a non-blocking warning in the build that
+# linked it. Two ways a port is known to be built -- the installed tree, and the build's own
+# features -- each refuse a GPL port alone; the third case is the control: declared under a
+# feature nothing installs, it stays a warning, as a declared-and-unbuilt port should.
+rawpage_add_gate_test(NAME gates.license_audit.installed_feature_gpl
+    COMMAND ${LA} --manifest ${FIXTURES}/license-audit/manifest-feature-port.json --spdx-map ${LA_FIXMAP}
+            --vcpkg-installed ${FIXTURES}/license-audit/installed-tree-feature
+    EXPECT_EXIT 1 EXPECT_MATCH "BLOCKING +fixture-feature-gpl: licence 'GPL-3.0-only'")
+
+rawpage_add_gate_test(NAME gates.license_audit.named_feature_gpl
+    COMMAND ${LA} --manifest ${FIXTURES}/license-audit/manifest-feature-port.json --spdx-map ${LA_FIXMAP}
+            --feature extra
+    EXPECT_EXIT 1 EXPECT_MATCH "BLOCKING +fixture-feature-gpl: licence 'GPL-3.0-only'")
+
+rawpage_add_gate_test(NAME gates.license_audit.unbuilt_feature_gpl_warns
+    COMMAND ${LA} --manifest ${FIXTURES}/license-audit/manifest-feature-port.json --spdx-map ${LA_FIXMAP}
+    EXPECT_EXIT 0 EXPECT_MATCH "warning +fixture-feature-gpl: licence 'GPL-3.0-only'")
+
 rawpage_add_gate_test(NAME gates.license_audit.missing_manifest_is_exit_2
     COMMAND ${LA} --manifest ${FIXTURES}/does-not-exist.json --spdx-map ${LA_MAP}
     EXPECT_EXIT 2 EXPECT_MATCH "cannot open")

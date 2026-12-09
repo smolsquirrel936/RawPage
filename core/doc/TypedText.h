@@ -7,8 +7,9 @@
 // ===========================================================================================
 // Base-14 Helvetica in WinAnsiEncoding for every character Windows code page 1252 holds, and the four
 // predefined Adobe CJK collections -- through their UCS-2 CMaps, so the code written IS the character --
-// for Chinese, Japanese and Korean. No font is embedded: embedding needs subsetting, which is Stage 8's and
-// Stage 13's. A reader draws Helvetica from its own copy and a CJK collection with the machine's CJK face
+// for Chinese, Japanese and Korean. No font is embedded: embedding one sensibly means subsetting it, and the
+// subsetter Stage 8 T8 built (`pdf/ops/FontSubsetter`) serves a copy's fonts, not typed text -- choosing a face per
+// script, shaping and writing a `/ToUnicode` for it are `DW-3`'s, which no stage has taken. A reader draws Helvetica from its own copy and a CJK collection with the machine's CJK face
 // (Stage 5 T1 measured PDFium drawing `STSong-Light` as SimSun).
 //
 // ===========================================================================================

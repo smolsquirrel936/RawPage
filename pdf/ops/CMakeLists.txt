@@ -55,6 +55,10 @@ add_library(rawpage_ops STATIC
     SpaceAudit.cpp
     OptimizeOps.h
     OptimizeOps.cpp
+    # S8 T8 (D8-15, Q3): a font program cut to the glyphs shown, glyph ids kept, by HarfBuzz's subsetter -- and which
+    # glyphs a font's codes reach.
+    FontSubsetter.h
+    FontSubsetter.cpp
     # S7 T16 (D7-8, D7-46): every page made one form, drawn onto sheets n-up or as a booklet as core/doc/Imposition plans
     # them, with the marks -- built and verified by the assembler.
     ImpositionOps.h
@@ -146,5 +150,11 @@ add_library(rawpage_ops STATIC
 
 target_include_directories(rawpage_ops PUBLIC "${CMAKE_SOURCE_DIR}")
 target_link_libraries(rawpage_ops PUBLIC rawpage_core rawpage_cos)
+
+# HarfBuzz's subsetter (Stage 8 T8, Stage8-SaveExport-Plan.md Q3; Tech-Stack-Plan.md 4.2): PRIVATE, so no pdf/ops/
+# header names it and nothing above this library links against it by accident. vcpkg's `subsetting` feature builds it
+# with no default features -- no FreeType, no ICU. Licence: tools/license-audit/spdx-map.json's `harfbuzz` row.
+find_package(harfbuzz CONFIG REQUIRED)
+target_link_libraries(rawpage_ops PRIVATE harfbuzz::harfbuzz-subset harfbuzz::harfbuzz)
 
 rawpage_strict(rawpage_ops)           # -Werror, like the rest of pdf/
