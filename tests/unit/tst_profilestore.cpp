@@ -23,6 +23,7 @@
 #include "core/doc/HeaderFooter.h"
 #include "core/doc/Stamps.h"
 #include "core/doc/Imposition.h"
+#include "core/doc/OptimizeProfile.h"
 #include "core/doc/Watermark.h"
 #include "core/settings/ProfileStore.h"
 #include "pdf/ops/ObjectGraphCopier.h"
@@ -197,6 +198,21 @@ rawpage::core::ImpositionSpec impositionBooklet()
     return spec;
 }
 
+// Stage 8 T9 (S8 guide A-58): an optimizer profile unlike every built-in in each part, so a field read back as its
+// default would show.
+rawpage::core::OptimizeProfile optimizeArchive()
+{
+    rawpage::core::OptimizeProfile profile = rawpage::core::builtInProfile(rawpage::core::BuiltInProfile::Smallest);
+    profile.optimize.images.colour = {120.0, 180.0, 70};
+    profile.optimize.images.grey = {0.0, 0.0, 0};
+    profile.optimize.images.monochrome = {250.0, 400.0, 0};
+    profile.optimize.fonts.unembedStandard = true;
+    profile.optimize.discard = rawpage::core::DiscardScripts | rawpage::core::DiscardThumbnails | rawpage::core::DiscardStructureTree;
+    profile.optimize.balancePageTree = false;
+    profile.renumber = false;
+    return profile;
+}
+
 void writeProfiles(ProfileStore& store)
 {
     REQUIRE(store.saveProfile(rawpage::core::ProfileKind::HeaderFooter, QStringLiteral("Legal"),
@@ -209,6 +225,8 @@ void writeProfiles(ProfileStore& store)
                               rawpage::core::watermarkToJson(watermarkPicture(), true)));
     REQUIRE(store.saveProfile(rawpage::core::ProfileKind::Imposition, QStringLiteral("Zine"),
                               rawpage::core::impositionToJson(impositionBooklet())));
+    REQUIRE(store.saveProfile(rawpage::core::ProfileKind::Optimize, QStringLiteral("Archive"),
+                              rawpage::core::profileToJson(optimizeArchive())));   // S8 T9
 }
 
 std::string checkProfiles(const ProfileStore& store)
@@ -235,6 +253,12 @@ std::string checkProfiles(const ProfileStore& store)
     if (!json) return "the imposition profile";
     auto imposition = rawpage::core::impositionFromJson(json.value());
     if (!imposition || !(imposition.value() == impositionBooklet())) return "the imposition spec";
+    // Stage 8 T9 (S8 guide A-58): the optimizer's kind, apart from the others, every option as written.
+    if (store.profileNames(rawpage::core::ProfileKind::Optimize) != QStringList{QStringLiteral("Archive")}) return "the optimizer profiles' names";
+    auto optimize = store.profile(rawpage::core::ProfileKind::Optimize, QStringLiteral("Archive"));
+    if (!optimize) return "the optimizer profile";
+    auto profile = rawpage::core::profileFromJson(optimize.value());
+    if (!profile || !(profile.value() == optimizeArchive())) return "the optimizer profile's options";
     return {};
 }
 
@@ -544,6 +568,6 @@ TEST_CASE("profile store restart probe reads", "[.][restart]")
     INFO("what did not survive the restart: " << wrong);
     CHECK(wrong.empty());
     std::printf("profile store restart: a category, a favourite signature, a favourite built-in, a page stamp with "
-                "its picture, two header/footer profiles, two watermark profiles and an imposition profile read back by a second "
-                "process\n");
+                "its picture, two header/footer profiles, two watermark profiles, an imposition profile and an optimizer profile read back "
+                "by a second process\n");
 }

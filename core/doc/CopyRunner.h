@@ -24,6 +24,11 @@
 // A cancel takes effect at the pipeline's next step or before the replace (`error.rewrite.cancelled`); once the replace
 // has begun the copy is finished.
 //
+// THE OPTIMIZER (Stage 8 T9, D8-17: the estimate IS the result) splits `start` in two: `estimate` makes the copy in
+// memory and verifies it, and `commit` writes THOSE bytes, read back from the temporary file before the replace -- so
+// the size the dialog showed is the size of the file left, to the byte, and the copy is of the document as it stood
+// when the estimate was asked for. `audit` reads where the document's bytes are, for the dialog's first column.
+//
 // THREADS, as `MergeRunner`: `progress` and `done` are posted to the thread that called `start` and run in its event
 // loop. Destroying the runner cancels a run, waits for its thread, and calls nothing.
 
@@ -56,10 +61,19 @@ struct CopiedDocument {
     RewriteReport report;
 };
 
+// Stage 8 T9 (D8-17): a copy made and verified in MEMORY, and the snapshot that made it -- whose `put` writes it.
+struct CopyEstimate {
+    RewriteOptions options;
+    std::shared_ptr<RewriteSource> source;
+    std::shared_ptr<const BuiltCopy> copy;
+};
+
 class CopyRunner {
 public:
     using Progress = std::function<void(int done, int total)>;
     using Done = std::function<void(Result<CopiedDocument>)>;
+    using AuditDone = std::function<void(Result<RewriteSource::Audits>)>;
+    using EstimateDone = std::function<void(Result<CopyEstimate>)>;
 
     // `durableFiles` may be null, and every copy is then refused by key, as every save is.
     CopyRunner(IDocumentBackend& backend, platform::IDurableFiles* durableFiles);
@@ -69,6 +83,23 @@ public:
 
     // `ownPath` is the file `document` was opened from or last saved to; empty for an untitled one.
     Status start(DocumentHandle document, const QString& ownPath, CopyRequest request, Progress progress, Done done);
+
+    // ---- THE OPTIMIZER'S THREE (Stage 8 T9, D8-17) -- each one run at a time with `start`, each refused at once by
+    // `error.rewrite.busy` beside one, each answering `done` exactly once, posted back, as `start` does.
+    // Where the document's bytes are now, as saved and as a plain copy (D8-13) -- the dialog's first column. Step 0's
+    // backend refusals; nothing written.
+    Status audit(DocumentHandle document, AuditDone done);
+    // THE ESTIMATE: the copy `options` asks for, made and verified in memory (`RewriteSource::build`) from a snapshot
+    // taken now -- unsaved edits in it -- with the audit of its bytes. Nothing written; a cancel answers
+    // `error.rewrite.cancelled`.
+    Status estimate(DocumentHandle document, RewriteOptions options, Progress progress, EstimateDone done);
+    // ACCEPTING IT: `estimate`'s bytes put where `request.target` names, as `start` puts a copy -- refused at once as
+    // `start` refuses (busy, no durable files, the document's own file, one another tab holds), and by
+    // `error.rewrite.staleEstimate` when `request.options` are not the options it was made with; then on a thread of
+    // its own, `RewriteSource::put` into the temporary path (read back: those bytes or nothing), the flush, the
+    // replace. A cancel before the replace leaves no file. The bytes are NOT made again: the file is the estimate.
+    Status commit(const QString& ownPath, CopyRequest request, CopyEstimate estimate, Progress progress, Done done);
+
     bool isRunning() const noexcept { return running_; }
     void cancel() noexcept { cancelled_->store(true); }
 
@@ -77,6 +108,12 @@ public:
 
 private:
     void join();
+    // Step 0's checks of where a copy may go (D8-2).
+    Status admit(const QString& ownPath, const CopyRequest& request) const;
+    // `work` on the worker, `done` posted back with its answer, `log` first. The one shape of every run.
+    template <typename T>
+    void launch(std::function<Result<T>(const RewriteProgress&, const std::atomic<bool>&)> work, Progress progress,
+                std::function<void(Result<T>)> done, std::function<void(const Result<T>&)> log);
 
     IDocumentBackend& backend_;
     platform::IDurableFiles* durableFiles_;

@@ -65,6 +65,7 @@
 #include "core/Result.h"
 #include "core/doc/Rewrite.h"
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -83,8 +84,12 @@ public:
     // Every pass `options` asks for, over `table` (loaded over the buffer it reads), into `delta` -- which must be EMPTY
     // and made over `table`: what changes is replaced, a new page-tree node added. What each pass did is appended to
     // `entries`. Refused only for a delta that is not empty; a pass that cannot read something leaves it and says so.
+    // Stage 8 T9 (guide A-60, §3.8's *cancel to stopped* within 1 s): `stop` is asked before each pass, each image and
+    // each font program -- the units whose work is a scanned page's decode and encode -- and answering true ends the
+    // run with `error.rewrite.cancelled` and `delta` as it stood, which the caller then discards. Empty: never stopped.
     static core::Status run(cos::XrefTable& table, const core::OptimizeOptions& options, const core::RewriteEngine& engine,
-                            cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries);
+                            cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries,
+                            const std::function<bool()>& stop = {});
 
     // The one-page PDF that draws image `number` alone -- its stream and the `/JBIG2Globals` it names -- at its own size,
     // which an `EngineImageDecoder` is handed. Empty when `number` is no image.

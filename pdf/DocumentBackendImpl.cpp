@@ -977,12 +977,13 @@ core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteS
     // -- embedding a font the file does not carry is a conforming copy's (T11), and nothing before it asks.
     core::RewriteEngine engine;
     engine.images = [](const std::string& onePage) { return render::PdfiumDocument::imagePixels(onePage); };
-    auto source = ops::DocumentRewriter::Source::open(std::string(whole.constData(), static_cast<std::size_t>(whole.size())),
-                                                      std::move(engine));
+    // Shared with the open file's buffer, not copied (Stage 8 guide I-23).
+    const qsizetype wholeBytes = whole.size();
+    auto source = ops::DocumentRewriter::Source::open(std::move(whole), std::move(engine));
     if (!source) return source.error();
     RAWPAGE_LOG_INFO(core::LogSubsystem::Save)
         << "backend: a copy source of handle" << static_cast<int>(document.id) << "--" << source.value()->pageCount()
-        << "page(s)," << source.value()->signatureCount() << "signature(s)," << whole.size() << "bytes";
+        << "page(s)," << source.value()->signatureCount() << "signature(s)," << wholeBytes << "bytes";
     return std::unique_ptr<core::RewriteSource>(std::move(source).value());
 }
 

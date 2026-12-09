@@ -38,13 +38,14 @@ const char* MessageBar::kindName(Kind kind) noexcept
     case Kind::SaveAsRequired: return "SaveAsRequired";
     case Kind::RecoveryUnavailable: return "RecoveryUnavailable";
     case Kind::Recovered: return "Recovered";
+    case Kind::CopyWritten: return "CopyWritten";
     }
     return "Unknown";
 }
 
 bool MessageBar::isWindowScoped(Kind kind) noexcept
 {
-    return kind == Kind::OpenFailed;
+    return kind == Kind::OpenFailed || kind == Kind::CopyWritten;   // S8 T9
 }
 
 MessageBar::MessageBar(QWidget* parent)

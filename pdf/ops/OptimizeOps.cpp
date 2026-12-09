@@ -198,25 +198,35 @@ struct Edit {
 class Optimizer {
 public:
     Optimizer(cos::XrefTable& table, const core::OptimizeOptions& options, const core::RewriteEngine& engine,
-              cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries)
-        : table_(table), options_(options), engine_(engine), delta_(delta), entries_(entries)
+              cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries, const std::function<bool()>& stop)
+        : table_(table), options_(options), engine_(engine), delta_(delta), entries_(entries), stop_(stop)
     {
     }
 
-    void run()
+    // False when it was stopped (`OptimizeOps::run`'s `stop`): nothing is put in the delta.
+    bool run()
     {
         if (options_.discard != 0) discard();
-        if (options_.images.enabled) images();
-        if (options_.fonts.any()) fonts();
-        if (options_.flateWasteful) flateWasteful();
-        if (options_.balancePageTree) balance();
+        if (options_.images.enabled && !stopped()) images();
+        if (options_.fonts.any() && !stopped()) fonts();
+        if (options_.flateWasteful && !stopped()) flateWasteful();
+        if (options_.balancePageTree && !stopped()) balance();
+        if (stopped()) return false;
         for (auto& [number, edit] : edits_) {
             if (edit.fresh) delta_.define(number, std::move(edit.value), std::move(edit.data));
             else delta_.replace(number, std::move(edit.value), std::move(edit.data));
         }
+        return true;
     }
 
 private:
+    // Asked between units of work; once true, true for the rest of the run.
+    bool stopped()
+    {
+        if (!halted_ && stop_ && stop_()) halted_ = true;
+        return halted_;
+    }
+
     // --- What an object is now: this pass's value, or the file's --------------------------------
     const CosObject* current(long long number)
     {
@@ -557,6 +567,7 @@ private:
                 if (const CosObject* mask = value->find(key); mask != nullptr && mask->isReference()) masks.insert(mask->reference().number);
         }
         for (const long long number : imageObjects()) {
+            if (stopped()) return;
             if (masks.count(number) != 0) continue;
             const auto found = drawn.find(number);
             double ppi = 0.0;
@@ -1229,6 +1240,7 @@ private:
         }
 
         for (auto& [number, program] : programs) {
+            if (stopped()) return;
             auto keptAll = [&](const char* why) {
                 for (const FontFacts& facts : program.fonts) note("optimize.fontKept", facts.font, fontText(facts, why));
             };
@@ -1377,6 +1389,8 @@ private:
     bool walkedOnce_ = false;
     std::optional<ContentUse> use_;
     std::vector<core::RewriteEntry>& entries_;
+    const std::function<bool()>& stop_;
+    bool halted_ = false;
     std::map<long long, Edit> edits_;
     std::map<long long, std::optional<CosObject>> cache_;
     std::optional<std::vector<long long>> images_;
@@ -1388,14 +1402,15 @@ private:
 } // namespace
 
 core::Status OptimizeOps::run(cos::XrefTable& table, const core::OptimizeOptions& options, const core::RewriteEngine& engine,
-                              cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries)
+                              cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries, const std::function<bool()>& stop)
 {
     if (!delta.isEmpty())
         return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.rewrite.verifyFailed"), QStringLiteral("optimize: delta")};
     if (!options.any()) return core::Status{};
     // New page-tree nodes are numbered above every number the file names, dangling ones too (Stage 3 guide I-12).
     delta.reserveNumbersThrough(cos::IncrementalWriter::largestReference(table));
-    Optimizer(table, options, engine, delta, entries).run();
+    if (!Optimizer(table, options, engine, delta, entries, stop).run())
+        return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.rewrite.cancelled"), QString()};
     return core::Status{};
 }
 

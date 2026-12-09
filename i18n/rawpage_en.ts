@@ -2778,6 +2778,10 @@
         <source>shell.tooltip.mergeBusy</source>
         <translation>A merge is running. Wait for it, or cancel it.</translation>
     </message>
+    <message>
+        <source>shell.tooltip.copyUnavailable</source>
+        <translation>Needs a document in front, somebody to name the file, and no copy already being written.</translation>
+    </message>
 </context>
 <context>
     <name>error</name>
@@ -4365,6 +4369,14 @@
         <source>error.render.noFileVersion</source>
         <translation>The engine could not read the file's version.</translation>
     </message>
+    <message>
+        <source>error.optimize.badProfile</source>
+        <translation>The optimizer profile cannot be read: %1.</translation>
+    </message>
+    <message>
+        <source>error.rewrite.staleEstimate</source>
+        <translation>The estimate no longer matches the options; make it again.</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -5418,6 +5430,38 @@
     <message>
         <source>prefs.setting.documents.batesSuffix</source>
         <translation>Bates number suffix</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.optimizeProfile</source>
+        <translation>Profile Reduce Size uses</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.targetPdfVersion</source>
+        <translation>Version a copy is written as</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.linearizeOnSave</source>
+        <translation>Write copies for Fast Web View (linearized)</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.document</source>
+        <translation>The document's own</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v14</source>
+        <translation>PDF 1.4</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v15</source>
+        <translation>PDF 1.5</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v16</source>
+        <translation>PDF 1.6</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v17</source>
+        <translation>PDF 1.7</translation>
     </message>
 </context>
 <context>
@@ -8884,6 +8928,326 @@
     <message>
         <source>optimize.fontRefused</source>
         <translation>A font the file does not carry was not embedded (%1).</translation>
+    </message>
+    <message>
+        <source>optimize.title</source>
+        <translation>Optimize PDF</translation>
+    </message>
+    <message>
+        <source>optimize.startFrom</source>
+        <translation>Start from:</translation>
+    </message>
+    <message>
+        <source>optimize.profile.lossless</source>
+        <translation>Lossless</translation>
+    </message>
+    <message>
+        <source>optimize.profile.standard</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>optimize.profile.smallest</source>
+        <translation>Smallest</translation>
+    </message>
+    <message>
+        <source>optimize.imagesGroup</source>
+        <translation>Images</translation>
+    </message>
+    <message>
+        <source>optimize.images</source>
+        <translation>Optimize images</translation>
+    </message>
+    <message>
+        <source>optimize.class.colour</source>
+        <translation>Colour images</translation>
+    </message>
+    <message>
+        <source>optimize.class.grey</source>
+        <translation>Greyscale images</translation>
+    </message>
+    <message>
+        <source>optimize.class.monochrome</source>
+        <translation>Black-and-white images</translation>
+    </message>
+    <message>
+        <source>optimize.downsample</source>
+        <translation>Downsample to</translation>
+    </message>
+    <message>
+        <source>optimize.ppiSuffix</source>
+        <translation> ppi</translation>
+    </message>
+    <message>
+        <source>optimize.above</source>
+        <translation>when drawn above</translation>
+    </message>
+    <message>
+        <source>optimize.codec.lossless</source>
+        <translation>Lossless (Flate)</translation>
+    </message>
+    <message>
+        <source>optimize.codec.jpeg</source>
+        <translation>JPEG, or Flate where smaller</translation>
+    </message>
+    <message>
+        <source>optimize.quality</source>
+        <translation>Quality:</translation>
+    </message>
+    <message>
+        <source>optimize.group4</source>
+        <translation>Always CCITT Group 4</translation>
+    </message>
+    <message>
+        <source>optimize.fontsGroup</source>
+        <translation>Fonts</translation>
+    </message>
+    <message>
+        <source>optimize.subset</source>
+        <translation>Subset embedded fonts to the characters shown</translation>
+    </message>
+    <message>
+        <source>optimize.unembed</source>
+        <translation>Remove the programs of standard fonts whose widths match (Helvetica, Courier) — readers then draw their own</translation>
+    </message>
+    <message>
+        <source>optimize.discardGroup</source>
+        <translation>Discard</translation>
+    </message>
+    <message>
+        <source>optimize.discard.formFields</source>
+        <translation>Form fields (removed, not flattened)</translation>
+    </message>
+    <message>
+        <source>optimize.discard.scripts</source>
+        <translation>JavaScript</translation>
+    </message>
+    <message>
+        <source>optimize.discard.thumbnails</source>
+        <translation>Embedded page thumbnails</translation>
+    </message>
+    <message>
+        <source>optimize.discard.alternateImages</source>
+        <translation>Alternate images</translation>
+    </message>
+    <message>
+        <source>optimize.discard.links</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <source>optimize.discard.comments</source>
+        <translation>Comments</translation>
+    </message>
+    <message>
+        <source>optimize.discard.bookmarks</source>
+        <translation>Bookmarks</translation>
+    </message>
+    <message>
+        <source>optimize.discard.metadata</source>
+        <translation>Document information and metadata</translation>
+    </message>
+    <message>
+        <source>optimize.discard.attachments</source>
+        <translation>Attachments</translation>
+    </message>
+    <message>
+        <source>optimize.discard.privateData</source>
+        <translation>Private application data</translation>
+    </message>
+    <message>
+        <source>optimize.discard.structureTree</source>
+        <translation>The structure tree (tags)</translation>
+    </message>
+    <message>
+        <source>optimize.notSanitizing</source>
+        <translation>Discarding makes the file smaller. It is not sanitizing: text under a picture, earlier versions in other copies and what a page still draws all remain. Do not rely on it to remove sensitive content.</translation>
+    </message>
+    <message>
+        <source>optimize.cleanUpGroup</source>
+        <translation>Clean up</translation>
+    </message>
+    <message>
+        <source>optimize.flateWasteful</source>
+        <translation>Re-encode streams stored with ASCII or LZW as Flate</translation>
+    </message>
+    <message>
+        <source>optimize.balance</source>
+        <translation>Balance the page tree</translation>
+    </message>
+    <message>
+        <source>optimize.objectStreams</source>
+        <translation>Pack objects into object streams</translation>
+    </message>
+    <message>
+        <source>optimize.renumber</source>
+        <translation>Renumber objects in page order</translation>
+    </message>
+    <message>
+        <source>optimize.outputGroup</source>
+        <translation>Output</translation>
+    </message>
+    <message>
+        <source>optimize.version</source>
+        <translation>Compatibility:</translation>
+    </message>
+    <message>
+        <source>optimize.linearize</source>
+        <translation>Fast Web View (linearized)</translation>
+    </message>
+    <message>
+        <source>optimize.audit.category</source>
+        <translation>Where the bytes are</translation>
+    </message>
+    <message>
+        <source>optimize.audit.now</source>
+        <translation>Now</translation>
+    </message>
+    <message>
+        <source>optimize.audit.estimate</source>
+        <translation>Estimated copy</translation>
+    </message>
+    <message>
+        <source>optimize.audit.total</source>
+        <translation>Total</translation>
+    </message>
+    <message>
+        <source>optimize.category.images</source>
+        <translation>Images</translation>
+    </message>
+    <message>
+        <source>optimize.category.fonts</source>
+        <translation>Fonts</translation>
+    </message>
+    <message>
+        <source>optimize.category.pageContent</source>
+        <translation>Page content</translation>
+    </message>
+    <message>
+        <source>optimize.category.annotations</source>
+        <translation>Comments, links and their appearances</translation>
+    </message>
+    <message>
+        <source>optimize.category.formFields</source>
+        <translation>Form fields</translation>
+    </message>
+    <message>
+        <source>optimize.category.structure</source>
+        <translation>Structure tree</translation>
+    </message>
+    <message>
+        <source>optimize.category.navigation</source>
+        <translation>Bookmarks, destinations and labels</translation>
+    </message>
+    <message>
+        <source>optimize.category.metadata</source>
+        <translation>Metadata</translation>
+    </message>
+    <message>
+        <source>optimize.category.attachments</source>
+        <translation>Attachments</translation>
+    </message>
+    <message>
+        <source>optimize.category.colourProfiles</source>
+        <translation>Colour profiles</translation>
+    </message>
+    <message>
+        <source>optimize.category.thumbnails</source>
+        <translation>Embedded thumbnails</translation>
+    </message>
+    <message>
+        <source>optimize.category.scripts</source>
+        <translation>Scripts</translation>
+    </message>
+    <message>
+        <source>optimize.category.other</source>
+        <translation>Other objects</translation>
+    </message>
+    <message>
+        <source>optimize.category.structureOfTheFile</source>
+        <translation>Cross-reference and file structure</translation>
+    </message>
+    <message>
+        <source>optimize.category.superseded</source>
+        <translation>Superseded by later saves</translation>
+    </message>
+    <message>
+        <source>optimize.category.unreachable</source>
+        <translation>Unreachable</translation>
+    </message>
+    <message>
+        <source>optimize.estimate</source>
+        <translation>Estimate</translation>
+    </message>
+    <message>
+        <source>optimize.stop</source>
+        <translation>Stop</translation>
+    </message>
+    <message>
+        <source>optimize.save</source>
+        <translation>Save As…</translation>
+    </message>
+    <message>
+        <source>optimize.notEstimated</source>
+        <translation>Not estimated yet: Save makes the copy.</translation>
+    </message>
+    <message>
+        <source>optimize.reading</source>
+        <translation>Reading where the document's bytes are…</translation>
+    </message>
+    <message>
+        <source>optimize.estimating</source>
+        <translation>Making the copy in memory…</translation>
+    </message>
+    <message>
+        <source>optimize.stale</source>
+        <translation>The options changed since the estimate: Save makes the copy again.</translation>
+    </message>
+    <message>
+        <source>optimize.estimated</source>
+        <translation>The copy is %1. Saving writes exactly these bytes.</translation>
+    </message>
+    <message>
+        <source>optimize.estimatedShare</source>
+        <translation>That is %1 % of the document as saved now.</translation>
+    </message>
+    <message>
+        <source>optimize.suggestedName</source>
+        <translation>%1 (optimized)</translation>
+    </message>
+    <message>
+        <source>optimize.saveTitle</source>
+        <translation>Save Optimized Copy</translation>
+    </message>
+    <message>
+        <source>optimize.fellBack</source>
+        <translation>No profile named &quot;%1&quot; could be read; Standard was used.</translation>
+    </message>
+    <message>
+        <source>optimize.refused</source>
+        <translation>The copy was not written: %1</translation>
+    </message>
+    <message>
+        <source>optimize.working</source>
+        <translation>Writing the copy (%1 of %2)…</translation>
+    </message>
+    <message>
+        <source>optimize.progressTitle</source>
+        <translation>Writing the copy…</translation>
+    </message>
+    <message>
+        <source>optimize.cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>optimize.done</source>
+        <translation>Wrote %1 (%2). This tab is still %3, unchanged.</translation>
+    </message>
+    <message>
+        <source>optimize.openCopy</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>optimize.reportTitle</source>
+        <translation>What the copy changed</translation>
     </message>
 </context>
 <context>

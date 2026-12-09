@@ -2778,6 +2778,10 @@
         <source>shell.tooltip.mergeBusy</source>
         <translation>合併正在進行中。請等候完成或取消。</translation>
     </message>
+    <message>
+        <source>shell.tooltip.copyUnavailable</source>
+        <translation>需要開啟文件、有人指定檔名，且目前沒有正在寫入的副本。</translation>
+    </message>
 </context>
 <context>
     <name>error</name>
@@ -4365,6 +4369,14 @@
         <source>error.render.noFileVersion</source>
         <translation>引擎無法讀取檔案的版本。</translation>
     </message>
+    <message>
+        <source>error.optimize.badProfile</source>
+        <translation>無法讀取最佳化設定檔：%1。</translation>
+    </message>
+    <message>
+        <source>error.rewrite.staleEstimate</source>
+        <translation>估計已不符合目前選項，請重新估計。</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -5418,6 +5430,38 @@
     <message>
         <source>prefs.setting.documents.batesSuffix</source>
         <translation>貝茨編號後置字元</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.optimizeProfile</source>
+        <translation>縮小檔案大小所使用的設定檔</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.targetPdfVersion</source>
+        <translation>副本寫入的 PDF 版本</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.linearizeOnSave</source>
+        <translation>以快速網頁檢視（線性化）寫入副本</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.document</source>
+        <translation>文件本身的版本</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v14</source>
+        <translation>PDF 1.4</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v15</source>
+        <translation>PDF 1.5</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v16</source>
+        <translation>PDF 1.6</translation>
+    </message>
+    <message>
+        <source>prefs.choice.pdfVersion.v17</source>
+        <translation>PDF 1.7</translation>
     </message>
 </context>
 <context>
@@ -8884,6 +8928,326 @@
     <message>
         <source>optimize.fontRefused</source>
         <translation>檔案未攜帶的字型未被內嵌（%1）。</translation>
+    </message>
+    <message>
+        <source>optimize.title</source>
+        <translation>最佳化 PDF</translation>
+    </message>
+    <message>
+        <source>optimize.startFrom</source>
+        <translation>起始設定：</translation>
+    </message>
+    <message>
+        <source>optimize.profile.lossless</source>
+        <translation>無損</translation>
+    </message>
+    <message>
+        <source>optimize.profile.standard</source>
+        <translation>標準</translation>
+    </message>
+    <message>
+        <source>optimize.profile.smallest</source>
+        <translation>最小</translation>
+    </message>
+    <message>
+        <source>optimize.imagesGroup</source>
+        <translation>影像</translation>
+    </message>
+    <message>
+        <source>optimize.images</source>
+        <translation>最佳化影像</translation>
+    </message>
+    <message>
+        <source>optimize.class.colour</source>
+        <translation>彩色影像</translation>
+    </message>
+    <message>
+        <source>optimize.class.grey</source>
+        <translation>灰階影像</translation>
+    </message>
+    <message>
+        <source>optimize.class.monochrome</source>
+        <translation>黑白影像</translation>
+    </message>
+    <message>
+        <source>optimize.downsample</source>
+        <translation>降低取樣至</translation>
+    </message>
+    <message>
+        <source>optimize.ppiSuffix</source>
+        <translation> ppi</translation>
+    </message>
+    <message>
+        <source>optimize.above</source>
+        <translation>當繪製解析度高於</translation>
+    </message>
+    <message>
+        <source>optimize.codec.lossless</source>
+        <translation>無損（Flate）</translation>
+    </message>
+    <message>
+        <source>optimize.codec.jpeg</source>
+        <translation>JPEG，若 Flate 較小則用 Flate</translation>
+    </message>
+    <message>
+        <source>optimize.quality</source>
+        <translation>品質：</translation>
+    </message>
+    <message>
+        <source>optimize.group4</source>
+        <translation>一律使用 CCITT Group 4</translation>
+    </message>
+    <message>
+        <source>optimize.fontsGroup</source>
+        <translation>字型</translation>
+    </message>
+    <message>
+        <source>optimize.subset</source>
+        <translation>將內嵌字型子集化為顯示的字元</translation>
+    </message>
+    <message>
+        <source>optimize.unembed</source>
+        <translation>移除寬度相符的標準字型程式（Helvetica、Courier）——閱讀程式將改用自己的字型繪製</translation>
+    </message>
+    <message>
+        <source>optimize.discardGroup</source>
+        <translation>捨棄</translation>
+    </message>
+    <message>
+        <source>optimize.discard.formFields</source>
+        <translation>表單欄位（移除，而非平面化）</translation>
+    </message>
+    <message>
+        <source>optimize.discard.scripts</source>
+        <translation>JavaScript</translation>
+    </message>
+    <message>
+        <source>optimize.discard.thumbnails</source>
+        <translation>內嵌頁面縮圖</translation>
+    </message>
+    <message>
+        <source>optimize.discard.alternateImages</source>
+        <translation>替代影像</translation>
+    </message>
+    <message>
+        <source>optimize.discard.links</source>
+        <translation>連結</translation>
+    </message>
+    <message>
+        <source>optimize.discard.comments</source>
+        <translation>註解</translation>
+    </message>
+    <message>
+        <source>optimize.discard.bookmarks</source>
+        <translation>書籤</translation>
+    </message>
+    <message>
+        <source>optimize.discard.metadata</source>
+        <translation>文件資訊與中繼資料</translation>
+    </message>
+    <message>
+        <source>optimize.discard.attachments</source>
+        <translation>附件</translation>
+    </message>
+    <message>
+        <source>optimize.discard.privateData</source>
+        <translation>應用程式私有資料</translation>
+    </message>
+    <message>
+        <source>optimize.discard.structureTree</source>
+        <translation>結構樹（標籤）</translation>
+    </message>
+    <message>
+        <source>optimize.notSanitizing</source>
+        <translation>捨棄可讓檔案變小，但並非清理：圖片下的文字、其他副本中的舊版本以及頁面仍會繪製的內容都會保留。請勿依靠它移除敏感內容。</translation>
+    </message>
+    <message>
+        <source>optimize.cleanUpGroup</source>
+        <translation>清理</translation>
+    </message>
+    <message>
+        <source>optimize.flateWasteful</source>
+        <translation>將以 ASCII 或 LZW 儲存的串流重新編碼為 Flate</translation>
+    </message>
+    <message>
+        <source>optimize.balance</source>
+        <translation>平衡頁面樹</translation>
+    </message>
+    <message>
+        <source>optimize.objectStreams</source>
+        <translation>將物件封裝至物件串流</translation>
+    </message>
+    <message>
+        <source>optimize.renumber</source>
+        <translation>依頁面順序重新編號物件</translation>
+    </message>
+    <message>
+        <source>optimize.outputGroup</source>
+        <translation>輸出</translation>
+    </message>
+    <message>
+        <source>optimize.version</source>
+        <translation>相容性：</translation>
+    </message>
+    <message>
+        <source>optimize.linearize</source>
+        <translation>快速網頁檢視（線性化）</translation>
+    </message>
+    <message>
+        <source>optimize.audit.category</source>
+        <translation>位元組所在</translation>
+    </message>
+    <message>
+        <source>optimize.audit.now</source>
+        <translation>目前</translation>
+    </message>
+    <message>
+        <source>optimize.audit.estimate</source>
+        <translation>估計副本</translation>
+    </message>
+    <message>
+        <source>optimize.audit.total</source>
+        <translation>總計</translation>
+    </message>
+    <message>
+        <source>optimize.category.images</source>
+        <translation>影像</translation>
+    </message>
+    <message>
+        <source>optimize.category.fonts</source>
+        <translation>字型</translation>
+    </message>
+    <message>
+        <source>optimize.category.pageContent</source>
+        <translation>頁面內容</translation>
+    </message>
+    <message>
+        <source>optimize.category.annotations</source>
+        <translation>註解、連結及其外觀</translation>
+    </message>
+    <message>
+        <source>optimize.category.formFields</source>
+        <translation>表單欄位</translation>
+    </message>
+    <message>
+        <source>optimize.category.structure</source>
+        <translation>結構樹</translation>
+    </message>
+    <message>
+        <source>optimize.category.navigation</source>
+        <translation>書籤、目的地與標籤</translation>
+    </message>
+    <message>
+        <source>optimize.category.metadata</source>
+        <translation>中繼資料</translation>
+    </message>
+    <message>
+        <source>optimize.category.attachments</source>
+        <translation>附件</translation>
+    </message>
+    <message>
+        <source>optimize.category.colourProfiles</source>
+        <translation>色彩描述檔</translation>
+    </message>
+    <message>
+        <source>optimize.category.thumbnails</source>
+        <translation>內嵌縮圖</translation>
+    </message>
+    <message>
+        <source>optimize.category.scripts</source>
+        <translation>指令碼</translation>
+    </message>
+    <message>
+        <source>optimize.category.other</source>
+        <translation>其他物件</translation>
+    </message>
+    <message>
+        <source>optimize.category.structureOfTheFile</source>
+        <translation>交互參照與檔案結構</translation>
+    </message>
+    <message>
+        <source>optimize.category.superseded</source>
+        <translation>已被後續儲存取代</translation>
+    </message>
+    <message>
+        <source>optimize.category.unreachable</source>
+        <translation>無法到達</translation>
+    </message>
+    <message>
+        <source>optimize.estimate</source>
+        <translation>估計</translation>
+    </message>
+    <message>
+        <source>optimize.stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>optimize.save</source>
+        <translation>另存新檔…</translation>
+    </message>
+    <message>
+        <source>optimize.notEstimated</source>
+        <translation>尚未估計：儲存時將建立副本。</translation>
+    </message>
+    <message>
+        <source>optimize.reading</source>
+        <translation>正在讀取文件位元組的位置…</translation>
+    </message>
+    <message>
+        <source>optimize.estimating</source>
+        <translation>正在記憶體中建立副本…</translation>
+    </message>
+    <message>
+        <source>optimize.stale</source>
+        <translation>估計後選項已變更：儲存時將重新建立副本。</translation>
+    </message>
+    <message>
+        <source>optimize.estimated</source>
+        <translation>副本大小為 %1。儲存時將寫入完全相同的位元組。</translation>
+    </message>
+    <message>
+        <source>optimize.estimatedShare</source>
+        <translation>相當於目前儲存文件的 %1 %。</translation>
+    </message>
+    <message>
+        <source>optimize.suggestedName</source>
+        <translation>%1（已最佳化）</translation>
+    </message>
+    <message>
+        <source>optimize.saveTitle</source>
+        <translation>儲存最佳化副本</translation>
+    </message>
+    <message>
+        <source>optimize.fellBack</source>
+        <translation>無法讀取名為「%1」的設定檔，已改用標準。</translation>
+    </message>
+    <message>
+        <source>optimize.refused</source>
+        <translation>未寫入副本：%1</translation>
+    </message>
+    <message>
+        <source>optimize.working</source>
+        <translation>正在寫入副本（%1／%2）…</translation>
+    </message>
+    <message>
+        <source>optimize.progressTitle</source>
+        <translation>正在寫入副本…</translation>
+    </message>
+    <message>
+        <source>optimize.cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>optimize.done</source>
+        <translation>已寫入 %1（%2）。此索引標籤仍是 %3，未變更。</translation>
+    </message>
+    <message>
+        <source>optimize.openCopy</source>
+        <translation>開啟</translation>
+    </message>
+    <message>
+        <source>optimize.reportTitle</source>
+        <translation>副本的變更</translation>
     </message>
 </context>
 <context>

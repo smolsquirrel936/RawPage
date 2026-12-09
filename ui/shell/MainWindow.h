@@ -59,6 +59,7 @@
 #include "core/doc/Imposition.h"
 #include "ui/dialogs/BookmarkDialogs.h"
 #include "ui/dialogs/MergeDialog.h"
+#include "ui/dialogs/OptimizerDialog.h"
 #include "ui/dialogs/PageOpsDialogs.h"
 #include "ui/dialogs/RotatePagesDialog.h"
 #include "ui/dialogs/UnsavedChangesDialog.h"
@@ -83,6 +84,7 @@ namespace rawpage::core {
 class SplitRunner;
 class PageWorkRunner;
 class MergeRunner;
+class CopyRunner;
 }
 
 namespace rawpage::ui {
@@ -691,6 +693,22 @@ public:
     // it baked, removed and refused said on the status bar -- the replies whose words left the document among it.
     core::Status flattenDocument(DocumentWindow* document);
     core::Status runFlattenCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
+    // OPTIMIZING (Stage 8 T9, D8-2, D8-17; `ui/shell/MainWindowOptimize.cpp`). A COPY, never a command: the tab stays
+    // where it is. `optimizeDocument`: the dialog, then `saveOptimizedCopy` with its choice -- the file's name asked
+    // (`setSaveAsAnswerForTesting` answers it in a case), then the estimate's bytes written when the choice carries
+    // one, else the copy made as it is written; `documents/optimizeProfile` set to the profile chosen. `reduceSize`:
+    // the same with the profile that setting names and no dialog beyond the file's name. Each refused at once by key
+    // while a copy runs (`error.rewrite.busy`); what was written said on the status bar and a bar that offers the new
+    // file (`MessageBar::Kind::CopyWritten`).
+    core::Status optimizeDocument(DocumentWindow* document);
+    core::Status saveOptimizedCopy(DocumentWindow* document, const OptimizerDialog::Choice& choice);
+    core::Status reduceSize(DocumentWindow* document);
+    // What the dialog runs through this window's `core::CopyRunner`: the audit, the estimate, the cancel.
+    OptimizerDialog::Runner optimizerRunner(DocumentWindow* document);
+    bool isCopying() const;
+    void cancelCopy();
+    // The file the last copy wrote; empty before one.
+    const QString& lastCopyPath() const { return lastCopyPath_; }
     // The annotations the view of `document` hides by their layer, by identity (guide I-01's rule).
     std::vector<core::AnnotationId> hiddenByLayer(const DocumentWindow* document) const;
 
@@ -843,6 +861,18 @@ private:
     void registerImpositionActions();   // S7 T16 -- `ui/shell/MainWindowImpose.cpp`
     void registerLayerActions();        // S7 T17 -- `ui/shell/MainWindowLayers.cpp`
     void registerTagActions();          // S7 T18 -- `ui/shell/MainWindowTags.cpp`
+    void registerOptimizeActions();     // S8 T9 -- `ui/shell/MainWindowOptimize.cpp`
+    // S8 T9: the copy's runner, made on first use; the files other tabs hold; where a copy is proposed and asked for.
+    core::CopyRunner& copyRunner();
+    std::vector<QString> pathsHeldByTabs() const;
+    QString proposedCopyPath(const DocumentWindow* document) const;
+    std::optional<QString> askCopyPath(const DocumentWindow* document);
+    core::Status writeCopy(DocumentWindow* document, const QString& target, const core::RewriteOptions& options,
+                           const std::optional<core::CopyEstimate>& estimate);
+    void finishCopy(core::Result<core::CopiedDocument> copied, const QString& title);
+    // The Save As answer a case installed (`setSaveAsAnswerForTesting`), for a surface in another translation unit.
+    static bool hasSaveAsAnswer();
+    static std::optional<QString> answerSaveAs(const QString& proposed);
     void finishMerge(core::Result<core::MergedDocument> merged, const std::vector<QString>& paths);
     void updatePageBadges();         // S7 T8 -- the thumbnails' badges from the document in front's store
 
@@ -890,6 +920,11 @@ private:
     // S7 T10: the merge in progress, if any, and the window that shows it -- one at a time, per window.
     std::unique_ptr<core::MergeRunner> mergeRunner_;
     QPointer<QWidget> mergeProgress_;
+    // S8 T9: the copy in progress, if any, the window that shows it, what is said beside its result, and its file.
+    std::unique_ptr<core::CopyRunner> copyRunner_;
+    QPointer<QWidget> copyProgress_;
+    QString copyNote_;
+    QString lastCopyPath_;
 
     Ribbon*             ribbon_ = nullptr;
     QuickAccessToolbar* qat_ = nullptr;

@@ -1264,6 +1264,16 @@ void MainWindow::setSaveAsAnswerForTesting(SaveAsAnswer answer)
     installedSaveAsAnswer() = std::move(answer);
 }
 
+bool MainWindow::hasSaveAsAnswer()
+{
+    return static_cast<bool>(installedSaveAsAnswer());
+}
+
+std::optional<QString> MainWindow::answerSaveAs(const QString& proposed)
+{
+    return installedSaveAsAnswer() ? installedSaveAsAnswer()(proposed) : std::nullopt;
+}
+
 bool MainWindow::canAskSavePath()
 {
     return static_cast<bool>(installedSaveAsAnswer()) || canPromptTheUser();
@@ -3480,6 +3490,7 @@ void MainWindow::registerActions()
     registerImpositionActions();   // S7 T16
     registerLayerActions();        // S7 T17
     registerTagActions();          // S7 T18
+    registerOptimizeActions();     // S8 T9
 
     // --- Documents and windows (T12) --------------------------------------------------------
     // `file.open` raises a file dialog and hands what it collects to `openFiles`, which checks a

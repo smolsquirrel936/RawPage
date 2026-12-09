@@ -669,6 +669,9 @@ TEST_CASE("the Documents page's recovery folder redirects the next journal and t
                                           // Stage 7 T15 (D7-22): the watermark profile, beside it; T16 the imposition profile.
                                           QStringLiteral("documents/headerFooterProfile"), QStringLiteral("documents/watermarkProfile"),
                                           QStringLiteral("documents/impositionProfile"),
+                                          // Stage 8 T9 (D8-33): the optimizer's three.
+                                          QStringLiteral("documents/optimizeProfile"), QStringLiteral("documents/targetPdfVersion"),
+                                          QStringLiteral("documents/linearizeOnSave"),
                                           QStringLiteral("documents/batesStart"),
                                           QStringLiteral("documents/batesDigits"), QStringLiteral("documents/batesPrefix"),
                                           QStringLiteral("documents/batesSuffix"),

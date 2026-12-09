@@ -36,6 +36,7 @@
 #include "core/settings/CommentingTypes.h"
 #include "core/doc/MergeBookmarks.h"
 #include "core/doc/PaperSize.h"
+#include "core/doc/PdfVersionTarget.h"
 #include "core/doc/SaveMode.h"
 #include "core/text/CompareSensitivity.h"
 
@@ -431,6 +432,20 @@ template <> struct SettingsCodec<MergeBookmarks> {
 };
 
 // The S7 T8 enum -- `documents/defaultPageSize` (guide A-45). The token is `core/doc/PaperSize.h`'s name.
+// The S8 T9 enum -- `documents/targetPdfVersion` (D8-33). The token is `core/doc/PdfVersionTarget.h`'s name.
+template <> struct SettingsCodec<PdfVersionTarget> {
+    static QVariant toVariant(PdfVersionTarget value)
+    {
+        const std::string_view name = pdfVersionTargetName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<PdfVersionTarget> fromVariant(const QVariant& variant)
+    {
+        return pdfVersionTargetFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static PdfVersionTarget fromDefault(PdfVersionTarget value) { return value; }
+};
+
 template <> struct SettingsCodec<PaperSize> {
     static QVariant toVariant(PaperSize value)
     {
@@ -722,6 +737,22 @@ template <> struct SettingsEditorTraits<MergeBookmarks> {
         for (const MergeBookmarks value : kMergeBookmarks) {
             const std::string token(mergeBookmarksName(value));
             out.push_back(SettingsChoice{token, "prefs.choice.mergeBookmarks." + token});
+        }
+        return out;
+    }
+};
+
+// S8 T9: the catalog key is `v14` for the token `1.4` -- a key's segments are names, not numbers.
+template <> struct SettingsEditorTraits<PdfVersionTarget> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (const PdfVersionTarget value : kPdfVersionTargets) {
+            const std::string token(pdfVersionTargetName(value));
+            const int number = pdfVersionNumber(value);
+            const std::string key = number == 0 ? token : "v" + std::to_string(number);
+            out.push_back(SettingsChoice{token, "prefs.choice.pdfVersion." + key});
         }
         return out;
     }

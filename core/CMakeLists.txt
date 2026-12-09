@@ -187,6 +187,11 @@ add_library(rawpage_core STATIC
     doc/Rewrite.h
     doc/CopyRunner.h
     doc/CopyRunner.cpp
+    # Stage 8 T9 (D8-17) -- an optimizer profile: the three built in, a person's as JSON, the one a setting names; and
+    # the version a copy is written as, which the settings table names.
+    doc/OptimizeProfile.h
+    doc/OptimizeProfile.cpp
+    doc/PdfVersionTarget.h
     # Stage 8 T7 (D8-13) -- where a file's bytes are: the sixteen categories, every byte in one.
     doc/SpaceAudit.h
     doc/SpaceAudit.cpp

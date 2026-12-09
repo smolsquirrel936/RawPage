@@ -344,6 +344,21 @@ RAWPAGE_SETTING(documents, watermarkProfile, QString,
 RAWPAGE_SETTING(documents, impositionProfile, QString,
                 "documents/impositionProfile", "", Documents, true)
 
+// THE OPTIMIZER'S THREE -- Stage 8 T9 (`Stage8-SaveExport-Plan.md` D8-17, D8-33, guide A-58, A-59).
+// `optimizeProfile`: the profile *Reduce Size* (`save.reduceSize`) uses and the optimizer dialog opens on -- `:lossless`,
+// `:standard` or `:smallest` for a built-in, else the NAME of a person's profile in `core/settings/ProfileStore`
+// (`core/doc/OptimizeProfile.h`). A name no profile carries any more, or one that does not read, is not an error: *Standard*
+// is used and the status bar says so. Written by the dialog when the person saves a copy with a profile chosen.
+// `targetPdfVersion`: the version every copy is written as (D8-4) -- `document` keeps the document's own; a version is
+// claimed only when true. `linearizeOnSave`: every copy written linearized (D8-5, *Fast Web View*). Both apply to COPIES
+// (D8-2, Q1): `Ctrl+S` and Save As write as they always have. The dialog offers both and does not write them back.
+RAWPAGE_SETTING(documents, optimizeProfile, QString,
+                "documents/optimizeProfile", ":standard", Documents, true)
+RAWPAGE_SETTING(documents, targetPdfVersion, PdfVersionTarget,
+                "documents/targetPdfVersion", PdfVersionTarget::Document, Documents, true)
+RAWPAGE_SETTING(documents, linearizeOnSave, bool,
+                "documents/linearizeOnSave", false, Documents, true)
+
 // THE BATES NUMBERING THE BATES DIALOG OFFERS FIRST -- Stage 7 T14 (D7-14, D7-22, guide A-92, A-93): the first number, how
 // many digits it is padded to, and the text before and after it (`core::BatesFormat`). The dialog's choice is the run's;
 // these change no page already numbered. The start's range is what an `int` holds; the digits are `core::BatesFormat`'s

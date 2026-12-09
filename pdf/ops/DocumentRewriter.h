@@ -30,6 +30,11 @@
 //      the bytes -- no signature value where it says it removed them, the target header where it says it wrote one.
 // A failure at any step -- a cancel between them included -- removes the file and answers by key.
 //
+// **THE ESTIMATE IS THE RESULT** (Stage 8 T9, D8-17): `Source::build` runs steps 1, 2 and 4 with no file -- the verify
+// reads the bytes the writer made -- and `Source::put` later writes THOSE bytes and reads them back, refusing a file that
+// is not them byte for byte. So the size an optimizer shows is the size of the file a save of it leaves, by
+// construction, and the verify that accepted the bytes is the verify of the file.
+//
 // WHAT IT DOES NOT DO: replace the target. That is `core/doc/CopyRunner`'s, through `platform::IDurableFiles`, as a
 // save's is (D3-4): `pdf/ops/` names no platform (§5.1).
 //
@@ -47,6 +52,7 @@
 #include "core/doc/Rewrite.h"
 #include "pdf/cos/FullWriter.h"
 
+#include <QByteArray>
 #include <QString>
 
 #include <functional>
@@ -80,18 +86,26 @@ public:
     public:
         // `bytes`, a whole file. Refused: what the reader cannot open; an encrypted file (`error.pdf.encrypted`).
         // `engine`: the backend's JBIG2 decoder (Stage 8 T7) and face source (T8), empty where there is no engine.
+        // Stage 8 guide I-23: HELD AS GIVEN -- a `QByteArray` is shared with whoever else holds it (the backend's
+        // buffer of the open file), never copied; the snapshot is a reference count, not a second document.
+        static core::Result<std::unique_ptr<Source>> open(QByteArray bytes, core::RewriteEngine engine = {});
         static core::Result<std::unique_ptr<Source>> open(std::string bytes, core::RewriteEngine engine = {});
 
         int pageCount() const override { return pages_; }
         int signatureCount() const override { return signatures_; }
         core::Result<core::RewriteReport> write(const core::RewriteOptions& options, const QString& temporaryPath,
                                                 const core::RewriteProgress& progress) override;
+        // Stage 8 T9 (D8-17): steps 1, 2 and 4 in memory -- the test seam's fault applied before the verify, as `write`
+        // applies it before the file -- and the audit of the bytes; then those bytes to a file, read back and compared.
+        core::Result<core::BuiltCopy> build(const core::RewriteOptions& options, const core::RewriteProgress& progress) override;
+        core::Result<core::RewriteReport> put(const core::BuiltCopy& copy, const QString& temporaryPath) override;
         // Stage 8 T7 (D8-13): this source as a save would write it, and as a plain copy would.
         core::Result<Audits> audit() override;
 
     private:
         Source() = default;
-        std::string bytes_;
+        std::string_view view() const { return {bytes_.constData(), static_cast<std::size_t>(bytes_.size())}; }
+        QByteArray bytes_;
         core::RewriteEngine engine_;
         int pages_ = 0;
         int signatures_ = 0;

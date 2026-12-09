@@ -112,10 +112,21 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
 {
     if (!proceed(progress, 0)) return cancelled();
     Made made;
-    made.prepared.assign(source.data(), source.size());
+    // WHAT THE TABLE READS: the source IN PLACE until a pass appends an update, and then `made.prepared`, made ONCE at
+    // its size -- the source and the update (Stage 8 guide I-23: a copy of a 200 MB scan held the source, a whole copy
+    // of it made before any pass had run, and that copy grown by doubling, 1.35 GB of live heap at its peak).
+    std::string_view current = source;
+    const auto appended = [&made, &current](std::string_view update) {
+        std::string next;
+        next.reserve(current.size() + update.size());
+        next.append(current);
+        next.append(update);
+        made.prepared = std::move(next);
+        current = made.prepared;
+    };
     std::optional<cos::OpenedFile> opened;
     {
-        auto first = cos::openWithRepair(made.prepared);
+        auto first = cos::openWithRepair(current);
         if (!first) return first.error();
         opened.emplace(std::move(first).value());
     }
@@ -153,11 +164,11 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
         }
         if (!delta.isEmpty()) {
             cos::IncrementalWriter::protectOriginal(opened->table, delta);
-            auto update = cos::IncrementalWriter::appendComplete(made.prepared, opened->table, delta);
+            auto update = cos::IncrementalWriter::appendComplete(current, opened->table, delta);
             if (!update) return update.error();
-            opened.reset();   // its table views the buffer the append is about to move
-            made.prepared += update.value().bytes;
-            auto again = cos::openWithRepair(made.prepared);
+            opened.reset();   // its table views the buffer the append is about to replace
+            appended(update.value().bytes);
+            auto again = cos::openWithRepair(current);
             if (!again) return again.error();
             opened.emplace(std::move(again).value());
         }
@@ -167,15 +178,17 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
     if (options.optimize.any()) {
         cos::ObjectDelta delta(opened->table);
         std::vector<core::RewriteEntry> entries;
-        if (core::Status ran = OptimizeOps::run(opened->table, options.optimize, engine, delta, entries); !ran) return ran.error();
+        // Asked again inside the passes, per image and font (Stage 8 T9, guide A-60): a scan's pass is minutes long.
+        const std::function<bool()> stop = [&progress] { return !proceed(progress, 0); };
+        if (core::Status ran = OptimizeOps::run(opened->table, options.optimize, engine, delta, entries, stop); !ran) return ran.error();
         made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
         if (!delta.isEmpty() || delta.infoDropped()) {
             cos::IncrementalWriter::protectOriginal(opened->table, delta);
-            auto update = cos::IncrementalWriter::appendComplete(made.prepared, opened->table, delta);
+            auto update = cos::IncrementalWriter::appendComplete(current, opened->table, delta);
             if (!update) return update.error();
             opened.reset();
-            made.prepared += update.value().bytes;
-            auto again = cos::openWithRepair(made.prepared);
+            appended(update.value().bytes);
+            auto again = cos::openWithRepair(current);
             if (!again) return again.error();
             opened.emplace(std::move(again).value());
         }
@@ -184,8 +197,8 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
     // --- The writer ----------------------------------------------------------------------------------------------
     if (!proceed(progress, 1)) return cancelled();
     const cos::WriteOptions writeOptions{options.objectStreams, options.renumber, options.version};
-    auto written = options.linearize ? cos::Linearizer::write(made.prepared, opened->table, writeOptions)
-                                     : cos::FullWriter::rewrite(made.prepared, opened->table, writeOptions);
+    auto written = options.linearize ? cos::Linearizer::write(current, opened->table, writeOptions)
+                                     : cos::FullWriter::rewrite(current, opened->table, writeOptions);
     if (!written) return written.error();
     made.file = std::move(written).value();
 
@@ -202,6 +215,11 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
         report.entries.push_back({QStringLiteral("rewrite.versionNeeds"), need.object,
                                   QString::fromStdString(need.feature) + QLatin1Char(' ') + versionText(need.version)});
     if (made.file.packingWithheld) report.entries.push_back({QStringLiteral("rewrite.packingWithheld"), -1, versionText(options.version)});
+    // What the writer was given, owned by what is returned: the source itself where no pass appended.
+    if (made.prepared.empty()) {
+        opened.reset();
+        made.prepared.assign(source.data(), source.size());
+    }
     return made;
 }
 
@@ -312,7 +330,12 @@ core::Status DocumentRewriter::verify(std::string_view written, const Made& made
 
 core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes, core::RewriteEngine engine)
 {
-    auto opened = cos::openWithRepair(bytes);
+    return open(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())), std::move(engine));
+}
+
+core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(QByteArray bytes, core::RewriteEngine engine)
+{
+    auto opened = cos::openWithRepair(std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
     if (!opened) return opened.error();
     if (opened.value().table.isEncrypted())
         return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.pdf.encrypted"), QString()};
@@ -320,15 +343,15 @@ core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source
     if (auto walk = PageOps::walk(opened.value().table)) source->pages_ = static_cast<int>(walk.value().pages.size());
     source->signatures_ = SignatureFields::count(opened.value().table);
     source->engine_ = std::move(engine);
-    source->bytes_ = std::move(bytes);   // `opened` views the buffer moved from; it is not used again
+    source->bytes_ = std::move(bytes);   // shared, not copied: `opened` views the same buffer, and is not used again
     return source;
 }
 
 core::Result<core::RewriteSource::Audits> DocumentRewriter::Source::audit()
 {
     Audits out;
-    out.asSaved = SpaceAuditor::read(bytes_);
-    auto made = make(bytes_, core::RewriteOptions{});
+    out.asSaved = SpaceAuditor::read(view());
+    auto made = make(view(), core::RewriteOptions{});
     if (!made) return made.error();
     out.asCopied = SpaceAuditor::read(made.value().file.bytes);
     return out;
@@ -337,7 +360,7 @@ core::Result<core::RewriteSource::Audits> DocumentRewriter::Source::audit()
 core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,
                                                                   const core::RewriteProgress& progress)
 {
-    auto made = make(bytes_, options, progress, engine_);
+    auto made = make(view(), options, progress, engine_);
     if (!made) return made.error();
     std::string bytes = made.value().file.bytes;
     {
@@ -374,6 +397,57 @@ core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::Re
         return takeBack(verified.error());
     if (!proceed(progress, kSteps)) return takeBack(cancelled());
     core::RewriteReport report = std::move(made.value().report);
+    report.bytes = static_cast<qint64>(onDisk.size());
+    return report;
+}
+
+core::Result<core::BuiltCopy> DocumentRewriter::Source::build(const core::RewriteOptions& options, const core::RewriteProgress& progress)
+{
+    auto made = make(view(), options, progress, engine_);
+    if (!made) return made.error();
+    core::BuiltCopy out;
+    out.bytes = std::move(made.value().file.bytes);
+    {
+        const std::lock_guard<std::mutex> guard(faultMutex());
+        if (faultSlot()) faultSlot()(out.bytes);
+    }
+    // No file: the step that writes one is `put`'s. The verify reads the bytes made, as `write`'s reads the file.
+    if (!proceed(progress, 3)) return cancelled();
+    if (core::Status verified = verify(out.bytes, made.value(), options); !verified) return verified.error();
+    out.audit = SpaceAuditor::read(out.bytes);
+    if (!proceed(progress, kSteps)) return cancelled();
+    out.report = std::move(made.value().report);
+    out.report.bytes = static_cast<qint64>(out.bytes.size());
+    return out;
+}
+
+core::Result<core::RewriteReport> DocumentRewriter::Source::put(const core::BuiltCopy& copy, const QString& temporaryPath)
+{
+    const core::Error writeFailed{core::ErrorCode::IoFailure, QLatin1String("error.rewrite.writeFailed"), temporaryPath};
+    {
+        QFile file(temporaryPath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) return writeFailed;
+        const auto size = static_cast<qint64>(copy.bytes.size());
+        const bool whole = file.write(copy.bytes.data(), size) == size;
+        file.close();
+        if (!whole || file.error() != QFileDevice::NoError) {
+            QFile::remove(temporaryPath);
+            return writeFailed;
+        }
+    }
+    // READ BACK FROM THE PATH: the file is the bytes `build` verified, or it is not kept.
+    QFile back(temporaryPath);
+    if (!back.open(QIODevice::ReadOnly)) {
+        QFile::remove(temporaryPath);
+        return writeFailed;
+    }
+    const QByteArray onDisk = back.readAll();
+    back.close();
+    if (std::string_view(onDisk.constData(), static_cast<std::size_t>(onDisk.size())) != std::string_view(copy.bytes)) {
+        QFile::remove(temporaryPath);
+        return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.rewrite.verifyFailed"), QStringLiteral("bytes")};
+    }
+    core::RewriteReport report = copy.report;
     report.bytes = static_cast<qint64>(onDisk.size());
     return report;
 }

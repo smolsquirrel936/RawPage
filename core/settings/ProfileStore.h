@@ -64,8 +64,9 @@
 
 namespace rawpage::core {
 
-// Stage 7 T14: a kind of named profile -- see the header. T15 and T16 add theirs.
-enum class ProfileKind : std::uint8_t { HeaderFooter, Watermark, Imposition };
+// Stage 7 T14: a kind of named profile -- see the header. T15 and T16 add theirs; Stage 8 T9 the optimizer's
+// (`core/doc/OptimizeProfile`), whose names may not start with `:` -- those name the built-in profiles.
+enum class ProfileKind : std::uint8_t { HeaderFooter, Watermark, Imposition, Optimize };
 
 struct CustomStamp {
     QString id;              // 32 lowercase hex digits: its two files' names
@@ -145,7 +146,7 @@ public:
     // The spec saved under `name`; `error.profiles.unknown` for a name no profile has.
     Result<QJsonObject> profile(ProfileKind kind, const QString& name) const;
     // `spec` saved under `name` -- replacing the profile of that name, else a new one. `error.stamps.badName` for an empty
-    // or over-long name, `error.profiles.full` past `kMaxProfiles`.
+    // or over-long name (and, for `Optimize`, one starting with `:`), `error.profiles.full` past `kMaxProfiles`.
     Status saveProfile(ProfileKind kind, const QString& name, const QJsonObject& spec);
     Status removeProfile(ProfileKind kind, const QString& name);
     // S7 guide I-36 (D7-49): the profile `from` renamed `to`, its spec and its file kept. `error.profiles.unknown` for a
@@ -177,6 +178,7 @@ private:
     std::vector<Profile> headerFooterProfiles_;   // T14
     std::vector<Profile> watermarkProfiles_;      // T15
     std::vector<Profile> impositionProfiles_;     // T16
+    std::vector<Profile> optimizeProfiles_;       // Stage 8 T9
     std::vector<CustomStamp> stamps_;
     std::set<QString> builtInFavourites_;
     QStringList damaged_;

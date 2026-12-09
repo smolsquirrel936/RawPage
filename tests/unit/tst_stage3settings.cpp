@@ -46,7 +46,10 @@ TEST_CASE("the two Stage 3 keys are declared in the Documents group and only Sta
                                                 "documents/cropRemoveWhiteMargins",
                                                 "documents/mergeBookmarkPerFile", "documents/renameCollidingFields",
                                                 "documents/headerFooterProfile", "documents/watermarkProfile",
-                                                "documents/impositionProfile", "documents/batesStart",
+                                                "documents/impositionProfile",
+                                                // Stage 8 T9 (D8-33): the optimizer's three, after the profiles of Stage 7.
+                                                "documents/optimizeProfile", "documents/targetPdfVersion",
+                                                "documents/linearizeOnSave", "documents/batesStart",
                                                 "documents/batesDigits", "documents/batesPrefix", "documents/batesSuffix",
                                                 "documents/compareSensitivity", "documents/compareIgnoreHeaderFooter",
                                                 "documents/compareIgnorePageNumbers", "documents/compareIgnoreWhitespace"});

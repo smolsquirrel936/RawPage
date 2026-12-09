@@ -80,6 +80,10 @@ public:
         SaveAsRequired,       // the explanation before a forced Save-As: repaired, or changed on disk
         RecoveryUnavailable,  // edits are kept in memory only -- shown ONCE per document (A-80)
         Recovered,            // S3 T11 -- recovered after a crash: unsaved, perhaps untitled, perhaps stopped at step k
+        // Stage 8 T9 (D8-2) -- a COPY was written and the tab stayed where it was: the bar offers the new file. WINDOW-
+        // scoped like `OpenFailed`, because it is news about an action rather than a condition of the document in front,
+        // and last, because nothing about it changes what a save does.
+        CopyWritten,
     };
 
     static const char* kindName(Kind kind) noexcept;

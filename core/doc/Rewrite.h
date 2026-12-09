@@ -88,7 +88,8 @@ struct OptimizeOptions {
     bool any() const noexcept { return images.enabled || fonts.any() || discard != 0 || flateWasteful || balancePageTree; }
     bool operator==(const OptimizeOptions&) const = default;
 
-    // The three built-in profiles (D8-17; T9 makes them a `ProfileStore` kind). Each cleans up and keeps everything:
+    // The three built-in profiles (D8-17; a person's own are `core/doc/OptimizeProfile`'s, a `ProfileStore` kind since
+    // T9, and the built-ins are named there too). Each cleans up and keeps everything:
     // a profile discards nothing a person did not ask to lose. Each SUBSETS fonts (T8), which changes no pixel, and
     // none unembeds: a reader's Helvetica is not the program the file carried, so the page would look different.
     //   *Lossless*: no image resampled and no lossy codec -- a Flate image written again with a predictor, a one-bit one
@@ -202,6 +203,14 @@ struct RewriteReport {
 // call ends with `error.rewrite.cancelled` and no file.
 using RewriteProgress = std::function<bool(int done, int total)>;
 
+// Stage 8 T9 (D8-17, THE ESTIMATE IS THE RESULT): a copy made and verified IN MEMORY -- the bytes a save of it writes,
+// what the pipeline did, and where those bytes are (D8-13), which is what the optimizer shows per category.
+struct BuiltCopy {
+    std::string bytes;      // the whole file; `report.bytes` is its size
+    RewriteReport report;
+    SpaceAudit audit;       // of `bytes`: its sum is `bytes`' size
+};
+
 class RewriteSource {
 public:
     virtual ~RewriteSource() = default;
@@ -216,6 +225,16 @@ public:
     // (`error.pdf.*`). Callable from any thread, once at a time: the snapshot is the source's own.
     virtual Result<RewriteReport> write(const RewriteOptions& options, const QString& temporaryPath,
                                         const RewriteProgress& progress) = 0;
+
+    // Stage 8 T9 (D8-17): `write`'s pipeline with the file held in MEMORY -- the passes, the writer, and the same verify,
+    // of the bytes made -- and the audit of those bytes. Nothing is written to disk. `progress` asks as `write`'s does,
+    // the file's step (2) excepted; the refusals are `write`'s. Any thread, once at a time, as `write`.
+    virtual Result<BuiltCopy> build(const RewriteOptions& options, const RewriteProgress& progress) = 0;
+    // `copy.bytes` -- THOSE bytes, which `build` verified -- written into `temporaryPath`, which this creates as `write`
+    // does, and READ BACK FROM IT: the file is exactly those bytes, or it is removed and the refusal is
+    // `error.rewrite.verifyFailed` (`bytes`); `error.rewrite.writeFailed` (the path) for a file that could not be made.
+    // Reads no snapshot: any thread, beside anything.
+    virtual Result<RewriteReport> put(const BuiltCopy& copy, const QString& temporaryPath) = 0;
 
     // Stage 8 T7 (D8-13): where the source's bytes are -- as a save would write it (`asSaved`: the file on disk with
     // the unsaved update after it), and as a plain copy would (`asCopied`: what its trailer reaches, written once). Pure

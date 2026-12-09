@@ -43,6 +43,12 @@ bool validName(const QString& name)
     return !trimmed.isEmpty() && trimmed.size() <= ProfileStore::kMaxNameLength;
 }
 
+// Stage 8 T9: an optimizer profile's name may not start with `:`, which names a built-in (`core/doc/OptimizeProfile.h`).
+bool validProfileName(ProfileKind kind, const QString& name)
+{
+    return validName(name) && !(kind == ProfileKind::Optimize && name.trimmed().startsWith(QLatin1Char(':')));
+}
+
 bool validCategory(const QString& category)
 {
     if (category == QLatin1String(ProfileStore::kSignaturesCategory)) return true;
@@ -99,11 +105,13 @@ void ProfileStore::load()
     headerFooterProfiles_.clear();
     watermarkProfiles_.clear();
     impositionProfiles_.clear();
+    optimizeProfiles_.clear();
     const QDir dir(root_);
     if (!dir.exists()) return;
     loadProfiles(ProfileKind::HeaderFooter);   // S7 T14
     loadProfiles(ProfileKind::Watermark);      // S7 T15
     loadProfiles(ProfileKind::Imposition);     // S7 T16
+    loadProfiles(ProfileKind::Optimize);       // S8 T9
 
     if (dir.exists(kFavouritesFile)) {
         const std::optional<QByteArray> bytes = readCapped(dir.filePath(kFavouritesFile), kMaxDescriptionBytes);
@@ -368,6 +376,7 @@ QString ProfileStore::profileDirectory(ProfileKind kind) const
     switch (kind) {
     case ProfileKind::Watermark: return QDir(root_).filePath(QStringLiteral("profiles/watermark"));
     case ProfileKind::Imposition: return QDir(root_).filePath(QStringLiteral("profiles/imposition"));
+    case ProfileKind::Optimize: return QDir(root_).filePath(QStringLiteral("profiles/optimize"));   // S8 T9
     case ProfileKind::HeaderFooter: break;
     }
     return QDir(root_).filePath(QStringLiteral("profiles/headerFooter"));
@@ -376,11 +385,13 @@ QString ProfileStore::profileDirectory(ProfileKind kind) const
 std::vector<ProfileStore::Profile>& ProfileStore::profilesOf(ProfileKind kind)
 {
     if (kind == ProfileKind::Imposition) return impositionProfiles_;   // S7 T16
+    if (kind == ProfileKind::Optimize) return optimizeProfiles_;       // S8 T9
     return kind == ProfileKind::Watermark ? watermarkProfiles_ : headerFooterProfiles_;
 }
 const std::vector<ProfileStore::Profile>& ProfileStore::profilesOf(ProfileKind kind) const
 {
     if (kind == ProfileKind::Imposition) return impositionProfiles_;
+    if (kind == ProfileKind::Optimize) return optimizeProfiles_;
     return kind == ProfileKind::Watermark ? watermarkProfiles_ : headerFooterProfiles_;
 }
 
@@ -409,7 +420,7 @@ void ProfileStore::loadProfiles(ProfileKind kind)
         const QJsonDocument json = bytes ? QJsonDocument::fromJson(*bytes, &parse) : QJsonDocument();
         const QJsonObject o = json.object();
         const QString name = o.value(QStringLiteral("name")).toString();
-        if (!bytes || parse.error != QJsonParseError::NoError || !json.isObject() || !validName(name)
+        if (!bytes || parse.error != QJsonParseError::NoError || !json.isObject() || !validProfileName(kind, name)
             || !o.value(QStringLiteral("spec")).isObject()
             || std::any_of(into.begin(), into.end(), [&name](const Profile& p) { return p.name == name.trimmed(); })) {
             damaged_ << shown;
@@ -440,7 +451,7 @@ Result<QJsonObject> ProfileStore::profile(ProfileKind kind, const QString& name)
 
 Status ProfileStore::saveProfile(ProfileKind kind, const QString& name, const QJsonObject& spec)
 {
-    if (!validName(name)) return storeError("error.stamps.badName", name);
+    if (!validProfileName(kind, name)) return storeError("error.stamps.badName", name);
     std::vector<Profile>& profiles = profilesOf(kind);
     auto found = std::find_if(profiles.begin(), profiles.end(), [&name](const Profile& p) { return p.name == name.trimmed(); });
     if (found == profiles.end() && static_cast<int>(profiles.size()) >= kMaxProfiles) return storeError("error.profiles.full");
@@ -478,7 +489,7 @@ Status ProfileStore::renameProfile(ProfileKind kind, const QString& from, const 
     std::vector<Profile>& profiles = profilesOf(kind);
     const auto found = std::find_if(profiles.begin(), profiles.end(), [&from](const Profile& p) { return p.name == from.trimmed(); });
     if (found == profiles.end()) return storeError("error.profiles.unknown", from);
-    if (!validName(to)) return storeError("error.stamps.badName", to);
+    if (!validProfileName(kind, to)) return storeError("error.stamps.badName", to);
     const QString name = to.trimmed();
     if (name == found->name) return Status{};
     if (std::any_of(profiles.begin(), profiles.end(), [&name](const Profile& p) { return p.name == name; }))

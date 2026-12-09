@@ -22,6 +22,7 @@
 #include "core/doc/Annotation.h"
 #include "core/doc/AnnotationGeometry.h"
 #include "core/doc/CopyRunner.h"
+#include "core/doc/OptimizeProfile.h"
 #include "pdf/cos/FullWriter.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/ops/DocumentRewriter.h"
@@ -497,6 +498,225 @@ TEST_CASE("rewriter a verify that fails, a write the file system refuses and a c
 }
 
 // ==========================================================================================
+// Stage 8 T9 -- A-57: THE ESTIMATE IS THE RESULT (D8-17), headless; and A-28's and A-29's bars through the two halves
+// ==========================================================================================
+
+namespace {
+
+core::Result<core::CopyEstimate> estimateThrough(core::CopyRunner& runner, tests::SaveSession& session, const core::RewriteOptions& options,
+                                                 bool cancelAtOnce = false)
+{
+    std::optional<core::Result<core::CopyEstimate>> answer;
+    const core::Status started =
+        runner.estimate(session.handle, options, {}, [&answer](core::Result<core::CopyEstimate> done) { answer = std::move(done); });
+    if (!started) return started.error();
+    if (cancelAtOnce) runner.cancel();
+    QElapsedTimer timer;
+    timer.start();
+    while (!answer && timer.elapsed() < 120000) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    REQUIRE(answer.has_value());
+    REQUIRE_FALSE(runner.isRunning());
+    return std::move(*answer);
+}
+
+core::Result<core::CopiedDocument> commitThrough(core::CopyRunner& runner, tests::SaveSession& session, core::CopyRequest request,
+                                                 const core::CopyEstimate& estimate, bool cancelAtOnce = false)
+{
+    std::optional<core::Result<core::CopiedDocument>> answer;
+    const core::Status started = runner.commit(session.path, std::move(request), estimate, {},
+                                               [&answer](core::Result<core::CopiedDocument> done) { answer = std::move(done); });
+    if (!started) return started.error();
+    if (cancelAtOnce) runner.cancel();
+    QElapsedTimer timer;
+    timer.start();
+    while (!answer && timer.elapsed() < 120000) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    REQUIRE(answer.has_value());
+    REQUIRE_FALSE(runner.isRunning());
+    return std::move(*answer);
+}
+
+} // namespace
+
+TEST_CASE("rewriter the estimate is the file a save of it writes, to the byte, under every profile", "[rewriter][A-57]")
+{
+    Loop loop;
+    // Ten files: pictures of every kind, fonts to cut, everything a discard takes, a JBIG2 image (left: no engine here),
+    // links and a tree to balance, fields, transparency, metadata, plain text.
+    const std::vector<std::string> files{"export/images-every-kind.pdf", "export/fonts-unused.pdf", "export/dead-weight.pdf",
+                                         "export/image-jbig2.pdf",       "ordinary/image-dct-rgb.pdf", "assembly/refs-every-kind.pdf",
+                                         "export/flatten-fields.pdf",    "export/transparent-page.pdf", "export/meta-agree.pdf",
+                                         "ordinary/text-letter.pdf"};
+    int compared = 0;
+    for (const std::string& relative : files) {
+        INFO(relative);
+        auto session = tests::openCopy(relative);
+        REQUIRE(session);
+        REQUIRE(session->rotate(0));   // an unsaved edit: the copy is of the document as it stands
+        core::CopyRunner runner(session->backend, &session->durableFiles);
+        for (const core::BuiltInProfile builtIn : core::kBuiltInProfiles) {
+            const std::string profileName(core::builtInProfileName(builtIn));
+            INFO(profileName);
+            for (const bool linearize : {false, true}) {
+                INFO("linearized " << linearize);
+                const core::RewriteOptions options = core::copyOptions(core::builtInProfile(builtIn), core::PdfVersionTarget::Document, linearize);
+                auto estimate = estimateThrough(runner, *session, options);
+                REQUIRE(estimate);
+                const core::BuiltCopy& built = *estimate.value().copy;
+                // The figure shown: its size, and where those bytes are -- summing to it (D8-13).
+                CHECK(built.report.bytes == static_cast<qint64>(built.bytes.size()));
+                CHECK(built.audit.size == built.report.bytes);
+                CHECK(built.audit.total() == built.report.bytes);
+                CHECK(built.report.linearized == linearize);
+                // Nothing written yet.
+                CHECK(temporariesIn(session->directory.path()).isEmpty());
+
+                const QString target = session->directory.filePath(QStringLiteral("estimated-%1-%2.pdf")
+                                                                       .arg(QString::fromStdString(profileName))
+                                                                       .arg(linearize ? 1 : 0));
+                auto written = commitThrough(runner, *session, core::CopyRequest{target, {}, options}, estimate.value());
+                REQUIRE(written);
+                const QByteArray onDisk = tests::readAllBytes(target);
+                // TO THE BYTE: the file is the estimate's bytes, not merely its size.
+                CHECK(onDisk.size() == built.report.bytes);
+                CHECK(written.value().report.bytes == built.report.bytes);
+                CHECK(tests::sha256(onDisk) == tests::sha256(QByteArray::fromStdString(built.bytes)));
+                // The copy holds the unsaved rotation.
+                {
+                    const std::string held = bytesOf(onDisk);
+                    auto opened = pdf::cos::openWithRepair(held);
+                    REQUIRE(opened);
+                    CHECK(opened.value().usedOriginalXref);
+                    auto walk = pdf::ops::PageOps::walk(opened.value().table);
+                    REQUIRE(walk);
+                    CHECK(walk.value().pages[0].effectiveRotate() == 90);
+                }
+                ++compared;
+            }
+        }
+        CHECK(temporariesIn(session->directory.path()).isEmpty());
+    }
+    CHECK(compared == 60);
+    std::cout << "A-57: " << compared << " estimates written, each file its estimate's bytes\n";
+}
+
+TEST_CASE("rewriter an estimate is not written for other options, and a cancel of either half leaves nothing",
+          "[rewriter][A-57][A-29]")
+{
+    Loop loop;
+    auto session = tests::openCopy("export/images-every-kind.pdf");
+    REQUIRE(session);
+    core::CopyRunner runner(session->backend, &session->durableFiles);
+    const core::RewriteOptions standard = core::copyOptions(core::builtInProfile(core::BuiltInProfile::Standard), core::PdfVersionTarget::Document, false);
+    auto estimate = estimateThrough(runner, *session, standard);
+    REQUIRE(estimate);
+
+    // AN OPTION CHANGED: the estimate is refused for it, by key, with nothing written -- the window then makes the copy again.
+    core::RewriteOptions other = standard;
+    other.optimize.images.colour.jpegQuality = 60;
+    const QString target = session->directory.filePath(QStringLiteral("stale.pdf"));
+    auto stale = commitThrough(runner, *session, core::CopyRequest{target, {}, other}, estimate.value());
+    REQUIRE_FALSE(stale);
+    CHECK(QString(stale.error().messageKey) == QStringLiteral("error.rewrite.staleEstimate"));
+    CHECK_FALSE(QFileInfo::exists(target));
+    // ... and refused as `start` refuses: the document's own file, a file another tab holds.
+    auto own = commitThrough(runner, *session, core::CopyRequest{session->path, {}, standard}, estimate.value());
+    REQUIRE_FALSE(own);
+    CHECK(QString(own.error().messageKey) == QStringLiteral("error.rewrite.ownFile"));
+    auto held = commitThrough(runner, *session, core::CopyRequest{target, {target}, standard}, estimate.value());
+    REQUIRE_FALSE(held);
+    CHECK(QString(held.error().messageKey) == QStringLiteral("error.rewrite.targetOpen"));
+
+    // CANCELLED: the estimate, at once -- nothing made; the commit, at once -- no file, no temporary file.
+    auto cancelled = estimateThrough(runner, *session, standard, true);
+    REQUIRE_FALSE(cancelled);
+    CHECK(QString(cancelled.error().messageKey) == QStringLiteral("error.rewrite.cancelled"));
+    auto stopped = commitThrough(runner, *session, core::CopyRequest{target, {}, standard}, estimate.value(), true);
+    REQUIRE_FALSE(stopped);
+    CHECK(QString(stopped.error().messageKey) == QStringLiteral("error.rewrite.cancelled"));
+    CHECK_FALSE(QFileInfo::exists(target));
+    // Over an existing file, cancelled: the file as it was.
+    REQUIRE(QFile::copy(tests::corpusFile("ordinary/text-letter.pdf"), target));
+    const std::string before = tests::sha256(tests::readAllBytes(target));
+    auto overExisting = commitThrough(runner, *session, core::CopyRequest{target, {}, standard}, estimate.value(), true);
+    REQUIRE_FALSE(overExisting);
+    CHECK(tests::sha256(tests::readAllBytes(target)) == before);
+
+    // A VERIFY THAT FAILS IN MEMORY: the planted fault, now before the in-memory verify -- refused, nothing made.
+    {
+        pdf::ops::DocumentRewriter::setWriteFaultForTesting([](std::string& bytes) { bytes.resize(bytes.size() - 40); });
+        struct Clear { ~Clear() { pdf::ops::DocumentRewriter::setWriteFaultForTesting({}); } } clear;
+        auto faulted = estimateThrough(runner, *session, standard);
+        REQUIRE_FALSE(faulted);
+        CHECK(QString(faulted.error().messageKey) == QStringLiteral("error.rewrite.verifyFailed"));
+    }
+    // `put` READS BACK: a file already at its temporary path is refused, never replaced (NewOnly), and is left alone.
+    {
+        const QString occupied = session->directory.filePath(QStringLiteral("occupied.tmp"));
+        REQUIRE(QFile::copy(tests::corpusFile("ordinary/text-letter.pdf"), occupied));
+        auto put = estimate.value().source->put(*estimate.value().copy, occupied);
+        REQUIRE_FALSE(put);
+        CHECK(QString(put.error().messageKey) == QStringLiteral("error.rewrite.writeFailed"));
+        CHECK(QFileInfo(occupied).size() == QFileInfo(tests::corpusFile("ordinary/text-letter.pdf")).size());
+        QFile::remove(occupied);
+    }
+    // The same estimate, accepted after all that: still those bytes.
+    REQUIRE(QFile::remove(target));
+    auto accepted = commitThrough(runner, *session, core::CopyRequest{target, {}, standard}, estimate.value());
+    REQUIRE(accepted);
+    CHECK(tests::sha256(tests::readAllBytes(target)) == tests::sha256(QByteArray::fromStdString(estimate.value().copy->bytes)));
+    CHECK(temporariesIn(session->directory.path()).isEmpty());
+}
+
+TEST_CASE("rewriter an estimate and its save leave the tab's file, journal, history and dirty state as they were",
+          "[rewriter][A-57][A-28]")
+{
+    Loop loop;
+    auto session = tests::openCopy("assembly/refs-every-kind.pdf");
+    REQUIRE(session);
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    auto recovery = core::RecoveryJournal::open(root.path(), session->path, session->journal->document().id(), &session->durableFiles);
+    session->journal->setRecorder(recovery.get());
+    REQUIRE(session->rotate(0));
+    REQUIRE(session->rotate(1));
+    REQUIRE(session->rotate(2));
+    REQUIRE(session->journal->undo());
+    const TabState before = stateOf(*session, *recovery);
+    core::CopyRunner runner(session->backend, &session->durableFiles);
+
+    // The audit of the source, as saved and as a plain copy, each summing to its size.
+    std::optional<core::Result<core::RewriteSource::Audits>> audits;
+    REQUIRE(runner.audit(session->handle, [&audits](core::Result<core::RewriteSource::Audits> done) { audits = std::move(done); }));
+    while (!audits) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    REQUIRE(*audits);
+    CHECK(audits->value().asSaved.total() == audits->value().asSaved.size);
+    CHECK(audits->value().asCopied.total() == audits->value().asCopied.size);
+    CHECK(audits->value().asSaved.of(core::SpaceCategory::Superseded) > 0);   // the unsaved update supersedes pages
+    CHECK(stateOf(*session, *recovery) == before);
+
+    const core::RewriteOptions options = core::copyOptions(core::builtInProfile(core::BuiltInProfile::Lossless), core::PdfVersionTarget::V17, true);
+    auto estimate = estimateThrough(runner, *session, options);
+    REQUIRE(estimate);
+    CHECK(stateOf(*session, *recovery) == before);
+    // The person edits after the estimate: the copy is still of the document as it stood when it was asked for.
+    REQUIRE(session->rotate(3));
+    const TabState edited = stateOf(*session, *recovery);
+    const QString target = session->directory.filePath(QStringLiteral("estimated.pdf"));
+    auto written = commitThrough(runner, *session, core::CopyRequest{target, {}, options}, estimate.value());
+    REQUIRE(written);
+    CHECK(stateOf(*session, *recovery) == edited);
+    const std::string held = bytesOf(tests::readAllBytes(target));
+    auto opened = pdf::cos::openWithRepair(held);
+    REQUIRE(opened);
+    auto walk = pdf::ops::PageOps::walk(opened.value().table);
+    REQUIRE(walk);
+    CHECK(walk.value().pages[0].effectiveRotate() == 90);
+    CHECK(walk.value().pages[1].effectiveRotate() == 90);
+    CHECK(walk.value().pages[2].effectiveRotate() == 0);   // undone before the estimate
+    CHECK(walk.value().pages[3].effectiveRotate() == 0);   // made after it
+}
+
+// ==========================================================================================
 // A-30's headless half -- signed, repaired, disagreeing
 // ==========================================================================================
 
@@ -912,4 +1132,37 @@ TEST_CASE("rewriter a packed copy keeping its numbers gives no new object a numb
     CHECK(failures.empty());
     CHECK(copies > 250);   // 274 measured 2026-12-09
     CHECK(dangling > 0);   // the case met what it is about
+}
+
+// ==========================================================================================
+// Stage 8 guide I-23 (A-130) -- a copy of a 200 MB scan peaked at 1.35 GB of live heap (A-60): the snapshot copied the
+// open file's buffer, `make` copied it again before any pass, and grew that copy by doubling. This case holds the two
+// mechanisms; A-60 (hidden, by hand) holds the bound itself.
+// ==========================================================================================
+
+TEST_CASE("rewriter a copy's source shares the open file's buffer and a pass's update makes one buffer of its size",
+          "[rewriter][S8-A-130][S8-I-23]")
+{
+    const QByteArray file = tests::readAllBytes(tests::corpusFile("export/images-every-kind.pdf"));
+    REQUIRE(file.size() > 0);
+    QByteArray handed = file;   // one buffer, two references
+    auto source = pdf::ops::DocumentRewriter::Source::open(std::move(handed));
+    REQUIRE(source);
+    // SHARED: the source holds a reference to the file's buffer, not a copy of it.
+    CHECK_FALSE(file.isDetached());
+
+    const std::string_view view(file.constData(), static_cast<std::size_t>(file.size()));
+    const core::RewriteOptions standard = core::copyOptions(core::builtInProfile(core::BuiltInProfile::Standard), core::PdfVersionTarget::Document, false);
+    auto made = pdf::ops::DocumentRewriter::make(view, standard);
+    REQUIRE(made);
+    const std::string& prepared = made.value().prepared;
+    // A pass appended: what the writer read is the source and the update, made once at its size -- not a copy grown by
+    // doubling (libstdc++'s `reserve` gives exactly what is asked; its growth gives twice the old capacity).
+    REQUIRE(prepared.size() > view.size());
+    CHECK(prepared.compare(0, view.size(), view) == 0);
+    CHECK(prepared.capacity() == prepared.size());
+    // No pass: what the writer read is the source, byte for byte.
+    auto plain = pdf::ops::DocumentRewriter::make(view, core::RewriteOptions{});
+    REQUIRE(plain);
+    CHECK(plain.value().prepared == view);
 }
