@@ -745,13 +745,17 @@ TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file 
         std::cout << "A-126: " << admitted << " corpus files admitted, the slowest " << slowestFile << " at " << slowest << " ms\n";
         CHECK(admitted > 100);
         CHECK(textAdmitted);
-        // THE BUDGET IS THE SHIPPED BUILD'S: 1 s in `x64-release`, about 12 s under the soak's instrumentation (the
-        // ratio `annots-900.pdf` measured, 2.2 s here and 26 s there), so an admitted input stays well inside the 30 s
-        // `-timeout`. `text-900.pdf` measured 123 ms at the fix. Unoptimized and under ASan it proves the run ENDS.
+        // THE BUDGET IS THE SHIPPED BUILD'S, ON CI'S RUNNER (Stage 8 guide I-22): 2 s in `x64-release`. The soak runs on
+        // a CI runner, and its instrumentation costs about 12 times THIS machine's release build (`annots-900.pdf`, 2.2 s
+        // here and 26 s there) -- about 5.4 times CI's own, which runs 2.2 times slower than this machine (`text-900.pdf`
+        // through this body after T7's two profile ways: 482 ms here, 1,060 ms in run 48301787466). So 2 s on CI is
+        // about 11 s in the soak, inside its 30 s `-timeout`, and 2 s here would be about 24 s -- this machine reads
+        // the case leniently, CI's runner closely. `text-900.pdf` measured 123 ms at I-18's fix, with five ways.
+        // Unoptimized and under ASan it proves the run ENDS.
 #if defined(RAWPAGE_TEST_UNDER_ASAN)
         CHECK(slowest < 30000);
 #elif defined(NDEBUG)
-        CHECK(slowest < 1000);
+        CHECK(slowest < 2000);
 #else
         CHECK(slowest < 10000);
 #endif
