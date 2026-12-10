@@ -59,6 +59,7 @@
 #include "core/doc/Imposition.h"
 #include "ui/dialogs/BookmarkDialogs.h"
 #include "ui/dialogs/MergeDialog.h"
+#include "ui/dialogs/ConformanceReportDialog.h"
 #include "ui/dialogs/OptimizerDialog.h"
 #include "ui/dialogs/PageOpsDialogs.h"
 #include "ui/dialogs/RotatePagesDialog.h"
@@ -711,6 +712,13 @@ public:
     const QString& lastCopyPath() const { return lastCopyPath_; }
     // The annotations the view of `document` hides by their layer, by identity (guide I-01's rule).
     std::vector<core::AnnotationId> hiddenByLayer(const DocumentWindow* document) const;
+    // CHECKING CONFORMANCE (Stage 8 T10, D8-18; `ui/shell/MainWindowConformance.cpp`): the report for `document`, opened
+    // on `documents/conformanceTarget`, NOT modal -- one per window, raised and checked again when asked again. Its
+    // check runs on this window's `core::CopyRunner` (refused while a copy runs); a row chosen shows its page in the
+    // document's view and reveals its box; a target chosen is written to the setting. Nothing is changed or written.
+    core::Status checkConformance(DocumentWindow* document);
+    ConformanceReportDialog::Runner conformanceRunner(DocumentWindow* document);
+    ConformanceReportDialog* conformanceReport() const { return conformanceReport_.data(); }
 
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }
@@ -862,6 +870,7 @@ private:
     void registerLayerActions();        // S7 T17 -- `ui/shell/MainWindowLayers.cpp`
     void registerTagActions();          // S7 T18 -- `ui/shell/MainWindowTags.cpp`
     void registerOptimizeActions();     // S8 T9 -- `ui/shell/MainWindowOptimize.cpp`
+    void registerConformanceActions();  // S8 T10 -- `ui/shell/MainWindowConformance.cpp`
     // S8 T9: the copy's runner, made on first use; the files other tabs hold; where a copy is proposed and asked for.
     core::CopyRunner& copyRunner();
     std::vector<QString> pathsHeldByTabs() const;
@@ -925,6 +934,8 @@ private:
     QPointer<QWidget> copyProgress_;
     QString copyNote_;
     QString lastCopyPath_;
+    // S8 T10: the conformance report this window shows, if any.
+    QPointer<ConformanceReportDialog> conformanceReport_;
 
     Ribbon*             ribbon_ = nullptr;
     QuickAccessToolbar* qat_ = nullptr;

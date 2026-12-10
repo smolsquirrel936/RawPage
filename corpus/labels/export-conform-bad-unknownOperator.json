@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-unknownOperator.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "unknownOperator",
+ "object": 6,
+ "page": 0,
+ "fault": "The content holds an operator nobody defines: rawpageop.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "rawpageop",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

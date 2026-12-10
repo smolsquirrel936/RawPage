@@ -94,6 +94,11 @@ public:
 
     // What the packet says of `field`; nothing when it does not say, or says it in a form not read (the header).
     std::optional<QString> value(XmpField field) const;
+    // Stage 8 T10 (D8-18): the FIRST property of that namespace and local name anywhere in a parsed packet -- as an
+    // element, its text (any child elements' text joined, trimmed), or as an attribute of an `rdf:Description`, its
+    // value. For the simple properties a conformance check reads (`pdfaid:part`, `pdfxid:GTS_PDFXVersion`,
+    // `pdf:Trapped`, `xmpMM:DocumentID`); nothing for a packet not parsed or a property not there.
+    std::optional<QString> simpleProperty(const QString& namespaceUri, const QString& localName) const;
 
     // THE EDIT: the packet with each of `values` written, every other byte as it was (the header). An empty
     // value written over a property the packet does not have adds nothing. Refused by `error.xmp.notEditable`

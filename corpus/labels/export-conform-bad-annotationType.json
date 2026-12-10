@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-annotationType.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "annotationType",
+ "object": 9,
+ "page": 0,
+ "fault": "A Sound annotation, printed and with its appearance, is on the page.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/Subtype /Sound",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

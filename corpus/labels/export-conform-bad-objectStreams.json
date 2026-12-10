@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-objectStreams.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "objectStreams",
+ "object": 18,
+ "page": -1,
+ "fault": "The objects are packed in an object stream, with a cross-reference stream.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/ObjStm",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

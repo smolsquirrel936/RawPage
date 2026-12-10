@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-appearanceMissing.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-2b",
+ "rule": "appearanceMissing",
+ "object": 8,
+ "page": 0,
+ "fault": "The square annotation has no appearance.",
+ "base": "export/conform/good-a2b.pdf",
+ "present": null,
+ "absent": "/AP",
+ "judge": "our checker; veraPDF in CI"
+}

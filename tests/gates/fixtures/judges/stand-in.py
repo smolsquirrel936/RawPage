@@ -31,15 +31,21 @@ if "--version" in arguments:
     sys.exit(0)
 
 if mode.startswith("verapdf-"):
-    level = arguments[arguments.index("--flavour") + 1]
-    compliant = mode == "verapdf-yes"
-    if mode == "verapdf-reads":
-        data = open(arguments[-1], "rb").read()
-        part = re.search(rb"<pdfaid:part>(\d)", data)
-        compliant = b"/OutputIntents " in data and part is not None and part.group(1).decode() == level[0]
-    print('<report><jobs><job><validationReport jobEndStatus="normal" profileName="stand-in" isCompliant="%s"/></job></jobs></report>'
-          % ("true" if compliant else "false"))
-    sys.exit(0 if compliant else 1)
+    # One `<job>` per file named after `--flavour LEVEL`, as veraPDF's batch report has (Stage 8 T10's agreement).
+    at = arguments.index("--flavour")
+    level, files = arguments[at + 1], arguments[at + 2:]
+    jobs, every = [], True
+    for name in files:
+        compliant = mode == "verapdf-yes"
+        if mode == "verapdf-reads":
+            data = open(name, "rb").read()
+            part = re.search(rb"<pdfaid:part>(\d)", data)
+            compliant = b"/OutputIntents " in data and part is not None and part.group(1).decode() == level[0]
+        every = every and compliant
+        jobs.append('<job><item><name>%s</name></item><validationReport jobEndStatus="normal" profileName="stand-in" '
+                    'isCompliant="%s"/></job>' % (name, "true" if compliant else "false"))
+    print("<report><jobs>%s</jobs></report>" % "".join(jobs))
+    sys.exit(0 if every else 1)
 
 if mode in ("qpdf-yes", "qpdf-no"):
     if "--linearize" in arguments:

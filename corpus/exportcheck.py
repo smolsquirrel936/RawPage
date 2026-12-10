@@ -22,7 +22,7 @@ from xml.etree import ElementTree
 
 import fixturecheck as fc
 
-LABELS = 27
+LABELS = 70   # 27 from Stage 8 T1, 43 conformance bad files from T10
 
 # ISO 32000-1 Table A.1, every content-stream operator.
 OPERATORS = """b B b* B* BDC BI BMC BT BX c cm CS cs d d0 d1 Do DP EI EMC ET EX f F f* G g gs h i ID j J K k l m M
@@ -580,8 +580,37 @@ def check_comments(claim, name, label, data, bodies, pages):
           "the Cyrillic comment is not on its page")
 
 
+def check_conform_bad(claim, name, label, data, bodies, pages, base):
+    """Stage 8 T10: a bad file is its good twin with ONE fault, and its label says where -- the object, its page, and a
+    byte pattern the fault left. Each claim read from the two files' bytes, never from the checker or the generator."""
+    rule = name.replace("export/conform/bad-", "").replace(".pdf", "")
+    claim(name, label.get("rule") == rule, "its label names rule %r" % label.get("rule"))
+    claim(name, label.get("target") in ("PDF/A-1b", "PDF/A-2b", "PDF/A-3b", "PDF/X-1a", "PDF/X-4"), "no target")
+    if base is None:
+        claim(name, False, "its good twin %s is missing" % label.get("base"))
+        return
+    claim(name, data != base, "it is byte for byte its good twin")
+    everything, twin = fc.decoded(data), fc.decoded(base)
+    present, absent = label.get("present"), label.get("absent")
+    if present:
+        claim(name, present.encode("latin-1") in everything and present.encode("latin-1") not in twin,
+              "%r is not something it has and its twin does not" % present)
+    if absent:
+        claim(name, absent.encode("latin-1") not in everything and absent.encode("latin-1") in twin,
+              "%r is not something its twin has and it does not" % absent)
+    culprit, page = label.get("object"), label.get("page")
+    claim(name, culprit == -1 or culprit in bodies, "object %r is not in the file" % culprit)
+    claim(name, page == -1 or 0 <= page < len(pages), "page %r is not in the file" % page)
+    if not present and not absent:
+        # The fault is IN the object: it differs from the twin's object of that number.
+        twins = fc.objects(base)
+        claim(name, culprit in bodies and bodies[culprit] != twins.get(culprit), "object %r is its twin's" % culprit)
+
+
 def family(name):
     name = name.replace("export/", "")
+    if name.startswith("conform/bad-"):
+        return check_conform_bad
     if name.startswith("conform/"):
         return check_conform
     if name.startswith("meta-"):
@@ -613,7 +642,10 @@ def check(files):
         try:
             bodies = fc.objects(data)
             _, pages = fc._page_tree(bodies, data)
-            family(name)(claim, name, label, data, bodies, pages)
+            if name.startswith("export/conform/bad-"):
+                check_conform_bad(claim, name, label, data, bodies, pages, files.get(label.get("base", "")))
+            else:
+                family(name)(claim, name, label, data, bodies, pages)
         except (KeyError, ValueError, AttributeError, IndexError, TypeError, AssertionError, zlib.error) as error:
             claim(name, False, "could not be read as its label describes it: %s: %s" % (type(error).__name__, error))
     return problems

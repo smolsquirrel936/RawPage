@@ -535,9 +535,12 @@ jobs:
       # one-byte controls a file that must be refused. A VERIFICATION tool, as qpdf and OpenSSL are: pinned by version
       # and hash, run here, never linked and never shipped -- it is dual-licensed GPL-3.0-or-later / MPL-2.0-or-later.
       # The stage's own PDF/A copies join the list at T11.
-      - name: A-16 -- veraPDF judges the corpus's PDF/A files
+      # Stage 8 T10 (guide A-63, D8-18): then veraPDF judges EVERY corpus file at 1b, 2b and 3b, one run a level, beside
+      # the verdicts tst_conformance wrote (build/portable-asan/written/conformance-verdicts.tsv): a file we pass and
+      # veraPDF does not FAILS the step; a file we fail and veraPDF passes is listed, to be settled before T11.
+      - name: A-16, A-63 -- veraPDF judges the corpus's PDF/A files, and every corpus file beside our checker
         if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: |
           version=1.30.4
           curl -fsSL --retry 3 -o verapdf.zip "https://software.verapdf.org/releases/1.30/verapdf-greenfield-$version-installer.zip"
@@ -559,7 +562,8 @@ jobs:
           EOF
           java -jar verapdf-installer/verapdf-greenfield-$version/verapdf-izpack-installer-$version.jar verapdf-install.xml
           python3 tests/gates/check-verapdf.py --verapdf verapdf/verapdf \
-              1b=corpus/export/conform/good-a1b.pdf 2b=corpus/export/conform/good-a2b.pdf 3b=corpus/export/conform/good-a3b.pdf
+              1b=corpus/export/conform/good-a1b.pdf 2b=corpus/export/conform/good-a2b.pdf 3b=corpus/export/conform/good-a3b.pdf \
+              --agreement build/portable-asan/written/conformance-verdicts.tsv --corpus corpus
 
   # =====================================================================================
   # 4. libFuzzer over the COS reader (guide cases A-25 and A-26). Stage 2 T18.

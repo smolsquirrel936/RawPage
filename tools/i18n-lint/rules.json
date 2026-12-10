@@ -31,7 +31,7 @@
     "the same names. A gate reads the files that REFERENCE a key, and whether that file happens to be",
     "compiled is a fact about the build rather than about what the gate is for (issue I-16)."],
 
-  "keyFamilies": ["action", "shell", "ribbon", "prefs", "error", "command", "panes", "search", "compare", "comments", "stamps", "attachments", "measure", "audio", "pages"],
+  "keyFamilies": ["action", "shell", "ribbon", "prefs", "error", "command", "panes", "search", "compare", "comments", "stamps", "attachments", "measure", "audio", "pages", "conformance"],
 
   "$comment-keyFamilies": [
     "THE unknown-key RULE'S WHOLE INPUT, added at Stage 2 T16 -- issue I-04. Nothing here compared a",
@@ -90,7 +90,11 @@
     "",
     "`pages` JOINED AT Stage 7 T8 (`Stage7-Assembly-Plan.md` D7-13), the roadmap's family for page operations: the",
     "thumbnails' badges, the rotate, insert, delete and replace dialogs, and the report after a page command. Its plural",
-    "is not the action ids' singular -- `page.delete` is an ActionId, never a key -- so no action id reads as a missing key."
+    "is not the action ids' singular -- `page.delete` is an ActionId, never a key -- so no action id reads as a missing key.",
+    "",
+    "`conformance` JOINED AT Stage 8 T10 (`Stage8-SaveExport-Plan.md` D8-18), with the report's words and one key per row of",
+    "pdf/ops/ConformanceRules.def -- so a rule added to the table with no catalog entry is a red gate, not a key shown to",
+    "a person. No action id spells it: the actions are `save.conformance` and `save.checkConformance`."
   ],
 
   "scannedPaths": ["ui/", "app/", "core/", "res/", "pdf/", "platform/"],

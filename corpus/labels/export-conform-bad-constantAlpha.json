@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-constantAlpha.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "constantAlpha",
+ "object": 10,
+ "page": 0,
+ "fault": "A graphics state with /ca 0.5 paints a rectangle.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/ca 0.5",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

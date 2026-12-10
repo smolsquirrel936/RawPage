@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-trapped.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/X-1a",
+ "rule": "trapped",
+ "object": 10,
+ "page": -1,
+ "fault": "The document information has no /Trapped.",
+ "base": "export/conform/good-x1a.pdf",
+ "present": null,
+ "absent": "/Trapped",
+ "judge": "nothing: no free PDF/X validator exists (Stage8-SaveExport-Plan.md P-5)"
+}

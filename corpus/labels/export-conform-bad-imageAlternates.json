@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-imageAlternates.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "imageAlternates",
+ "object": 11,
+ "page": 0,
+ "fault": "The JPEG image has /Alternates: a second image for printing.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/Alternates",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

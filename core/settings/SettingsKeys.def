@@ -359,6 +359,13 @@ RAWPAGE_SETTING(documents, targetPdfVersion, PdfVersionTarget,
 RAWPAGE_SETTING(documents, linearizeOnSave, bool,
                 "documents/linearizeOnSave", false, Documents, true)
 
+// THE CONFORMANCE TARGET -- Stage 8 T10 (`Stage8-SaveExport-Plan.md` D8-18, D8-33, guide A-64): the standard the
+// conformance report shows first -- `a1b`, `a2b` (the default), `a3b`, `x1a` or `x4` (`core/doc/ConformanceTarget.h`).
+// The report checks all five at once; this chooses which it opens on. Written by the report when the person chooses
+// another; T11's conforming copy will read it too.
+RAWPAGE_SETTING(documents, conformanceTarget, ConformanceTarget,
+                "documents/conformanceTarget", ConformanceTarget::PdfA2b, Documents, true)
+
 // THE BATES NUMBERING THE BATES DIALOG OFFERS FIRST -- Stage 7 T14 (D7-14, D7-22, guide A-92, A-93): the first number, how
 // many digits it is padded to, and the text before and after it (`core::BatesFormat`). The dialog's choice is the run's;
 // these change no page already numbered. The start's range is what an `int` holds; the digits are `core::BatesFormat`'s

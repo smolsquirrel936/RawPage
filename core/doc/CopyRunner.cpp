@@ -148,6 +148,28 @@ Status CopyRunner::audit(DocumentHandle document, AuditDone done)
     return Status{};
 }
 
+Status CopyRunner::check(DocumentHandle document, CheckDone done)
+{
+    if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};
+    Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document);
+    if (!snapshot) return snapshot.error();
+    std::shared_ptr<RewriteSource> source(std::move(snapshot).value());
+    launch<ConformanceReports>(
+        [source](const RewriteProgress&, const std::atomic<bool>&) { return source->checkConformance(); }, {}, std::move(done),
+        [](const Result<ConformanceReports>& answer) {
+            if (!answer) {
+                RAWPAGE_LOG_INFO(LogSubsystem::Save) << "conformance: refused --" << answer.error().messageKey << answer.error().context;
+                return;
+            }
+            for (const ConformanceReport& report : answer.value().reports) {
+                RAWPAGE_LOG_INFO(LogSubsystem::Save) << "conformance:" << QLatin1String(conformanceTargetName(report.target).data())
+                                                     << static_cast<qlonglong>(report.violations.size()) << "violation(s) listed,"
+                                                     << static_cast<qlonglong>(report.notChecked.size()) << "requirement(s) not checked";
+            }
+        });
+    return Status{};
+}
+
 Status CopyRunner::estimate(DocumentHandle document, RewriteOptions options, Progress progress, EstimateDone done)
 {
     if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};

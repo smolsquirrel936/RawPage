@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-transferFunction.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "transferFunction",
+ "object": 10,
+ "page": 0,
+ "fault": "A graphics state with a transfer function, /TR /Identity, paints a rectangle.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/TR /Identity",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

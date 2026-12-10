@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-blendMode.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "blendMode",
+ "object": 10,
+ "page": 0,
+ "fault": "A graphics state with /BM /Multiply paints a rectangle.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/BM /Multiply",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

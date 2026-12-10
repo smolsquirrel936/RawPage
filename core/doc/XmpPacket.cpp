@@ -503,6 +503,28 @@ std::optional<QString> XmpPacket::value(XmpField field) const
     return property.read;
 }
 
+std::optional<QString> XmpPacket::simpleProperty(const QString& namespaceUri, const QString& localName) const
+{
+    if (state_ != State::Parsed) return std::nullopt;
+    const qsizetype skip = (!text_.isEmpty() && text_.at(0) == QChar(0xFEFF)) ? 1 : 0;
+    QXmlStreamReader xml(QStringView(text_).mid(skip).toString());
+    xml.setNamespaceProcessing(true);
+    xml.setEntityExpansionLimit(0);
+    while (!xml.atEnd()) {
+        if (xml.readNext() != QXmlStreamReader::StartElement) continue;
+        if (xml.namespaceUri() == kRdf && xml.name() == QLatin1String("Description")) {
+            for (const QXmlStreamAttribute& attribute : xml.attributes()) {
+                if (attribute.namespaceUri() == namespaceUri && attribute.name() == localName)
+                    return attribute.value().toString().trimmed();
+            }
+            continue;
+        }
+        if (xml.namespaceUri() == namespaceUri && xml.name() == localName)
+            return xml.readElementText(QXmlStreamReader::IncludeChildElements).trimmed();
+    }
+    return std::nullopt;
+}
+
 std::optional<std::pair<qsizetype, qsizetype>> XmpPacket::valueSpan(XmpField field) const
 {
     if (state_ != State::Parsed) return std::nullopt;

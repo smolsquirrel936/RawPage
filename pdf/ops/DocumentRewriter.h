@@ -101,6 +101,8 @@ public:
         core::Result<core::RewriteReport> put(const core::BuiltCopy& copy, const QString& temporaryPath) override;
         // Stage 8 T7 (D8-13): this source as a save would write it, and as a plain copy would.
         core::Result<Audits> audit() override;
+        // Stage 8 T10 (D8-18): this source as a save would write it, checked against the five targets.
+        core::Result<core::ConformanceReports> checkConformance() override;
 
     private:
         Source() = default;

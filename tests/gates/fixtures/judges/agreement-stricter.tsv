@@ -1,0 +1,3 @@
+export/conform/good-a1b.pdf	1b	pass	
+export/conform/good-a1b.pdf	2b	fail	identification
+export/conform/bad-blendMode.pdf	1b	fail	blendMode

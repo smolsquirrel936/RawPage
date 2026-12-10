@@ -37,6 +37,7 @@
 #include "core/doc/MergeBookmarks.h"
 #include "core/doc/PaperSize.h"
 #include "core/doc/PdfVersionTarget.h"
+#include "core/doc/ConformanceTarget.h"
 #include "core/doc/SaveMode.h"
 #include "core/text/CompareSensitivity.h"
 
@@ -446,6 +447,20 @@ template <> struct SettingsCodec<PdfVersionTarget> {
     static PdfVersionTarget fromDefault(PdfVersionTarget value) { return value; }
 };
 
+// The S8 T10 enum -- `documents/conformanceTarget` (D8-18, D8-33). The token is `core/doc/ConformanceTarget.h`'s name.
+template <> struct SettingsCodec<ConformanceTarget> {
+    static QVariant toVariant(ConformanceTarget value)
+    {
+        const std::string_view name = conformanceTargetName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<ConformanceTarget> fromVariant(const QVariant& variant)
+    {
+        return conformanceTargetFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static ConformanceTarget fromDefault(ConformanceTarget value) { return value; }
+};
+
 template <> struct SettingsCodec<PaperSize> {
     static QVariant toVariant(PaperSize value)
     {
@@ -753,6 +768,20 @@ template <> struct SettingsEditorTraits<PdfVersionTarget> {
             const int number = pdfVersionNumber(value);
             const std::string key = number == 0 ? token : "v" + std::to_string(number);
             out.push_back(SettingsChoice{token, "prefs.choice.pdfVersion." + key});
+        }
+        return out;
+    }
+};
+
+// S8 T10: the catalog key's last segment is the token -- `prefs.choice.conformanceTarget.a2b`.
+template <> struct SettingsEditorTraits<ConformanceTarget> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (const ConformanceTarget value : kConformanceTargets) {
+            const std::string token(conformanceTargetName(value));
+            out.push_back(SettingsChoice{token, "prefs.choice.conformanceTarget." + token});
         }
         return out;
     }

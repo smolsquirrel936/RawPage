@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-transparencyGroup.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "transparencyGroup",
+ "object": 11,
+ "page": 0,
+ "fault": "A form XObject drawn on the page is a transparency group.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/S /Transparency",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

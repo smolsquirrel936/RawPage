@@ -195,6 +195,11 @@ add_library(rawpage_core STATIC
     # Stage 8 T7 (D8-13) -- where a file's bytes are: the sixteen categories, every byte in one.
     doc/SpaceAudit.h
     doc/SpaceAudit.cpp
+    # Stage 8 T10 (D8-18) -- what a conformance check answers: each violation's rule, object and page, and what is not
+    # checked; and the five targets, which the settings table names.
+    doc/Conformance.h
+    doc/Conformance.cpp
+    doc/ConformanceTarget.h
     # Stage 7 T14 (D7-7, D7-14, D7-44) -- a header, a footer or a Bates number: its fields expanded and its lines placed
     # per page as shown, and one Bates number line shared by several documents.
     doc/HeaderFooter.h

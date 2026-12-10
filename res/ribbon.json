@@ -157,6 +157,7 @@
             { "action": "save.optimize", "size": "large" },
             { "action": "save.reduceSize", "size": "small" },
             { "action": "save.conformance", "size": "small" },
+            { "action": "save.checkConformance", "size": "small" },
             { "action": "save.flatten", "size": "small" }
           ]
         },

@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-optionalContent.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "optionalContent",
+ "object": 16,
+ "page": -1,
+ "fault": "The catalog has /OCProperties: a layer, which part 1 does not have.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/OCProperties",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

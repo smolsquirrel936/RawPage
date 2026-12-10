@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-embeddedFileRelation.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-3b",
+ "rule": "embeddedFileRelation",
+ "object": 12,
+ "page": -1,
+ "fault": "The attachment's file specification has no /AFRelationship.",
+ "base": "export/conform/good-a3b.pdf",
+ "present": null,
+ "absent": "/AFRelationship",
+ "judge": "our checker; veraPDF in CI"
+}

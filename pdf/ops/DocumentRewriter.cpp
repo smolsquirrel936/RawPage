@@ -8,6 +8,7 @@
 #include "pdf/cos/WritePlan.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/cos/XrefTable.h"
+#include "pdf/ops/ConformanceChecker.h"
 #include "pdf/ops/OptimizeOps.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/SpaceAudit.h"
@@ -355,6 +356,11 @@ core::Result<core::RewriteSource::Audits> DocumentRewriter::Source::audit()
     if (!made) return made.error();
     out.asCopied = SpaceAuditor::read(made.value().file.bytes);
     return out;
+}
+
+core::Result<core::ConformanceReports> DocumentRewriter::Source::checkConformance()
+{
+    return ConformanceChecker::check(view());
 }
 
 core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,

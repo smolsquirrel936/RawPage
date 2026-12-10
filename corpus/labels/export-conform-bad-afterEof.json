@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-afterEof.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "afterEof",
+ "object": -1,
+ "page": -1,
+ "fault": "A comment line follows the last %%EOF.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "written after the end",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

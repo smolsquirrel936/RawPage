@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-fileHeader.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "fileHeader",
+ "object": -1,
+ "page": -1,
+ "fault": "The header's comment line is four ASCII letters, not four bytes above 127.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "%RAWP",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

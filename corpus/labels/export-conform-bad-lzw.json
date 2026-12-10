@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-lzw.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "lzw",
+ "object": 11,
+ "page": 0,
+ "fault": "A form XObject drawn on the page is compressed with LZWDecode.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/LZWDecode",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

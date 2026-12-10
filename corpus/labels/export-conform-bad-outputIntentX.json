@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-outputIntentX.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/X-1a",
+ "rule": "outputIntentX",
+ "object": 8,
+ "page": -1,
+ "fault": "There is no output intent: no printing condition is named.",
+ "base": "export/conform/good-x1a.pdf",
+ "present": null,
+ "absent": "/S /GTS_PDFX",
+ "judge": "nothing: no free PDF/X validator exists (Stage8-SaveExport-Plan.md P-5)"
+}

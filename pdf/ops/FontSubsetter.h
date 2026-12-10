@@ -43,8 +43,10 @@
 #define RAWPAGE_PDF_OPS_FONTSUBSETTER_H
 
 #include "core/Result.h"
+#include "pdf/cos/CosObject.h"
 #include "pdf/ops/CodeSpace.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -109,6 +111,12 @@ struct SimpleEncoding {
     std::map<unsigned, std::string> differences;   // code -> name
     bool known = true;                             // false: an encoding this cannot read (a name it does not know)
 };
+
+// A simple font dictionary's `/Encoding`, read: a name, or a dictionary's `/BaseEncoding` and `/Differences`. `resolve`
+// follows a reference (and answers a direct value as itself). Stage 8 T8's reading, shared since T10 with the
+// conformance checker's widths rule (`pdf/ops/ConformanceChecker`), so the two map a code to a glyph alike.
+using CosResolver = std::function<const cos::CosObject*(const cos::CosObject&)>;
+SimpleEncoding simpleEncodingOf(const cos::CosObject& font, const CosResolver& resolve);
 
 struct GlyphsShown {
     std::set<unsigned> glyphs;

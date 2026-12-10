@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-colourNotCmyk.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/X-1a",
+ "rule": "colourNotCmyk",
+ "object": 6,
+ "page": 0,
+ "fault": "A rectangle is filled in DeviceRGB.",
+ "base": "export/conform/good-x1a.pdf",
+ "present": "0.2 0.4 0.6 rg",
+ "absent": null,
+ "judge": "nothing: no free PDF/X validator exists (Stage8-SaveExport-Plan.md P-5)"
+}

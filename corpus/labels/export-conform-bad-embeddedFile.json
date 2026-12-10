@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-embeddedFile.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "embeddedFile",
+ "object": 16,
+ "page": -1,
+ "fault": "A CSV file is embedded, which part 1 does not allow at all.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/EmbeddedFiles",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

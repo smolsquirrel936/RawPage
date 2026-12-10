@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-infoMatchesXmp.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "infoMatchesXmp",
+ "object": 16,
+ "page": -1,
+ "fault": "The document information's /Title is not the packet's dc:title.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "Another Title",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

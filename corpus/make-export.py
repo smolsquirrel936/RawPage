@@ -462,7 +462,9 @@ def descriptor(pdf, ps_name, flags, file_key, program, extra=(), bbox=(0, 0, 600
 class Face:
     """One embedded form of the block face: its font object, its program, and how a glyph is coded."""
 
-    def __init__(self, pdf, ps_name, form, advances=None, encoded=None):
+    def __init__(self, pdf, ps_name, form, advances=None, encoded=None, width_shift=None, encoding_written=True):
+        """`width_shift` (code, units) and `encoding_written` are the conformance set's (Stage 8 T10): one /Widths entry
+        off by that much from the program's advance, and a TrueType font with no /Encoding."""
         self.ps_name = ps_name
         self.form = form
         advances = advances or [fontenc.BLOCK_ADVANCE] * fontenc.BLOCK_GLYPHS
@@ -496,13 +498,14 @@ class Face:
                                           (b"/Differences", pb.array(differences))])
             low, high = min(self.codes.values()), max(self.codes.values())
             by_code = {code: glyph for glyph, code in self.codes.items()}
-            widths = [pb.num(advances[by_code[code] - 1]) if code in by_code else b"0"
-                      for code in range(low, high + 1)]
+            widths = [pb.num(advances[by_code[code] - 1] + (width_shift[1] if width_shift and width_shift[0] == code else 0))
+                      if code in by_code else b"0" for code in range(low, high + 1)]
             self.object = pdf.add(pb.dictionary([
                 (b"/Type", b"/Font"),
                 (b"/Subtype", b"/TrueType" if form == "TrueType" else b"/Type1"),
                 (b"/BaseFont", pb.name(ps_name)), (b"/FirstChar", pb.num(low)),
-                (b"/LastChar", pb.num(high)), (b"/Widths", pb.array(widths)), (b"/Encoding", encoding),
+                (b"/LastChar", pb.num(high)), (b"/Widths", pb.array(widths))]
+                + ([(b"/Encoding", encoding)] if encoding_written else []) + [
                 (b"/FontDescriptor", pb.ref(desc)),
                 (b"/ToUnicode", pb.ref(_TEXT.tounicode(
                     pdf, [(code, glyph_text(glyph)) for glyph, code in self.codes.items()], 1)))]))
@@ -1393,11 +1396,19 @@ def meta_entity():
 # ---------------------------------------------------------------------------------------------
 
 def conforming(name, version, title, words, packet_of, profile, intent, page_extra=(), ops_extra=(), resources=(),
-               catalog_extra=None, info_extra=(), annots=None, objstm=False, fill=b"0.1 0.2 0.5 rg", images=None):
-    """One A4 page in the block face, embedded, with a metadata packet and an output intent."""
+               catalog_extra=None, info_extra=(), annots=None, objstm=False, fill=b"0.1 0.2 0.5 rg", images=None,
+               no_intent=False, more_intents=(), face_options=None, fonts_extra=(), info_override=None):
+    """One A4 page in the block face, embedded, with a metadata packet and an output intent.
+
+    The conformance set's hooks (Stage 8 T10), each off by default so the good files are as T1 wrote them:
+    `no_intent` writes no /OutputIntents; `more_intents` adds intents (callables: pdf -> object); `face_options` goes to
+    `Face`; `fonts_extra` adds fonts to the page's resources (callables: doc -> (key, ref)); `info_override` changes
+    the document information's fields AFTER the packet was made of them. The objects a label names are left on `doc`:
+    `root`, `info`, `intents`, `metadata`, `face`."""
     doc = Doc(version, base14=False)
     pdf = doc.pdf
-    face = Face(pdf, "RawPageCorpusBlockTT", "TrueType")
+    face = Face(pdf, "RawPageCorpusBlockTT", "TrueType", **(face_options or {}))
+    doc.face = face
     ops = [fill]
     for at, line in enumerate([title] + words):
         ops.append(face.show(48, 760 - 34 * at, 18 if at else 24, [BLOCK[c] for c in line]))
@@ -1408,19 +1419,26 @@ def conforming(name, version, title, words, packet_of, profile, intent, page_ext
         extra.append((b"/Annots", pb.array([pb.ref(n) for n in annots(doc, page)])))
     if callable(resources):
         resources = resources(doc)
-    doc.page(ops, resources, [(b"/Fb", pb.ref(face.object))], number=page, extra=extra)
+    doc.page(ops, resources, [(b"/Fb", pb.ref(face.object))] + [make(doc) for make in fonts_extra], number=page, extra=extra)
     info = {"title": title.title(), "creator": "RawPage corpus", "producer": "RawPage corpus generator",
             "creationDate": DATE, "modificationDate": DATE}
     packet = packet_of(dict(title=info["title"], creator=info["creator"], producer=info["producer"],
                             created="2026-08-31T00:00:00Z", modified="2026-08-31T00:00:00Z"))
     metadata = pdf.add_stream([(b"/Type", b"/Metadata"), (b"/Subtype", b"/XML")], packet) if packet else None
-    pairs = [(b"/Type", b"/OutputIntent")] + intent
-    if profile is not None:
-        components, body = profile
-        data, filter_name = pb.flate(body)
-        pairs.append((b"/DestOutputProfile", pb.ref(pdf.add_stream(
-            [(b"/N", pb.num(components)), (b"/Filter", filter_name)], data))))
-    catalog_pairs = [(b"/OutputIntents", pb.array([pb.ref(pdf.add(pb.dictionary(pairs)))]))]
+    doc.metadata = metadata
+    if info_override:
+        info.update(info_override)
+    doc.intents = []
+    if not no_intent:
+        pairs = [(b"/Type", b"/OutputIntent")] + intent
+        if profile is not None:
+            components, body = profile
+            data, filter_name = pb.flate(body)
+            pairs.append((b"/DestOutputProfile", pb.ref(pdf.add_stream(
+                [(b"/N", pb.num(components)), (b"/Filter", filter_name)], data))))
+        doc.intents.append(pdf.add(pb.dictionary(pairs)))
+    doc.intents += [make(pdf) for make in more_intents]
+    catalog_pairs = [(b"/OutputIntents", pb.array([pb.ref(n) for n in doc.intents]))] if doc.intents else []
     if metadata is not None:
         catalog_pairs.append((b"/Metadata", pb.ref(metadata)))
     if catalog_extra:
@@ -1428,6 +1446,7 @@ def conforming(name, version, title, words, packet_of, profile, intent, page_ext
     catalog = doc.catalog(catalog_pairs)
     info_number = pdf.add(pb.dictionary(
         [(key, _ANNOTS.text_string(info[field])) for field, key in INFO_KEYS if field in info] + list(info_extra)))
+    doc.root, doc.info = catalog, info_number
     data = pdf.serialize(catalog, info_number, objstm=objstm)
     return data, doc
 
@@ -1545,6 +1564,500 @@ def good_x4():
                          resources=[(b"/ExtGState", b"<< /Gx << /Type /ExtGState /ca 0.5 >> >>")],
                          info_extra=[(b"/Trapped", b"/False")])
     return data, label_bytes("conform/good-x4.pdf", {"target": "PDF/X-4", "violations": [], "judge": NO_JUDGE})
+
+
+# ---------------------------------------------------------------------------------------------
+# Conformance (D8-18) -- the BAD files, Stage 8 T10's: one per rule of pdf/ops/ConformanceRules.def, each its good
+# file with ONE fault. A label names the rule, the target it is checked as, the object at fault and its page (-1: the
+# file itself, or the document), and a byte pattern the fault left -- `present` in this file and not its good twin, or
+# `absent` from it and in the twin -- which corpus/exportcheck.py holds to the bytes without asking the checker.
+# The order is the table's; `tst_conformance` (guide A-61) fails a rule with no file here, a file that does not fire its
+# rule, and one that fires any other. The PDF/A ones are also handed to veraPDF in CI (guide A-63); the PDF/X ones
+# to nobody (P-5).
+# ---------------------------------------------------------------------------------------------
+
+BAD = []
+GOOD_OF = {"PDF/A-1b": "conform/good-a1b.pdf", "PDF/A-2b": "conform/good-a2b.pdf", "PDF/A-3b": "conform/good-a3b.pdf",
+           "PDF/X-1a": "conform/good-x1a.pdf", "PDF/X-4": "conform/good-x4.pdf"}
+
+
+def bad(rule, target, fault):
+    """Registers `conform/bad-<rule>.pdf`. The builder returns (data, object, page, present, absent)."""
+    def register(function):
+        name = "conform/bad-%s.pdf" % rule
+
+        def build():
+            data, culprit, page, present, absent = function(name)
+            body = {"target": target, "rule": rule, "object": culprit, "page": page, "fault": fault,
+                    "base": "export/" + GOOD_OF[target], "present": present, "absent": absent,
+                    "judge": "our checker; veraPDF in CI" if target.startswith("PDF/A") else NO_JUDGE}
+            return data, label_bytes(name, body)
+        FILES[name] = build
+        BAD.append((rule, target, fault))
+        return function
+    return register
+
+
+def words_of(name):
+    """The file's own line: its rule in the block face's letters, `fontWidths` -> `BAD: FONT WIDTHS`."""
+    rule = name.replace("conform/bad-", "").replace(".pdf", "")
+    return "BAD: " + re.sub(r"([a-z])([A-Z])", r"\1 \2", rule).upper()
+
+
+def a1(name, **over):
+    args = dict(page_extra=(), ops_extra=[DRAW_JPEG], resources=lambda doc: [jpeg_resource(doc)], annots=printed_square)
+    packet = over.pop("packet_of", pdfa_packet(1))
+    args.update(over)
+    return conforming(name, "1.4", "ARCHIVE ONE", ["PDF/A-1B, ONE PAGE", words_of(name)], packet, (3, iccenc.srgb()),
+                      SRGB_INTENT, **args)
+
+
+def a2(name, **over):
+    args = dict(ops_extra=[DRAW_JPEG, b"q /Gx gs 0.9 0.7 0.1 rg 120 440 160 60 re f Q"],
+                resources=lambda doc: [jpeg_resource(doc), (b"/ExtGState", b"<< /Gx << /Type /ExtGState /BM /Multiply /ca 0.7 >> >>")],
+                page_extra=[(b"/Group", b"<< /S /Transparency /CS /DeviceRGB >>")], annots=printed_square, objstm=True)
+    args.update(over)
+    return conforming(name, "1.7", "ARCHIVE TWO", ["PDF/A-2B, ONE PAGE", words_of(name)], pdfa_packet(2), (3, iccenc.srgb()),
+                      SRGB_INTENT, **args)
+
+
+def csv_attachment(doc, relationship=True, record=None):
+    payload = b"item,quantity\npaper,500\ntoner,2\n"
+    embedded = doc.pdf.add_stream([
+        (b"/Type", b"/EmbeddedFile"), (b"/Subtype", b"/text#2Fcsv"),
+        (b"/Params", pb.dictionary([(b"/ModDate", pb.literal(DATE)), (b"/Size", pb.num(len(payload)))]))], payload)
+    spec = doc.pdf.add(pb.dictionary(
+        [(b"/Type", b"/Filespec"), (b"/F", b"(items.csv)"), (b"/UF", b"(items.csv)"), (b"/Desc", b"(The items as data)")]
+        + ([(b"/AFRelationship", b"/Data")] if relationship else [])
+        + [(b"/EF", pb.dictionary([(b"/F", pb.ref(embedded)), (b"/UF", pb.ref(embedded))]))]))
+    if record is not None:
+        record["spec"] = spec
+    return [(b"/AF", pb.array([pb.ref(spec)])), (b"/Names", pb.dictionary([
+        (b"/EmbeddedFiles", pb.dictionary([(b"/Names", pb.array([b"(items.csv)", pb.ref(spec)]))]))]))]
+
+
+def jpeg_image(doc, extra=(), w=64, h=48):
+    blob = jpegenc.encode(w, h, list(photo(w, h)), 3)
+    return doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/Image"), (b"/Width", pb.num(w)),
+                               (b"/Height", pb.num(h)), (b"/ColorSpace", b"/DeviceRGB"), (b"/BitsPerComponent", b"8"),
+                               (b"/Filter", b"/DCTDecode")] + list(extra), blob)
+
+
+def with_xobjects(record, image_extra=(), more=()):
+    """The page's /XObject: the JPEG (`Im0`, with `image_extra`) and `more` (callables: doc -> (name, number))."""
+    def make(doc):
+        extra = image_extra(doc) if callable(image_extra) else image_extra
+        record["image"] = jpeg_image(doc, extra)
+        pairs = [(b"/Im0", pb.ref(record["image"]))]
+        for one in more:
+            key, number = one(doc)
+            record[key.decode("ascii")] = number
+            pairs.append((key, pb.ref(number)))
+        return [(b"/XObject", pb.dictionary(pairs))]
+    return make
+
+
+def with_state(record, state):
+    """The page's resources: the JPEG and one INDIRECT graphics state `Gs`."""
+    def make(doc):
+        record["state"] = doc.pdf.add(state(doc) if callable(state) else state)
+        return [jpeg_resource(doc), (b"/ExtGState", pb.dictionary([(b"/Gs", pb.ref(record["state"]))]))]
+    return make
+
+
+def square_with(record, flags=b"4", extra=(), appearance=True, more_appearances=False):
+    """`printed_square`'s pair with the square changed, and the square's number recorded."""
+    def annots(doc, page):
+        ap = doc.form((0, 0, 80, 40), b"0.8 0.2 0.2 RG 2 w 1 1 78 38 re S\n")
+        pairs = [(b"/Type", b"/Annot"), (b"/Subtype", b"/Square"), (b"/Rect", pb.rect(400, 560, 480, 600)), (b"/F", flags),
+                 (b"/P", pb.ref(page)), (b"/C", b"[ 0.8 0.2 0.2 ]"), (b"/Contents", b"(a square)")] + list(extra)
+        if appearance:
+            states = [(b"/N", pb.ref(ap))] + ([(b"/D", pb.ref(ap))] if more_appearances else [])
+            pairs.append((b"/AP", pb.dictionary(states)))
+        record["square"] = doc.pdf.add(pb.dictionary(pairs))
+        link = doc.pdf.add(pb.dictionary([
+            (b"/Type", b"/Annot"), (b"/Subtype", b"/Link"), (b"/Rect", pb.rect(48, 750, 200, 784)), (b"/F", b"4"),
+            (b"/P", pb.ref(page)), (b"/Border", b"[ 0 0 0 ]"), (b"/A", b"<< /S /URI /URI (https://example.org/) >>")]))
+        return [record["square"], link]
+    return annots
+
+
+def objstm_number(data):
+    found = re.search(rb"(\d+) 0 obj\s*<<[^>]*?/Type /ObjStm", data)
+    return int(found.group(1))
+
+
+@bad("fileHeader", "PDF/A-1b", "The header's comment line is four ASCII letters, not four bytes above 127.")
+def bad_file_header(name):
+    data, _ = a1(name)
+    assert data.count(b"%\xe2\xe3\xcf\xd3\n") == 1
+    return data.replace(b"%\xe2\xe3\xcf\xd3\n", b"%RAWP\n"), -1, -1, "%RAWP", None
+
+
+@bad("trailerId", "PDF/A-1b", "The trailer has no /ID: it is blanked to spaces of the same length.")
+def bad_trailer_id(name):
+    data, _ = a1(name)
+    found = re.search(rb"/ID \[ <[0-9A-Fa-f]+> <[0-9A-Fa-f]+> \]", data)
+    return data[:found.start()] + b" " * (found.end() - found.start()) + data[found.end():], -1, -1, None, "/ID ["
+
+
+@bad("afterEof", "PDF/A-1b", "A comment line follows the last %%EOF.")
+def bad_after_eof(name):
+    data, _ = a1(name)
+    return data + b"% written after the end\n", -1, -1, "written after the end", None
+
+
+@bad("streamExternal", "PDF/A-1b", "The JPEG image's stream dictionary has an /FDecodeParms entry.")
+def bad_stream_external(name):
+    record = {}
+    data, doc = a1(name, resources=with_xobjects(record, [(b"/FDecodeParms", b"<< >>")]))
+    return data, record["image"], 0, "/FDecodeParms", None
+
+
+@bad("lzw", "PDF/A-1b", "A form XObject drawn on the page is compressed with LZWDecode.")
+def bad_lzw(name):
+    record = {}
+
+    def form(doc):
+        body, filter_name = pb.lzw(b"0.2 0.6 0.3 rg 300 300 60 40 re f\n")
+        return b"/Fz", doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/Form"), (b"/BBox", pb.rect(0, 0, 595, 842)),
+                                           (b"/Resources", b"<< >>"), (b"/Filter", filter_name)], body)
+    data, _ = a1(name, resources=with_xobjects(record, more=[form]), ops_extra=[DRAW_JPEG, b"/Fz Do"])
+    return data, record["/Fz"], 0, "/LZWDecode", None
+
+
+@bad("objectStreams", "PDF/A-1b", "The objects are packed in an object stream, with a cross-reference stream.")
+def bad_object_streams(name):
+    data, _ = a1(name, objstm=True)
+    return data, objstm_number(data), -1, "/ObjStm", None
+
+
+@bad("embeddedFile", "PDF/A-1b", "A CSV file is embedded, which part 1 does not allow at all.")
+def bad_embedded_file(name):
+    record = {}
+    data, _ = a1(name, catalog_extra=lambda doc: csv_attachment(doc, record=record))
+    return data, record["spec"], -1, "/EmbeddedFiles", None
+
+
+@bad("embeddedFileNotPdfA", "PDF/A-2b", "A CSV file is embedded; part 2 embeds only PDF/A-1 or -2 files.")
+def bad_embedded_not_pdfa(name):
+    record = {}
+    data, _ = a2(name, catalog_extra=lambda doc: csv_attachment(doc, record=record))
+    return data, record["spec"], -1, "/EmbeddedFiles", None
+
+
+@bad("embeddedFileRelation", "PDF/A-3b", "The attachment's file specification has no /AFRelationship.")
+def bad_embedded_relation(name):
+    record = {}
+    data, _ = conforming(name, "1.7", "ARCHIVE THREE", ["PDF/A-3B, ONE PAGE", words_of(name)], pdfa_packet(3), (3, iccenc.srgb()),
+                         SRGB_INTENT, catalog_extra=lambda doc: csv_attachment(doc, relationship=False, record=record))
+    return data, record["spec"], -1, None, "/AFRelationship"
+
+
+@bad("optionalContent", "PDF/A-1b", "The catalog has /OCProperties: a layer, which part 1 does not have.")
+def bad_optional_content(name):
+    def layers(doc):
+        group = doc.pdf.add(b"<< /Type /OCG /Name (Notes) >>")
+        return [(b"/OCProperties", pb.dictionary([(b"/OCGs", pb.array([pb.ref(group)])), (b"/D", pb.dictionary([
+            (b"/Order", pb.array([pb.ref(group)])), (b"/ON", pb.array([pb.ref(group)]))]))]))]
+    data, doc = a1(name, catalog_extra=layers)
+    return data, doc.root, -1, "/OCProperties", None
+
+
+def transparent_state(rule, fault, state, present):
+    @bad(rule, "PDF/A-1b", fault)
+    def build(name):
+        record = {}
+        data, _ = a1(name, resources=with_state(record, state), ops_extra=[DRAW_JPEG, b"q /Gs gs 0.9 0.5 0.1 rg 300 600 80 60 re f Q"])
+        return data, record["state"], 0, present, None
+    return build
+
+
+def mask_state(doc):
+    group = doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/Form"), (b"/BBox", pb.rect(0, 0, 595, 842)),
+                                (b"/Group", b"<< /S /Transparency /CS /DeviceGray >>"), (b"/Resources", b"<< >>")],
+                               b"0.5 g 0 0 595 842 re f\n")
+    return pb.dictionary([(b"/Type", b"/ExtGState"), (b"/SMask", pb.dictionary([
+        (b"/Type", b"/Mask"), (b"/S", b"/Luminosity"), (b"/G", pb.ref(group))]))])
+
+
+transparent_state("softMask", "A graphics state with a luminosity soft mask paints a rectangle.", mask_state, "/S /Luminosity")
+transparent_state("blendMode", "A graphics state with /BM /Multiply paints a rectangle.",
+                  b"<< /Type /ExtGState /BM /Multiply >>", "/BM /Multiply")
+transparent_state("constantAlpha", "A graphics state with /ca 0.5 paints a rectangle.", b"<< /Type /ExtGState /ca 0.5 >>", "/ca 0.5")
+
+
+@bad("imageSoftMask", "PDF/A-1b", "The JPEG image has a soft mask, a grey image.")
+def bad_image_soft_mask(name):
+    record = {}
+
+    def mask(doc):
+        samples = bytes((x * 255 // 7) for _ in range(8) for x in range(8))
+        body, filter_name = pb.flate(samples)
+        smask = doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/Image"), (b"/Width", b"8"), (b"/Height", b"8"),
+                                    (b"/ColorSpace", b"/DeviceGray"), (b"/BitsPerComponent", b"8"), (b"/Filter", filter_name)], body)
+        return [(b"/SMask", pb.ref(smask))]
+    data, _ = a1(name, resources=with_xobjects(record, mask))
+    return data, record["image"], 0, "/SMask", None
+
+
+@bad("transparencyGroup", "PDF/A-1b", "A form XObject drawn on the page is a transparency group.")
+def bad_transparency_group(name):
+    record = {}
+
+    def form(doc):
+        return b"/Fg", doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/Form"), (b"/BBox", pb.rect(0, 0, 595, 842)),
+                                           (b"/Group", b"<< /S /Transparency >>"), (b"/Resources", b"<< >>")],
+                                          b"0.3 0.3 0.8 rg 100 100 50 50 re f\n")
+    data, _ = a1(name, resources=with_xobjects(record, more=[form]), ops_extra=[DRAW_JPEG, b"/Fg Do"])
+    return data, record["/Fg"], 0, "/S /Transparency", None
+
+
+@bad("deviceColourNoIntent", "PDF/A-1b", "There is no output intent, and the page paints in DeviceRGB.")
+def bad_device_no_intent(name):
+    data, doc = a1(name, no_intent=True)
+    return data, doc.pages[0], 0, None, "/OutputIntents"
+
+
+@bad("deviceColourMismatch", "PDF/A-1b", "A rectangle is filled in DeviceCMYK under an RGB output intent.")
+def bad_device_mismatch(name):
+    data, doc = a1(name, ops_extra=[DRAW_JPEG, b"0 0 0 1 k 400 300 50 50 re f"])
+    return data, doc.pages[0], 0, "0 0 0 1 k", None
+
+
+@bad("outputIntentsDiffer", "PDF/A-1b", "A second output intent names a second, separate copy of the profile.")
+def bad_intents_differ(name):
+    def second(pdf):
+        body, filter_name = pb.flate(iccenc.srgb())
+        profile = pdf.add_stream([(b"/N", b"3"), (b"/Filter", filter_name)], body)
+        return pdf.add(pb.dictionary([(b"/Type", b"/OutputIntent"), (b"/S", b"/GTS_PDFX"),
+                                      (b"/OutputConditionIdentifier", b"(sRGB)"), (b"/DestOutputProfile", pb.ref(profile))]))
+    data, doc = a1(name, more_intents=[second])
+    return data, doc.intents[1], -1, "/GTS_PDFX", None
+
+
+@bad("imageInterpolate", "PDF/A-1b", "The JPEG image asks for /Interpolate true.")
+def bad_image_interpolate(name):
+    record = {}
+    data, _ = a1(name, resources=with_xobjects(record, [(b"/Interpolate", b"true")]))
+    return data, record["image"], 0, "/Interpolate true", None
+
+
+@bad("imageAlternates", "PDF/A-1b", "The JPEG image has /Alternates: a second image for printing.")
+def bad_image_alternates(name):
+    record = {}
+
+    def alternates(doc):
+        other = jpeg_image(doc, w=32, h=24)
+        return [(b"/Alternates", pb.array([pb.dictionary([(b"/Image", pb.ref(other)), (b"/DefaultForPrinting", b"true")])]))]
+    data, _ = a1(name, resources=with_xobjects(record, alternates))
+    return data, record["image"], 0, "/Alternates", None
+
+
+@bad("postScript", "PDF/A-1b", "A PostScript XObject is painted on the page.")
+def bad_postscript(name):
+    record = {}
+
+    def postscript(doc):
+        return b"/Ps", doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/PS")], b"% RawPage corpus\n0 0 moveto\n")
+    data, _ = a1(name, resources=with_xobjects(record, more=[postscript]), ops_extra=[DRAW_JPEG, b"/Ps Do"])
+    return data, record["/Ps"], 0, "/Subtype /PS", None
+
+
+@bad("transferFunction", "PDF/A-1b", "A graphics state with a transfer function, /TR /Identity, paints a rectangle.")
+def bad_transfer(name):
+    record = {}
+    data, _ = a1(name, resources=with_state(record, b"<< /Type /ExtGState /TR /Identity >>"),
+                 ops_extra=[DRAW_JPEG, b"q /Gs gs 0.9 0.5 0.1 rg 300 600 80 60 re f Q"])
+    return data, record["state"], 0, "/TR /Identity", None
+
+
+@bad("renderingIntent", "PDF/A-1b", "The content names a rendering intent nobody defines: /RawPageIntent ri.")
+def bad_rendering_intent(name):
+    data, doc = a1(name, ops_extra=[DRAW_JPEG, b"/RawPageIntent ri"])
+    return data, doc.pages[0], 0, "/RawPageIntent ri", None
+
+
+@bad("unknownOperator", "PDF/A-1b", "The content holds an operator nobody defines: rawpageop.")
+def bad_unknown_operator(name):
+    data, doc = a1(name, ops_extra=[DRAW_JPEG, b"rawpageop"])
+    return data, doc.pages[0], 0, "rawpageop", None
+
+
+@bad("fontNotEmbedded", "PDF/A-1b", "A line is shown in Helvetica, which the file does not embed.")
+def bad_font_not_embedded(name):
+    record = {}
+
+    def helvetica(doc):
+        record["font"] = pb.base14(doc.pdf, "Helvetica")
+        return b"/Fh", pb.ref(record["font"])
+    data, _ = a1(name, fonts_extra=[helvetica], ops_extra=[DRAW_JPEG, b"BT /Fh 12 Tf 48 300 Td (Not embedded) Tj ET"])
+    return data, record["font"], 0, "/BaseFont /Helvetica", None
+
+
+@bad("fontWidths", "PDF/A-1b", "The /Widths entry of the code for A is 150 units wider than the program's advance.")
+def bad_font_widths(name):
+    data, doc = a1(name, face_options={"width_shift": (ord("A"), 150)})
+    return data, doc.face.object, 0, None, None
+
+
+@bad("trueTypeEncoding", "PDF/A-1b", "The non-symbolic TrueType font has no /Encoding.")
+def bad_truetype_encoding(name):
+    data, doc = a1(name, face_options={"encoding_written": False})
+    return data, doc.face.object, 0, None, "/WinAnsiEncoding"
+
+
+@bad("annotationType", "PDF/A-1b", "A Sound annotation, printed and with its appearance, is on the page.")
+def bad_annotation_type(name):
+    record = {}
+
+    def annots(doc, page):
+        sound = doc.pdf.add_stream([(b"/Type", b"/Sound"), (b"/R", b"8000"), (b"/C", b"1"), (b"/B", b"8"), (b"/E", b"/Raw")],
+                                   bytes(range(0, 256, 8)))
+        ap = doc.form((0, 0, 20, 20), b"0.2 0.2 0.8 RG 1 w 1 1 18 18 re S\n")
+        record["sound"] = doc.pdf.add(pb.dictionary([
+            (b"/Type", b"/Annot"), (b"/Subtype", b"/Sound"), (b"/Rect", pb.rect(500, 700, 520, 720)), (b"/F", b"4"),
+            (b"/P", pb.ref(page)), (b"/Sound", pb.ref(sound)), (b"/AP", pb.dictionary([(b"/N", pb.ref(ap))]))]))
+        return printed_square(doc, page) + [record["sound"]]
+    data, _ = a1(name, annots=annots)
+    return data, record["sound"], 0, "/Subtype /Sound", None
+
+
+@bad("annotationFlags", "PDF/A-1b", "The square annotation's flags are 6: printed AND hidden.")
+def bad_annotation_flags(name):
+    record = {}
+    data, _ = a1(name, annots=square_with(record, flags=b"6"))
+    return data, record["square"], 0, "/F 6", None
+
+
+@bad("annotationAlpha", "PDF/A-1b", "The square annotation has /CA 0.5.")
+def bad_annotation_alpha(name):
+    record = {}
+    data, _ = a1(name, annots=square_with(record, extra=[(b"/CA", b"0.5")]))
+    return data, record["square"], 0, "/CA 0.5", None
+
+
+@bad("appearanceKeys", "PDF/A-1b", "The square annotation's appearance dictionary has a /D state beside /N.")
+def bad_appearance_keys(name):
+    record = {}
+    data, _ = a1(name, annots=square_with(record, more_appearances=True))
+    return data, record["square"], 0, "/D ", None
+
+
+@bad("appearanceMissing", "PDF/A-2b", "The square annotation has no appearance.")
+def bad_appearance_missing(name):
+    record = {}
+    data, _ = a2(name, annots=square_with(record, appearance=False))
+    return data, record["square"], 0, None, "/AP"
+
+
+@bad("forbiddenAction", "PDF/A-1b", "The link runs JavaScript.")
+def bad_forbidden_action(name):
+    record = {}
+
+    def annots(doc, page):
+        square = printed_square(doc, page)[0]
+        record["link"] = doc.pdf.add(pb.dictionary([
+            (b"/Type", b"/Annot"), (b"/Subtype", b"/Link"), (b"/Rect", pb.rect(48, 750, 200, 784)), (b"/F", b"4"),
+            (b"/P", pb.ref(page)), (b"/Border", b"[ 0 0 0 ]"), (b"/A", b"<< /S /JavaScript /JS (app.alert\\(1\\)) >>")]))
+        return [square, record["link"]]
+    data, _ = a1(name, annots=annots)
+    return data, record["link"], 0, "/S /JavaScript", None
+
+
+@bad("additionalActions", "PDF/A-1b", "The catalog has /AA: an action when the document closes (itself an allowed one).")
+def bad_additional_actions(name):
+    data, doc = a1(name, catalog_extra=lambda doc: [(b"/AA", b"<< /WC << /S /Named /N /FirstPage >> >>")])
+    return data, doc.root, -1, "/AA <<", None
+
+
+@bad("needAppearances", "PDF/A-1b", "The interactive form says /NeedAppearances true.")
+def bad_need_appearances(name):
+    data, doc = a1(name, catalog_extra=lambda doc: [(b"/AcroForm", b"<< /Fields [ ] /NeedAppearances true >>")])
+    return data, doc.root, -1, "/NeedAppearances true", None
+
+
+@bad("metadataMissing", "PDF/A-1b", "The catalog has no /Metadata: no packet at all.")
+def bad_metadata_missing(name):
+    data, doc = a1(name, packet_of=lambda fields: b"")
+    return data, doc.root, -1, None, "/Metadata"
+
+
+@bad("identification", "PDF/A-1b", "The packet claims part 1 at conformance level Q, which does not exist.")
+def bad_identification(name):
+    packet = lambda fields: pdfa_packet(1)(fields).replace(b"<pdfaid:conformance>B<", b"<pdfaid:conformance>Q<")
+    data, doc = a1(name, packet_of=packet)
+    return data, doc.metadata, -1, "<pdfaid:conformance>Q<", None
+
+
+@bad("infoMatchesXmp", "PDF/A-1b", "The document information's /Title is not the packet's dc:title.")
+def bad_info_matches(name):
+    data, doc = a1(name, info_override={"title": "Another Title"})
+    return data, doc.info, -1, "Another Title", None
+
+
+def x1a(name, **over):
+    spot = b"[ /Separation /RawPageTeal /DeviceCMYK << /FunctionType 2 /Domain [ 0 1 ] /C0 [ 0 0 0 0 ] /C1 [ 1 0 0.2 0.1 ] /N 1 >> ]"
+    args = dict(page_extra=trimmed(), fill=b"0 0 0 1 k",
+                ops_extra=[b"0.8 0.3 0 0 k 48 520 120 80 re f", b"/Cs0 cs 0.7 scn 200 520 120 80 re f"],
+                resources=[(b"/ColorSpace", b"<< /Cs0 " + spot + b" >>")],
+                info_extra=[(b"/GTS_PDFXVersion", b"(PDF/X-1a:2003)"), (b"/Trapped", b"/False")])
+    args.update(over)
+    return conforming(name, "1.4", "PRINT ONE", ["PDF/X-1A, CMYK AND A SPOT INK", words_of(name)], lambda fields: b"", None,
+                      [(b"/S", b"/GTS_PDFX"), (b"/OutputConditionIdentifier", b"(CGATS TR 001)"),
+                       (b"/RegistryName", b"(http://www.color.org)"), (b"/Info", b"(SWOP, a registered printing condition)")],
+                      **args)
+
+
+def x4_packet(document_id=True):
+    def packet(fields):
+        return xmp(extra_ns=' xmlns:pdfxid="http://www.npes.org/pdfx/ns/id/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"',
+                   extra="   <pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>\n   <pdf:Trapped>False</pdf:Trapped>\n"
+                         + ("   <xmpMM:DocumentID>uuid:8a5e6c1e-0831-4f1a-9c1b-000000000004</xmpMM:DocumentID>\n" if document_id else "")
+                         + "   <xmpMM:RenditionClass>default</xmpMM:RenditionClass>\n   <xmpMM:VersionID>1</xmpMM:VersionID>\n",
+                   **fields)
+    return packet
+
+
+def x4(name, page_extra=None, packet_of=None):
+    return conforming(name, "1.6", "PRINT FOUR", ["PDF/X-4, GREY", words_of(name)], packet_of or x4_packet(),
+                      (1, iccenc.grey()), [(b"/S", b"/GTS_PDFX"), (b"/OutputConditionIdentifier", b"(RawPage grey)"),
+                                           (b"/Info", b"(A grey printing condition written by the corpus)")],
+                      page_extra=page_extra if page_extra is not None else trimmed() + [(b"/Group", b"<< /S /Transparency /CS /DeviceGray >>")],
+                      fill=b"0 g", ops_extra=[b"0.6 g 48 480 160 100 re f", b"q /Gx gs 0.3 g 120 440 160 100 re f Q"],
+                      resources=[(b"/ExtGState", b"<< /Gx << /Type /ExtGState /ca 0.5 >> >>")], info_extra=[(b"/Trapped", b"/False")])
+
+
+@bad("colourNotCmyk", "PDF/X-1a", "A rectangle is filled in DeviceRGB.")
+def bad_colour_not_cmyk(name):
+    data, doc = x1a(name, ops_extra=[b"0.8 0.3 0 0 k 48 520 120 80 re f", b"/Cs0 cs 0.7 scn 200 520 120 80 re f",
+                                     b"0.2 0.4 0.6 rg 360 520 60 60 re f"])
+    return data, doc.pages[0], 0, "0.2 0.4 0.6 rg", None
+
+
+@bad("outputIntentX", "PDF/X-1a", "There is no output intent: no printing condition is named.")
+def bad_output_intent_x(name):
+    data, doc = x1a(name, no_intent=True)
+    return data, doc.root, -1, None, "/S /GTS_PDFX"
+
+
+@bad("trimBox", "PDF/X-4", "The page has a bleed box and neither a trim box nor an art box.")
+def bad_trim_box(name):
+    data, doc = x4(name, page_extra=[(b"/BleedBox", pb.rect(10, 10, A4[0] - 10, A4[1] - 10)),
+                                     (b"/Group", b"<< /S /Transparency /CS /DeviceGray >>")])
+    return data, doc.pages[0], 0, None, "/TrimBox"
+
+
+@bad("trapped", "PDF/X-1a", "The document information has no /Trapped.")
+def bad_trapped(name):
+    data, doc = x1a(name, info_extra=[(b"/GTS_PDFXVersion", b"(PDF/X-1a:2003)")])
+    return data, doc.info, -1, None, "/Trapped"
+
+
+@bad("xmpIdentifiers", "PDF/X-4", "The packet has no xmpMM:DocumentID.")
+def bad_xmp_identifiers(name):
+    data, doc = x4(name, packet_of=x4_packet(document_id=False))
+    return data, doc.metadata, -1, None, "xmpMM:DocumentID"
 
 
 # ---------------------------------------------------------------------------------------------

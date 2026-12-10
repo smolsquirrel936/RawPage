@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-identification.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "identification",
+ "object": 12,
+ "page": -1,
+ "fault": "The packet claims part 1 at conformance level Q, which does not exist.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "<pdfaid:conformance>Q<",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

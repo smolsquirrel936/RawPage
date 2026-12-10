@@ -672,6 +672,8 @@ TEST_CASE("the Documents page's recovery folder redirects the next journal and t
                                           // Stage 8 T9 (D8-33): the optimizer's three.
                                           QStringLiteral("documents/optimizeProfile"), QStringLiteral("documents/targetPdfVersion"),
                                           QStringLiteral("documents/linearizeOnSave"),
+                                          // Stage 8 T10 (D8-18, D8-33): the standard the conformance report opens on.
+                                          QStringLiteral("documents/conformanceTarget"),
                                           QStringLiteral("documents/batesStart"),
                                           QStringLiteral("documents/batesDigits"), QStringLiteral("documents/batesPrefix"),
                                           QStringLiteral("documents/batesSuffix"),

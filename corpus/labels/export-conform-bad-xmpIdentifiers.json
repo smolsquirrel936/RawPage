@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-xmpIdentifiers.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/X-4",
+ "rule": "xmpIdentifiers",
+ "object": 8,
+ "page": -1,
+ "fault": "The packet has no xmpMM:DocumentID.",
+ "base": "export/conform/good-x4.pdf",
+ "present": null,
+ "absent": "xmpMM:DocumentID",
+ "judge": "nothing: no free PDF/X validator exists (Stage8-SaveExport-Plan.md P-5)"
+}

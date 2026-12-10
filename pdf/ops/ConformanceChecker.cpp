@@ -1,0 +1,985 @@
+// pdf/ops/ConformanceChecker -- implementation. Stage 8 T10, D8-18. The header says what each rule reads; the table is
+// `pdf/ops/ConformanceRules.def`.
+
+#include "pdf/ops/ConformanceChecker.h"
+
+#include "core/doc/Metadata.h"
+#include "core/doc/XmpPacket.h"
+#include "pdf/cos/XrefRepair.h"
+#include "pdf/cos/XrefTable.h"
+#include "pdf/cos/filters/Filter.h"
+#include "pdf/ops/ContentWalker.h"
+#include "pdf/ops/EmbeddedFileReader.h"
+#include "pdf/ops/FontSubsetter.h"
+#include "pdf/ops/MetadataOps.h"
+#include "pdf/ops/PageOps.h"
+
+#include <algorithm>
+#include <cmath>
+#include <deque>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <tuple>
+
+namespace rawpage::pdf::ops {
+namespace {
+
+using core::ConformanceTarget;
+using cos::CosObject;
+
+constexpr unsigned A1 = core::conformanceTargetBit(ConformanceTarget::PdfA1b);
+constexpr unsigned A2 = core::conformanceTargetBit(ConformanceTarget::PdfA2b);
+constexpr unsigned A3 = core::conformanceTargetBit(ConformanceTarget::PdfA3b);
+constexpr unsigned X1 = core::conformanceTargetBit(ConformanceTarget::PdfX1a);
+constexpr unsigned X4 = core::conformanceTargetBit(ConformanceTarget::PdfX4);
+constexpr unsigned AALL = A1 | A2 | A3;
+constexpr unsigned XALL = X1 | X4;
+
+const QString kPdfaId = QStringLiteral("http://www.aiim.org/pdfa/ns/id/");
+const QString kPdfxId = QStringLiteral("http://www.npes.org/pdfx/ns/id/");
+const QString kPdf = QStringLiteral("http://ns.adobe.com/pdf/1.3/");
+const QString kXmpMM = QStringLiteral("http://ns.adobe.com/xap/1.0/mm/");
+
+QString text(std::string_view value) { return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size())); }
+
+bool isDevice(const std::string& family)
+{
+    return family == "DeviceRGB" || family == "DeviceCMYK" || family == "DeviceGray";
+}
+
+bool knownIntent(const std::string& name)
+{
+    return name == "RelativeColorimetric" || name == "AbsoluteColorimetric" || name == "Perceptual" || name == "Saturation";
+}
+
+// ISO 19005-1 6.5.2: PDF 1.4's annotation types, but FileAttachment, Sound and Movie.
+const std::set<std::string>& partOneAnnotations()
+{
+    static const std::set<std::string> types{"Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine",
+                                             "Highlight", "Underline", "Squiggly", "StrikeOut", "Stamp", "Ink", "Popup",
+                                             "Widget", "PrinterMark", "TrapNet"};
+    return types;
+}
+// ISO 19005-2 6.3.1: ISO 32000-1's Table 169, but 3D, Sound, Screen and Movie.
+const std::set<std::string>& partTwoAnnotations()
+{
+    static const std::set<std::string> types{"Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine",
+                                             "Highlight", "Underline", "Squiggly", "StrikeOut", "Stamp", "Caret", "Ink",
+                                             "Popup", "FileAttachment", "Widget", "PrinterMark", "TrapNet", "Watermark",
+                                             "Redact"};
+    return types;
+}
+
+// The targets an action of type `kind` (`named`: a named action's `/N`) breaks: ISO 19005-1 6.6.1, -2 6.5.1.
+unsigned forbiddenBy(const std::string& kind, const std::string& named)
+{
+    static const std::set<std::string> everyPart{"Launch", "Sound", "Movie", "ResetForm", "ImportData", "JavaScript"};
+    static const std::set<std::string> laterParts{"Hide", "SetOCGState", "Rendition", "Trans", "GoTo3DView"};
+    if (everyPart.count(kind) != 0) return AALL;
+    if (laterParts.count(kind) != 0) return A2 | A3;
+    if (kind == "Named" && named != "NextPage" && named != "PrevPage" && named != "FirstPage" && named != "LastPage")
+        return AALL;
+    return 0;
+}
+
+const std::vector<ConformanceRuleRow>& ruleRows()
+{
+    static const std::vector<ConformanceRuleRow> rows{
+#define RAWPAGE_CONFORMANCE_RULE(Enumerator, Id, Targets, ClauseA1, ClauseA23, Key) \
+    {ConformanceRule::Enumerator, Id, Targets, ClauseA1, ClauseA23, Key},
+#include "pdf/ops/ConformanceRules.def"
+#undef RAWPAGE_CONFORMANCE_RULE
+    };
+    return rows;
+}
+
+const std::vector<ConformanceRuleRow>& uncheckedRows()
+{
+    static const std::vector<ConformanceRuleRow> rows{
+#define RAWPAGE_CONFORMANCE_UNCHECKED(Enumerator, Id, Targets, ClauseA1, ClauseA23, Key) \
+    {ConformanceRule::FileHeader, Id, Targets, ClauseA1, ClauseA23, Key},
+#include "pdf/ops/ConformanceRules.def"
+#undef RAWPAGE_CONFORMANCE_UNCHECKED
+    };
+    return rows;
+}
+
+// ---------------------------------------------------------------------------------------------
+// One check
+// ---------------------------------------------------------------------------------------------
+
+class Check {
+public:
+    Check(std::string_view file, cos::XrefTable& table, bool repaired) : file_(file), table_(table), repaired_(repaired) {}
+    core::Result<core::ConformanceReports> run();
+
+private:
+    struct Found {
+        ConformanceRule rule;
+        unsigned targets = 0;
+        long long object = -1;
+        int page = -1;
+        std::optional<core::PdfRect> box;
+        QString context;
+    };
+    struct Intent {
+        long long object = -1;
+        std::string kind;              // `/S`
+        long long profile = -1;        // `/DestOutputProfile`'s object, -1 for none
+        long long components = 0;      // its `/N`
+        bool identified = false;       // `/OutputConditionIdentifier`
+        bool registered = false;       // `/RegistryName`
+    };
+
+    void add(ConformanceRule rule, unsigned targets, long long object, QString context = {}, std::optional<int> page = {},
+             std::optional<core::PdfRect> box = {});
+    const CosObject* fetch(long long number);
+    const CosObject* resolve(const CosObject& value) { return value.isReference() ? fetch(value.reference().number) : &value; }
+    // The object a value is, or the holder's where it is written inside it.
+    static long long numberOr(const CosObject& value, long long holder) { return value.isReference() ? value.reference().number : holder; }
+    void references(const CosObject& value, std::vector<long long>& out, int depth) const;
+    std::optional<std::string> decoded(long long number);
+
+    void reach();
+    void structure();
+    void objects();
+    void written(long long holder, const CosObject& value, int depth);
+    void embeddedFile(long long number, const CosObject& spec);
+    void graphicsStates(long long holder, const CosObject& resources);
+    void intents();
+    void catalog();
+    void walked();
+    void fonts();
+    void widths(long long object, const CosObject& font, const CosObject& descriptor, const FontUse& use);
+    void annotations();
+    void actions();
+    void action(const CosObject& value, long long holder, int depth, std::set<long long>& seen);
+    void metadata();
+    std::optional<core::PdfRect> imageBox(long long object, int page) const;
+
+    std::string_view file_;
+    cos::XrefTable& table_;
+    bool repaired_ = false;
+    std::map<long long, std::optional<CosObject>> cache_;
+    std::set<long long> reachable_;
+    std::map<long long, int> firstPage_;
+    std::vector<long long> pages_;
+    long long root_ = -1;
+    ContentUse use_;
+    std::vector<Intent> intents_;
+    MetadataOps::Reading reading_;
+    std::map<std::tuple<int, long long, QString>, std::size_t> index_;
+    std::vector<Found> found_;
+};
+
+void Check::add(ConformanceRule rule, unsigned targets, long long object, QString context, std::optional<int> page,
+                std::optional<core::PdfRect> box)
+{
+    targets &= ConformanceChecker::row(rule).targets;
+    if (targets == 0) return;
+    const auto key = std::make_tuple(static_cast<int>(rule), object, context);
+    if (const auto known = index_.find(key); known != index_.end()) {
+        found_[known->second].targets |= targets;
+        return;
+    }
+    Found one{rule, targets, object, -1, std::move(box), std::move(context)};
+    if (page) one.page = *page;
+    else if (const auto first = firstPage_.find(object); first != firstPage_.end()) one.page = first->second;
+    index_.emplace(key, found_.size());
+    found_.push_back(std::move(one));
+}
+
+const CosObject* Check::fetch(long long number)
+{
+    if (const auto known = cache_.find(number); known != cache_.end()) return known->second ? &*known->second : nullptr;
+    std::optional<CosObject> value;
+    if (auto fetched = table_.fetch(number)) value = std::move(fetched).value().object;
+    auto& slot = cache_[number];
+    slot = std::move(value);
+    return slot ? &*slot : nullptr;
+}
+
+void Check::references(const CosObject& value, std::vector<long long>& out, int depth) const
+{
+    if (depth > 64) return;
+    if (value.isReference()) {
+        out.push_back(value.reference().number);
+    } else if (value.isArray()) {
+        for (const CosObject& item : value.items()) references(item, out, depth + 1);
+    } else if (value.isDictionary()) {
+        for (const CosObject::Entry& entry : value.entries()) references(entry.value, out, depth + 1);
+    }
+}
+
+std::optional<std::string> Check::decoded(long long number)
+{
+    const CosObject* stream = fetch(number);
+    if (stream == nullptr || !stream->isStream()) return std::nullopt;
+    auto bytes = cos::decodeStream(*stream, table_.sourceOf(number));
+    if (!bytes) return std::nullopt;
+    return std::string(reinterpret_cast<const char*>(bytes.value().data()), bytes.value().size());
+}
+
+// What the trailer reaches, and the first page that reaches each object -- not through another page, the page tree,
+// the catalog, a `/Parent` or a `/P`, which point back rather than own.
+void Check::reach()
+{
+    const CosObject& trailer = table_.trailer();
+    if (const CosObject* root = trailer.find("Root"); root != nullptr && root->isReference()) root_ = root->reference().number;
+    std::deque<long long> queue;
+    for (const char* key : {"Root", "Info"}) {
+        if (const CosObject* value = trailer.find(key); value != nullptr && value->isReference()) queue.push_back(value->reference().number);
+    }
+    while (!queue.empty()) {
+        const long long number = queue.front();
+        queue.pop_front();
+        if (!reachable_.insert(number).second) continue;
+        const CosObject* value = fetch(number);
+        if (value == nullptr) continue;
+        std::vector<long long> next;
+        references(*value, next, 0);
+        for (const long long n : next) {
+            if (reachable_.count(n) == 0) queue.push_back(n);
+        }
+    }
+
+    const auto isTreeNode = [this](long long number) {
+        const CosObject* value = fetch(number);
+        if (value == nullptr || !value->isDictionary()) return false;
+        const CosObject& type = value->get("Type");
+        return number == root_ || (type.isName() && (type.text() == "Page" || type.text() == "Pages"));
+    };
+    for (std::size_t index = 0; index < pages_.size(); ++index) {
+        std::deque<long long> pending{pages_[index]};
+        while (!pending.empty()) {
+            const long long number = pending.front();
+            pending.pop_front();
+            if (firstPage_.count(number) != 0) continue;
+            if (number != pages_[index] && isTreeNode(number)) continue;
+            firstPage_.emplace(number, static_cast<int>(index));
+            const CosObject* value = fetch(number);
+            if (value == nullptr || !value->isDictionary()) {
+                if (value != nullptr && value->isArray()) {
+                    std::vector<long long> next;
+                    references(*value, next, 0);
+                    for (const long long n : next) pending.push_back(n);
+                }
+                continue;
+            }
+            for (const CosObject::Entry& entry : value->entries()) {
+                if (entry.key == "Parent" || entry.key == "P") continue;
+                std::vector<long long> next;
+                references(entry.value, next, 0);
+                for (const long long n : next) pending.push_back(n);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The file, the trailer, the packing
+// ---------------------------------------------------------------------------------------------
+
+void Check::structure()
+{
+    // The header at offset 0, and its comment: `%` and at least four bytes above 127 (ISO 19005-1 6.1.2).
+    const bool header = file_.size() >= 9 && file_.substr(0, 7) == "%PDF-1." && file_[7] >= '0' && file_[7] <= '7'
+                        && (file_[8] == '\n' || file_[8] == '\r');
+    if (!header) {
+        add(ConformanceRule::FileHeader, AALL, -1, QStringLiteral("header"));
+    } else {
+        std::size_t at = 9;
+        if (file_[8] == '\r' && at < file_.size() && file_[at] == '\n') ++at;
+        bool comment = at + 5 <= file_.size() && file_[at] == '%';
+        for (std::size_t i = 1; comment && i <= 4; ++i) comment = static_cast<unsigned char>(file_[at + i]) > 127;
+        if (!comment) add(ConformanceRule::FileHeader, AALL, -1, QStringLiteral("comment"));
+    }
+
+    // Nothing after the last `%%EOF` but one end-of-line marker (6.1.3).
+    const std::size_t eof = file_.rfind("%%EOF");
+    if (eof == std::string_view::npos) {
+        add(ConformanceRule::AfterEof, AALL, -1, QStringLiteral("none"));
+    } else {
+        const std::string_view after = file_.substr(eof + 5);
+        if (!(after.empty() || after == "\n" || after == "\r" || after == "\r\n"))
+            add(ConformanceRule::AfterEof, AALL, -1, QString::number(static_cast<qulonglong>(after.size())));
+    }
+
+    // The trailer's `/ID`: two strings (6.1.3).
+    const CosObject& id = table_.trailer().get("ID");
+    if (!id.isArray() || id.items().size() != 2 || !id.items()[0].isString() || !id.items()[1].isString())
+        add(ConformanceRule::TrailerId, AALL | XALL, -1);
+
+    // Object streams and cross-reference streams: PDF 1.5's, which part 1 and X-1a, both of PDF 1.4, do not have.
+    long long packedIn = -1;
+    for (const auto& [number, entry] : table_.entries()) {
+        if (entry.type == cos::XrefEntryType::InObjectStream && reachable_.count(number) != 0) {
+            packedIn = entry.field2;
+            break;
+        }
+    }
+    bool streamed = false;
+    for (const cos::XrefSection& section : table_.sections()) streamed = streamed || section.isStream;
+    if (packedIn >= 0 || streamed) add(ConformanceRule::ObjectStreams, A1 | X1, packedIn, {}, -1);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Every object the trailer reaches
+// ---------------------------------------------------------------------------------------------
+
+void Check::objects()
+{
+    for (const long long number : reachable_) {
+        const CosObject* value = fetch(number);
+        if (value == nullptr || !value->isDictionary()) continue;
+        if (value->isStream()) {
+            for (const char* key : {"F", "FFilter", "FDecodeParms"}) {
+                if (value->has(key)) {
+                    add(ConformanceRule::StreamExternal, AALL, number, text(key));
+                    break;
+                }
+            }
+            const CosObject* filter = resolve(value->get("Filter"));
+            bool lzw = filter != nullptr && filter->isName() && filter->text() == "LZWDecode";
+            if (filter != nullptr && filter->isArray()) {
+                for (const CosObject& item : filter->items()) lzw = lzw || (item.isName() && item.text() == "LZWDecode");
+            }
+            if (lzw) add(ConformanceRule::Lzw, AALL, number);
+
+            const std::string subtype = value->get("Subtype").isName() ? value->get("Subtype").text() : std::string();
+            if (subtype == "Image") {
+                if (resolve(value->get("Interpolate")) != nullptr && resolve(value->get("Interpolate"))->booleanValue())
+                    add(ConformanceRule::ImageInterpolate, AALL, number, {}, {}, imageBox(number, -1));
+                if (value->has("Alternates")) add(ConformanceRule::ImageAlternates, AALL, number, {}, {}, imageBox(number, -1));
+                const CosObject& intent = value->get("Intent");
+                if (intent.isName() && !knownIntent(intent.text())) add(ConformanceRule::RenderingIntent, AALL, number, text(intent.text()));
+            } else if (subtype == "PS") {
+                add(ConformanceRule::PostScript, AALL | XALL, number, QStringLiteral("PS"));
+            } else if (subtype == "Form") {
+                const CosObject& second = value->get("Subtype2");
+                if ((second.isName() && second.text() == "PS") || value->has("PS"))
+                    add(ConformanceRule::PostScript, AALL | XALL, number, QStringLiteral("Form"));
+            }
+        }
+        written(number, *value, 0);
+    }
+}
+
+// What is written INSIDE an object, not as one of its own: a page's `/Resources << /ExtGState << ... >> >>`, a file
+// specification in an `/AF` array. Direct values only -- a reference is an object `objects` visits for itself.
+void Check::written(long long holder, const CosObject& value, int depth)
+{
+    if (depth > 32) return;
+    if (value.isArray()) {
+        for (const CosObject& item : value.items()) written(holder, item, depth + 1);
+        return;
+    }
+    if (!value.isDictionary()) return;
+    if (value.has("EF")) embeddedFile(holder, value);
+    if (const CosObject* states = resolve(value.get("ExtGState")); states != nullptr && states->isDictionary())
+        graphicsStates(numberOr(value.get("ExtGState"), holder), *states);
+    for (const CosObject::Entry& entry : value.entries()) written(holder, entry.value, depth + 1);
+}
+
+void Check::graphicsStates(long long holder, const CosObject& resources)
+{
+    for (const CosObject::Entry& entry : resources.entries()) {
+        const CosObject* state = resolve(entry.value);
+        if (state == nullptr || !state->isDictionary()) continue;
+        const long long object = numberOr(entry.value, holder);
+        const CosObject& second = state->get("TR2");
+        if (state->has("TR")) add(ConformanceRule::TransferFunction, AALL, object, QStringLiteral("TR"));
+        else if (state->has("TR2") && !(second.isName() && second.text() == "Default"))
+            add(ConformanceRule::TransferFunction, AALL, object, QStringLiteral("TR2"));
+        const CosObject& intent = state->get("RI");
+        if (intent.isName() && !knownIntent(intent.text())) add(ConformanceRule::RenderingIntent, AALL, object, text(intent.text()));
+    }
+}
+
+// A file specification with an embedded file: none in part 1; a PDF/A-1 or -2 in part 2, by its own claim; named and
+// related in part 3 (ISO 19005-1 6.1.11; -2 and -3 6.8).
+void Check::embeddedFile(long long number, const CosObject& spec)
+{
+    add(ConformanceRule::EmbeddedFile, A1, number);
+
+    const CosObject* files = resolve(spec.get("EF"));
+    long long stream = -1;
+    if (files != nullptr && files->isDictionary()) {
+        for (const char* key : {"UF", "F"}) {
+            if (const CosObject* value = files->find(key); value != nullptr && value->isReference()) {
+                stream = value->reference().number;
+                break;
+            }
+        }
+    }
+    bool pdfa = false;
+    if (const std::optional<std::string> bytes = stream >= 0 ? decoded(stream) : std::nullopt; bytes && bytes->rfind("%PDF-", 0) == 0) {
+        if (auto opened = cos::openWithRepair(*bytes)) {
+            const MetadataOps::Reading inner = MetadataOps::read(opened.value().table);
+            const std::optional<QString> part = inner.metadata.xmp.simpleProperty(kPdfaId, QStringLiteral("part"));
+            pdfa = part && (*part == QLatin1String("1") || *part == QLatin1String("2"));
+        }
+    }
+    if (!pdfa) add(ConformanceRule::EmbeddedFileNotPdfA, A2, number);
+
+    QString missing;
+    if (!spec.get("AFRelationship").isName()) missing = QStringLiteral("AFRelationship");
+    else if (!spec.has("F")) missing = QStringLiteral("F");
+    else if (!spec.has("UF")) missing = QStringLiteral("UF");
+    else if (const CosObject* data = stream >= 0 ? fetch(stream) : nullptr; data == nullptr || !data->get("Subtype").isName())
+        missing = QStringLiteral("Subtype");
+    if (!missing.isEmpty()) add(ConformanceRule::EmbeddedFileRelation, A3, number, missing);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The catalog and its output intents
+// ---------------------------------------------------------------------------------------------
+
+void Check::intents()
+{
+    const CosObject* catalog = root_ >= 0 ? fetch(root_) : nullptr;
+    const CosObject* list = catalog != nullptr ? resolve(catalog->get("OutputIntents")) : nullptr;
+    if (list == nullptr || !list->isArray()) return;
+    for (const CosObject& item : list->items()) {
+        const CosObject* intent = resolve(item);
+        if (intent == nullptr || !intent->isDictionary()) continue;
+        Intent one;
+        one.object = numberOr(item, root_);
+        one.kind = intent->get("S").isName() ? intent->get("S").text() : std::string();
+        if (const CosObject* profile = intent->find("DestOutputProfile"); profile != nullptr && profile->isReference()) {
+            const CosObject* stream = fetch(profile->reference().number);
+            if (stream != nullptr && stream->isStream()) {
+                one.profile = profile->reference().number;
+                one.components = resolve(stream->get("N")) != nullptr ? resolve(stream->get("N"))->integerValue() : 0;
+            }
+        }
+        one.identified = intent->get("OutputConditionIdentifier").isString();
+        one.registered = intent->get("RegistryName").isString();
+        intents_.push_back(one);
+    }
+    // Every intent with a profile names the SAME one (ISO 19005-1 6.2.2, -2 6.2.3).
+    long long first = -1;
+    for (const Intent& intent : intents_) {
+        if (intent.profile < 0) continue;
+        if (first < 0) first = intent.profile;
+        else if (intent.profile != first) add(ConformanceRule::OutputIntentsDiffer, AALL, intent.object, {}, -1);
+    }
+}
+
+void Check::catalog()
+{
+    const CosObject* catalog = root_ >= 0 ? fetch(root_) : nullptr;
+    if (catalog == nullptr || !catalog->isDictionary()) return;
+    if (catalog->has("OCProperties")) add(ConformanceRule::OptionalContent, A1 | X1, root_, {}, -1);
+    if (catalog->has("AA")) add(ConformanceRule::AdditionalActions, AALL, root_, QStringLiteral("Catalog"), -1);
+    if (const CosObject* form = resolve(catalog->get("AcroForm")); form != nullptr && form->isDictionary()) {
+        const CosObject* need = resolve(form->get("NeedAppearances"));
+        if (need != nullptr && need->booleanValue()) add(ConformanceRule::NeedAppearances, AALL, numberOr(catalog->get("AcroForm"), root_), {}, -1);
+    }
+    if (const CosObject* names = resolve(catalog->get("Names")); names != nullptr && names->isDictionary() && names->has("JavaScript"))
+        add(ConformanceRule::ForbiddenAction, AALL, numberOr(catalog->get("Names"), root_), QStringLiteral("JavaScript"), -1);
+
+    // PDF/X: one PDF/X intent, identified, with its profile unless a registry names the condition; a trim or art box
+    // on every page.
+    std::vector<const Intent*> pdfx;
+    for (const Intent& intent : intents_) {
+        if (intent.kind == "GTS_PDFX") pdfx.push_back(&intent);
+    }
+    if (pdfx.empty()) add(ConformanceRule::OutputIntentX, XALL, root_, QStringLiteral("none"), -1);
+    else if (pdfx.size() > 1) add(ConformanceRule::OutputIntentX, XALL, pdfx[1]->object, QStringLiteral("several"), -1);
+    else if (!pdfx.front()->identified) add(ConformanceRule::OutputIntentX, XALL, pdfx.front()->object, QStringLiteral("OutputConditionIdentifier"), -1);
+    else if (!pdfx.front()->registered && pdfx.front()->profile < 0)
+        add(ConformanceRule::OutputIntentX, XALL, pdfx.front()->object, QStringLiteral("DestOutputProfile"), -1);
+    for (std::size_t index = 0; index < pages_.size(); ++index) {
+        const CosObject* page = fetch(pages_[index]);
+        if (page != nullptr && !page->has("TrimBox") && !page->has("ArtBox"))
+            add(ConformanceRule::TrimBox, XALL, pages_[index], {}, static_cast<int>(index));
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the walk saw: colour, transparency, operators, intents, inline images
+// ---------------------------------------------------------------------------------------------
+
+std::optional<core::PdfRect> Check::imageBox(long long object, int page) const
+{
+    for (const auto& [key, image] : use_.images) {
+        if (key.object != object || !key.place.empty()) continue;
+        for (const ImagePlacement& placed : image.placements) {
+            if (page >= 0 && placed.page != page) continue;
+            const auto& m = placed.matrix;
+            double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+            for (const auto& [u, v] : {std::pair{0.0, 0.0}, {1.0, 0.0}, {0.0, 1.0}, {1.0, 1.0}}) {
+                const double x = m[0] * u + m[2] * v + m[4];
+                const double y = m[1] * u + m[3] * v + m[5];
+                x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y);
+            }
+            if (!std::isfinite(x0) || !std::isfinite(y1)) return std::nullopt;
+            return core::PdfRect{{x0, y0}, {x1 - x0, y1 - y0}};
+        }
+    }
+    return std::nullopt;
+}
+
+void Check::walked()
+{
+    const Intent* pdfa = nullptr;
+    const Intent* pdfx = nullptr;
+    for (const Intent& intent : intents_) {
+        if (intent.kind == "GTS_PDFA1" && intent.profile >= 0 && pdfa == nullptr) pdfa = &intent;
+        if (intent.kind == "GTS_PDFX" && pdfx == nullptr) pdfx = &intent;
+    }
+    static const std::set<std::string> independent{"CalRGB", "CalGray", "Lab", "ICCBased"};
+
+    for (const auto& [index, page] : use_.pages) {
+        const long long here = page.object;
+        for (const auto& [space, how] : page.colourSpaces) {
+            (void)how;
+            const long long object = space.key.object != 0 ? space.key.object : here;
+            for (const std::string* family : {&space.family, &space.base}) {
+                if (family->empty()) continue;
+                const QString name = text(*family);
+                if (isDevice(*family)) {
+                    if (pdfa == nullptr) {
+                        add(ConformanceRule::DeviceColourNoIntent, AALL, object, name, index);
+                    } else if ((*family == "DeviceRGB" && pdfa->components != 3) || (*family == "DeviceCMYK" && pdfa->components != 4)) {
+                        add(ConformanceRule::DeviceColourMismatch, AALL, object, name, index);
+                    }
+                    if (pdfx != nullptr && pdfx->profile >= 0
+                        && ((*family == "DeviceRGB" && pdfx->components != 3) || (*family == "DeviceCMYK" && pdfx->components != 4)))
+                        add(ConformanceRule::DeviceColourMismatch, X4, object, name, index);
+                }
+                if (*family == "DeviceRGB" || independent.count(*family) != 0) add(ConformanceRule::ColourNotCmyk, X1, object, name, index);
+            }
+        }
+
+        const std::pair<unsigned, ConformanceRule> transparency[] = {
+            {SoftMasked, ConformanceRule::SoftMask}, {BlendsOver, ConformanceRule::BlendMode},
+            {ConstantAlpha, ConformanceRule::ConstantAlpha}, {ImageMasked, ConformanceRule::ImageSoftMask},
+            {Grouped, ConformanceRule::TransparencyGroup}, {PageGrouped, ConformanceRule::TransparencyGroup}};
+        for (const auto& [use, rule] : transparency) {
+            if (const auto at = page.transparencyAt.find(use); at != page.transparencyAt.end())
+                add(rule, A1 | X1, at->second, {}, index, rule == ConformanceRule::ImageSoftMask ? imageBox(at->second, index) : std::nullopt);
+        }
+        for (const auto& [object, word] : page.unknownOperators) add(ConformanceRule::UnknownOperator, AALL, object, text(word), index);
+        for (const auto& [object, intent] : page.renderingIntents) {
+            if (!knownIntent(intent)) add(ConformanceRule::RenderingIntent, AALL, object, text(intent), index);
+        }
+    }
+
+    // Inline images, which no object holds: their filter and `/I` (the walk wrote their abbreviations out).
+    for (const auto& [key, image] : use_.images) {
+        if (!image.isInline) continue;
+        const int page = image.placements.empty() ? -1 : image.placements.front().page;
+        const CosObject& filter = image.dictionary.get("Filter");
+        bool lzw = filter.isName() && filter.text() == "LZWDecode";
+        for (const CosObject& item : filter.items()) lzw = lzw || (item.isName() && item.text() == "LZWDecode");
+        if (lzw) add(ConformanceRule::Lzw, AALL, key.object, text(key.place), page);
+        if (image.dictionary.get("Interpolate").booleanValue()) add(ConformanceRule::ImageInterpolate, AALL, key.object, text(key.place), page);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fonts
+// ---------------------------------------------------------------------------------------------
+
+void Check::fonts()
+{
+    for (const auto& [key, font] : use_.fonts) {
+        const CosObject& dictionary = font.dictionary;
+        const std::string subtype = dictionary.get("Subtype").isName() ? dictionary.get("Subtype").text() : std::string();
+        if (subtype == "Type3") continue;
+        const QString name = dictionary.get("BaseFont").isName() ? text(dictionary.get("BaseFont").text()) : QString();
+        const CosObject* holder = &dictionary;
+        if (subtype == "Type0") {
+            const CosObject* descendants = resolve(dictionary.get("DescendantFonts"));
+            holder = descendants != nullptr && descendants->isArray() && !descendants->items().empty() ? resolve(descendants->items()[0]) : nullptr;
+        }
+        const CosObject* descriptor = holder != nullptr ? resolve(holder->get("FontDescriptor")) : nullptr;
+        bool embedded = false;
+        if (descriptor != nullptr && descriptor->isDictionary()) {
+            for (const char* file : {"FontFile", "FontFile2", "FontFile3"}) {
+                const CosObject* program = resolve(descriptor->get(file));
+                embedded = embedded || (program != nullptr && program->isStream());
+            }
+        }
+        if (font.rendered && !embedded) add(ConformanceRule::FontNotEmbedded, AALL | XALL, key.object, name);
+
+        if (subtype == "TrueType" && descriptor != nullptr && descriptor->isDictionary()) {
+            const bool symbolic = (resolve(descriptor->get("Flags")) != nullptr ? resolve(descriptor->get("Flags"))->integerValue() : 0) & 4;
+            const CosObject* encoding = resolve(dictionary.get("Encoding"));
+            const auto allowed = [](const CosObject* value) {
+                return value != nullptr && value->isName() && (value->text() == "WinAnsiEncoding" || value->text() == "MacRomanEncoding");
+            };
+            const bool written = encoding != nullptr && !encoding->isNull();
+            bool fine = symbolic ? !written : allowed(encoding);
+            if (!symbolic && !fine && encoding != nullptr && encoding->isDictionary()) fine = allowed(resolve(encoding->get("BaseEncoding")));
+            if (!fine) add(ConformanceRule::TrueTypeEncoding, AALL, key.object, name);
+        }
+        if (embedded && subtype != "Type0" && descriptor != nullptr) widths(key.object, dictionary, *descriptor, font);
+    }
+}
+
+// Each code shown against the advance of the glyph it draws (ISO 19005-1 6.3.6): one unit in a thousand of slack, as
+// veraPDF allows; a code several glyphs could answer is a fault only when none of them fits.
+void Check::widths(long long object, const CosObject& font, const CosObject& descriptor, const FontUse& use)
+{
+    if (!use.codesKnown || use.codes.empty()) return;
+    std::optional<ProgramKind> kind;
+    long long program = -1;
+    if (const CosObject* two = descriptor.find("FontFile2"); two != nullptr && two->isReference()) {
+        kind = ProgramKind::Sfnt;
+        program = two->reference().number;
+    } else if (const CosObject* three = descriptor.find("FontFile3"); three != nullptr && three->isReference()) {
+        const CosObject* stream = fetch(three->reference().number);
+        const std::string sub = stream != nullptr && stream->get("Subtype").isName() ? stream->get("Subtype").text() : std::string();
+        if (sub == "OpenType") kind = ProgramKind::Sfnt;
+        else if (sub == "Type1C") kind = ProgramKind::Cff;
+        program = three->reference().number;
+    }
+    if (!kind) return;
+    std::optional<std::string> bytes = decoded(program);
+    if (!bytes) return;
+    auto read = FontProgram::read(std::move(*bytes), *kind);
+    if (!read) return;
+    const FontProgram& face = read.value();
+    if (face.unitsPerEm() == 0) return;
+    const CosObject* list = resolve(font.get("Widths"));
+    const long long first = resolve(font.get("FirstChar")) != nullptr ? resolve(font.get("FirstChar"))->integerValue(-1) : -1;
+    if (list == nullptr || !list->isArray() || first < 0) return;
+    const double missing = resolve(descriptor.get("MissingWidth")) != nullptr ? resolve(descriptor.get("MissingWidth"))->numberValue(0.0) : 0.0;
+    const bool trueType = font.get("Subtype").isName() && font.get("Subtype").text() == "TrueType";
+    const bool symbolic = (resolve(descriptor.get("Flags")) != nullptr ? resolve(descriptor.get("Flags"))->integerValue() : 0) & 4;
+    const SimpleEncoding encoding = simpleEncodingOf(font, [this](const CosObject& value) { return resolve(value); });
+    const QString name = font.get("BaseFont").isName() ? text(font.get("BaseFont").text()) : QString();
+    for (const CharCode& code : use.codes) {
+        const long long at = static_cast<long long>(code.value) - first;
+        double width = missing;
+        if (at >= 0 && at < static_cast<long long>(list->items().size())) {
+            const CosObject* written = resolve(list->items()[static_cast<std::size_t>(at)]);
+            width = written != nullptr ? written->numberValue(missing) : missing;
+        }
+        const auto glyphs = simpleGlyphs(face, trueType, symbolic, encoding, {code});
+        if (!glyphs) continue;
+        std::set<unsigned> candidates = glyphs->glyphs;
+        candidates.erase(0);
+        if (candidates.empty()) continue;
+        bool fits = false;
+        for (const unsigned glyph : candidates) {
+            const auto advance = face.advance(glyph);
+            fits = fits || (advance && std::fabs(*advance * 1000.0 / face.unitsPerEm() - width) <= 1.0);
+        }
+        if (!fits) {
+            add(ConformanceRule::FontWidths, AALL, object, name + QLatin1Char(' ') + QString::number(code.value));
+            return;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Annotations and actions
+// ---------------------------------------------------------------------------------------------
+
+void Check::annotations()
+{
+    for (std::size_t index = 0; index < pages_.size(); ++index) {
+        const int page = static_cast<int>(index);
+        const CosObject* dictionary = fetch(pages_[index]);
+        if (dictionary == nullptr || !dictionary->isDictionary()) continue;
+        if (dictionary->has("AA")) add(ConformanceRule::AdditionalActions, A2 | A3, pages_[index], QStringLiteral("Page"), page);
+        const CosObject* list = resolve(dictionary->get("Annots"));
+        if (list == nullptr || !list->isArray()) continue;
+        for (const CosObject& item : list->items()) {
+            const CosObject* annotation = resolve(item);
+            if (annotation == nullptr || !annotation->isDictionary()) continue;
+            const long long object = numberOr(item, pages_[index]);
+            const std::string subtype = annotation->get("Subtype").isName() ? annotation->get("Subtype").text() : std::string();
+            std::optional<core::PdfRect> box;
+            double width = 0.0, height = 0.0;
+            if (const CosObject* rect = resolve(annotation->get("Rect")); rect != nullptr && rect->isArray() && rect->items().size() == 4) {
+                const auto n = [&](std::size_t i) { return resolve(rect->items()[i]) != nullptr ? resolve(rect->items()[i])->numberValue() : 0.0; };
+                const double x0 = std::min(n(0), n(2)), x1 = std::max(n(0), n(2)), y0 = std::min(n(1), n(3)), y1 = std::max(n(1), n(3));
+                width = x1 - x0;
+                height = y1 - y0;
+                box = core::PdfRect{{x0, y0}, {width, height}};
+            }
+            const QString kind = text(subtype);
+            const unsigned typeBreaks = (partOneAnnotations().count(subtype) == 0 ? A1 : 0u)
+                                        | (partTwoAnnotations().count(subtype) == 0 ? (A2 | A3) : 0u);
+            if (typeBreaks != 0) add(ConformanceRule::AnnotationType, typeBreaks, object, kind, page, box);
+
+            if (subtype != "Popup") {
+                const CosObject* written = resolve(annotation->get("F"));
+                const long long flags = written != nullptr ? written->integerValue() : 0;
+                const bool printed = (flags & 4) != 0 && (flags & (1 | 2 | 32)) == 0;
+                unsigned breaks = printed ? 0u : AALL;
+                if (printed && (flags & 256) != 0) breaks = A2 | A3;
+                if (breaks != 0) add(ConformanceRule::AnnotationFlags, breaks, object, QString::number(flags), page, box);
+            }
+            if (const CosObject* alpha = resolve(annotation->get("CA")); alpha != nullptr && alpha->isNumber() && alpha->numberValue() != 1.0)
+                add(ConformanceRule::AnnotationAlpha, A1, object, QString::number(alpha->numberValue()), page, box);
+            const CosObject* appearance = resolve(annotation->get("AP"));
+            if (appearance != nullptr && appearance->isDictionary()) {
+                for (const CosObject::Entry& entry : appearance->entries()) {
+                    if (entry.key != "N") {
+                        add(ConformanceRule::AppearanceKeys, AALL, object, text(entry.key), page, box);
+                        break;
+                    }
+                }
+            }
+            const bool normal = appearance != nullptr && appearance->isDictionary() && appearance->has("N");
+            if (!normal && subtype != "Popup" && subtype != "Link" && (width > 0.0 || height > 0.0))
+                add(ConformanceRule::AppearanceMissing, A2 | A3, object, kind, page, box);
+            if (subtype == "Widget" && annotation->has("AA")) add(ConformanceRule::AdditionalActions, AALL, object, kind, page, box);
+        }
+    }
+}
+
+void Check::action(const CosObject& value, long long holder, int depth, std::set<long long>& seen)
+{
+    if (depth > 32) return;
+    if (value.isReference() && !seen.insert(value.reference().number).second) return;
+    const CosObject* dictionary = resolve(value);
+    if (dictionary == nullptr) return;
+    if (dictionary->isArray()) {
+        for (const CosObject& item : dictionary->items()) action(item, holder, depth + 1, seen);
+        return;
+    }
+    if (!dictionary->isDictionary()) return;
+    const long long object = numberOr(value, holder);
+    const std::string kind = dictionary->get("S").isName() ? dictionary->get("S").text() : std::string();
+    const std::string named = dictionary->get("N").isName() ? dictionary->get("N").text() : std::string();
+    if (const unsigned breaks = forbiddenBy(kind, named); breaks != 0)
+        add(ConformanceRule::ForbiddenAction, breaks, object, kind == "Named" ? text("Named " + named) : text(kind));
+    if (const CosObject* next = dictionary->find("Next"); next != nullptr) action(*next, object, depth + 1, seen);
+}
+
+void Check::actions()
+{
+    std::set<long long> seen;
+    const auto additional = [&](const CosObject& holderValue, long long holder) {
+        const CosObject* triggers = resolve(holderValue);
+        if (triggers == nullptr || !triggers->isDictionary()) return;
+        for (const CosObject::Entry& entry : triggers->entries()) action(entry.value, numberOr(holderValue, holder), 0, seen);
+    };
+    const CosObject* catalog = root_ >= 0 ? fetch(root_) : nullptr;
+    if (catalog != nullptr && catalog->isDictionary()) {
+        if (const CosObject* open = catalog->find("OpenAction"); open != nullptr) {
+            const CosObject* resolved = resolve(*open);
+            if (resolved != nullptr && resolved->isDictionary()) action(*open, root_, 0, seen);
+        }
+        additional(catalog->get("AA"), root_);
+        // The outline, each item's `/A`.
+        if (const CosObject* outlines = resolve(catalog->get("Outlines")); outlines != nullptr && outlines->isDictionary()) {
+            std::deque<std::pair<CosObject, int>> items;
+            items.emplace_back(outlines->get("First"), 0);
+            std::set<long long> visited;
+            while (!items.empty()) {
+                auto [value, depth] = items.front();
+                items.pop_front();
+                if (!value.isReference() || depth > 64 || !visited.insert(value.reference().number).second) continue;
+                const CosObject* item = fetch(value.reference().number);
+                if (item == nullptr || !item->isDictionary()) continue;
+                if (const CosObject* a = item->find("A"); a != nullptr) action(*a, value.reference().number, 0, seen);
+                items.emplace_back(item->get("First"), depth + 1);
+                items.emplace_back(item->get("Next"), depth);
+            }
+        }
+        // The form's fields: `/AA` on any is forbidden in every part, and what it holds is read.
+        if (const CosObject* form = resolve(catalog->get("AcroForm")); form != nullptr && form->isDictionary()) {
+            std::deque<std::pair<CosObject, int>> fields;
+            if (const CosObject* list = resolve(form->get("Fields")); list != nullptr && list->isArray())
+                for (const CosObject& item : list->items()) fields.emplace_back(item, 0);
+            std::set<long long> visited;
+            while (!fields.empty()) {
+                auto [value, depth] = fields.front();
+                fields.pop_front();
+                if (!value.isReference() || depth > 32 || !visited.insert(value.reference().number).second) continue;
+                const long long number = value.reference().number;
+                const CosObject* field = fetch(number);
+                if (field == nullptr || !field->isDictionary()) continue;
+                if (field->has("AA")) {
+                    add(ConformanceRule::AdditionalActions, AALL, number, QStringLiteral("Field"));
+                    additional(field->get("AA"), number);
+                }
+                if (const CosObject* kids = resolve(field->get("Kids")); kids != nullptr && kids->isArray())
+                    for (const CosObject& kid : kids->items()) fields.emplace_back(kid, depth + 1);
+            }
+        }
+    }
+    for (std::size_t index = 0; index < pages_.size(); ++index) {
+        const CosObject* page = fetch(pages_[index]);
+        if (page == nullptr || !page->isDictionary()) continue;
+        additional(page->get("AA"), pages_[index]);
+        const CosObject* list = resolve(page->get("Annots"));
+        if (list == nullptr || !list->isArray()) continue;
+        for (const CosObject& item : list->items()) {
+            const CosObject* annotation = resolve(item);
+            if (annotation == nullptr || !annotation->isDictionary()) continue;
+            const long long object = numberOr(item, pages_[index]);
+            if (const CosObject* a = annotation->find("A"); a != nullptr) action(*a, object, 0, seen);
+            additional(annotation->get("AA"), object);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Metadata and identification
+// ---------------------------------------------------------------------------------------------
+
+void Check::metadata()
+{
+    reading_ = MetadataOps::read(table_);
+    const core::XmpPacket& packet = reading_.metadata.xmp;
+    const long long packetObject = reading_.packetNumber;
+    const long long infoObject = reading_.infoNumber;
+    const bool hasPacket = packetObject >= 0 && !packet.isAbsent();
+    if (!hasPacket) add(ConformanceRule::MetadataMissing, AALL | X4, root_, {}, -1);
+
+    if (hasPacket) {
+        if (!packet.isParsed()) {
+            add(ConformanceRule::Identification, AALL | X4, packetObject, QStringLiteral("malformed"), -1);
+        } else {
+            const QString part = packet.simpleProperty(kPdfaId, QStringLiteral("part")).value_or(QString());
+            const QString level = packet.simpleProperty(kPdfaId, QStringLiteral("conformance")).value_or(QString());
+            const QString said = QStringLiteral("%1%2").arg(part.isEmpty() ? QStringLiteral("-") : part, level.isEmpty() ? QStringLiteral("-") : level);
+            const bool aOrB = level == QLatin1String("A") || level == QLatin1String("B");
+            const bool aBOrU = aOrB || level == QLatin1String("U");
+            if (!(part == QLatin1String("1") && aOrB)) add(ConformanceRule::Identification, A1, packetObject, said, -1);
+            if (!(part == QLatin1String("2") && aBOrU)) add(ConformanceRule::Identification, A2, packetObject, said, -1);
+            if (!(part == QLatin1String("3") && aBOrU)) add(ConformanceRule::Identification, A3, packetObject, said, -1);
+            const QString version = packet.simpleProperty(kPdfxId, QStringLiteral("GTS_PDFXVersion")).value_or(QString());
+            if (!version.startsWith(QLatin1String("PDF/X-4"))) add(ConformanceRule::Identification, X4, packetObject, version, -1);
+            const QString trapped = packet.simpleProperty(kPdf, QStringLiteral("Trapped")).value_or(QString());
+            if (trapped != QLatin1String("True") && trapped != QLatin1String("False"))
+                add(ConformanceRule::Trapped, X4, packetObject, trapped, -1);
+            for (const char* id : {"DocumentID", "VersionID", "RenditionClass"}) {
+                if (!packet.simpleProperty(kXmpMM, QLatin1String(id))) {
+                    add(ConformanceRule::XmpIdentifiers, X4, packetObject, QLatin1String(id), -1);
+                    break;
+                }
+            }
+            // Part 1: every Info entry has its XMP counterpart, and they agree (dates as instants).
+            for (int f = 0; f < core::Metadata::kFieldCount; ++f) {
+                const auto field = static_cast<core::Metadata::Field>(f);
+                if (reading_.metadata.info(field).isEmpty()) continue;
+                if (!reading_.metadata.fromXmp(field) || reading_.metadata.disagrees(field))
+                    add(ConformanceRule::InfoMatchesXmp, A1, infoObject >= 0 ? infoObject : root_, QLatin1String(core::Metadata::infoKey(field)), -1);
+            }
+        }
+    }
+
+    // PDF/X-1a says itself in the Info dictionary.
+    const CosObject* info = infoObject >= 0 ? fetch(infoObject) : nullptr;
+    const auto infoText = [&](const char* key) {
+        const CosObject* value = info != nullptr && info->isDictionary() ? resolve(info->get(key)) : nullptr;
+        return value != nullptr && value->isString() ? EmbeddedFileReader::decodeTextString(value->text()) : QString();
+    };
+    const QString version = infoText("GTS_PDFXVersion");
+    if (!version.startsWith(QLatin1String("PDF/X-1"))) add(ConformanceRule::Identification, X1, infoObject >= 0 ? infoObject : root_, version, -1);
+    const CosObject* trapped = info != nullptr && info->isDictionary() ? resolve(info->get("Trapped")) : nullptr;
+    if (trapped == nullptr || !trapped->isName() || (trapped->text() != "True" && trapped->text() != "False"))
+        add(ConformanceRule::Trapped, X1, infoObject >= 0 ? infoObject : root_, {}, -1);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The run, and the five reports
+// ---------------------------------------------------------------------------------------------
+
+core::Result<core::ConformanceReports> Check::run()
+{
+    auto pages = PageOps::walk(table_);
+    if (!pages) return pages.error();
+    for (const PageEntry& page : pages.value().pages) pages_.push_back(page.number);
+    auto contents = ContentWalker::document(table_);
+    if (!contents) return contents.error();
+    use_ = std::move(contents).value();
+
+    reach();
+    structure();
+    objects();
+    intents();
+    catalog();
+    walked();
+    fonts();
+    annotations();
+    actions();
+    metadata();
+
+    std::map<ConformanceRule, std::size_t> order;
+    for (std::size_t i = 0; i < ruleRows().size(); ++i) order.emplace(ruleRows()[i].rule, i);
+    std::stable_sort(found_.begin(), found_.end(), [&order](const Found& a, const Found& b) {
+        return std::make_tuple(a.page, order.at(a.rule), a.object) < std::make_tuple(b.page, order.at(b.rule), b.object);
+    });
+
+    core::ConformanceReports out;
+    for (const ConformanceTarget target : core::kConformanceTargets) {
+        const unsigned bit = core::conformanceTargetBit(target);
+        core::ConformanceReport report;
+        report.target = target;
+        report.repaired = repaired_;
+        std::map<ConformanceRule, std::size_t> listed;
+        bool identified = true;
+        for (const Found& one : found_) {
+            if ((one.targets & bit) == 0) continue;
+            const ConformanceRuleRow& row = ConformanceChecker::row(one.rule);
+            if (one.rule == ConformanceRule::Identification || one.rule == ConformanceRule::MetadataMissing) identified = false;
+            if (listed[one.rule]++ >= core::ConformanceReport::kMaxPerRule) {
+                ++report.omitted[text(row.id)];
+                continue;
+            }
+            report.violations.push_back({text(row.id), text(row.key), ConformanceChecker::clause(row, target), one.object, one.page,
+                                         one.box, one.context});
+        }
+        report.claimed = identified;
+        for (const ConformanceRuleRow& row : uncheckedRows()) {
+            if ((row.targets & bit) != 0)
+                report.notChecked.push_back({text(row.id), text(row.key), ConformanceChecker::clause(row, target)});
+        }
+        out.reports.push_back(std::move(report));
+    }
+    return out;
+}
+
+} // namespace
+
+const std::vector<ConformanceRuleRow>& ConformanceChecker::rules() { return ruleRows(); }
+
+const std::vector<ConformanceRuleRow>& ConformanceChecker::unchecked() { return uncheckedRows(); }
+
+const ConformanceRuleRow& ConformanceChecker::row(ConformanceRule rule)
+{
+    return ruleRows()[static_cast<std::size_t>(rule)];
+}
+
+QString ConformanceChecker::clause(const ConformanceRuleRow& row, ConformanceTarget target)
+{
+    switch (target) {
+    case ConformanceTarget::PdfA1b: return QStringLiteral("ISO 19005-1 ") + text(row.clauseA1);
+    case ConformanceTarget::PdfA2b: return QStringLiteral("ISO 19005-2 ") + text(row.clauseA23);
+    case ConformanceTarget::PdfA3b: return QStringLiteral("ISO 19005-3 ") + text(row.clauseA23);
+    case ConformanceTarget::PdfX1a: return QStringLiteral("ISO 15930-4");
+    case ConformanceTarget::PdfX4: return QStringLiteral("ISO 15930-7");
+    }
+    return {};
+}
+
+core::Result<core::ConformanceReports> ConformanceChecker::check(std::string_view file)
+{
+    auto opened = cos::openWithRepair(file);
+    if (!opened) {
+        // The reader's own refusal of an encrypted file is said as such; anything else it could not open is unreadable.
+        if (QLatin1String(opened.error().messageKey) == QLatin1String("error.pdf.encrypted")) return opened.error();
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.conformance.unreadable"),
+                           QString(opened.error().messageKey)};
+    }
+    cos::XrefTable& table = opened.value().table;
+    if (table.isEncrypted()) return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.pdf.encrypted"), QString()};
+    Check check(file, table, !opened.value().usedOriginalXref);
+    return check.run();
+}
+
+} // namespace rawpage::pdf::ops

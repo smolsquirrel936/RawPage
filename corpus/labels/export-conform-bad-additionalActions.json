@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-additionalActions.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "additionalActions",
+ "object": 15,
+ "page": -1,
+ "fault": "The catalog has /AA: an action when the document closes (itself an allowed one).",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/AA <<",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

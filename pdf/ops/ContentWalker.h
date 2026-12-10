@@ -66,6 +66,9 @@ struct FontUse {
     cos::CosObject dictionary;
     bool codesKnown = true;
     std::set<CharCode> codes;   // shown anywhere in what was walked
+    // Stage 8 T10 (D8-18): shown at least once in a render mode other than 3, *neither fill nor stroke* -- what PDF/A
+    // requires embedded (ISO 19005-1 6.3.4). A font shown only invisibly, as an OCR layer's is, is not drawn.
+    bool rendered = false;
 };
 
 // How often a code was shown on a page: in its content and the forms drawn there, which is what a text extractor reads;
@@ -147,6 +150,17 @@ struct PageUse {
     double cellWidth = 0.0;
     double cellHeight = 0.0;
     std::vector<WalkNote> notes;   // at most `ContentWalker::kMaxNotes`
+
+    // Stage 8 T10 (D8-18) -- what a conformance check must NAME, not only know:
+    //   * the object that first made the page transparent in each way (`TransparencyUse` bit -> object): the graphics
+    //     state, the image, the form; the page's own object for its `/Group`;
+    //   * every operator no reader knows, by the stream it is in -- INSIDE `BX`/`EX` too, which the parser's notes leave
+    //     out on purpose (a reader may skip them there) and PDF/A forbids all the same (ISO 19005-1 6.2.10);
+    //   * every rendering intent the `ri` operator names, by the stream it is in.
+    // Each list holds at most `ContentWalker::kMaxNotes`.
+    std::map<unsigned, long long> transparencyAt;
+    std::vector<std::pair<long long, std::string>> unknownOperators;
+    std::vector<std::pair<long long, std::string>> renderingIntents;
 };
 
 struct ContentUse {

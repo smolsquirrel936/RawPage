@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-fontNotEmbedded.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "fontNotEmbedded",
+ "object": 11,
+ "page": 0,
+ "fault": "A line is shown in Helvetica, which the file does not embed.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/BaseFont /Helvetica",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

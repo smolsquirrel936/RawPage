@@ -53,6 +53,11 @@ add_library(rawpage_ops STATIC
     # again at the size they are drawn, the clean-up.
     SpaceAudit.h
     SpaceAudit.cpp
+    # S8 T10 (D8-18): PDF/A-1b, 2b, 3b, PDF/X-1a and X-4 checked by a TABLE of rules, each violation by rule, object and
+    # page -- one read and one walk for all five.
+    ConformanceChecker.h
+    ConformanceChecker.cpp
+    ConformanceRules.def
     OptimizeOps.h
     OptimizeOps.cpp
     # S8 T8 (D8-15, Q3): a font program cut to the glyphs shown, glyph ids kept, by HarfBuzz's subsetter -- and which

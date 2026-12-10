@@ -1,0 +1,115 @@
+// -*- C++ -*-  THE CONFORMANCE RULES. Stage 8 T10, decision D8-18 (`Stage8-SaveExport-Plan.md` §3.5; guide A-61 ... A-64).
+//
+// ONE ROW PER RULE, and every row is a rule that has been SEEN TO FIRE: `corpus/export/conform/bad-<id>.pdf` carries
+// exactly one fault, for exactly this rule, and `tst_conformance` (guide A-61) walks this table and fails a row with
+// no such file, a file that does not fire its row, or one that fires any other. *A checker with a rule nobody has seen
+// fire is a checker that says yes* (D8-18's why).
+//
+// This file is #included with different macro definitions. It has no include guard on purpose.
+//
+//   RAWPAGE_CONFORMANCE_RULE(Enumerator, "id", targets, "ISO 19005-1 clause", "ISO 19005-2/-3 clause", "catalog key")
+//   RAWPAGE_CONFORMANCE_UNCHECKED(Enumerator, "id", targets, "ISO 19005-1 clause", "ISO 19005-2/-3 clause", "catalog key")
+//
+// `targets` is a sum of `A1`, `A2`, `A3`, `X1`, `X4` (or `AALL`, `XALL`), which the includer defines. A clause is the
+// section of the PDF/A part the target is; parts 2 and 3 share their numbering, so one column serves both. **A PDF/X
+// rule cites the standard and NO SECTION** (ISO 15930-4 for X-1a, -7 for X-4): no copy of either text was at hand when
+// these rows were written, and a guessed section number would be a false citation. That bound is P-5's
+// (`Stage8-SaveExport-Plan.md` §7): what PDF/X means here is our reading of the standards, judged by nobody else.
+//
+// WHAT EACH RULE READS -- the checker's header (`pdf/ops/ConformanceChecker.h`) says it in full; in a word here:
+//   * the FILE's bytes: the header and its binary comment, what follows the last `%%EOF`;
+//   * the TRAILER and every OBJECT the trailer reaches: stream dictionaries, file specifications, actions, the
+//     catalog's entries, annotations, extended graphics states, images and XObjects;
+//   * D8-6's WALK of every page: the colour spaces painted with, what is transparent, the fonts shown and their codes,
+//     the operators no reader knows, the rendering intents named;
+//   * the XMP PACKET (`core/doc/XmpPacket`) and the document information, as `core/doc/Metadata` reads them.
+//
+// THE CATALOG KEYS are `conformance.rule.<id>` -- its argument, `%1`, is the violation's context -- and
+// `conformance.unchecked.<id>`. Written out rather than derived because `tools/i18n-lint` reads this file as text.
+//
+// UNCHECKED ROWS are what each target REQUIRES and this checker does not read. A report lists them for its target as
+// *not checked* (D8-18): never as passed. A requirement that is not a level-B one -- structure, Unicode, every level A
+// and U clause -- is not a requirement of any target here and is not listed.
+
+#ifndef RAWPAGE_CONFORMANCE_RULE
+#define RAWPAGE_CONFORMANCE_RULE(Enumerator, Id, Targets, ClauseA1, ClauseA23, Key)
+#endif
+#ifndef RAWPAGE_CONFORMANCE_UNCHECKED
+#define RAWPAGE_CONFORMANCE_UNCHECKED(Enumerator, Id, Targets, ClauseA1, ClauseA23, Key)
+#endif
+
+// ---- The file ---------------------------------------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(FileHeader,            "fileHeader",            AALL,      "6.1.2",  "6.1.2",      "conformance.rule.fileHeader")
+RAWPAGE_CONFORMANCE_RULE(TrailerId,             "trailerId",             AALL|XALL, "6.1.3",  "6.1.3",      "conformance.rule.trailerId")
+RAWPAGE_CONFORMANCE_RULE(AfterEof,              "afterEof",              AALL,      "6.1.3",  "6.1.3",      "conformance.rule.afterEof")
+RAWPAGE_CONFORMANCE_RULE(StreamExternal,        "streamExternal",        AALL,      "6.1.7",  "6.1.7.1",    "conformance.rule.streamExternal")
+RAWPAGE_CONFORMANCE_RULE(Lzw,                   "lzw",                   AALL,      "6.1.10", "6.1.7.2",    "conformance.rule.lzw")
+RAWPAGE_CONFORMANCE_RULE(ObjectStreams,         "objectStreams",         A1|X1,     "6.1.1",  "",           "conformance.rule.objectStreams")
+RAWPAGE_CONFORMANCE_RULE(EmbeddedFile,          "embeddedFile",          A1,        "6.1.11", "",           "conformance.rule.embeddedFile")
+RAWPAGE_CONFORMANCE_RULE(EmbeddedFileNotPdfA,   "embeddedFileNotPdfA",   A2,        "",       "6.8",        "conformance.rule.embeddedFileNotPdfA")
+RAWPAGE_CONFORMANCE_RULE(EmbeddedFileRelation,  "embeddedFileRelation",  A3,        "",       "6.8",        "conformance.rule.embeddedFileRelation")
+RAWPAGE_CONFORMANCE_RULE(OptionalContent,       "optionalContent",       A1|X1,     "6.1.13", "",           "conformance.rule.optionalContent")
+
+// ---- Transparency: part 1 and X-1a have none ---------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(SoftMask,              "softMask",              A1|X1,     "6.4",    "",           "conformance.rule.softMask")
+RAWPAGE_CONFORMANCE_RULE(BlendMode,             "blendMode",             A1|X1,     "6.4",    "",           "conformance.rule.blendMode")
+RAWPAGE_CONFORMANCE_RULE(ConstantAlpha,         "constantAlpha",         A1|X1,     "6.4",    "",           "conformance.rule.constantAlpha")
+RAWPAGE_CONFORMANCE_RULE(ImageSoftMask,         "imageSoftMask",         A1|X1,     "6.4",    "",           "conformance.rule.imageSoftMask")
+RAWPAGE_CONFORMANCE_RULE(TransparencyGroup,     "transparencyGroup",     A1|X1,     "6.4",    "",           "conformance.rule.transparencyGroup")
+
+// ---- Colour ------------------------------------------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(DeviceColourNoIntent,  "deviceColourNoIntent",  AALL,      "6.2.3.3", "6.2.4.3",   "conformance.rule.deviceColourNoIntent")
+RAWPAGE_CONFORMANCE_RULE(DeviceColourMismatch,  "deviceColourMismatch",  AALL|X4,   "6.2.3.3", "6.2.4.3",   "conformance.rule.deviceColourMismatch")
+RAWPAGE_CONFORMANCE_RULE(OutputIntentsDiffer,   "outputIntentsDiffer",   AALL,      "6.2.2",  "6.2.3",      "conformance.rule.outputIntentsDiffer")
+RAWPAGE_CONFORMANCE_RULE(ColourNotCmyk,         "colourNotCmyk",         X1,        "",       "",           "conformance.rule.colourNotCmyk")
+
+// ---- Images, XObjects, graphics states, content ------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(ImageInterpolate,      "imageInterpolate",      AALL,      "6.2.4",  "6.2.8",      "conformance.rule.imageInterpolate")
+RAWPAGE_CONFORMANCE_RULE(ImageAlternates,       "imageAlternates",       AALL,      "6.2.4",  "6.2.8",      "conformance.rule.imageAlternates")
+RAWPAGE_CONFORMANCE_RULE(PostScript,            "postScript",            AALL|XALL, "6.2.7",  "6.2.9",      "conformance.rule.postScript")
+RAWPAGE_CONFORMANCE_RULE(TransferFunction,      "transferFunction",      AALL,      "6.2.8",  "6.2.5",      "conformance.rule.transferFunction")
+RAWPAGE_CONFORMANCE_RULE(RenderingIntent,       "renderingIntent",       AALL,      "6.2.9",  "6.2.6",      "conformance.rule.renderingIntent")
+RAWPAGE_CONFORMANCE_RULE(UnknownOperator,       "unknownOperator",       AALL,      "6.2.10", "6.2.2",      "conformance.rule.unknownOperator")
+
+// ---- Fonts -------------------------------------------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(FontNotEmbedded,       "fontNotEmbedded",       AALL|XALL, "6.3.4",  "6.2.11.4.1", "conformance.rule.fontNotEmbedded")
+RAWPAGE_CONFORMANCE_RULE(FontWidths,            "fontWidths",            AALL,      "6.3.6",  "6.2.11.5",   "conformance.rule.fontWidths")
+RAWPAGE_CONFORMANCE_RULE(TrueTypeEncoding,      "trueTypeEncoding",      AALL,      "6.3.7",  "6.2.11.6",   "conformance.rule.trueTypeEncoding")
+
+// ---- Annotations, actions, forms ---------------------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(AnnotationType,        "annotationType",        AALL,      "6.5.2",  "6.3.1",      "conformance.rule.annotationType")
+RAWPAGE_CONFORMANCE_RULE(AnnotationFlags,       "annotationFlags",       AALL,      "6.5.3",  "6.3.2",      "conformance.rule.annotationFlags")
+RAWPAGE_CONFORMANCE_RULE(AnnotationAlpha,       "annotationAlpha",       A1,        "6.5.3",  "",           "conformance.rule.annotationAlpha")
+RAWPAGE_CONFORMANCE_RULE(AppearanceKeys,        "appearanceKeys",        AALL,      "6.5.3",  "6.3.3",      "conformance.rule.appearanceKeys")
+RAWPAGE_CONFORMANCE_RULE(AppearanceMissing,     "appearanceMissing",     A2|A3,     "",       "6.3.3",      "conformance.rule.appearanceMissing")
+RAWPAGE_CONFORMANCE_RULE(ForbiddenAction,       "forbiddenAction",       AALL,      "6.6.1",  "6.5.1",      "conformance.rule.forbiddenAction")
+RAWPAGE_CONFORMANCE_RULE(AdditionalActions,     "additionalActions",     AALL,      "6.6.2",  "6.5.2",      "conformance.rule.additionalActions")
+RAWPAGE_CONFORMANCE_RULE(NeedAppearances,       "needAppearances",       AALL,      "6.9",    "6.4.1",      "conformance.rule.needAppearances")
+
+// ---- Metadata and identification ---------------------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(MetadataMissing,       "metadataMissing",       AALL|X4,   "6.7.2",  "6.6.2.1",    "conformance.rule.metadataMissing")
+RAWPAGE_CONFORMANCE_RULE(Identification,        "identification",        AALL|XALL, "6.7.11", "6.6.4",      "conformance.rule.identification")
+RAWPAGE_CONFORMANCE_RULE(InfoMatchesXmp,        "infoMatchesXmp",        A1,        "6.7.3",  "",           "conformance.rule.infoMatchesXmp")
+
+// ---- PDF/X's own -------------------------------------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_RULE(OutputIntentX,         "outputIntentX",         XALL,      "",       "",           "conformance.rule.outputIntentX")
+RAWPAGE_CONFORMANCE_RULE(TrimBox,               "trimBox",               XALL,      "",       "",           "conformance.rule.trimBox")
+RAWPAGE_CONFORMANCE_RULE(Trapped,               "trapped",               XALL,      "",       "",           "conformance.rule.trapped")
+RAWPAGE_CONFORMANCE_RULE(XmpIdentifiers,        "xmpIdentifiers",        X4,        "",       "",           "conformance.rule.xmpIdentifiers")
+
+// ---- Not checked -------------------------------------------------------------------------------------------------------
+RAWPAGE_CONFORMANCE_UNCHECKED(Syntax,             "syntax",             AALL|XALL, "6.1.4 ... 6.1.9", "6.1.4 ... 6.1.10", "conformance.unchecked.syntax")
+RAWPAGE_CONFORMANCE_UNCHECKED(Limits,             "limits",             AALL,      "6.1.12",          "6.1.13",           "conformance.unchecked.limits")
+RAWPAGE_CONFORMANCE_UNCHECKED(IccProfiles,        "iccProfiles",        AALL|X4,   "6.2.2, 6.2.3",    "6.2.3, 6.2.4.2",   "conformance.unchecked.iccProfiles")
+RAWPAGE_CONFORMANCE_UNCHECKED(FontPrograms,       "fontPrograms",       AALL|XALL, "6.3.2 ... 6.3.7", "6.2.11.2 ... 6.2.11.6", "conformance.unchecked.fontPrograms")
+RAWPAGE_CONFORMANCE_UNCHECKED(XmpSchemas,         "xmpSchemas",         AALL|X4,   "6.7.4 ... 6.7.9", "6.6.2",            "conformance.unchecked.xmpSchemas")
+RAWPAGE_CONFORMANCE_UNCHECKED(AnnotationColours,  "annotationColours",  A1,        "6.5.3",           "",                 "conformance.unchecked.annotationColours")
+RAWPAGE_CONFORMANCE_UNCHECKED(AttachedPdfA,       "attachedPdfA",       A2,        "",                "6.8",              "conformance.unchecked.attachedPdfA")
+RAWPAGE_CONFORMANCE_UNCHECKED(TransparencyDetails,"transparencyDetails",A2|A3,     "",                "6.2.10",           "conformance.unchecked.transparencyDetails")
+RAWPAGE_CONFORMANCE_UNCHECKED(OptionalContentSet, "optionalContentSet", A2|A3,     "",                "6.9",              "conformance.unchecked.optionalContentSet")
+RAWPAGE_CONFORMANCE_UNCHECKED(FormDetails,        "formDetails",        AALL,      "6.9",             "6.4",              "conformance.unchecked.formDetails")
+RAWPAGE_CONFORMANCE_UNCHECKED(PdfxDetails,        "pdfxDetails",        XALL,      "",                "",                 "conformance.unchecked.pdfxDetails")
+
+// Both macros are undefined here, so the next include starts clean -- a default left defined would be redefined.
+#undef RAWPAGE_CONFORMANCE_RULE
+#undef RAWPAGE_CONFORMANCE_UNCHECKED

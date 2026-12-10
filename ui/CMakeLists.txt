@@ -41,6 +41,7 @@ add_library(rawpage_ui STATIC
     shell/MainWindowTags.cpp        # Stage 7 T18 -- the Tags pane's commands, its order overlay and the export (D7-48)
     shell/MainWindowMetadata.cpp    # Stage 8 T5 -- Document Properties' command and Revert (D8-8, D8-10)
     shell/MainWindowOptimize.cpp    # Stage 8 T9 -- save.optimize and save.reduceSize: the copy, its run, its bar (D8-17)
+    shell/MainWindowConformance.cpp # Stage 8 T10 -- save.checkConformance: the report, its check, a row to its page (D8-18)
     # S6 T14 (D6-18): the window's half of a sound comment -- the recorder and the WAV asked, a sound played.
     shell/MainWindowAudio.cpp
     shell/CommentMigration.h
@@ -372,6 +373,8 @@ add_library(rawpage_ui STATIC
     dialogs/FlattenDialog.cpp
     dialogs/OptimizerDialog.h          # S8 T9 (D8-17): what save.optimize asks, the audit and the estimate
     dialogs/OptimizerDialog.cpp
+    dialogs/ConformanceReportDialog.h  # S8 T10 (D8-18): the five targets' report, every violation where it is
+    dialogs/ConformanceReportDialog.cpp
 
     # Stage 3 T11. The recovery prompt's question -- recover, discard or decide later, per document -- and
     # nothing else: app/RecoveryPrompt discovers, and MainWindow::recoverDocument replays.

@@ -74,6 +74,7 @@ public:
     using Done = std::function<void(Result<CopiedDocument>)>;
     using AuditDone = std::function<void(Result<RewriteSource::Audits>)>;
     using EstimateDone = std::function<void(Result<CopyEstimate>)>;
+    using CheckDone = std::function<void(Result<ConformanceReports>)>;
 
     // `durableFiles` may be null, and every copy is then refused by key, as every save is.
     CopyRunner(IDocumentBackend& backend, platform::IDurableFiles* durableFiles);
@@ -99,6 +100,12 @@ public:
     // its own, `RewriteSource::put` into the temporary path (read back: those bytes or nothing), the flush, the
     // replace. A cancel before the replace leaves no file. The bytes are NOT made again: the file is the estimate.
     Status commit(const QString& ownPath, CopyRequest request, CopyEstimate estimate, Progress progress, Done done);
+
+    // ---- Stage 8 T10 (D8-18): THE CONFORMANCE CHECK, the report dialog's. The document as a save would write it NOW --
+    // unsaved edits in it -- checked against the five targets on the worker (`RewriteSource::checkConformance`); one run
+    // at a time with the others, refused at once by `error.rewrite.busy` beside one and by the backend's refusal of the
+    // snapshot (an encrypted document: `error.pdf.encrypted`); `done` exactly once, posted back. Nothing written.
+    Status check(DocumentHandle document, CheckDone done);
 
     bool isRunning() const noexcept { return running_; }
     void cancel() noexcept { cancelled_->store(true); }

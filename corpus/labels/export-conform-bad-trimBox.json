@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-trimBox.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/X-4",
+ "rule": "trimBox",
+ "object": 6,
+ "page": 0,
+ "fault": "The page has a bleed box and neither a trim box nor an art box.",
+ "base": "export/conform/good-x4.pdf",
+ "present": null,
+ "absent": "/TrimBox",
+ "judge": "nothing: no free PDF/X validator exists (Stage8-SaveExport-Plan.md P-5)"
+}

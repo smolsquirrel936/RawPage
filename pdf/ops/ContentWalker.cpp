@@ -188,6 +188,8 @@ private:
 
     void note(WalkProblem problem, const Frame& frame, std::string_view what);
     void incomplete(WalkProblem problem, const Frame& frame, std::string_view what);
+    // Stage 8 T10: the page uses transparency in this way, first by `object` (`PageUse::transparencyAt`).
+    void transparent(TransparencyUse use, long long object);
     At resource(const Frame& frame, std::string_view category, std::string_view name, UseKey* key);
 
     std::vector<ColourSpaceUse> colourSpace(const CosObject& value, UseKey key, const Frame& frame, int depth, bool remap);
@@ -317,6 +319,12 @@ const cos::Bytes* ContentWalker::Walk::decoded(long long number, const CosObject
 void ContentWalker::Walk::note(WalkProblem problem, const Frame& frame, std::string_view what)
 {
     if (page_->notes.size() < kMaxNotes) page_->notes.push_back({problem, ContentNote::UnknownOperator, frame.owner, std::string(what.substr(0, 64))});
+}
+
+void ContentWalker::Walk::transparent(TransparencyUse use, long long object)
+{
+    page_->transparency |= use;
+    page_->transparencyAt.emplace(static_cast<unsigned>(use), object);
 }
 
 void ContentWalker::Walk::incomplete(WalkProblem problem, const Frame& frame, std::string_view what)
@@ -596,6 +604,7 @@ bool ContentWalker::Walk::show(std::string_view bytes, const State& state, const
         const CharCode code = font->codes.next(bytes, at);
         ShownCount& count = (*font->counts)[code];
         if (count.inContent + count.elsewhere == 0) font->use->codes.insert(code);
+        if (state.mode != 3) font->use->rendered = true;
         ++(frame.inContent ? count.inContent : count.elsewhere);
         if (!font->type3) continue;
 
@@ -638,11 +647,13 @@ void ContentWalker::Walk::graphicsState(const At& dictionary, State& state, cons
         } else if (one.key == "BM") {
             // A name, or an array of them whose first the reader knows; the table of those is the reader's.
             const CosObject& mode = at.value->isArray() && !at.value->items().empty() ? at.value->items().front() : *at.value;
-            if (mode.isName() && mode.text() != "Normal" && mode.text() != "Compatible") page_->transparency |= BlendsOver;
+            if (mode.isName() && mode.text() != "Normal" && mode.text() != "Compatible")
+                transparent(BlendsOver, dictionary.object != 0 ? dictionary.object : frame.owner);
         } else if (one.key == "CA" || one.key == "ca") {
-            if (at.value->isNumber() && at.value->numberValue() < 1.0) page_->transparency |= ConstantAlpha;
+            if (at.value->isNumber() && at.value->numberValue() < 1.0)
+                transparent(ConstantAlpha, dictionary.object != 0 ? dictionary.object : frame.owner);
         } else if (one.key == "SMask" && at.value->isDictionary()) {
-            page_->transparency |= SoftMasked;
+            transparent(SoftMasked, dictionary.object != 0 ? dictionary.object : frame.owner);
             const At group = follow(at.value->get("G"));
             if (group.value == nullptr || !group.value->isStream() || group.object == 0) {
                 note(WalkProblem::NoSuchResource, frame, "SMask");
@@ -694,7 +705,7 @@ void ContentWalker::Walk::image(const CosObject& dictionary, const UseKey& key, 
     const At soft = entry(at, "SMask");
     const At inData = entry(at, "SMaskInData");
     if ((soft.value != nullptr && soft.value->isStream()) || (inData.value != nullptr && inData.value->integerValue() != 0))
-        page_->transparency |= ImageMasked;
+        transparent(ImageMasked, key.object != 0 ? key.object : frame.owner);
 }
 
 bool ContentWalker::Walk::inlineImage(const ContentOperator& op, std::string_view source, State& state, const Frame& frame)
@@ -729,7 +740,7 @@ bool ContentWalker::Walk::external(std::string_view name, const State& state, co
     if (kind != "Form") return false;   // PostScript, which no reader draws
     const At group = entry(at, "Group");
     if (group.value != nullptr && entry(group, "S").value != nullptr && entry(group, "S").value->text() == "Transparency")
-        page_->transparency |= Grouped;
+        transparent(Grouped, key.object);
     Frame inside = frame;
     State drawn = state;
     const At matrix = entry(at, "Matrix");
@@ -855,8 +866,14 @@ bool ContentWalker::Walk::read(std::string_view source, const Frame& frame, Stat
             incomplete(WalkProblem::TooMuch, frame, op->word);
             break;
         }
+        if (op->op == ContentOp::Unknown && page_->unknownOperators.size() < kMaxNotes)
+            page_->unknownOperators.emplace_back(frame.owner, std::string(op->word.substr(0, 64)));
         if (!op->usable) continue;
         switch (op->op) {
+        case ContentOp::RenderingIntent:
+            if (!op->operands.empty() && op->operands[0].isName() && page_->renderingIntents.size() < kMaxNotes)
+                page_->renderingIntents.emplace_back(frame.owner, op->operands[0].text());
+            break;
         case ContentOp::Save:
             if (saved.size() < kMaxSaves) {
                 saved.push_back(state);
@@ -989,7 +1006,7 @@ void ContentWalker::Walk::appearances(const CosObject& page, const Frame& frame)
             state.stroke = state.fill;
             const At group = entry(at, "Group");
             if (group.value != nullptr && entry(group, "S").value != nullptr && entry(group, "S").value->text() == "Transparency")
-                page_->transparency |= Grouped;
+                transparent(Grouped, at.object);
             (void)enter(at.object, *at.value, inside, state);
         };
         for (const char* when : {"N", "R", "D"}) {
@@ -1083,7 +1100,7 @@ void ContentWalker::Walk::page(long long object, int index)
     frame.resources = pageResources_;
     if (const At group = entry({page, object}, "Group"); group.value != nullptr && entry(group, "S").value != nullptr
                                                         && entry(group, "S").value->text() == "Transparency")
-        page_->transparency |= PageGrouped;
+        transparent(PageGrouped, object);
 
     std::vector<std::string> parts;
     const At contents = entry({page, object}, "Contents");

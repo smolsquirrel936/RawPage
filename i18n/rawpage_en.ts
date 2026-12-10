@@ -1607,6 +1607,10 @@
         <source>action.link.verify</source>
         <translation>Verify Links</translation>
     </message>
+    <message>
+        <source>action.save.checkConformance</source>
+        <translation>Check Conformance</translation>
+    </message>
 </context>
 <context>
     <name>shell</name>
@@ -4377,6 +4381,10 @@
         <source>error.rewrite.staleEstimate</source>
         <translation>The estimate no longer matches the options; make it again.</translation>
     </message>
+    <message>
+        <source>error.conformance.unreadable</source>
+        <translation>The file could not be read to check it (%1).</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -5462,6 +5470,30 @@
     <message>
         <source>prefs.choice.pdfVersion.v17</source>
         <translation>PDF 1.7</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.conformanceTarget</source>
+        <translation>Standard the conformance report opens on</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.a1b</source>
+        <translation>PDF/A-1b</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.a2b</source>
+        <translation>PDF/A-2b</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.a3b</source>
+        <translation>PDF/A-3b</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.x1a</source>
+        <translation>PDF/X-1a</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.x4</source>
+        <translation>PDF/X-4</translation>
     </message>
 </context>
 <context>
@@ -9311,6 +9343,337 @@
     <message>
         <source>flatten.refused</source>
         <translation>Not flattened: %1</translation>
+    </message>
+</context>
+<context>
+    <name>conformance</name>
+    <message>
+        <source>conformance.title</source>
+        <translation>Conformance Report</translation>
+    </message>
+    <message>
+        <source>conformance.targetLabel</source>
+        <translation>Check against:</translation>
+    </message>
+    <message>
+        <source>conformance.target.a1b</source>
+        <translation>PDF/A-1b (ISO 19005-1, level B)</translation>
+    </message>
+    <message>
+        <source>conformance.target.a2b</source>
+        <translation>PDF/A-2b (ISO 19005-2, level B)</translation>
+    </message>
+    <message>
+        <source>conformance.target.a3b</source>
+        <translation>PDF/A-3b (ISO 19005-3, level B)</translation>
+    </message>
+    <message>
+        <source>conformance.target.x1a</source>
+        <translation>PDF/X-1a (ISO 15930-4)</translation>
+    </message>
+    <message>
+        <source>conformance.target.x4</source>
+        <translation>PDF/X-4 (ISO 15930-7)</translation>
+    </message>
+    <message>
+        <source>conformance.column.rule</source>
+        <translation>What is wrong</translation>
+    </message>
+    <message>
+        <source>conformance.column.detail</source>
+        <translation>Detail</translation>
+    </message>
+    <message>
+        <source>conformance.column.clause</source>
+        <translation>Clause</translation>
+    </message>
+    <message>
+        <source>conformance.column.page</source>
+        <translation>Page</translation>
+    </message>
+    <message>
+        <source>conformance.column.object</source>
+        <translation>Object</translation>
+    </message>
+    <message>
+        <source>conformance.checking</source>
+        <translation>Checking the document against all five standards…</translation>
+    </message>
+    <message>
+        <source>conformance.clean</source>
+        <translation>None of the rules RawPage checks for %1 is broken. What it does not check is listed below.</translation>
+    </message>
+    <message>
+        <source>conformance.violations</source>
+        <translation>%1 violation(s) of %2.</translation>
+    </message>
+    <message>
+        <source>conformance.claimed</source>
+        <translation>The document says it is %1.</translation>
+    </message>
+    <message>
+        <source>conformance.notClaimed</source>
+        <translation>The document does not say it is %1.</translation>
+    </message>
+    <message>
+        <source>conformance.repaired</source>
+        <translation>The file had to be repaired to be read; this is a report of the repaired reading.</translation>
+    </message>
+    <message>
+        <source>conformance.refused</source>
+        <translation>The document could not be checked: %1</translation>
+    </message>
+    <message>
+        <source>conformance.omitted</source>
+        <translation>… and %1 more like it, not listed</translation>
+    </message>
+    <message>
+        <source>conformance.document</source>
+        <translation>Document</translation>
+    </message>
+    <message>
+        <source>conformance.file</source>
+        <translation>The file</translation>
+    </message>
+    <message>
+        <source>conformance.notChecked</source>
+        <translation>Not checked by RawPage — each of these must be judged by another validator:</translation>
+    </message>
+    <message>
+        <source>conformance.pdfxBound</source>
+        <translation>PDF/X is checked against RawPage's own reading of ISO 15930; no other validator has judged these rules.</translation>
+    </message>
+    <message>
+        <source>conformance.again</source>
+        <translation>Check Again</translation>
+    </message>
+    <message>
+        <source>conformance.copy</source>
+        <translation>Copy Report</translation>
+    </message>
+    <message>
+        <source>conformance.copied</source>
+        <translation>The report was copied.</translation>
+    </message>
+    <message>
+        <source>conformance.done</source>
+        <translation>Checked: %1 violation(s) of %2.</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fileHeader</source>
+        <translation>The file does not begin with a PDF header followed by a binary comment line</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trailerId</source>
+        <translation>The file trailer has no /ID</translation>
+    </message>
+    <message>
+        <source>conformance.rule.afterEof</source>
+        <translation>Data follows the last end-of-file marker</translation>
+    </message>
+    <message>
+        <source>conformance.rule.streamExternal</source>
+        <translation>A stream refers to an external file (/F, /FFilter or /FDecodeParms)</translation>
+    </message>
+    <message>
+        <source>conformance.rule.lzw</source>
+        <translation>A stream is compressed with LZW</translation>
+    </message>
+    <message>
+        <source>conformance.rule.objectStreams</source>
+        <translation>Objects are packed in object streams, which PDF 1.4 does not have</translation>
+    </message>
+    <message>
+        <source>conformance.rule.embeddedFile</source>
+        <translation>A file is embedded, which this part does not allow</translation>
+    </message>
+    <message>
+        <source>conformance.rule.embeddedFileNotPdfA</source>
+        <translation>An embedded file is not a PDF/A-1 or PDF/A-2 file</translation>
+    </message>
+    <message>
+        <source>conformance.rule.embeddedFileRelation</source>
+        <translation>An embedded file lacks its relationship, its names or its type</translation>
+    </message>
+    <message>
+        <source>conformance.rule.optionalContent</source>
+        <translation>The document has layers (optional content)</translation>
+    </message>
+    <message>
+        <source>conformance.rule.softMask</source>
+        <translation>A soft mask is used</translation>
+    </message>
+    <message>
+        <source>conformance.rule.blendMode</source>
+        <translation>A blend mode other than Normal is used</translation>
+    </message>
+    <message>
+        <source>conformance.rule.constantAlpha</source>
+        <translation>Constant opacity below 1 is used</translation>
+    </message>
+    <message>
+        <source>conformance.rule.imageSoftMask</source>
+        <translation>An image has a soft mask</translation>
+    </message>
+    <message>
+        <source>conformance.rule.transparencyGroup</source>
+        <translation>A transparency group is used</translation>
+    </message>
+    <message>
+        <source>conformance.rule.deviceColourNoIntent</source>
+        <translation>Device colour is used and there is no PDF/A output intent with a profile</translation>
+    </message>
+    <message>
+        <source>conformance.rule.deviceColourMismatch</source>
+        <translation>Device colour does not match the output intent's colour space</translation>
+    </message>
+    <message>
+        <source>conformance.rule.outputIntentsDiffer</source>
+        <translation>Output intents name different profiles</translation>
+    </message>
+    <message>
+        <source>conformance.rule.colourNotCmyk</source>
+        <translation>Colour that is not CMYK, grey or a spot colour is used</translation>
+    </message>
+    <message>
+        <source>conformance.rule.imageInterpolate</source>
+        <translation>An image asks to be interpolated</translation>
+    </message>
+    <message>
+        <source>conformance.rule.imageAlternates</source>
+        <translation>An image has alternate images</translation>
+    </message>
+    <message>
+        <source>conformance.rule.postScript</source>
+        <translation>PostScript is embedded</translation>
+    </message>
+    <message>
+        <source>conformance.rule.transferFunction</source>
+        <translation>A graphics state has a transfer function</translation>
+    </message>
+    <message>
+        <source>conformance.rule.renderingIntent</source>
+        <translation>A rendering intent nobody defines is named</translation>
+    </message>
+    <message>
+        <source>conformance.rule.unknownOperator</source>
+        <translation>Content uses an operator nobody defines</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fontNotEmbedded</source>
+        <translation>A font that is drawn is not embedded</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fontWidths</source>
+        <translation>A font's widths differ from its program's</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trueTypeEncoding</source>
+        <translation>A TrueType font's encoding does not suit its symbolic flag</translation>
+    </message>
+    <message>
+        <source>conformance.rule.annotationType</source>
+        <translation>An annotation of a type this part does not allow</translation>
+    </message>
+    <message>
+        <source>conformance.rule.annotationFlags</source>
+        <translation>An annotation is not printed, or is hidden</translation>
+    </message>
+    <message>
+        <source>conformance.rule.annotationAlpha</source>
+        <translation>An annotation has opacity below 1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.appearanceKeys</source>
+        <translation>An annotation's appearance has states beside the normal one</translation>
+    </message>
+    <message>
+        <source>conformance.rule.appearanceMissing</source>
+        <translation>An annotation has no normal appearance</translation>
+    </message>
+    <message>
+        <source>conformance.rule.forbiddenAction</source>
+        <translation>An action this part forbids</translation>
+    </message>
+    <message>
+        <source>conformance.rule.additionalActions</source>
+        <translation>Additional actions (/AA) are present</translation>
+    </message>
+    <message>
+        <source>conformance.rule.needAppearances</source>
+        <translation>The form asks readers to build its appearances</translation>
+    </message>
+    <message>
+        <source>conformance.rule.metadataMissing</source>
+        <translation>The document has no XMP metadata</translation>
+    </message>
+    <message>
+        <source>conformance.rule.identification</source>
+        <translation>The document does not identify itself as this standard</translation>
+    </message>
+    <message>
+        <source>conformance.rule.infoMatchesXmp</source>
+        <translation>The document information disagrees with the XMP metadata</translation>
+    </message>
+    <message>
+        <source>conformance.rule.outputIntentX</source>
+        <translation>There is no usable PDF/X output intent</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trimBox</source>
+        <translation>A page has neither a trim box nor an art box</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trapped</source>
+        <translation>The document does not say whether it is trapped</translation>
+    </message>
+    <message>
+        <source>conformance.rule.xmpIdentifiers</source>
+        <translation>The XMP metadata lacks a document or version identifier</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.syntax</source>
+        <translation>File syntax: cross-reference formatting, stream lengths and keywords, strings, names</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.limits</source>
+        <translation>Implementation limits: the sizes of numbers, strings, names and arrays</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.iccProfiles</source>
+        <translation>Whether each ICC profile is itself valid and of an allowed version</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.fontPrograms</source>
+        <translation>Font programs: their validity, subset character sets, symbolic cmaps, composite fonts' widths</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.xmpSchemas</source>
+        <translation>XMP: the packet header and extension schemas</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.annotationColours</source>
+        <translation>Annotation colours against the output intent</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.attachedPdfA</source>
+        <translation>Whether an attached PDF/A file really conforms (only its claim is read)</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.transparencyDetails</source>
+        <translation>Transparency details: a group's colour space without an output intent, blend mode names</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.optionalContentSet</source>
+        <translation>Layer configurations</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.formDetails</source>
+        <translation>Form details: XFA, a button's appearance states</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.pdfxDetails</source>
+        <translation>PDF/X details: registered printing conditions, box geometry, marks in the trim area, X-4's other XMP properties</translation>
     </message>
 </context>
 </TS>

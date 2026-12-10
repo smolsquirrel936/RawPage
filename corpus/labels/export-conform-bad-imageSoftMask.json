@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-imageSoftMask.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "imageSoftMask",
+ "object": 11,
+ "page": 0,
+ "fault": "The JPEG image has a soft mask, a grey image.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/SMask",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

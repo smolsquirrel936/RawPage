@@ -1607,6 +1607,10 @@
         <source>action.link.verify</source>
         <translation>驗證連結</translation>
     </message>
+    <message>
+        <source>action.save.checkConformance</source>
+        <translation>檢查標準符合性</translation>
+    </message>
 </context>
 <context>
     <name>shell</name>
@@ -4377,6 +4381,10 @@
         <source>error.rewrite.staleEstimate</source>
         <translation>估計已不符合目前選項，請重新估計。</translation>
     </message>
+    <message>
+        <source>error.conformance.unreadable</source>
+        <translation>無法讀取檔案以進行檢查（%1）。</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -5462,6 +5470,30 @@
     <message>
         <source>prefs.choice.pdfVersion.v17</source>
         <translation>PDF 1.7</translation>
+    </message>
+    <message>
+        <source>prefs.setting.documents.conformanceTarget</source>
+        <translation>標準符合性報告預設顯示的標準</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.a1b</source>
+        <translation>PDF/A-1b</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.a2b</source>
+        <translation>PDF/A-2b</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.a3b</source>
+        <translation>PDF/A-3b</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.x1a</source>
+        <translation>PDF/X-1a</translation>
+    </message>
+    <message>
+        <source>prefs.choice.conformanceTarget.x4</source>
+        <translation>PDF/X-4</translation>
     </message>
 </context>
 <context>
@@ -9311,6 +9343,337 @@
     <message>
         <source>flatten.refused</source>
         <translation>未平面化：%1</translation>
+    </message>
+</context>
+<context>
+    <name>conformance</name>
+    <message>
+        <source>conformance.title</source>
+        <translation>標準符合性報告</translation>
+    </message>
+    <message>
+        <source>conformance.targetLabel</source>
+        <translation>檢查標準：</translation>
+    </message>
+    <message>
+        <source>conformance.target.a1b</source>
+        <translation>PDF/A-1b（ISO 19005-1，B 級）</translation>
+    </message>
+    <message>
+        <source>conformance.target.a2b</source>
+        <translation>PDF/A-2b（ISO 19005-2，B 級）</translation>
+    </message>
+    <message>
+        <source>conformance.target.a3b</source>
+        <translation>PDF/A-3b（ISO 19005-3，B 級）</translation>
+    </message>
+    <message>
+        <source>conformance.target.x1a</source>
+        <translation>PDF/X-1a（ISO 15930-4）</translation>
+    </message>
+    <message>
+        <source>conformance.target.x4</source>
+        <translation>PDF/X-4（ISO 15930-7）</translation>
+    </message>
+    <message>
+        <source>conformance.column.rule</source>
+        <translation>問題</translation>
+    </message>
+    <message>
+        <source>conformance.column.detail</source>
+        <translation>細節</translation>
+    </message>
+    <message>
+        <source>conformance.column.clause</source>
+        <translation>條文</translation>
+    </message>
+    <message>
+        <source>conformance.column.page</source>
+        <translation>頁面</translation>
+    </message>
+    <message>
+        <source>conformance.column.object</source>
+        <translation>物件</translation>
+    </message>
+    <message>
+        <source>conformance.checking</source>
+        <translation>正在依五項標準檢查文件…</translation>
+    </message>
+    <message>
+        <source>conformance.clean</source>
+        <translation>RawPage 為 %1 檢查的規則均未違反。未檢查的項目列於下方。</translation>
+    </message>
+    <message>
+        <source>conformance.violations</source>
+        <translation>違反 %2 共 %1 處。</translation>
+    </message>
+    <message>
+        <source>conformance.claimed</source>
+        <translation>文件宣稱符合 %1。</translation>
+    </message>
+    <message>
+        <source>conformance.notClaimed</source>
+        <translation>文件未宣稱符合 %1。</translation>
+    </message>
+    <message>
+        <source>conformance.repaired</source>
+        <translation>此檔案須經修復才能讀取；本報告依修復後的內容產生。</translation>
+    </message>
+    <message>
+        <source>conformance.refused</source>
+        <translation>無法檢查文件：%1</translation>
+    </message>
+    <message>
+        <source>conformance.omitted</source>
+        <translation>…另有 %1 處相同問題未列出</translation>
+    </message>
+    <message>
+        <source>conformance.document</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>conformance.file</source>
+        <translation>檔案本身</translation>
+    </message>
+    <message>
+        <source>conformance.notChecked</source>
+        <translation>RawPage 未檢查以下項目，須由其他驗證工具判定：</translation>
+    </message>
+    <message>
+        <source>conformance.pdfxBound</source>
+        <translation>PDF/X 依 RawPage 對 ISO 15930 的解讀檢查；這些規則未經其他驗證工具判定。</translation>
+    </message>
+    <message>
+        <source>conformance.again</source>
+        <translation>重新檢查</translation>
+    </message>
+    <message>
+        <source>conformance.copy</source>
+        <translation>複製報告</translation>
+    </message>
+    <message>
+        <source>conformance.copied</source>
+        <translation>已複製報告。</translation>
+    </message>
+    <message>
+        <source>conformance.done</source>
+        <translation>已檢查：違反 %2 共 %1 處。</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fileHeader</source>
+        <translation>檔案開頭不是 PDF 標頭加上二進位註解行</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trailerId</source>
+        <translation>檔案尾端字典缺少 /ID</translation>
+    </message>
+    <message>
+        <source>conformance.rule.afterEof</source>
+        <translation>最後的檔案結束標記之後仍有資料</translation>
+    </message>
+    <message>
+        <source>conformance.rule.streamExternal</source>
+        <translation>串流參照外部檔案（/F、/FFilter 或 /FDecodeParms）</translation>
+    </message>
+    <message>
+        <source>conformance.rule.lzw</source>
+        <translation>串流以 LZW 壓縮</translation>
+    </message>
+    <message>
+        <source>conformance.rule.objectStreams</source>
+        <translation>物件封裝於物件串流中，PDF 1.4 不支援</translation>
+    </message>
+    <message>
+        <source>conformance.rule.embeddedFile</source>
+        <translation>內嵌了檔案，此部分不允許</translation>
+    </message>
+    <message>
+        <source>conformance.rule.embeddedFileNotPdfA</source>
+        <translation>內嵌檔案不是 PDF/A-1 或 PDF/A-2 檔案</translation>
+    </message>
+    <message>
+        <source>conformance.rule.embeddedFileRelation</source>
+        <translation>內嵌檔案缺少關聯、名稱或類型</translation>
+    </message>
+    <message>
+        <source>conformance.rule.optionalContent</source>
+        <translation>文件含有圖層（選用內容）</translation>
+    </message>
+    <message>
+        <source>conformance.rule.softMask</source>
+        <translation>使用了柔邊遮罩</translation>
+    </message>
+    <message>
+        <source>conformance.rule.blendMode</source>
+        <translation>使用了一般以外的混合模式</translation>
+    </message>
+    <message>
+        <source>conformance.rule.constantAlpha</source>
+        <translation>使用了低於 1 的固定不透明度</translation>
+    </message>
+    <message>
+        <source>conformance.rule.imageSoftMask</source>
+        <translation>影像含有柔邊遮罩</translation>
+    </message>
+    <message>
+        <source>conformance.rule.transparencyGroup</source>
+        <translation>使用了透明度群組</translation>
+    </message>
+    <message>
+        <source>conformance.rule.deviceColourNoIntent</source>
+        <translation>使用了裝置色彩，但沒有含描述檔的 PDF/A 輸出意圖</translation>
+    </message>
+    <message>
+        <source>conformance.rule.deviceColourMismatch</source>
+        <translation>裝置色彩與輸出意圖的色彩空間不符</translation>
+    </message>
+    <message>
+        <source>conformance.rule.outputIntentsDiffer</source>
+        <translation>各輸出意圖指定了不同的描述檔</translation>
+    </message>
+    <message>
+        <source>conformance.rule.colourNotCmyk</source>
+        <translation>使用了 CMYK、灰階或特別色以外的色彩</translation>
+    </message>
+    <message>
+        <source>conformance.rule.imageInterpolate</source>
+        <translation>影像要求插補</translation>
+    </message>
+    <message>
+        <source>conformance.rule.imageAlternates</source>
+        <translation>影像含有替代影像</translation>
+    </message>
+    <message>
+        <source>conformance.rule.postScript</source>
+        <translation>內嵌了 PostScript</translation>
+    </message>
+    <message>
+        <source>conformance.rule.transferFunction</source>
+        <translation>圖形狀態含有轉換函數</translation>
+    </message>
+    <message>
+        <source>conformance.rule.renderingIntent</source>
+        <translation>指定了未定義的演算意圖</translation>
+    </message>
+    <message>
+        <source>conformance.rule.unknownOperator</source>
+        <translation>內容使用了未定義的運算子</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fontNotEmbedded</source>
+        <translation>繪製的字型未內嵌</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fontWidths</source>
+        <translation>字型寬度與字型程式不符</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trueTypeEncoding</source>
+        <translation>TrueType 字型的編碼與其符號旗標不符</translation>
+    </message>
+    <message>
+        <source>conformance.rule.annotationType</source>
+        <translation>此部分不允許的註解類型</translation>
+    </message>
+    <message>
+        <source>conformance.rule.annotationFlags</source>
+        <translation>註解未設為列印，或已隱藏</translation>
+    </message>
+    <message>
+        <source>conformance.rule.annotationAlpha</source>
+        <translation>註解的不透明度低於 1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.appearanceKeys</source>
+        <translation>註解外觀除一般狀態外還有其他狀態</translation>
+    </message>
+    <message>
+        <source>conformance.rule.appearanceMissing</source>
+        <translation>註解沒有一般外觀</translation>
+    </message>
+    <message>
+        <source>conformance.rule.forbiddenAction</source>
+        <translation>此部分禁止的動作</translation>
+    </message>
+    <message>
+        <source>conformance.rule.additionalActions</source>
+        <translation>含有附加動作（/AA）</translation>
+    </message>
+    <message>
+        <source>conformance.rule.needAppearances</source>
+        <translation>表單要求閱讀器自行產生外觀</translation>
+    </message>
+    <message>
+        <source>conformance.rule.metadataMissing</source>
+        <translation>文件沒有 XMP 中繼資料</translation>
+    </message>
+    <message>
+        <source>conformance.rule.identification</source>
+        <translation>文件未標示符合此標準</translation>
+    </message>
+    <message>
+        <source>conformance.rule.infoMatchesXmp</source>
+        <translation>文件資訊與 XMP 中繼資料不一致</translation>
+    </message>
+    <message>
+        <source>conformance.rule.outputIntentX</source>
+        <translation>沒有可用的 PDF/X 輸出意圖</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trimBox</source>
+        <translation>頁面既無裁切方塊也無作品方塊</translation>
+    </message>
+    <message>
+        <source>conformance.rule.trapped</source>
+        <translation>文件未說明是否已補漏白</translation>
+    </message>
+    <message>
+        <source>conformance.rule.xmpIdentifiers</source>
+        <translation>XMP 中繼資料缺少文件或版本識別碼</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.syntax</source>
+        <translation>檔案語法：交互參照格式、串流長度與關鍵字、字串、名稱</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.limits</source>
+        <translation>實作限制：數字、字串、名稱與陣列的大小</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.iccProfiles</source>
+        <translation>各 ICC 描述檔本身是否有效、版本是否允許</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.fontPrograms</source>
+        <translation>字型程式：有效性、子集字元集、符號字型 cmap、複合字型寬度</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.xmpSchemas</source>
+        <translation>XMP：封包標頭與擴充結構描述</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.annotationColours</source>
+        <translation>註解色彩與輸出意圖是否相符</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.attachedPdfA</source>
+        <translation>附加的 PDF/A 檔案是否確實符合（僅讀取其宣稱）</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.transparencyDetails</source>
+        <translation>透明度細節：無輸出意圖時群組的色彩空間、混合模式名稱</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.optionalContentSet</source>
+        <translation>圖層設定</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.formDetails</source>
+        <translation>表單細節：XFA、按鈕外觀狀態</translation>
+    </message>
+    <message>
+        <source>conformance.unchecked.pdfxDetails</source>
+        <translation>PDF/X 細節：已註冊的印刷條件、方塊幾何、裁切區內的標記、X-4 的其他 XMP 屬性</translation>
     </message>
 </context>
 </TS>

@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-metadataMissing.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "metadataMissing",
+ "object": 14,
+ "page": -1,
+ "fault": "The catalog has no /Metadata: no packet at all.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": null,
+ "absent": "/Metadata",
+ "judge": "our checker; veraPDF in CI"
+}

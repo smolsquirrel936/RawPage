@@ -440,6 +440,32 @@ RAWPAGE_SHELL_STRING(OptimizeCancel,               "optimize.cancel")
 RAWPAGE_SHELL_STRING(OptimizeDone,                 "optimize.done")
 RAWPAGE_SHELL_STRING(OptimizeOpenCopy,             "optimize.openCopy")
 RAWPAGE_SHELL_STRING(OptimizeReportTitle,          "optimize.reportTitle")
+// Stage 8 T10 (D8-18) -- the conformance report. The family `conformance.`, which no command or action id spells (the
+// plan's §4); its rule, not-checked and target names are built at runtime from `pdf/ops/ConformanceRules.def`'s key
+// column and `core/doc/ConformanceTarget.h`'s tokens (`conformance.rule.`, `conformance.unchecked.`, `conformance.target.`).
+RAWPAGE_SHELL_STRING(ConformanceTitle,             "conformance.title")
+RAWPAGE_SHELL_STRING(ConformanceTargetLabel,       "conformance.targetLabel")
+RAWPAGE_SHELL_STRING(ConformanceColumnRule,        "conformance.column.rule")
+RAWPAGE_SHELL_STRING(ConformanceColumnDetail,      "conformance.column.detail")
+RAWPAGE_SHELL_STRING(ConformanceColumnClause,      "conformance.column.clause")
+RAWPAGE_SHELL_STRING(ConformanceColumnPage,        "conformance.column.page")
+RAWPAGE_SHELL_STRING(ConformanceColumnObject,      "conformance.column.object")
+RAWPAGE_SHELL_STRING(ConformanceChecking,          "conformance.checking")
+RAWPAGE_SHELL_STRING(ConformanceClean,             "conformance.clean")
+RAWPAGE_SHELL_STRING(ConformanceViolations,        "conformance.violations")
+RAWPAGE_SHELL_STRING(ConformanceClaimed,           "conformance.claimed")
+RAWPAGE_SHELL_STRING(ConformanceNotClaimed,        "conformance.notClaimed")
+RAWPAGE_SHELL_STRING(ConformanceRepaired,          "conformance.repaired")
+RAWPAGE_SHELL_STRING(ConformanceRefused,           "conformance.refused")
+RAWPAGE_SHELL_STRING(ConformanceOmitted,           "conformance.omitted")
+RAWPAGE_SHELL_STRING(ConformanceDocument,          "conformance.document")
+RAWPAGE_SHELL_STRING(ConformanceFile,              "conformance.file")
+RAWPAGE_SHELL_STRING(ConformanceNotChecked,        "conformance.notChecked")
+RAWPAGE_SHELL_STRING(ConformancePdfxBound,         "conformance.pdfxBound")
+RAWPAGE_SHELL_STRING(ConformanceAgain,             "conformance.again")
+RAWPAGE_SHELL_STRING(ConformanceCopy,              "conformance.copy")
+RAWPAGE_SHELL_STRING(ConformanceCopied,            "conformance.copied")
+RAWPAGE_SHELL_STRING(ConformanceDone,              "conformance.done")
 
 // The page box, once a document carries `/PageLabels`. `pageTotalLabelled` is what makes the
 // physical index visible beside the label: a document with roman front matter has two page 1s, and

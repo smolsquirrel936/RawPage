@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-softMask.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "softMask",
+ "object": 11,
+ "page": 0,
+ "fault": "A graphics state with a luminosity soft mask paints a rectangle.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/S /Luminosity",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

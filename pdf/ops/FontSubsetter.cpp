@@ -521,6 +521,40 @@ std::optional<char32_t> unicodeOfName(std::string_view name) noexcept
 // ---------------------------------------------------------------------------------------------
 // Codes to glyphs
 // ---------------------------------------------------------------------------------------------
+SimpleEncoding simpleEncodingOf(const cos::CosObject& font, const CosResolver& resolve)
+{
+    SimpleEncoding out;
+    auto base = [&out](const cos::CosObject& value) {
+        if (!value.isName()) return value.isNull();
+        const std::string& n = value.text();
+        if (n == "WinAnsiEncoding") out.base = SimpleEncoding::Base::WinAnsi;
+        else if (n == "MacRomanEncoding") out.base = SimpleEncoding::Base::MacRoman;
+        else if (n == "StandardEncoding") out.base = SimpleEncoding::Base::Standard;
+        else return false;
+        return true;
+    };
+    const cos::CosObject* encoding = resolve(font.get("Encoding"));
+    if (encoding == nullptr || encoding->isNull()) return out;
+    if (encoding->isName()) {
+        out.known = base(*encoding);
+        return out;
+    }
+    if (!encoding->isDictionary()) {
+        out.known = false;
+        return out;
+    }
+    out.known = base(encoding->get("BaseEncoding"));
+    const cos::CosObject* differences = resolve(encoding->get("Differences"));
+    if (differences != nullptr && differences->isArray()) {
+        long long code = -1;
+        for (const cos::CosObject& item : differences->items()) {
+            if (item.isInteger()) code = item.integerValue();
+            else if (item.isName() && code >= 0 && code <= 255) out.differences[static_cast<unsigned>(code++)] = item.text();
+        }
+    }
+    return out;
+}
+
 std::optional<GlyphsShown> simpleGlyphs(const FontProgram& program, bool trueType, bool symbolic,
                                         const SimpleEncoding& encoding, const std::set<CharCode>& codes)
 {

@@ -155,6 +155,8 @@ add_executable(rawpage_tests
                                   #   each discard and nothing beside it (S8 guide A-47, A-49 ... A-51, headless halves)
     tst_optimizeprofile.cpp       # Stage 8 T9  -- profiles: the built-ins, JSON both ways and refused by field, the store's
                                   #   kind, the setting resolved; the estimate written to the byte (S8 guide A-57, A-58)
+    tst_conformance.cpp           # Stage 8 T10 -- conformance: every rule fires on its bad file alone, the good files clean
+                                  #   and what is not checked said, our verdicts written for veraPDF (S8 guide A-61 ... A-63)
     tst_fonts.cpp                 # Stage 8 T8  -- fonts: each face cut to its label's glyphs, what stays whole and why,
                                   #   unembedding by name and width, embedding a stand-in's face (S8 guide A-52 ... A-55)
     tst_merge.cpp                 # Stage 7 T10 -- merge: fields renamed or merged, layers unioned, inputs skipped by

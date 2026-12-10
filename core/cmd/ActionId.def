@@ -271,6 +271,9 @@ RAWPAGE_ACTION(SaveOptimize,           "save.optimize",           Global, "actio
 RAWPAGE_ACTION(SaveReduceSize,         "save.reduceSize",         Global, "action.save.reduceSize")
 RAWPAGE_ACTION(SaveConformance,        "save.conformance",        Global, "action.save.conformance")
 RAWPAGE_ACTION(SaveFlatten,            "save.flatten",            Global, "action.save.flatten")
+// Stage 8 T10 (D8-18): the conformance REPORT -- check the document against PDF/A and PDF/X and show every violation
+// where it is. Minted here (the plan's §4); `save.conformance` stays the conforming COPY, T11's.
+RAWPAGE_ACTION(SaveCheckConformance,   "save.checkConformance",   Global, "action.save.checkConformance")
 
 // =============================================================================================
 // Features.md §3 -- Edit

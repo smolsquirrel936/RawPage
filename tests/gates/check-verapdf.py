@@ -2,6 +2,7 @@
 """Judges files that claim to be PDF/A with veraPDF. Stage 8 T1, decisions D8-19 and D8-34, guide case A-16.
 
     check-verapdf.py --verapdf <program> [--prefix ARG]... LEVEL=FILE...      LEVEL: 1b, 2b or 3b
+                     [--agreement VERDICTS --corpus DIR]
 
 WHY VERAPDF. A conformance claim is what an archive acts on, and `pdf/ops/ConformanceChecker` (Stage 8 T10) is
 written beside the writer it judges. veraPDF is the industry's validator and shares nothing with either. It is a
@@ -20,6 +21,17 @@ is shown a known answer before its reading means anything):
 
 THE VERDICT is read from the machine-readable report, never from the exit code, whose meaning has varied between
 versions: exactly one `validationReport`, its `isCompliant` read. A report without one is a failure to judge.
+
+AGREEMENT (Stage 8 T10, guide case A-63, D8-18). With `--agreement`, after the controls and the files above, veraPDF
+judges every file `tst_conformance` judged -- its `conformance-verdicts.tsv`: a corpus file, a level, our `pass`,
+`fail` or `refused`, and the rules we found -- at each level, ONE veraPDF run per level over all of them, and the two
+verdicts are set side by side (`Stage8-SaveExport-Testing-Guide.md` §3.6):
+  * **veraPDF fails it and we pass it: the run FAILS**, with veraPDF's own words -- our checker said yes to a file
+    that is not PDF/A, which is what a conformance claim must never rest on (S1);
+  * **we fail it and veraPDF passes it**: each LISTED, with the rules we found -- a rule of ours stricter than veraPDF,
+    or wrong, to be settled before Stage 8 T11 -- and the run passes;
+  * a file veraPDF gives no verdict on counts as not compliant.
+The controls above run first, so a veraPDF that agrees with everything never reaches the comparison.
 
 `--prefix` arguments go before veraPDF's own, for the two cases in tests/gates/CMakeLists.txt that hand this script a
 stand-in that always agrees and one that never does: the first must be stopped at its first control, the second
@@ -59,6 +71,69 @@ def damaged(data, name):
     return data[:found.start()] + replacement + data[found.end():]
 
 
+def ask_many(program, prefix, level, paths):
+    """{path: compliant or None} for many files in ONE run: veraPDF's batch report, one `<job>` per file."""
+    command = [program] + prefix + ["--format", "xml", "--flavour", level] + [str(p) for p in paths]
+    completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out = {}
+    for job in re.findall(r"<job\b.*?</job>", completed.stdout or "", re.S):
+        name = re.search(r"<name>(.*?)</name>", job, re.S)
+        verdict = re.search(r"<validationReport\b[^>]*\bisCompliant=\"(true|false)\"", job)
+        if name is None:
+            continue
+        key = str(pathlib.Path(name.group(1).strip()).resolve())
+        out[key] = None if verdict is None else verdict.group(1) == "true"
+    return {str(p): out.get(str(pathlib.Path(p).resolve())) for p in paths}
+
+
+def agreement(arguments):
+    """A-63: veraPDF's verdict beside ours on every file `tst_conformance` judged. 0 when veraPDF fails none we pass."""
+    corpus = pathlib.Path(arguments.corpus)
+    ours = {}
+    for line in pathlib.Path(arguments.agreement).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        relative, level, verdict, rules = (line.split("\t") + [""])[:4]
+        if level not in ("1b", "2b", "3b") or verdict not in ("pass", "fail", "refused"):
+            print("agreement: a line that is not FILE LEVEL VERDICT RULES: " + repr(line))
+            return 1
+        path = corpus / relative
+        if not path.is_file():
+            print("agreement: %s names no file under %s" % (relative, corpus))
+            return 1
+        ours.setdefault(level, []).append((relative, path, verdict, rules))
+    if not ours:
+        print("agreement: no verdict of ours to compare -- nothing was checked")
+        return 1
+    wrong, stricter, checked = [], [], 0
+    for level in sorted(ours):
+        rows = ours[level]
+        theirs = ask_many(arguments.verapdf, arguments.prefix, level, [path for _, path, _, _ in rows])
+        both_pass = both_fail = 0
+        for relative, path, verdict, rules in rows:
+            checked += 1
+            compliant = theirs.get(str(path))
+            if verdict == "pass" and not compliant:
+                wrong.append((level, relative, path, compliant))
+            elif verdict != "pass" and compliant:
+                stricter.append((level, relative, verdict, rules))
+            elif verdict == "pass":
+                both_pass += 1
+            else:
+                both_fail += 1
+        print("agreement PDF/A-%s: %d files -- both pass %d, both fail %d" % (level, len(rows), both_pass, both_fail))
+    for level, relative, verdict, rules in stricter:
+        print("stricter  %s as PDF/A-%s: veraPDF compliant, ours %s (%s)" % (relative, level, verdict, rules or "-"))
+    for level, relative, path, compliant in wrong:
+        print("WRONG     %s as PDF/A-%s: ours passes it and veraPDF says %s" % (relative, level,
+                                                                          "NO VERDICT" if compliant is None else "NOT COMPLIANT"))
+        _, report = ask(arguments.verapdf, arguments.prefix, level, path)
+        print(failures(report))
+    print("agreement: %d verdicts compared; veraPDF fails and ours passes: %d; ours fails and veraPDF passes: %d"
+          % (checked, len(wrong), len(stricter)))
+    return 1 if wrong else 0
+
+
 def failures(report):
     """What veraPDF says is wrong, shortly."""
     out = []
@@ -73,7 +148,12 @@ def main():
     parser.add_argument("--verapdf", required=True)
     parser.add_argument("--prefix", action="append", default=[])
     parser.add_argument("files", nargs="*", metavar="LEVEL=FILE")
+    parser.add_argument("--agreement", help="tst_conformance's conformance-verdicts.tsv (guide A-63)")
+    parser.add_argument("--corpus", help="the directory its file names are relative to")
     arguments = parser.parse_args()
+    if arguments.agreement and not arguments.corpus:
+        print("check-verapdf: --agreement needs --corpus")
+        return 1
 
     jobs = []
     for item in arguments.files:
@@ -124,7 +204,9 @@ def main():
         print(failures(report))
     print("verapdf check: %d of %d controls rejected, %d of %d files compliant"
           % (rejected, rejected, len(jobs) - failed, len(jobs)))
-    return 1 if failed else 0
+    if failed:
+        return 1
+    return agreement(arguments) if arguments.agreement else 0
 
 
 if __name__ == "__main__":

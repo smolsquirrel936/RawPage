@@ -49,7 +49,9 @@ TEST_CASE("the two Stage 3 keys are declared in the Documents group and only Sta
                                                 "documents/impositionProfile",
                                                 // Stage 8 T9 (D8-33): the optimizer's three, after the profiles of Stage 7.
                                                 "documents/optimizeProfile", "documents/targetPdfVersion",
-                                                "documents/linearizeOnSave", "documents/batesStart",
+                                                "documents/linearizeOnSave",
+                                                // Stage 8 T10 (D8-18, D8-33): the standard the conformance report opens on.
+                                                "documents/conformanceTarget", "documents/batesStart",
                                                 "documents/batesDigits", "documents/batesPrefix", "documents/batesSuffix",
                                                 "documents/compareSensitivity", "documents/compareIgnoreHeaderFooter",
                                                 "documents/compareIgnorePageNumbers", "documents/compareIgnoreWhitespace"});

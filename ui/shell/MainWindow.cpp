@@ -3491,6 +3491,7 @@ void MainWindow::registerActions()
     registerLayerActions();        // S7 T17
     registerTagActions();          // S7 T18
     registerOptimizeActions();     // S8 T9
+    registerConformanceActions();  // S8 T10
 
     // --- Documents and windows (T12) --------------------------------------------------------
     // `file.open` raises a file dialog and hands what it collects to `openFiles`, which checks a

@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-annotationAlpha.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "annotationAlpha",
+ "object": 8,
+ "page": 0,
+ "fault": "The square annotation has /CA 0.5.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/CA 0.5",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-imageInterpolate.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "imageInterpolate",
+ "object": 10,
+ "page": 0,
+ "fault": "The JPEG image asks for /Interpolate true.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/Interpolate true",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

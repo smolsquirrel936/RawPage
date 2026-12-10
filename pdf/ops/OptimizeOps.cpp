@@ -1014,39 +1014,10 @@ private:
         return out;
     }
 
-    // A simple font's encoding, as the subsetter reads it.
+    // A simple font's encoding, as the subsetter reads it (`pdf/ops/FontSubsetter`, shared with the conformance checker).
     SimpleEncoding simpleEncoding(const CosObject& font)
     {
-        SimpleEncoding out;
-        auto base = [&out](const CosObject& value) {
-            if (!value.isName()) return value.isNull();
-            const std::string& n = value.text();
-            if (n == "WinAnsiEncoding") out.base = SimpleEncoding::Base::WinAnsi;
-            else if (n == "MacRomanEncoding") out.base = SimpleEncoding::Base::MacRoman;
-            else if (n == "StandardEncoding") out.base = SimpleEncoding::Base::Standard;
-            else return false;
-            return true;
-        };
-        const CosObject* encoding = resolve(font.get("Encoding"));
-        if (encoding == nullptr || encoding->isNull()) return out;
-        if (encoding->isName()) {
-            out.known = base(*encoding);
-            return out;
-        }
-        if (!encoding->isDictionary()) {
-            out.known = false;
-            return out;
-        }
-        out.known = base(encoding->get("BaseEncoding"));
-        const CosObject* differences = resolve(encoding->get("Differences"));
-        if (differences != nullptr && differences->isArray()) {
-            long long code = -1;
-            for (const CosObject& item : differences->items()) {
-                if (item.isInteger()) code = item.integerValue();
-                else if (item.isName() && code >= 0 && code <= 255) out.differences[static_cast<unsigned>(code++)] = item.text();
-            }
-        }
-        return out;
+        return simpleEncodingOf(font, [this](const CosObject& value) { return resolve(value); });
     }
 
     struct FontFacts {

@@ -373,6 +373,15 @@ def self_test(files):
     agreeing = relabel("labels/export-meta-disagree.json", lambda b: b.update(disagree=[]))
     control("a disagreement unclaimed is FAULT", check_faults(agreeing),
             "FAULT     export/meta-disagree.pdf -- they disagree in")
+    # Stage 8 T10: a bad file whose fault is not there -- its good twin's bytes under its name -- and one whose label
+    # names an object the file does not have.
+    faultless = dict(clean)
+    faultless["export/conform/bad-blendMode.pdf"] = clean["export/conform/good-a1b.pdf"]
+    control("a bad file with no fault is FAULT", check_faults(faultless),
+            "FAULT     export/conform/bad-blendMode.pdf -- it is byte for byte its good twin")
+    control("a bad file's object misnamed is FAULT",
+            check_faults(relabel("labels/export-conform-bad-trailerId.json", lambda b: b.update(object=99999))),
+            "FAULT     export/conform/bad-trailerId.pdf -- object 99999")
     no_export_label = {k: v for k, v in clean.items() if k != "labels/export-conform-good-a1b.json"}
     control("export fixture, no label", check_sidecars(no_export_label),
             "UNLABELLED export/conform/good-a1b.pdf")

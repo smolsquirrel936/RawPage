@@ -1034,10 +1034,11 @@ if(Python3_Interpreter_FOUND)
     # label), and Stage 8 T1's six (a wrong size in an export label, a glyph claimed on the page as well as
     # in its pattern, an operator changed, a byte moved between two categories, a disagreement unclaimed, an
     # export fixture with no label), each matched to the FILE it damaged so it cannot fire for another file's
-    # reason (convention 7).
+    # reason (convention 7); and Stage 8 T10's two (a conformance bad file with no fault -- its good twin's bytes
+    # under its name -- and one whose label names an object the file does not have).
     rawpage_add_gate_test(NAME gates.corpus.self_test
         COMMAND ${Python3_EXECUTABLE} ${CORPUS_DRIVER} --self-test
-        EXPECT_EXIT 0 EXPECT_MATCH "25 of 25 controls fired")
+        EXPECT_EXIT 0 EXPECT_MATCH "27 of 27 controls fired")
 
     # Stage 5 T1 (Stage5-TextSearch-Testing-Guide.md A-14): each text fixture carries the fault or
     # feature its PROVENANCE.md row claims, read from its bytes with every stream decoded -- a
@@ -1078,6 +1079,24 @@ if(Python3_Interpreter_FOUND)
         EXPECT_EXIT 0 EXPECT_MATCH "6 of 6 controls rejected, 3 of 3 files compliant")
     rawpage_add_gate_test(NAME gates.judges.verapdf_no_files_fails
         COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads
+        EXPECT_EXIT 1 EXPECT_MATCH "nothing was checked")
+    # Stage 8 T10 (guide A-63): the AGREEMENT -- veraPDF's verdicts beside tst_conformance's. A file we pass and the judge
+    # does not stops the run; one we fail and the judge passes is listed and the run passes. The stand-in that reads the
+    # controls' bytes calls `good-a1b.pdf` compliant at 1b and not at 2b, and `bad-blendMode.pdf` (part 1, its intent
+    # whole) compliant at 1b, which our checker is not: the three outcomes, each seen.
+    set(AGREEMENT ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/judges)
+    rawpage_add_gate_test(NAME gates.judges.verapdf_agreement_lists_ours_stricter
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B} --agreement ${AGREEMENT}/agreement-stricter.tsv
+                --corpus ${CMAKE_SOURCE_DIR}/corpus
+        EXPECT_EXIT 0 EXPECT_MATCH "stricter  export/conform/bad-blendMode.pdf as PDF/A-1b: veraPDF compliant, ours fail \\(blendMode\\)"
+        EXPECT_MATCH "veraPDF fails and ours passes: 0; ours fails and veraPDF passes: 1")
+    rawpage_add_gate_test(NAME gates.judges.verapdf_agreement_stops_ours_wrong
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B} --agreement ${AGREEMENT}/agreement-wrong.tsv
+                --corpus ${CMAKE_SOURCE_DIR}/corpus
+        EXPECT_EXIT 1 EXPECT_MATCH "WRONG     export/conform/good-a1b.pdf as PDF/A-2b: ours passes it and veraPDF says NOT COMPLIANT")
+    rawpage_add_gate_test(NAME gates.judges.verapdf_agreement_no_verdicts_fails
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B} --agreement ${AGREEMENT}/agreement-empty.tsv
+                --corpus ${CMAKE_SOURCE_DIR}/corpus
         EXPECT_EXIT 1 EXPECT_MATCH "nothing was checked")
 
     set(CHECK_LINEARIZATION ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check-linearization.py

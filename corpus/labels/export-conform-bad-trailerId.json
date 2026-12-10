@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-trailerId.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "trailerId",
+ "object": -1,
+ "page": -1,
+ "fault": "The trailer has no /ID: it is blanked to spaces of the same length.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": null,
+ "absent": "/ID [",
+ "judge": "our checker; veraPDF in CI"
+}

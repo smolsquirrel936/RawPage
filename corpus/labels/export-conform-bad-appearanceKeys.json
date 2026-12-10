@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-appearanceKeys.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "appearanceKeys",
+ "object": 8,
+ "page": 0,
+ "fault": "The square annotation's appearance dictionary has a /D state beside /N.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/D ",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

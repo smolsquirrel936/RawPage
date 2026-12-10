@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-forbiddenAction.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "forbiddenAction",
+ "object": 10,
+ "page": 0,
+ "fault": "The link runs JavaScript.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/S /JavaScript",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

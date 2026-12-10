@@ -21,6 +21,7 @@
 #define RAWPAGE_CORE_DOC_REWRITE_H
 
 #include "core/Result.h"
+#include "core/doc/Conformance.h"
 #include "core/doc/SpaceAudit.h"
 
 #include <QString>
@@ -244,6 +245,11 @@ public:
         SpaceAudit asCopied;
     };
     virtual Result<Audits> audit() = 0;
+
+    // Stage 8 T10 (D8-18): the source AS A SAVE WOULD WRITE IT, checked against all five targets
+    // (`pdf/ops/ConformanceChecker`) -- the numbering every identity in the session uses, so a violation's object is the
+    // object the person has. Pure reading; any thread, once at a time, as `write`.
+    virtual Result<ConformanceReports> checkConformance() = 0;
 };
 
 } // namespace rawpage::core

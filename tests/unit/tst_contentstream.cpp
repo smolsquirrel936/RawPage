@@ -161,6 +161,7 @@ TEST_CASE("content stream reading leaves nothing between its operators over the 
     // silence. And every file but the ones named is read without a note.
     const std::map<std::string, std::string> noted{
         {"export/operators.pdf", "its second page is damaged on purpose"},
+        {"export/conform/bad-unknownOperator.pdf", "an operator nobody defines, on purpose (Stage 8 T10's conformance fixture)"},
         {"malformed/truncated-mid-stream.pdf", "cut"},
     };
     int streams = 0;

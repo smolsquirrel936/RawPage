@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-fontWidths.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "fontWidths",
+ "object": 5,
+ "page": 0,
+ "fault": "The /Widths entry of the code for A is 150 units wider than the program's advance.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": null,
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

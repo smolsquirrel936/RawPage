@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-trueTypeEncoding.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "trueTypeEncoding",
+ "object": 5,
+ "page": 0,
+ "fault": "The non-symbolic TrueType font has no /Encoding.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": null,
+ "absent": "/WinAnsiEncoding",
+ "judge": "our checker; veraPDF in CI"
+}

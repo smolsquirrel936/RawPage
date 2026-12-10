@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-outputIntentsDiffer.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "outputIntentsDiffer",
+ "object": 16,
+ "page": -1,
+ "fault": "A second output intent names a second, separate copy of the profile.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/GTS_PDFX",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

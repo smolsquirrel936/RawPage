@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-deviceColourMismatch.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "deviceColourMismatch",
+ "object": 6,
+ "page": 0,
+ "fault": "A rectangle is filled in DeviceCMYK under an RGB output intent.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "0 0 0 1 k",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

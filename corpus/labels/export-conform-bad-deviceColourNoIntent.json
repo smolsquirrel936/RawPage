@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-deviceColourNoIntent.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "deviceColourNoIntent",
+ "object": 6,
+ "page": 0,
+ "fault": "There is no output intent, and the page paints in DeviceRGB.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": null,
+ "absent": "/OutputIntents",
+ "judge": "our checker; veraPDF in CI"
+}
