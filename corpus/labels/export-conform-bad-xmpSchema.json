@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-xmpSchema.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "xmpSchema",
+ "object": 12,
+ "page": -1,
+ "fault": "The packet holds zoo:Animal, a property of a schema neither predefined nor described.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "<zoo:Animal>Lynx<",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

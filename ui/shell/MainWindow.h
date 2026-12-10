@@ -59,6 +59,7 @@
 #include "core/doc/Imposition.h"
 #include "ui/dialogs/BookmarkDialogs.h"
 #include "ui/dialogs/MergeDialog.h"
+#include "ui/dialogs/ConformanceCopyDialog.h"
 #include "ui/dialogs/ConformanceReportDialog.h"
 #include "ui/dialogs/OptimizerDialog.h"
 #include "ui/dialogs/PageOpsDialogs.h"
@@ -719,6 +720,19 @@ public:
     core::Status checkConformance(DocumentWindow* document);
     ConformanceReportDialog::Runner conformanceRunner(DocumentWindow* document);
     ConformanceReportDialog* conformanceReport() const { return conformanceReport_.data(); }
+    // A CONFORMING COPY (Stage 8 T11, D8-19 and D8-12; `ui/shell/MainWindowConformance.cpp`): the target and the
+    // flattening resolution from `ConformanceCopyDialog` (or a case's answer), the file's name from the Save As question,
+    // and the copy made on this window's `core::CopyRunner` IN MEMORY -- repaired, written, checked, its claim written last
+    // and checked again (`CopyRunner::estimate`). Claimed: those bytes written (`commit`), the bar offering the file, the
+    // report of every repair. Not claimed: what is left said, and the person asked whether to keep the copy AS AN
+    // ORDINARY PDF -- which claims nothing -- except a PDF/X copy left with a colour to rewrite, which is refused with the
+    // list (D8-19). `documents/conformanceTarget` set to the target chosen. Refused at once while a copy runs.
+    core::Status conformingCopy(DocumentWindow* document);
+    // A case's answers to the two questions (convention 16): the dialog's choice, and whether an unclaimed copy is kept.
+    // Unset: the dialog and the question are asked of a person -- offscreen, nobody, and the action is disabled.
+    static void setConformanceAnswerForTesting(std::optional<ConformanceCopyDialog::Choice> choice, std::optional<bool> keepUnclaimed);
+    // The last conforming copy's report, as the window received it: what it repaired and what was left.
+    const std::optional<core::RewriteReport>& lastConformanceReport() const { return lastConformanceReport_; }
 
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }
@@ -879,6 +893,9 @@ private:
     core::Status writeCopy(DocumentWindow* document, const QString& target, const core::RewriteOptions& options,
                            const std::optional<core::CopyEstimate>& estimate);
     void finishCopy(core::Result<core::CopiedDocument> copied, const QString& title);
+    // S8 T11: a conforming copy made in memory -- written when it claims, else asked about (`conformingCopy`).
+    void finishConformingCopy(QPointer<DocumentWindow> tab, const QString& path, const core::RewriteOptions& options,
+                              core::Result<core::CopyEstimate> made);
     // The Save As answer a case installed (`setSaveAsAnswerForTesting`), for a surface in another translation unit.
     static bool hasSaveAsAnswer();
     static std::optional<QString> answerSaveAs(const QString& proposed);
@@ -936,6 +953,8 @@ private:
     QString lastCopyPath_;
     // S8 T10: the conformance report this window shows, if any.
     QPointer<ConformanceReportDialog> conformanceReport_;
+    // S8 T11: the last conforming copy's report (`lastConformanceReport`).
+    std::optional<core::RewriteReport> lastConformanceReport_;
 
     Ribbon*             ribbon_ = nullptr;
     QuickAccessToolbar* qat_ = nullptr;

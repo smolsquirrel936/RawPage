@@ -45,6 +45,9 @@ RAWPAGE_CONFORMANCE_RULE(AfterEof,              "afterEof",              AALL,  
 RAWPAGE_CONFORMANCE_RULE(StreamExternal,        "streamExternal",        AALL,      "6.1.7",  "6.1.7.1",    "conformance.rule.streamExternal")
 RAWPAGE_CONFORMANCE_RULE(Lzw,                   "lzw",                   AALL,      "6.1.10", "6.1.7.2",    "conformance.rule.lzw")
 RAWPAGE_CONFORMANCE_RULE(ObjectStreams,         "objectStreams",         A1|X1,     "6.1.1",  "",           "conformance.rule.objectStreams")
+// Stage 8 T11: a JPEG 2000 image in part 1, which is PDF 1.4's -- whose filters do not include JPXDecode. The clause is
+// the filters one; that part 1 admits only PDF 1.4's filters is our reading of it, held to veraPDF by guide A-63.
+RAWPAGE_CONFORMANCE_RULE(Jpx,                   "jpx",                   A1,        "6.1.10", "",           "conformance.rule.jpx")
 RAWPAGE_CONFORMANCE_RULE(EmbeddedFile,          "embeddedFile",          A1,        "6.1.11", "",           "conformance.rule.embeddedFile")
 RAWPAGE_CONFORMANCE_RULE(EmbeddedFileNotPdfA,   "embeddedFileNotPdfA",   A2,        "",       "6.8",        "conformance.rule.embeddedFileNotPdfA")
 RAWPAGE_CONFORMANCE_RULE(EmbeddedFileRelation,  "embeddedFileRelation",  A3,        "",       "6.8",        "conformance.rule.embeddedFileRelation")
@@ -90,6 +93,10 @@ RAWPAGE_CONFORMANCE_RULE(NeedAppearances,       "needAppearances",       AALL,  
 RAWPAGE_CONFORMANCE_RULE(MetadataMissing,       "metadataMissing",       AALL|X4,   "6.7.2",  "6.6.2.1",    "conformance.rule.metadataMissing")
 RAWPAGE_CONFORMANCE_RULE(Identification,        "identification",        AALL|XALL, "6.7.11", "6.6.4",      "conformance.rule.identification")
 RAWPAGE_CONFORMANCE_RULE(InfoMatchesXmp,        "infoMatchesXmp",        A1,        "6.7.3",  "",           "conformance.rule.infoMatchesXmp")
+// Stage 8 T11: a packet property of a schema neither predefined nor described by an extension schema in the packet.
+// Added when T11's copies -- whose packets this pipeline edits by span, every unknown schema kept (D8-8) -- met a case
+// T10's corpus had not: the `xmpSchemas` row below stays for what this does not read (value types, a schema's own form).
+RAWPAGE_CONFORMANCE_RULE(XmpSchema,             "xmpSchema",             AALL,      "6.7.8",  "6.6.2.3",    "conformance.rule.xmpSchema")
 
 // ---- PDF/X's own -------------------------------------------------------------------------------------------------------
 RAWPAGE_CONFORMANCE_RULE(OutputIntentX,         "outputIntentX",         XALL,      "",       "",           "conformance.rule.outputIntentX")

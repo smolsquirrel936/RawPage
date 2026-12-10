@@ -9,6 +9,8 @@
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/ConformanceChecker.h"
+#include "pdf/ops/ConformanceRepair.h"
+#include "pdf/ops/FlattenOps.h"
 #include "pdf/ops/OptimizeOps.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/SpaceAudit.h"
@@ -111,6 +113,63 @@ void DocumentRewriter::setWriteFaultForTesting(WriteFault fault)
 core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view source, const core::RewriteOptions& options,
                                                             const core::RewriteProgress& progress, const core::RewriteEngine& engine)
 {
+    auto first = makeOnce(source, options, progress, engine, false);
+    if (!first || !options.conformance.target) return first;
+
+    // --- Stage 8 T11 (D8-19): THE WRITTEN FILE CHECKED, AND THE CLAIM WRITTEN LAST ---------------------------------
+    // Anything left but the identification's absence, and the copy claims nothing: the person is told what is left.
+    const core::ConformanceTarget target = *options.conformance.target;
+    Made& made = first.value();
+    const auto left = [target](const core::ConformanceReports& reports) -> std::optional<core::ConformanceReport> {
+        const core::ConformanceReport* report = reports.of(target);
+        if (report == nullptr) return std::nullopt;
+        return *report;
+    };
+    const auto onlyIdentification = [](const core::ConformanceReport& report) {
+        if (!report.omitted.empty()) return false;
+        for (const core::ConformanceViolation& violation : report.violations)
+            if (violation.rule != QLatin1String("identification")) return false;
+        return true;
+    };
+    auto checked = ConformanceChecker::check(made.file.bytes);
+    if (!checked) return checked.error();
+    std::optional<core::ConformanceReport> report = left(checked.value());
+    if (!report) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.rewrite.verifyFailed"), QStringLiteral("conformance")};
+    made.report.conformance = *report;
+    made.report.claimed = false;
+    if (!onlyIdentification(*report)) return first;
+
+    core::RewriteOptions again = options;
+    again.optimize = core::OptimizeOptions{};
+    auto second = makeOnce(made.file.bytes, again, progress, engine, true);
+    if (!second) {
+        if (second.error().code == core::ErrorCode::Cancelled) return second.error();
+        made.report.entries.push_back({QStringLiteral("conformance.notIdentified"), -1, QString(second.error().messageKey)});
+        return first;
+    }
+    auto confirmed = ConformanceChecker::check(second.value().file.bytes);
+    if (!confirmed) return confirmed.error();
+    std::optional<core::ConformanceReport> final = left(confirmed.value());
+    if (!final || !final->conforms() || !final->claimed) {
+        // The claim did not hold in the file that carries it: that file is not kept. The first is, claiming nothing.
+        if (final) made.report.conformance = *final;
+        made.report.entries.push_back({QStringLiteral("conformance.notIdentified"), -1, QStringLiteral("check")});
+        return first;
+    }
+    Made out = std::move(second).value();
+    std::vector<core::RewriteEntry> entries = std::move(made.report.entries);
+    entries.insert(entries.end(), out.report.entries.begin(), out.report.entries.end());
+    out.report.entries = std::move(entries);
+    out.report.signaturesRemoved = made.report.signaturesRemoved;
+    out.report.conformance = *final;
+    out.report.claimed = true;
+    return out;
+}
+
+core::Result<DocumentRewriter::Made> DocumentRewriter::makeOnce(std::string_view source, const core::RewriteOptions& options,
+                                                                const core::RewriteProgress& progress,
+                                                                const core::RewriteEngine& engine, bool identifying)
+{
     if (!proceed(progress, 0)) return cancelled();
     Made made;
     // WHAT THE TABLE READS: the source IN PLACE until a pass appends an update, and then `made.prepared`, made ONCE at
@@ -175,13 +234,34 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
         }
     }
 
+    // Stage 8 T11: a conforming copy embeds the fonts it draws and has no LZW stream -- T8's and T7's passes, asked for.
+    const std::optional<core::ConformanceTarget> target = options.conformance.target;
+    core::OptimizeOptions optimize = options.optimize;
+    if (target && !identifying) {
+        optimize.fonts.embedMissing = true;
+        optimize.lzwAlways = true;
+    }
+    // Asked again inside the passes, per image and font (Stage 8 T9, guide A-60): a scan's pass is minutes long.
+    const std::function<bool()> stop = [&progress] { return !proceed(progress, 0); };
+    // One complete section over what the passes before left, then the table read again over it.
+    const auto compose = [&](cos::ObjectDelta& delta) -> core::Status {
+        if (delta.isEmpty() && !delta.infoDropped() && !delta.info()) return core::Status{};
+        cos::IncrementalWriter::protectOriginal(opened->table, delta);
+        auto update = cos::IncrementalWriter::appendComplete(current, opened->table, delta);
+        if (!update) return update.error();
+        opened.reset();
+        appended(update.value().bytes);
+        auto again = cos::openWithRepair(current);
+        if (!again) return again.error();
+        opened.emplace(std::move(again).value());
+        return core::Status{};
+    };
+
     // --- Stage 8 T7: the optimizing passes (D8-14, D8-16), one complete section over what the passes before left. ------
-    if (options.optimize.any()) {
+    if (optimize.any()) {
         cos::ObjectDelta delta(opened->table);
         std::vector<core::RewriteEntry> entries;
-        // Asked again inside the passes, per image and font (Stage 8 T9, guide A-60): a scan's pass is minutes long.
-        const std::function<bool()> stop = [&progress] { return !proceed(progress, 0); };
-        if (core::Status ran = OptimizeOps::run(opened->table, options.optimize, engine, delta, entries, stop); !ran) return ran.error();
+        if (core::Status ran = OptimizeOps::run(opened->table, optimize, engine, delta, entries, stop); !ran) return ran.error();
         made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
         if (!delta.isEmpty() || delta.infoDropped()) {
             cos::IncrementalWriter::protectOriginal(opened->table, delta);
@@ -195,9 +275,38 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
         }
     }
 
+    // --- Stage 8 T11: a conforming copy's own passes (D8-12, D8-19) -- or, the second time, only its claim ----------
+    if (target && !identifying) {
+        // A page whose transparency part 1 forbids becomes a picture of itself. Not for X-1a, which forbids it too: the
+        // picture is RGB, which X-1a forbids as well, so the copy is refused either way and keeps its vectors.
+        if (*target == core::ConformanceTarget::PdfA1b) {
+            cos::ObjectDelta delta(opened->table);
+            std::vector<core::RewriteEntry> entries;
+            if (core::Status ran = FlattenOps::flattenTransparentPages(opened->table, current, engine, options.conformance.flattenDpi,
+                                                                       delta, entries, stop);
+                !ran)
+                return ran.error();
+            made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
+            if (core::Status composed = compose(delta); !composed) return composed.error();
+        }
+        cos::ObjectDelta delta(opened->table);
+        std::vector<core::RewriteEntry> entries;
+        if (core::Status ran = ConformanceRepair::run(opened->table, *target, delta, entries); !ran) return ran.error();
+        made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
+        if (core::Status composed = compose(delta); !composed) return composed.error();
+    } else if (target && identifying) {
+        cos::ObjectDelta delta(opened->table);
+        std::vector<core::RewriteEntry> entries;
+        if (core::Status ran = ConformanceRepair::identify(opened->table, *target, delta, entries); !ran) return ran.error();
+        made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
+        if (core::Status composed = compose(delta); !composed) return composed.error();
+    }
+
     // --- The writer ----------------------------------------------------------------------------------------------
     if (!proceed(progress, 1)) return cancelled();
-    const cos::WriteOptions writeOptions{options.objectStreams, options.renumber, options.version};
+    // PDF/A-1b and X-1a are PDF 1.4's: no object stream, no cross-reference stream (Stage 8 T11).
+    const bool packable = !(target && (*target == core::ConformanceTarget::PdfA1b || *target == core::ConformanceTarget::PdfX1a));
+    const cos::WriteOptions writeOptions{options.objectStreams && packable, options.renumber, options.version};
     auto written = options.linearize ? cos::Linearizer::write(current, opened->table, writeOptions)
                                      : cos::FullWriter::rewrite(current, opened->table, writeOptions);
     if (!written) return written.error();
@@ -326,6 +435,10 @@ core::Status DocumentRewriter::verify(std::string_view written, const Made& made
 
     // The report's claims.
     if (made.report.signaturesRemoved > 0 && SignatureFields::count(table) != 0) return verifyFailed("signatures");
+    // Stage 8 T11: a claimed copy's claim is not checked AGAIN here. `make` checked those very bytes before it called the
+    // copy claimed, and every object above is held to what the writer was given -- a planted fault this check alone could
+    // see does not exist (guide A-65's control P23 stayed green), so it was taken out rather than kept as a check nothing
+    // can reach.
     return core::Status{};
 }
 

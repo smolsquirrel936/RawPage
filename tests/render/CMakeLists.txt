@@ -133,6 +133,8 @@ add_executable(rawpage_render_tests
     tst_copyengine.cpp            # Stage 8 T4 -- guide A-24's pixels and models, A-26's header, A-30's engine halves (D8-3 ...
                                   #   D8-5, D8-35): every copy packed, renumbered, linearized and all three drawn against its
                                   #   source, 0 px at 72 and 144 dpi; the version PDFium reads; no signature value PDFium reads
+    tst_conformanceengine.cpp     # Stage 8 T11 -- guide A-67 and A-69: a conforming copy by the product's backend, faces
+                                  #   and flattened pages the engine's, every page held to the same copy with fonts alone
     tst_optimizeengine.cpp        # Stage 8 T7 -- guide A-48 ... A-51's engine halves (D8-14, D8-16): every copy under each
                                   #   profile drawn against its source at 96 dpi on the guide's 3.4 bars, the sizes in order;
                                   #   JBIG2 decoded by PDFium; our JPEG and Group 4 read by PDFium; discards that draw nothing

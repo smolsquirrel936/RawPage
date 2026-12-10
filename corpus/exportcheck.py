@@ -22,7 +22,7 @@ from xml.etree import ElementTree
 
 import fixturecheck as fc
 
-LABELS = 70   # 27 from Stage 8 T1, 43 conformance bad files from T10
+LABELS = 72   # 27 from Stage 8 T1, 43 conformance bad files from T10, 2 more from T11 (jpx, xmpSchema)
 
 # ISO 32000-1 Table A.1, every content-stream operator.
 OPERATORS = """b B b* B* BDC BI BMC BT BX c cm CS cs d d0 d1 Do DP EI EMC ET EX f F f* G g gs h i ID j J K k l m M

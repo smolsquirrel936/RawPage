@@ -18,6 +18,8 @@
 #define RAWPAGE_PDF_OPS_FLATTENOPS_H
 
 #include "core/Geometry.h"
+#include "core/Result.h"
+#include "core/doc/Rewrite.h"
 #include "pdf/cos/CosObject.h"
 
 #include <array>
@@ -26,6 +28,13 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <vector>
+
+namespace rawpage::pdf::cos {
+class ObjectDelta;
+class XrefTable;
+} // namespace rawpage::pdf::cos
 
 namespace rawpage::pdf::ops {
 
@@ -59,6 +68,30 @@ public:
     // or the field with fewer `/Kids`, the form with fewer `/Fields` and `/CO`. The sink writes those that differ from disk.
     static std::map<long long, cos::CosObject> withoutFields(const std::map<long long, cos::CosObject>& ledger, long long holder,
                                                              const std::set<long long>& baked);
+
+    // ---------------------------------------------------------------------------------------------
+    // STAGE 8 T11, D8-12: A PAGE WHOSE TRANSPARENCY THE TARGET FORBIDS BECOMES A PICTURE OF ITSELF -- in a COPY only
+    // ---------------------------------------------------------------------------------------------
+    // Which pages: those D8-6's walk finds transparent (`PageUse::transparency`) -- but a page whose only transparency
+    // is its own `/Group` (nothing on it composes) and a page whose every transparent object belongs to an annotation's
+    // appearance (flattening the page would not touch it). For each, the backend draws it AS PRINTED WITHOUT ITS
+    // ANNOTATIONS at `dpi` (`core::EnginePageRenderer`), and the page becomes:
+    //   * one image of its crop box -- `OptimizeOps::rgbImage`, JPEG at 90 or Flate, the smaller -- drawn over exactly it;
+    //   * its text, as the engine extracted it, drawn over the picture in render mode 3 -- INVISIBLE, so search, selection
+    //     and copy still find it where it was: one character at a time at its origin, scaled to its box, in a Type 0 font
+    //     of `Identity-H` codes whose `/ToUnicode` names each character. The font has no program: a font only ever shown
+    //     invisibly needs none (ISO 19005-1 6.3.4, -2 6.2.11.4.1). Generated spaces are written as spaces; generated line
+    //     ends and characters the engine could not map are not written;
+    //   * no `/Group`; its own resources, the picture and the font. Its annotations, links and fields, its boxes, its
+    //     `/Rotate` stay: the picture is of the unrotated page.
+    // `file` is the whole document the table reads, handed to the renderer. Each page is a report entry
+    // (`conformance.pageFlattened`, or `conformance.pageNotFlattened` with why). `stop` is asked before each page and by
+    // the renderer between its bands; answering true ends the call with `error.rewrite.cancelled`.
+    // WHAT IT DOES NOT KEEP: the page's marked content -- a structure tree's references into the old content are left
+    // pointing at nothing (PDF/A level B asks for no structure) -- and its vectors, which is D8-12's whole point.
+    static core::Status flattenTransparentPages(cos::XrefTable& table, std::string_view file, const core::RewriteEngine& engine,
+                                                int dpi, cos::ObjectDelta& delta, std::vector<core::RewriteEntry>& entries,
+                                                const std::function<bool()>& stop);
 };
 
 } // namespace rawpage::pdf::ops

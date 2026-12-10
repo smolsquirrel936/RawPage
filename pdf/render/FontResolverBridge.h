@@ -139,6 +139,12 @@ public:
 
     static bool isInstalled();
 
+    // STAGE 8 T11 (D8-15, embedding): the face the INSTALLED resolver answers for `request` -- the substitution policy
+    // PDFium's own lookups use, asked directly, so a standard name is NOT declined here: a conforming copy needs a face
+    // to embed for Helvetica, where the screen draws the engine's own copy (I-13). Under this file's own lock, as the
+    // hook is, from any thread. `Unavailable` (`error.font.noResolver`) when nothing is installed.
+    static core::Result<platform::FontMatch> resolve(const platform::IFontResolver::Request& request);
+
     // ------------------------------------------------------------------------------------------
     // WHAT A TEST -- AND A SUPPORT LOG -- CAN READ BACK.
     //

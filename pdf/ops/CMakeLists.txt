@@ -57,6 +57,9 @@ add_library(rawpage_ops STATIC
     # page -- one read and one walk for all five.
     ConformanceChecker.h
     ConformanceChecker.cpp
+    ConformanceRepair.h
+    ConformanceRepair.cpp
+    SrgbProfile.inc
     ConformanceRules.def
     OptimizeOps.h
     OptimizeOps.cpp

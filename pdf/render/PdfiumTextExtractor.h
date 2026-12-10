@@ -51,6 +51,10 @@ public:
     core::Status extractPage(core::DocumentHandle document, int pageIndex,
                              core::text::PageTextModel& into) override;
 
+    // A page's characters and ruling lines into `into` -- `enginePage` is an `FPDF_PAGE` the caller loaded and holds the
+    // engine lock over (a `void*`, so no engine type is named here). False when the engine gives no text page.
+    static bool readPage(void* enginePage, core::text::PageTextModel& into);
+
 private:
     PdfiumDocument& document_;
     core::DocumentHandle self_;

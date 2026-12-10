@@ -537,7 +537,7 @@
     </message>
     <message>
         <source>action.save.conformance</source>
-        <translation type="unfinished">格式符合性</translation>
+        <translation>符合標準的副本</translation>
     </message>
     <message>
         <source>action.save.flatten</source>
@@ -4384,6 +4384,18 @@
     <message>
         <source>error.conformance.unreadable</source>
         <translation>無法讀取檔案以進行檢查（%1）。</translation>
+    </message>
+    <message>
+        <source>error.font.noResolver</source>
+        <translation>未安裝字型查詢，無法為 %1 尋找字型。</translation>
+    </message>
+    <message>
+        <source>error.font.noFace</source>
+        <translation>無法為 %1 讀取字型。</translation>
+    </message>
+    <message>
+        <source>error.render.tooLarge</source>
+        <translation>第 %1 頁的圖片會過大。</translation>
     </message>
 </context>
 <context>
@@ -9458,6 +9470,110 @@
     <message>
         <source>conformance.done</source>
         <translation>已檢查：違反 %2 共 %1 處。</translation>
+    </message>
+    <message>
+        <source>conformance.copyTitle</source>
+        <translation>儲存符合標準的副本</translation>
+    </message>
+    <message>
+        <source>conformance.copyTarget</source>
+        <translation>副本要符合：</translation>
+    </message>
+    <message>
+        <source>conformance.copyDpi</source>
+        <translation>PDF/A-1b 無法保留向量的頁面，繪製解析度：</translation>
+    </message>
+    <message>
+        <source>conformance.copyDpiUnit</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>conformance.copyNote</source>
+        <translation>副本寫入後會再檢查一次，只有在沒有任何未符合項目時才宣告符合標準。開啟中的文件不會被變更。</translation>
+    </message>
+    <message>
+        <source>conformance.copySave</source>
+        <translation>儲存副本...</translation>
+    </message>
+    <message>
+        <source>conformance.copyName</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>conformance.copyWorking</source>
+        <translation>正在製作符合標準的副本：第 %1 步，共 %2 步</translation>
+    </message>
+    <message>
+        <source>conformance.copyRefused</source>
+        <translation>未製作符合標準的副本：%1</translation>
+    </message>
+    <message>
+        <source>conformance.copyClaims</source>
+        <translation>此副本宣告符合 %1。</translation>
+    </message>
+    <message>
+        <source>conformance.copyLeft</source>
+        <translation>副本無法宣告符合 %1：仍有 %2 項要求未符合（請見詳細資料）。要將它保留為不宣告任何標準的一般 PDF 嗎？</translation>
+    </message>
+    <message>
+        <source>conformance.copyKeep</source>
+        <translation>保留為一般 PDF</translation>
+    </message>
+    <message>
+        <source>conformance.copyDiscard</source>
+        <translation>不保留</translation>
+    </message>
+    <message>
+        <source>conformance.copyNotKept</source>
+        <translation>未寫入任何檔案：副本無法宣告符合 %1。</translation>
+    </message>
+    <message>
+        <source>conformance.copyOrdinary</source>
+        <translation>此副本不宣告任何標準。</translation>
+    </message>
+    <message>
+        <source>conformance.copyColour</source>
+        <translation>未製作 %1 副本：必須改寫其色彩，而 RawPage 不會這麼做（請見詳細資料）。</translation>
+    </message>
+    <message>
+        <source>conformance.removed</source>
+        <translation>已移除：%1</translation>
+    </message>
+    <message>
+        <source>conformance.changed</source>
+        <translation>已修正：%1</translation>
+    </message>
+    <message>
+        <source>conformance.added</source>
+        <translation>已加入：%1</translation>
+    </message>
+    <message>
+        <source>conformance.pageFlattened</source>
+        <translation>已繪製為圖片，文字以隱形方式保留（頁面、dpi、字元數）：%1</translation>
+    </message>
+    <message>
+        <source>conformance.pageNotFlattened</source>
+        <translation>未繪製為圖片（頁面、原因）：%1</translation>
+    </message>
+    <message>
+        <source>conformance.identified</source>
+        <translation>宣告符合 %1</translation>
+    </message>
+    <message>
+        <source>conformance.notIdentified</source>
+        <translation>未寫入宣告：%1</translation>
+    </message>
+    <message>
+        <source>conformance.notRepaired</source>
+        <translation>未能修正：%1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.jpx</source>
+        <translation>JPEG 2000 影像，PDF/A-1 不允許</translation>
+    </message>
+    <message>
+        <source>conformance.rule.xmpSchema</source>
+        <translation>中繼資料使用了既未預先定義、也未說明的結構描述：%1</translation>
     </message>
     <message>
         <source>conformance.rule.fileHeader</source>

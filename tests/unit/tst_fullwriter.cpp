@@ -682,7 +682,7 @@ TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the by
     for (const std::string& d : differences) UNSCOPED_INFO(d);
     CHECK(differences.empty());
     CHECK(compared == before.size());
-    CHECK(newer == 2 * 43);   // a rewrite and a Save As of each bad file
+    CHECK(newer == 2 * 45);   // a rewrite and a Save As of each bad file (43 at T10, 45 since T11)
     CHECK(hashes > 290);
     CHECK(recovered.size() == 20);   // I-17's ten files (`[S8-I-17]` counts them), each a rewrite and a Save As
 

@@ -209,7 +209,7 @@ public:
         if (options_.discard != 0) discard();
         if (options_.images.enabled && !stopped()) images();
         if (options_.fonts.any() && !stopped()) fonts();
-        if (options_.flateWasteful && !stopped()) flateWasteful();
+        if ((options_.flateWasteful || options_.lzwAlways) && !stopped()) flateWasteful();
         if (options_.balancePageTree && !stopped()) balance();
         if (stopped()) return false;
         for (auto& [number, edit] : edits_) {
@@ -815,12 +815,15 @@ private:
             // The leading structural filters, and whether a wasteful one is among them.
             std::size_t lead = 0;
             bool wasteful = false;
+            bool lzw = false;   // Stage 8 T11: what PDF/A forbids, written with Flate whatever its size (`lzwAlways`)
             for (; lead < filters.size(); ++lead) {
                 const auto kind = filters[lead].isName() ? cos::filterKindFromName(filters[lead].text()) : std::nullopt;
                 if (!kind || !cos::isLossless(*kind)) break;
                 wasteful = wasteful || *kind == cos::FilterKind::AsciiHex || *kind == cos::FilterKind::Ascii85 || *kind == cos::FilterKind::LZW;
+                lzw = lzw || *kind == cos::FilterKind::LZW;
             }
-            if (!wasteful) continue;
+            const bool always = lzw && options_.lzwAlways;
+            if (!(options_.flateWasteful ? wasteful : always)) continue;
             const std::string raw = rawData(number);
             Bytes data(raw.begin(), raw.end());
             bool ok = true;
@@ -834,7 +837,7 @@ private:
             }
             if (!ok) continue;
             auto flated = cos::filters::flateEncode(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()));
-            if (!flated || flated.value().size() > raw.size()) continue;
+            if (!flated || (flated.value().size() > raw.size() && !always)) continue;
             std::vector<CosObject> nextFilters{name("FlateDecode")};
             std::vector<CosObject> nextParms{CosObject::makeNull()};
             bool anyParms = false;
@@ -1152,7 +1155,8 @@ private:
                 continue;
             }
             if (facts.program < 0) {
-                if (options.embedMissing) embed(facts, *fontUse);
+                // A font only ever shown invisibly (render mode 3, an OCR layer) needs no program (Stage 8 T11).
+                if (options.embedMissing && fontUse->rendered) embed(facts, *fontUse);
                 continue;
             }
             if (options.unembedStandard && typed.count(facts.font) == 0 && unembed(facts, descriptorUsers)) continue;
@@ -1274,6 +1278,7 @@ private:
     void embed(const FontFacts& facts, const FontUse& fontUse)
     {
         auto refuse = [&](const char* why) { note("optimize.fontRefused", facts.font, fontText(facts, why)); };
+        if (!facts.composite && facts.subtype == "Type1" && facts.descriptor < 0 && facts.program < 0) return embedStandard(facts, fontUse);
         if (facts.composite || (facts.subtype != "TrueType" && facts.subtype != "Type1") || facts.descriptor < 0) return refuse("kind");
         if (!engine_.fonts) return refuse("none");
         const CosObject* font = current(facts.font);
@@ -1347,6 +1352,116 @@ private:
         note("optimize.fontEmbedded", facts.font, QStringLiteral("%1 %2").arg(text(tagged)).arg(flated.value().size()));
     }
 
+    // STAGE 8 T11: A STANDARD FONT WITH NO DESCRIPTOR -- `/Helvetica` as nearly every producer writes it, and what PDF/A
+    // needs embedded whenever it is drawn. The face the backend answers for its family (Arial for Helvetica on Windows:
+    // `core/render/FontSubstitution`) becomes a TrueType font: a descriptor built from the face, `/Widths` for the codes
+    // from the first shown to the last -- the standard metrics where they are held (Helvetica's, the Couriers'), and the
+    // face is refused when its advances are not those to a thousandth of an em (`widths`); the face's own advances where
+    // they are not (`metrics` in the report's context) -- and `/WinAnsiEncoding`. A font written with no `/Encoding` reads
+    // StandardEncoding, which WinAnsi agrees with on the printable ASCII codes but the two quotes; a code outside those,
+    // or any other encoding, is refused (`encoding`): written as WinAnsi it would draw another glyph. Symbol and
+    // ZapfDingbats are symbolic, and refused (`kind`).
+    void embedStandard(const FontFacts& facts, const FontUse& fontUse)
+    {
+        auto refuse = [&](const char* why) { note("optimize.fontRefused", facts.font, fontText(facts, why)); };
+        const std::string base(withoutTag(facts.baseFont));
+        if (!isStandardName(base) || base == "Symbol" || base == "ZapfDingbats") return refuse("kind");
+        if (!engine_.fonts) return refuse("none");
+        const CosObject* font = current(facts.font);
+        if (font == nullptr || !fontUse.codesKnown || fontUse.codes.empty()) return refuse(font == nullptr ? "kind" : "glyphs");
+        const CosObject* encodingValue = resolve(font->get("Encoding"));
+        const bool winAnsi = encodingValue != nullptr && encodingValue->isName() && encodingValue->text() == "WinAnsiEncoding";
+        const bool standard = encodingValue == nullptr || encodingValue->isNull();
+        if (!winAnsi && !standard) return refuse("encoding");
+        for (const CharCode& code : fontUse.codes) {
+            if (code.bytes != 1 || code.value > 255) return refuse("encoding");
+            if (standard && (code.value < 32 || code.value > 126 || code.value == 0x27 || code.value == 0x60)) return refuse("encoding");
+        }
+        core::FontFaceRequest request;
+        const std::size_t dash = base.find('-');
+        const std::string family = dash == std::string::npos ? base : base.substr(0, dash);
+        const std::string style = dash == std::string::npos ? std::string() : base.substr(dash + 1);
+        request.family = text(family == "Times" ? std::string("Times") : family);
+        request.weight = style.find("Bold") != std::string::npos ? 700 : 400;
+        request.italic = style.find("Oblique") != std::string::npos || style.find("Italic") != std::string::npos;
+        request.serif = family == "Times";
+        request.fixedPitch = family == "Courier";
+        auto bytes = engine_.fonts(request);
+        if (!bytes || bytes.value().empty()) return refuse("none");
+        auto read = FontProgram::read(std::move(bytes).value(), ProgramKind::Sfnt);
+        if (!read) return refuse("refused");
+        const FontProgram& face = read.value();
+        const unsigned fsType = face.fsType().value_or(0);
+        if ((fsType & 0x000f) == 0x0002 || (fsType & 0x0200) != 0 || (fsType & 0x0100) != 0) return refuse("fsType");
+        if (!face.hasGlyf() || face.unitsPerEm() == 0) return refuse("kind");
+        SimpleEncoding encoding;
+        encoding.base = SimpleEncoding::Base::WinAnsi;
+        auto glyphs = simpleGlyphs(face, true, false, encoding, fontUse.codes);
+        if (!glyphs) return refuse("glyphs");
+        const unsigned first = fontUse.codes.begin()->value;
+        const unsigned last = fontUse.codes.rbegin()->value;
+        std::vector<CosObject> widths;
+        bool faceWidths = false;
+        const double scale = 1000.0 / face.unitsPerEm();
+        for (unsigned code = first; code <= last; ++code) {
+            std::optional<double> advance;
+            if (auto one = simpleGlyphs(face, true, false, encoding, {CharCode{code, 1}})) {
+                for (const unsigned glyph : one->glyphs) {
+                    if (glyph == 0) continue;
+                    if (const auto a = face.advance(glyph)) advance = *a * scale;
+                    break;
+                }
+            }
+            const bool shown = fontUse.codes.count(CharCode{code, 1}) != 0;
+            if (shown && !advance) return refuse("glyphs");
+            if (const auto held = standardWidth(base, code)) {
+                if (shown && std::fabs(*advance - *held) > 1.0) return refuse("widths");
+                widths.push_back(integer(*held));
+            } else {
+                faceWidths = faceWidths || shown;
+                widths.push_back(integer(advance ? static_cast<long long>(std::lround(*advance)) : 0));
+            }
+        }
+        auto cut = face.subset(glyphs->glyphs);
+        if (!cut) return refuse("refused");
+        const std::string program = std::move(cut).value();
+        auto flated = cos::filters::flateEncode(program);
+        if (!flated) return refuse("refused");
+        const long long stream = delta_.reserve();
+        auto& file = edits_[stream];
+        file.value = CosObject::makeStream(std::vector<CosObject::Entry>{{"Filter", name("FlateDecode")}, {"Length1", integer(static_cast<long long>(program.size()))}},
+                                           cos::CosStreamData{});
+        file.data = std::string(flated.value().begin(), flated.value().end());
+        file.fresh = true;
+        const std::string tagged = subsetTag(stream, glyphs->glyphs) + "+" + base;
+        const FontProgram::Metrics m = face.metrics();
+        const auto units = [scale](int value) { return integer(static_cast<long long>(std::lround(value * scale))); };
+        long long flags = 32;   // non-symbolic
+        if (request.fixedPitch) flags |= 1;
+        if (request.serif) flags |= 2;
+        if (request.italic) flags |= 64;
+        const long long descriptor = delta_.reserve();
+        auto& described = edits_[descriptor];
+        described.value = CosObject::makeDictionary(
+            {{"Type", name("FontDescriptor")}, {"FontName", CosObject::makeName(tagged)}, {"Flags", integer(flags)},
+             {"FontBBox", CosObject::makeArray({units(m.xMin), units(m.yMin), units(m.xMax), units(m.yMax)})},
+             {"ItalicAngle", CosObject::makeReal(m.italicAngle)}, {"Ascent", units(m.ascent)}, {"Descent", units(m.descent)},
+             {"CapHeight", units(m.capHeight)}, {"StemV", integer(m.weight >= 600 ? 140 : 80)},
+             {"FontFile2", CosObject::makeReference(stream, 0)}});
+        described.fresh = true;
+        CosObject next = without(*font, {"Subtype", "BaseFont", "FirstChar", "LastChar", "Widths", "FontDescriptor", "Encoding"});
+        next.insert("Subtype", name("TrueType"));
+        next.insert("BaseFont", CosObject::makeName(tagged));
+        next.insert("FirstChar", integer(first));
+        next.insert("LastChar", integer(last));
+        next.insert("Widths", CosObject::makeArray(std::move(widths)));
+        next.insert("FontDescriptor", CosObject::makeReference(descriptor, 0));
+        next.insert("Encoding", name("WinAnsiEncoding"));
+        set(facts.font, std::move(next));
+        note("optimize.fontEmbedded", facts.font, QStringLiteral("%1 %2%3").arg(text(tagged)).arg(flated.value().size())
+                                                      .arg(faceWidths ? QStringLiteral(" metrics") : QString()));
+    }
+
     void setParent(long long member, long long parent, bool isPage)
     {
         if (isPage) pageValues_[member] = with(pageValues_.at(member), "Parent", CosObject::makeReference(parent, 0));
@@ -1383,6 +1498,33 @@ core::Status OptimizeOps::run(cos::XrefTable& table, const core::OptimizeOptions
     if (!Optimizer(table, options, engine, delta, entries, stop).run())
         return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.rewrite.cancelled"), QString()};
     return core::Status{};
+}
+
+std::optional<std::pair<CosObject, std::string>> OptimizeOps::rgbImage(const std::vector<unsigned char>& rgb, int width, int height,
+                                                                       int jpegQuality)
+{
+    if (width <= 0 || height <= 0 || rgb.size() != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3u) return std::nullopt;
+    CosObject value = CosObject::makeStream(std::vector<CosObject::Entry>{{"Type", name("XObject")}, {"Subtype", name("Image")},
+                                                                          {"Width", integer(width)}, {"Height", integer(height)},
+                                                                          {"ColorSpace", name("DeviceRGB")}, {"BitsPerComponent", integer(8)}},
+                                            cos::CosStreamData{});
+    std::optional<std::pair<CosObject, std::string>> best;
+    const Bytes samples(rgb.begin(), rgb.end());
+    if (auto flate = flatePredicted(samples, 3, 8, width)) {
+        CosObject dictionary = value;
+        dictionary.insert("Filter", name("FlateDecode"));
+        dictionary.insert("DecodeParms", predictorParms(3, 8, width));
+        best.emplace(std::move(dictionary), std::move(*flate));
+    }
+    if (jpegQuality > 0) {
+        auto encoded = cos::filters::dctEncode(std::string_view(reinterpret_cast<const char*>(rgb.data()), rgb.size()), width, height, 3, jpegQuality);
+        if (encoded && (!best || encoded.value().size() < best->second.size())) {
+            CosObject dictionary = value;
+            dictionary.insert("Filter", name("DCTDecode"));
+            best.emplace(std::move(dictionary), std::string(encoded.value().begin(), encoded.value().end()));
+        }
+    }
+    return best;
 }
 
 std::string OptimizeOps::onePagePdf(cos::XrefTable& table, long long number)

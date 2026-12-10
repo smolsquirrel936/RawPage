@@ -64,8 +64,11 @@
 
 #include "core/Result.h"
 #include "core/doc/Rewrite.h"
+#include "pdf/cos/CosObject.h"
 
 #include <functional>
+#include <optional>
+#include <utility>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -94,6 +97,12 @@ public:
     // The one-page PDF that draws image `number` alone -- its stream and the `/JBIG2Globals` it names -- at its own size,
     // which an `EngineImageDecoder` is handed. Empty when `number` is no image.
     static std::string onePagePdf(cos::XrefTable& table, long long number);
+
+    // Stage 8 T11 (D8-12): eight-bit RGB samples as an image XObject's dictionary -- its size, `/DeviceRGB`, its filter
+    // -- and its encoded data: JPEG at `jpegQuality`, 4:4:4 (D8-14(c)), or Flate with the PNG predictor, the SMALLER.
+    // `jpegQuality` 0: Flate alone. Nothing for samples that are not `width` x `height` x 3.
+    static std::optional<std::pair<cos::CosObject, std::string>> rgbImage(const std::vector<unsigned char>& rgb, int width,
+                                                                          int height, int jpegQuality);
 };
 
 } // namespace rawpage::pdf::ops

@@ -124,6 +124,17 @@ public:
     // (`error.render.imageNotDecoded`), or hold no image the engine decodes.
     static core::Result<core::EnginePixels> imagePixels(const std::string& onePagePdf);
 
+    // STAGE 8 T11 (D8-12): A PAGE AS A PICTURE, AND ITS TEXT -- `core::EnginePageRenderer`'s contract. `pdf` is a whole
+    // document (a conforming copy's, as its passes have left it); page `pageIndex` is drawn AS PRINTED WITHOUT ITS
+    // ANNOTATIONS (`FPDF_PRINTING`, no `FPDF_ANNOT`), its crop box unrotated -- the page's `/Rotate` undone, since the
+    // picture goes back under it -- at `dpi`, IN BANDS of D8-20's million pixels, the engine lock taken for each band alone
+    // so a reader is never held for a page (D8-20's reason). `stop` is asked before each band
+    // (`error.rewrite.cancelled`). Its text is read as search reads a page (`PdfiumTextExtractor::readPage`). Refused by
+    // key: the bytes do not open or the page does not load (`error.render.failed`), or the picture would pass 100
+    // million pixels (`error.render.tooLarge`).
+    static core::Result<core::EnginePage> pagePicture(const std::string& pdf, int pageIndex, int dpi,
+                                                     const std::function<bool()>& stop);
+
     // THE SAME OPEN, IN PIECES -- Stage 5 T9 (D5-13 as amended at T3). `openBytes` IS this, run to the
     // end in one call, so there is one open and not two to keep in agreement. Each `step()` is one piece:
     //

@@ -376,6 +376,69 @@ std::optional<int> FontProgram::advance(unsigned glyph) const
     return static_cast<int>(hb_font_get_glyph_h_advance(d_->font, glyph));
 }
 
+FontProgram::Metrics FontProgram::metrics() const
+{
+    const auto s16 = [](std::string_view data, std::size_t at) { return static_cast<int>(static_cast<std::int16_t>(be16(data, at))); };
+    Metrics out;
+    const std::string head = tableOf(d_->face, HB_TAG('h', 'e', 'a', 'd'));
+    if (head.size() >= 44) {
+        out.xMin = s16(head, 36);
+        out.yMin = s16(head, 38);
+        out.xMax = s16(head, 40);
+        out.yMax = s16(head, 42);
+    }
+    const std::string os2 = tableOf(d_->face, HB_TAG('O', 'S', '/', '2'));
+    const std::string hhea = tableOf(d_->face, HB_TAG('h', 'h', 'e', 'a'));
+    if (hhea.size() >= 8) {
+        out.ascent = s16(hhea, 4);
+        out.descent = s16(hhea, 6);
+    }
+    if (out.ascent == 0 && os2.size() >= 72) {
+        out.ascent = s16(os2, 68);
+        out.descent = s16(os2, 70);
+    }
+    if (os2.size() >= 6) out.weight = static_cast<int>(be16(os2, 4));
+    out.capHeight = os2.size() >= 90 && be16(os2, 0) >= 2 ? s16(os2, 88) : out.ascent;
+    if (out.capHeight == 0) out.capHeight = out.ascent;
+    const std::string post = tableOf(d_->face, HB_TAG('p', 'o', 's', 't'));
+    if (post.size() >= 8) out.italicAngle = static_cast<double>(static_cast<std::int32_t>(be32(post, 4))) / 65536.0;
+    return out;
+}
+
+std::optional<std::string> sfntFace(std::string_view bytes, unsigned index)
+{
+    if (bytes.size() < 12) return std::nullopt;
+    if (bytes.substr(0, 4) != "ttcf") {
+        if (index != 0) return std::nullopt;
+        return std::string(bytes);
+    }
+    const std::uint32_t faces = be32(bytes, 8);
+    if (index >= faces) return std::nullopt;
+    hb_blob_t* blob = hb_blob_create(bytes.data(), static_cast<unsigned>(bytes.size()), HB_MEMORY_MODE_READONLY, nullptr, nullptr);
+    hb_face_t* face = hb_face_create(blob, index);
+    hb_face_t* builder = hb_face_builder_create();
+    hb_tag_t tags[128];
+    unsigned count = 128;
+    unsigned total = hb_face_get_table_tags(face, 0, &count, tags);
+    std::optional<std::string> out;
+    if (total > 0 && total <= 128) {
+        for (unsigned i = 0; i < count; ++i) {
+            hb_blob_t* table = hb_face_reference_table(face, tags[i]);
+            hb_face_builder_add_table(builder, tags[i], table);
+            hb_blob_destroy(table);
+        }
+        hb_blob_t* whole = hb_face_reference_blob(builder);
+        unsigned length = 0;
+        const char* data = hb_blob_get_data(whole, &length);
+        if (data != nullptr && length > 12) out = std::string(data, length);
+        hb_blob_destroy(whole);
+    }
+    hb_face_destroy(builder);
+    hb_face_destroy(face);
+    hb_blob_destroy(blob);
+    return out;
+}
+
 bool FontProgram::drawsSomething(unsigned glyph) const
 {
     if (glyph >= d_->glyphs) return false;

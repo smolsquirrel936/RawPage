@@ -375,6 +375,8 @@ add_library(rawpage_ui STATIC
     dialogs/OptimizerDialog.cpp
     dialogs/ConformanceReportDialog.h  # S8 T10 (D8-18): the five targets' report, every violation where it is
     dialogs/ConformanceReportDialog.cpp
+    dialogs/ConformanceCopyDialog.h    # S8 T11 (D8-19, D8-12): a conforming copy's target and flattening resolution
+    dialogs/ConformanceCopyDialog.cpp
 
     # Stage 3 T11. The recovery prompt's question -- recover, discard or decide later, per document -- and
     # nothing else: app/RecoveryPrompt discovers, and MainWindow::recoverDocument replays.

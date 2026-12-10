@@ -1,0 +1,100 @@
+// pdf/ops/ConformanceRepair -- what a CONFORMING COPY changes so that it can claim PDF/A-1b, 2b, 3b, PDF/X-1a or X-4,
+// and the claim itself. Stage 8 T11, decision D8-19 (`Stage8-SaveExport-Plan.md` §3.5; guide A-65 ... A-69), run by
+// `pdf/ops/DocumentRewriter` (D8-3) as passes of the one pipeline. Nothing here writes a file or touches an open
+// document; each change is an object replaced or added in one `cos::ObjectDelta`, and each is a report entry
+// (`core/doc/Rewrite.h` lists the keys).
+//
+// -------------------------------------------------------------------------------------------
+// THE CLAIM IS THE LAST THING WRITTEN (D8-19's why: what makes a false one impossible by construction)
+// -------------------------------------------------------------------------------------------
+// `DocumentRewriter` runs, in order: T8's font pass with `embedMissing` and T7's clean-up with `lzwAlways` (the fonts
+// and the LZW filter, `pdf/ops/OptimizeOps`); `FlattenOps::flattenTransparentPages` where the target forbids
+// transparency (D8-12); `run` below; the writer -- no object stream for PDF/A-1b or X-1a. Then
+// `pdf/ops/ConformanceChecker` reads the WRITTEN file, and only when nothing is left but the identification's absence
+// does `identify` write it, the writer write again, and the checker read that file: it conforms, or no claim is made.
+// A copy with anything left claims nothing, and the person is told what is left.
+//
+// -------------------------------------------------------------------------------------------
+// `run` -- THE REPAIRS, each where the target's rule asks for it (`pdf/ops/ConformanceRules.def`)
+// -------------------------------------------------------------------------------------------
+//   * METADATA (every PDF/A target, X-4): the XMP packet made to agree with the Info dictionary -- edited in place by
+//     span where there is one that parses (`core/doc/XmpPacket::withValues`, every unknown schema kept), written new
+//     where there is none or it is malformed -- and written UNFILTERED (ISO 19005-1 6.7.2). An Info date that does
+//     not read as a date is taken out of the Info dictionary (`changed date`): it can agree with nothing.
+//   * THE OUTPUT INTENT (PDF/A): a `GTS_PDFA1` intent. One the document has is kept; one sharing the profile of the
+//     document's own intent where it has another (`intent shared`), so every intent names the SAME profile; else the
+//     generated sRGB profile (`intent sRGB`, D8-34, `pdf/ops/SrgbProfile.inc`). A document that paints with DeviceCMYK
+//     then breaks `deviceColourMismatch`, which nothing here rewrites (Stage 10's).
+//   * ACTIONS (PDF/A): every action a part forbids taken out of its chain -- the open action, a link's `/A` (the link
+//     stays), an outline item's, a trigger's -- and the `/JavaScript` name tree; `/AA` taken off the catalog, the
+//     widgets and the fields (every part), and the pages (parts 2 and 3).
+//   * ANNOTATIONS (PDF/A): a subtype the part does not admit is removed with its pop-up (`annotation`). The flags: an
+//     annotation that is shown NOWHERE -- hidden, or not printed and not viewed -- is removed (`hidden`), so the page
+//     shows what it showed; any other gets Print and loses Hidden, Invisible and NoView (ToggleNoView too in parts 2
+//     and 3: `flags`) -- so a comment that was on screen and not on paper now prints. An appearance dictionary keeps
+//     `/N` alone (`appearance D`). `/NeedAppearances` true is taken out only where every widget has its appearance.
+//   * ATTACHMENTS: none in part 1 (the `/EmbeddedFiles` tree, `/AF`, and FileAttachment annotations by subtype); in
+//     part 2 those that do not themselves claim PDF/A-1 or -2 (`attachment`); in part 3 each kept, given
+//     `/AFRelationship /Unspecified`, `/F` and `/UF` from each other and a `/Subtype` where it lacks them
+//     (`relationship`), and listed in the catalog's `/AF`.
+//   * IMAGES: `/Interpolate` true taken off (`interpolate`); `/Alternates` (`alternates`). Neither changes a pixel
+//     PDFium draws.
+//   * A PAGE GROUP alone (part 1, X-1a): a page whose only transparency is its own `/Group` loses it -- with nothing
+//     transparent on the page it composes nothing.
+//   * PDF/X: `/Trapped /False` where the document says neither True nor False (`trapped False`) -- in the Info
+//     dictionary for X-1a, and in the packet too for X-4 -- and a `/TrimBox` equal to the crop box on every page with
+//     neither a trim nor an art box (`trimBox`); X-4's `xmpMM:DocumentID`, `VersionID` and `RenditionClass`. **The PDF/X
+//     output intent is not written**: a printing condition is the printer's, not ours to invent; a document without
+//     one is left with `outputIntentX`.
+// What is NOT repaired is left for the check to report: optional content (part 1), a transfer function, a rendering
+// intent of no known name, an unknown operator, PostScript, an external stream, a font no face could be found for or
+// whose face's widths differ, a TrueType font's encoding, an annotation with no appearance, `/CA` in part 1, a device
+// colour the intent does not match, and every colour PDF/X-1a forbids (D8-19: *"refused with the list"*).
+//
+// `identify` writes the claim: `pdfaid:part` and `pdfaid:conformance B` (PDF/A); `/GTS_PDFXVersion (PDF/X-1a:2003)` in
+// the Info dictionary (X-1a, ISO 15930-4's form); `pdfxid:GTS_PDFXVersion` and the Info key (X-4).
+//
+// A CLAIM THE SOURCE MADE IS NOT THE COPY'S: `run` takes every identification out first -- `pdfaid:*`, `pdfxid:*`, the
+// Info dictionary's `/GTS_PDFXVersion` and `/GTS_PDFXConformance` -- whatever the target, so a copy that cannot claim
+// carries no claim of the file it came from (guide A-65's first run found that, a bad fixture's copy claiming part 1).
+//
+// PORTABLE, in `rawpage_ops`: no engine and no platform.
+
+#ifndef RAWPAGE_PDF_OPS_CONFORMANCEREPAIR_H
+#define RAWPAGE_PDF_OPS_CONFORMANCEREPAIR_H
+
+#include "core/Result.h"
+#include "core/doc/ConformanceTarget.h"
+#include "core/doc/Rewrite.h"
+#include "pdf/cos/IncrementalWriter.h"
+#include "pdf/cos/XrefTable.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace rawpage::pdf::ops {
+
+class ConformanceRepair {
+public:
+    // The repairs `target` asks for, into `delta` (which must be empty), each stated in `entries`.
+    static core::Status run(cos::XrefTable& table, core::ConformanceTarget target, cos::ObjectDelta& delta,
+                            std::vector<core::RewriteEntry>& entries);
+
+    // The claim, into `delta` (which must be empty). Refused by key where the packet cannot take it
+    // (`error.xmp.notEditable`) -- the copy then claims nothing.
+    static core::Status identify(cos::XrefTable& table, core::ConformanceTarget target, cos::ObjectDelta& delta,
+                                 std::vector<core::RewriteEntry>& entries);
+
+    // The sRGB profile an added intent embeds (D8-34): `corpus/iccenc.py`'s, byte for byte.
+    static std::string_view srgbProfile();
+
+    // THE TEST SEAM (guide A-66): a repair named here is not made -- `metadata`, `intent`, `actions`, `annotations`,
+    // `attachments`, `images`, `pageGroup`, `trapped`, `trimBox`, `xmpIdentifiers`. Process-wide, empty in the product;
+    // every case that sets it clears it.
+    static void setSkippedForTesting(std::vector<std::string> repairs);
+};
+
+} // namespace rawpage::pdf::ops
+
+#endif // RAWPAGE_PDF_OPS_CONFORMANCEREPAIR_H

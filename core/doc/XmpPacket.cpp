@@ -99,6 +99,30 @@ QString prefixOf(QStringView qualified)
     return colon < 0 ? QString() : qualified.left(colon).toString();
 }
 
+// Stage 8 T11: an element `prefix:local` whose content is text alone, as characters of `text` -- its start tag may carry
+// attributes (a namespace declared on itself). Found as text; the callers read the result back before trusting it.
+struct TextElement {
+    qsizetype start = -1;         // its `<`
+    qsizetype contentBegin = -1;
+    qsizetype contentEnd = -1;    // its end tag's `<`
+    qsizetype end = -1;           // past its end tag's `>`
+};
+std::optional<TextElement> textElement(const QString& text, const QString& prefix, const QString& local)
+{
+    const QString open = QStringLiteral("<%1:%2").arg(prefix, local);
+    const QString close = QStringLiteral("</%1:%2>").arg(prefix, local);
+    for (qsizetype at = text.indexOf(open); at >= 0; at = text.indexOf(open, at + 1)) {
+        const qsizetype after = at + open.size();
+        if (after >= text.size() || !(isXmlWhitespace(text.at(after)) || text.at(after) == QLatin1Char('>'))) continue;
+        const qsizetype tagEnd = text.indexOf(QLatin1Char('>'), after);
+        if (tagEnd < 0 || text.at(tagEnd - 1) == QLatin1Char('/')) continue;
+        const qsizetype closing = text.indexOf(close, tagEnd + 1);
+        if (closing < 0 || QStringView(text).mid(tagEnd + 1, closing - tagEnd - 1).contains(QLatin1Char('<'))) continue;
+        return TextElement{at, tagEnd + 1, closing, closing + close.size()};
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 QString XmpPacket::namespaceOf(XmpField field)
@@ -525,6 +549,63 @@ std::optional<QString> XmpPacket::simpleProperty(const QString& namespaceUri, co
     return std::nullopt;
 }
 
+std::vector<QString> XmpPacket::propertyNamespaces() const
+{
+    std::vector<QString> out;
+    if (state_ != State::Parsed) return out;
+    const auto addOnce = [&out](const QString& ns) {
+        if (std::find(out.begin(), out.end(), ns) == out.end()) out.push_back(ns);
+    };
+    const qsizetype skip = (!text_.isEmpty() && text_.at(0) == QChar(0xFEFF)) ? 1 : 0;
+    QXmlStreamReader xml(QStringView(text_).mid(skip).toString());
+    xml.setNamespaceProcessing(true);
+    xml.setEntityExpansionLimit(0);
+    // The elements open: a property is a child of a description that is a child of `rdf:RDF`.
+    std::vector<int> kinds;   // 1 rdf:RDF, 2 a description under it, 0 anything else
+    while (!xml.atEnd()) {
+        const QXmlStreamReader::TokenType token = xml.readNext();
+        if (token == QXmlStreamReader::StartElement) {
+            const int parent = kinds.empty() ? -1 : kinds.back();
+            int kind = 0;
+            if (xml.namespaceUri() == kRdf && xml.name() == QLatin1String("RDF")) kind = 1;
+            else if (parent == 1 && xml.namespaceUri() == kRdf && xml.name() == QLatin1String("Description")) kind = 2;
+            if (parent == 2) addOnce(xml.namespaceUri().toString());
+            if (kind == 2) {
+                for (const QXmlStreamAttribute& attribute : xml.attributes()) {
+                    const QString ns = attribute.namespaceUri().toString();
+                    if (ns.isEmpty() || ns == kRdf || ns == kXml) continue;
+                    addOnce(ns);
+                }
+            }
+            kinds.push_back(kind);
+        } else if (token == QXmlStreamReader::EndElement) {
+            if (!kinds.empty()) kinds.pop_back();
+        }
+    }
+    return out;
+}
+
+std::vector<QString> XmpPacket::describedNamespaces() const
+{
+    std::vector<QString> out;
+    if (state_ != State::Parsed) return out;
+    static const QString kPdfaSchema = QStringLiteral("http://www.aiim.org/pdfa/ns/schema#");
+    const qsizetype skip = (!text_.isEmpty() && text_.at(0) == QChar(0xFEFF)) ? 1 : 0;
+    QXmlStreamReader xml(QStringView(text_).mid(skip).toString());
+    xml.setNamespaceProcessing(true);
+    xml.setEntityExpansionLimit(0);
+    while (!xml.atEnd()) {
+        if (xml.readNext() != QXmlStreamReader::StartElement) continue;
+        if (xml.namespaceUri() == kPdfaSchema && xml.name() == QLatin1String("namespaceURI"))
+            out.push_back(xml.readElementText(QXmlStreamReader::IncludeChildElements).trimmed());
+        for (const QXmlStreamAttribute& attribute : xml.attributes()) {
+            if (attribute.namespaceUri() == kPdfaSchema && attribute.name() == QLatin1String("namespaceURI"))
+                out.push_back(attribute.value().toString().trimmed());
+        }
+    }
+    return out;
+}
+
 std::optional<std::pair<qsizetype, qsizetype>> XmpPacket::valueSpan(XmpField field) const
 {
     if (state_ != State::Parsed) return std::nullopt;
@@ -656,6 +737,196 @@ Result<QByteArray> XmpPacket::withValues(const std::vector<std::pair<XmpField, Q
     if (encoder.hasError())
         return Error{ErrorCode::InvalidArgument, QLatin1String("error.xmp.invalidCharacter"), QString()};
     return out;
+}
+
+Result<QByteArray> XmpPacket::withSimpleProperties(const std::vector<SimpleProperty>& properties) const
+{
+    const Error refused{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), QStringLiteral("readBack")};
+    if (state_ != State::Parsed)
+        return Error{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), problem_ ? QString(problem_->messageKey) : QString()};
+
+    struct Replacement {
+        qsizetype begin = 0;
+        qsizetype end = 0;
+        QString text;
+    };
+    std::vector<Replacement> replacements;
+    QString inserted;
+    const bool newline = insertion_.intoDescription
+                         && QStringView(text_).mid(insertion_.whitespaceBegin, insertion_.endTag - insertion_.whitespaceBegin)
+                                .contains(QLatin1Char('\n'));
+    for (const SimpleProperty& property : properties) {
+        if (!writable(property.value))
+            return Error{ErrorCode::InvalidArgument, QLatin1String("error.xmp.invalidCharacter"), property.localName};
+        const std::optional<QString> now = simpleProperty(property.namespaceUri, property.localName);
+        if (now && *now == property.value) continue;
+        if (now) {
+            // WHERE IT IS: every prefix this packet binds to the namespace, as an element of text alone or as an
+            // attribute. Found as text and judged by the read-back below, never trusted.
+            bool placed = false;
+            qsizetype from = 0;
+            const QString declared = QStringLiteral("=\"%1\"").arg(property.namespaceUri);
+            while (!placed) {
+                const qsizetype at = text_.indexOf(declared, from);
+                if (at < 0) break;
+                from = at + declared.size();
+                const qsizetype colon = text_.lastIndexOf(QLatin1String("xmlns:"), at);
+                if (colon < 0) continue;
+                const QString prefix = text_.mid(colon + 6, at - colon - 6).trimmed();
+                if (const std::optional<TextElement> element = textElement(text_, prefix, property.localName)) {
+                    replacements.push_back({element->contentBegin, element->contentEnd, escapeText(property.value)});
+                    placed = true;
+                    break;
+                }
+                const QString attribute = QStringLiteral("%1:%2").arg(prefix, property.localName);
+                for (qsizetype a = text_.indexOf(attribute); a >= 0 && !placed; a = text_.indexOf(attribute, a + 1)) {
+                    qsizetype i = a + attribute.size();
+                    while (i < text_.size() && isXmlWhitespace(text_.at(i))) ++i;
+                    if (i >= text_.size() || text_.at(i) != QLatin1Char('=')) continue;
+                    ++i;
+                    while (i < text_.size() && isXmlWhitespace(text_.at(i))) ++i;
+                    if (i >= text_.size() || (text_.at(i) != QLatin1Char('"') && text_.at(i) != QLatin1Char('\''))) continue;
+                    const QChar quote = text_.at(i);
+                    const qsizetype end = text_.indexOf(quote, i + 1);
+                    if (end < 0) continue;
+                    replacements.push_back({i + 1, end, escapeAttribute(property.value, quote)});
+                    placed = true;
+                }
+            }
+            if (!placed) return refused;
+            continue;
+        }
+        if (newline) inserted += QLatin1Char('\n') + insertion_.childIndent;
+        inserted += QStringLiteral("<%1:%2 xmlns:%1=\"%3\">%4</%1:%2>")
+                        .arg(property.prefix, property.localName, property.namespaceUri, escapeText(property.value));
+    }
+    if (!inserted.isEmpty()) {
+        if (insertion_.endTag < 0) return refused;
+        if (insertion_.intoDescription) {
+            const qsizetype at = newline ? insertion_.whitespaceBegin : insertion_.endTag;
+            replacements.push_back({at, at, inserted});
+        } else {
+            const QString r = insertion_.rdfPrefix.isEmpty() ? QStringLiteral("rdf") : insertion_.rdfPrefix;
+            const QString declaration =
+                insertion_.rdfPrefix.isEmpty() ? QStringLiteral(" xmlns:rdf=\"%1\"").arg(kRdf) : QString();
+            replacements.push_back({insertion_.endTag, insertion_.endTag,
+                                    QStringLiteral("<%1:Description%2 %1:about=\"\">%3</%1:Description>").arg(r, declaration, inserted)});
+        }
+    }
+    if (replacements.empty()) return bytes_;
+    std::sort(replacements.begin(), replacements.end(), [](const Replacement& a, const Replacement& b) { return a.begin > b.begin; });
+    for (std::size_t i = 1; i < replacements.size(); ++i) {
+        if (replacements[i].end > replacements[i - 1].begin) return refused;   // two spans that overlap
+    }
+    QString text = text_;
+    for (const Replacement& replacement : replacements)
+        text.replace(replacement.begin, replacement.end - replacement.begin, replacement.text);
+    QStringConverter::Encoding encoding = QStringConverter::Utf8;
+    if (encoding_ == Encoding::Utf16BE) encoding = QStringConverter::Utf16BE;
+    else if (encoding_ == Encoding::Utf16LE) encoding = QStringConverter::Utf16LE;
+    QStringEncoder encoder(encoding, QStringConverter::Flag::Default);
+    QByteArray out = encoder.encode(text);
+    if (encoder.hasError()) return Error{ErrorCode::InvalidArgument, QLatin1String("error.xmp.invalidCharacter"), QString()};
+
+    // READ BACK: every property written says its value, and every field what it said.
+    const XmpPacket again = parse(out);
+    if (!again.isParsed()) return refused;
+    for (const SimpleProperty& property : properties) {
+        if (again.simpleProperty(property.namespaceUri, property.localName) != std::optional<QString>(property.value)) return refused;
+    }
+    for (int f = 0; f < kXmpFieldCount; ++f) {
+        if (again.value(static_cast<XmpField>(f)) != value(static_cast<XmpField>(f))) return refused;
+    }
+    return out;
+}
+
+Result<QByteArray> XmpPacket::withoutSimpleProperties(const std::vector<std::pair<QString, QString>>& properties) const
+{
+    const Error refused{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), QStringLiteral("readBack")};
+    if (state_ != State::Parsed)
+        return Error{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), problem_ ? QString(problem_->messageKey) : QString()};
+    QString text = text_;
+    bool changed = false;
+    for (const auto& [namespaceUri, localName] : properties) {
+        // Every prefix bound to the namespace; each element or attribute of that name, taken out. Up to 16 rounds: a
+        // packet that says a thing sixteen times is refused below rather than read for ever.
+        for (int round = 0; round < 16; ++round) {
+            const XmpPacket now = parse([&] {
+                QStringEncoder encoder(encoding_ == Encoding::Utf8 ? QStringConverter::Utf8
+                                       : encoding_ == Encoding::Utf16BE ? QStringConverter::Utf16BE : QStringConverter::Utf16LE);
+                return QByteArray(encoder.encode(text));
+            }());
+            if (!now.simpleProperty(namespaceUri, localName)) break;
+            bool removed = false;
+            const QString declared = QStringLiteral("=\"%1\"").arg(namespaceUri);
+            for (qsizetype at = text.indexOf(declared); at >= 0 && !removed; at = text.indexOf(declared, at + 1)) {
+                const qsizetype colon = text.lastIndexOf(QLatin1String("xmlns:"), at);
+                if (colon < 0) continue;
+                const QString prefix = text.mid(colon + 6, at - colon - 6).trimmed();
+                if (const std::optional<TextElement> element = textElement(text, prefix, localName)) {
+                    // The element and the line it stood on, where it stood alone on one.
+                    qsizetype from = element->start;
+                    while (from > 0 && (text.at(from - 1) == QLatin1Char(' ') || text.at(from - 1) == QLatin1Char('\t'))) --from;
+                    if (from > 0 && text.at(from - 1) == QLatin1Char('\n')) --from;
+                    else from = element->start;
+                    text.remove(from, element->end - from);
+                    removed = true;
+                    break;
+                }
+                const QString attribute = QStringLiteral("%1:%2").arg(prefix, localName);
+                for (qsizetype a = text.indexOf(attribute); a > 0 && !removed; a = text.indexOf(attribute, a + 1)) {
+                    if (!isXmlWhitespace(text.at(a - 1))) continue;
+                    qsizetype i = a + attribute.size();
+                    while (i < text.size() && isXmlWhitespace(text.at(i))) ++i;
+                    if (i >= text.size() || text.at(i) != QLatin1Char('=')) continue;
+                    ++i;
+                    while (i < text.size() && isXmlWhitespace(text.at(i))) ++i;
+                    if (i >= text.size() || (text.at(i) != QLatin1Char('"') && text.at(i) != QLatin1Char('\''))) continue;
+                    const qsizetype end = text.indexOf(text.at(i), i + 1);
+                    if (end < 0) continue;
+                    qsizetype from = a;
+                    while (from > 0 && isXmlWhitespace(text.at(from - 1))) --from;
+                    text.remove(from, end + 1 - from);
+                    removed = true;
+                }
+            }
+            if (!removed) return refused;
+            changed = true;
+        }
+    }
+    if (!changed) return bytes_;
+    QStringEncoder encoder(encoding_ == Encoding::Utf8 ? QStringConverter::Utf8
+                           : encoding_ == Encoding::Utf16BE ? QStringConverter::Utf16BE : QStringConverter::Utf16LE);
+    QByteArray out = encoder.encode(text);
+    if (encoder.hasError()) return Error{ErrorCode::InvalidArgument, QLatin1String("error.xmp.invalidCharacter"), QString()};
+    const XmpPacket again = parse(out);
+    if (!again.isParsed()) return refused;
+    for (const auto& [namespaceUri, localName] : properties)
+        if (again.simpleProperty(namespaceUri, localName)) return refused;
+    for (int f = 0; f < kXmpFieldCount; ++f) {
+        if (again.value(static_cast<XmpField>(f)) != value(static_cast<XmpField>(f))) return refused;
+    }
+    return out;
+}
+
+Result<QByteArray> XmpPacket::fresh(const std::vector<std::pair<XmpField, QString>>& values)
+{
+    // The wrapper: `begin` is U+FEFF, and no `bytes` or `encoding` attribute (ISO 19005-1 6.7.5); `end="w"`, writable.
+    const QByteArray empty = QByteArrayLiteral(
+        "<?xpacket begin=\"\xEF\xBB\xBF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n"
+        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n"
+        " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n"
+        "  <rdf:Description rdf:about=\"\"\n"
+        "    xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n"
+        "    xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\"\n"
+        "    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\">\n"
+        "  </rdf:Description>\n"
+        " </rdf:RDF>\n"
+        "</x:xmpmeta>\n"
+        "<?xpacket end=\"w\"?>");
+    const XmpPacket packet = parse(empty);
+    if (!packet.isParsed()) return Error{ErrorCode::Corrupted, QLatin1String("error.xmp.notEditable"), QStringLiteral("fresh")};
+    return packet.withValues(values);
 }
 
 } // namespace rawpage::core

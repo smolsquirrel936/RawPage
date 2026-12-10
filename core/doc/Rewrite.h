@@ -23,10 +23,12 @@
 #include "core/Result.h"
 #include "core/doc/Conformance.h"
 #include "core/doc/SpaceAudit.h"
+#include "core/text/PageTextModel.h"
 
 #include <QString>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -84,9 +86,11 @@ struct OptimizeOptions {
     FontOptions fonts;
     unsigned discard = 0;              // `Discard` flags
     bool flateWasteful = false;        // a stream stored with ASCIIHex, ASCII85 or LZW written with Flate
+    bool lzwAlways = false;            // Stage 8 T11: an LZW stream written with Flate even where that is larger --
+                                       // PDF/A forbids the filter (D8-19); the ASCII filters stay "where not larger"
     bool balancePageTree = false;      // a page tree whose pages are at different depths, or a node of too many kids,
                                        // rebuilt balanced
-    bool any() const noexcept { return images.enabled || fonts.any() || discard != 0 || flateWasteful || balancePageTree; }
+    bool any() const noexcept { return images.enabled || fonts.any() || discard != 0 || flateWasteful || lzwAlways || balancePageTree; }
     bool operator==(const OptimizeOptions&) const = default;
 
     // The three built-in profiles (D8-17; a person's own are `core/doc/OptimizeProfile`'s, a `ProfileStore` kind since
@@ -113,6 +117,16 @@ private:
     }
 };
 
+// A CONFORMING COPY (Stage 8 T11, D8-19 and D8-12; `pdf/ops/ConformanceRepair.h` says what each repair does). With a
+// target, the copy is REPAIRED, written, and the written file CHECKED (`pdf/ops/ConformanceChecker`); only when nothing
+// but its identification is left is the identification written -- the last thing written -- and the result checked
+// again. A copy with anything left claims nothing, and its report says what is left (`RewriteReport::conformance`).
+struct ConformanceOptions {
+    std::optional<ConformanceTarget> target;   // none: an ordinary copy
+    int flattenDpi = 300;                       // a page whose transparency the target forbids is drawn at this (D8-12)
+    bool operator==(const ConformanceOptions&) const = default;
+};
+
 // What a copy is written as (D8-4, D8-5). All false and 0 is an ordinary rewrite, every number kept -- Stage 7's
 // Save As, here for a copy that changes nothing but its file.
 struct RewriteOptions {
@@ -121,6 +135,7 @@ struct RewriteOptions {
     bool linearize = false;       // ISO 32000-1 Annex F; implies `renumber`
     int version = 0;              // 0: the document's own; 14 ... 17: PDF 1.4 ... 1.7, claimed only when true
     OptimizeOptions optimize{};   // Stage 8 T7: the passes before the writer; none by default
+    ConformanceOptions conformance{};   // Stage 8 T11: none by default. PDF/A-1b and X-1a write no object stream
 
     bool operator==(const RewriteOptions&) const = default;
 };
@@ -151,10 +166,29 @@ struct FontFaceRequest {
 };
 using EngineFontSource = std::function<Result<std::string>(const FontFaceRequest&)>;
 
-// What the backend lends a copy's passes: either may be empty, and what it would have served is then left and listed.
+// A PAGE AS A PICTURE, AND ITS TEXT (D8-12, Stage 8 T11): a page whose transparency the target forbids becomes an image
+// of itself. The pipeline hands the backend the document as the passes before have left it, whole, and a page's index;
+// the backend answers the page DRAWN AS PRINTED WITHOUT ITS ANNOTATIONS -- which stay annotations -- at `dpi`, in
+// bands, the engine taken for one band at a time (D8-20's reason: the person may be reading meanwhile), and the
+// characters the engine extracts from it (`core/text/PageTextModel`, as search reads a page). `box` is the region
+// drawn, the page's crop box in its own unrotated space: the picture covers exactly it. `stop` is asked between bands;
+// answering true ends the call with `error.rewrite.cancelled`. Empty renderer: no page is flattened, and each one that
+// needed it is listed.
+struct EnginePage {
+    int width = 0;                       // pixels
+    int height = 0;
+    std::vector<unsigned char> rgb;      // rows top first, three bytes a pixel
+    PdfRect box;                         // where it lies on the page, in points
+    text::PageTextModel text;
+};
+using EnginePageRenderer =
+    std::function<Result<EnginePage>(const std::string& pdf, int pageIndex, int dpi, const std::function<bool()>& stop)>;
+
+// What the backend lends a copy's passes: any may be empty, and what it would have served is then left and listed.
 struct RewriteEngine {
     EngineImageDecoder images;
     EngineFontSource fonts;
+    EnginePageRenderer pages;   // Stage 8 T11
 };
 
 // One fact of a copy, by catalog key: what a pass changed, or why an option was not honoured. `object` is in the
@@ -180,7 +214,25 @@ struct RewriteEngine {
 //                                     `encoding`, `metrics`, `shared`
 //   * `optimize.fontEmbedded`      -- a face embedded; `context` "<BaseFont> <bytes>"
 //   * `optimize.fontRefused`       -- a font not embedded; `context` "<BaseFont> <why>": `none`, `fsType`, `widths`,
-//                                     `kind`, `refused`
+//                                     `kind`, `refused`, `encoding` (T11: a standard font whose codes WinAnsi reads
+//                                     otherwise), `metrics`
+// Stage 8 T11's (`pdf/ops/ConformanceRepair.h`, D8-19), each repair of a conforming copy, `object` what it changed:
+//   * `conformance.removed`        -- taken out; `context` "<what> <detail>": `annotation <Subtype>`, `action <S>`,
+//                                     `additionalActions <holder>`, `javaScript`, `attachment`, `appearance <key>`,
+//                                     `alternates`, `hidden <Subtype>` (an annotation nobody sees, which part 1 forbids
+//                                     to be hidden: removed, so the page shows what it showed)
+//   * `conformance.changed`        -- made legal in place; `context` "<what> <detail>": `flags <before> <after>`,
+//                                     `interpolate`, `needAppearances`, `relationship`, `date <Info key>`
+//   * `conformance.added`          -- written new; `context`: `intent sRGB`, `intent shared`, `metadata`,
+//                                     `trapped False`, `trimBox`
+//   * `conformance.pageFlattened`  -- a page drawn as a picture with its text kept invisible (D8-12); `object` the
+//                                     page, `context` "<page number> <dpi> <characters>"
+//   * `conformance.pageNotFlattened` -- one that needed it and was not: `context` "<page number> <why>": `none` (no
+//                                     engine), `refused`, `unread`
+//   * `conformance.identified`     -- the identification written, the last thing: `context` the target's name
+//   * `conformance.notIdentified`  -- the identification was not written although nothing else was left: `context` why
+//   * `conformance.notRepaired`    -- a repair that could not be made, the copy then not claimed: `context` "metadata
+//                                     <property>" (a value a packet cannot hold), `xmpIdentifiers`
 struct RewriteEntry {
     QString key;
     long long object = -1;
@@ -198,6 +250,11 @@ struct RewriteReport {
     qint64 bytes = 0;
     int signaturesRemoved = 0;
     std::vector<RewriteEntry> entries;
+    // Stage 8 T11 (D8-19): a conforming copy's own file checked against the target asked for, and whether it CLAIMS
+    // it -- its identification written, which happens only when nothing else was left. Unset for an ordinary copy.
+    // Not claimed, `conformance->violations` is what is left (its identification's absence among them).
+    std::optional<ConformanceReport> conformance;
+    bool claimed = false;
 };
 
 // Called between the pipeline's steps, on the thread running it: `done` of `total`. Answering false cancels, and the

@@ -91,6 +91,17 @@ public:
     // Whether the glyph has an outline: its extents are not empty. What a cut glyph has not.
     bool drawsSomething(unsigned glyph) const;
 
+    // Stage 8 T11: what a font descriptor says of a face embedded for a font that had none (a standard name), in the
+    // face's own units -- `head`'s box, `hhea`'s ascent and descent (`OS/2`'s typographic ones where `hhea` has none),
+    // `OS/2`'s cap height (the ascent where it has none), `post`'s italic angle, and `OS/2`'s weight class.
+    struct Metrics {
+        int xMin = 0, yMin = 0, xMax = 0, yMax = 0;
+        int ascent = 0, descent = 0, capHeight = 0;
+        double italicAngle = 0.0;
+        int weight = 400;
+    };
+    Metrics metrics() const;
+
     // The program holding `glyphs` (and `.notdef`) at their own numbers, in this program's kind. Refused where
     // HarfBuzz will not cut it.
     core::Result<std::string> subset(const std::set<unsigned>& glyphs) const;
@@ -155,6 +166,10 @@ std::optional<GlyphsShown> compositeGlyphs(const FontProgram& program, bool true
 // WinAnsiEncoding's name for `code` (32 ... 255), empty where it has none; and a name's Unicode, where it is known.
 std::string_view winAnsiName(unsigned code) noexcept;
 std::optional<char32_t> unicodeOfName(std::string_view name) noexcept;
+
+// Stage 8 T11: face `index` of `bytes` as an sfnt of its own -- a TrueType Collection's face rebuilt from its tables, a
+// single sfnt (index 0) as it is. None: no such face, or bytes that are not an sfnt.
+std::optional<std::string> sfntFace(std::string_view bytes, unsigned index);
 
 // The six capitals a subset's `/BaseFont` starts with, from what it holds: the same glyphs give the same tag.
 std::string subsetTag(long long program, const std::set<unsigned>& glyphs);

@@ -30,6 +30,15 @@
 //      the bytes -- no signature value where it says it removed them, the target header where it says it wrote one.
 // A failure at any step -- a cancel between them included -- removes the file and answers by key.
 //
+// **A CONFORMING COPY** (Stage 8 T11, D8-19, `RewriteOptions::conformance`): step 1 asks T8's pass to embed the fonts a
+// page draws and T7's to write every LZW stream with Flate, then adds D8-12's pages (`FlattenOps::flattenTransparentPages`,
+// PDF/A-1b) and `ConformanceRepair::run`, each a complete section; step 2 writes no object stream for 1b or X-1a. Then
+// `make` CHECKS THE WRITTEN FILE (`ConformanceChecker`): anything left but the identification's absence, and the copy is
+// returned claiming nothing, with what is left (`RewriteReport::conformance`). Else `makeOnce` runs again over that file
+// with the claim alone (`ConformanceRepair::identify`) -- the claim the LAST thing written -- and that file is checked:
+// it conforms and claims, and is returned claimed; or the first is. The verify adds no check of the claim: `make` checked
+// those very bytes, and the verify holds every object to what the writer was given.
+//
 // **THE ESTIMATE IS THE RESULT** (Stage 8 T9, D8-17): `Source::build` runs steps 1, 2 and 4 with no file -- the verify
 // reads the bytes the writer made -- and `Source::put` later writes THOSE bytes and reads them back, refusing a file that
 // is not them byte for byte. So the size an optimizer shows is the size of the file a save of it leaves, by
@@ -115,6 +124,12 @@ public:
 
     using WriteFault = std::function<void(std::string& bytes)>;
     static void setWriteFaultForTesting(WriteFault fault);
+
+private:
+    // One pass of steps 1 and 2. `identifying`: the second, over a conforming copy already written and checked, whose
+    // only pass is the claim (Stage 8 T11, `make` says the order).
+    static core::Result<Made> makeOnce(std::string_view source, const core::RewriteOptions& options,
+                                       const core::RewriteProgress& progress, const core::RewriteEngine& engine, bool identifying);
 };
 
 } // namespace rawpage::pdf::ops

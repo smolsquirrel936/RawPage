@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-jpx.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "jpx",
+ "object": 10,
+ "page": 0,
+ "fault": "The image is JPEG 2000, a filter PDF 1.4 -- which part 1 is -- does not have.",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/JPXDecode",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

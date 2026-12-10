@@ -537,7 +537,7 @@
     </message>
     <message>
         <source>action.save.conformance</source>
-        <translation>Conformance</translation>
+        <translation>Conforming Copy</translation>
     </message>
     <message>
         <source>action.save.flatten</source>
@@ -4384,6 +4384,18 @@
     <message>
         <source>error.conformance.unreadable</source>
         <translation>The file could not be read to check it (%1).</translation>
+    </message>
+    <message>
+        <source>error.font.noResolver</source>
+        <translation>No font lookup is installed to find a face for %1.</translation>
+    </message>
+    <message>
+        <source>error.font.noFace</source>
+        <translation>No face could be read for %1.</translation>
+    </message>
+    <message>
+        <source>error.render.tooLarge</source>
+        <translation>Page %1 would be too large a picture.</translation>
     </message>
 </context>
 <context>
@@ -9458,6 +9470,110 @@
     <message>
         <source>conformance.done</source>
         <translation>Checked: %1 violation(s) of %2.</translation>
+    </message>
+    <message>
+        <source>conformance.copyTitle</source>
+        <translation>Save a Conforming Copy</translation>
+    </message>
+    <message>
+        <source>conformance.copyTarget</source>
+        <translation>Make the copy conform to:</translation>
+    </message>
+    <message>
+        <source>conformance.copyDpi</source>
+        <translation>Draw a page PDF/A-1b cannot keep as vectors at:</translation>
+    </message>
+    <message>
+        <source>conformance.copyDpiUnit</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>conformance.copyNote</source>
+        <translation>The copy is checked once written, and claims the standard only if nothing is left. The open document is not changed.</translation>
+    </message>
+    <message>
+        <source>conformance.copySave</source>
+        <translation>Save Copy...</translation>
+    </message>
+    <message>
+        <source>conformance.copyName</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>conformance.copyWorking</source>
+        <translation>Making a conforming copy: step %1 of %2</translation>
+    </message>
+    <message>
+        <source>conformance.copyRefused</source>
+        <translation>The conforming copy was not made: %1</translation>
+    </message>
+    <message>
+        <source>conformance.copyClaims</source>
+        <translation>It claims %1.</translation>
+    </message>
+    <message>
+        <source>conformance.copyLeft</source>
+        <translation>The copy cannot claim %1: %2 requirement(s) are still not met (Show Details). Keep it as an ordinary PDF, which claims no standard?</translation>
+    </message>
+    <message>
+        <source>conformance.copyKeep</source>
+        <translation>Keep as Ordinary PDF</translation>
+    </message>
+    <message>
+        <source>conformance.copyDiscard</source>
+        <translation>Don't Keep</translation>
+    </message>
+    <message>
+        <source>conformance.copyNotKept</source>
+        <translation>Nothing was written: the copy could not claim %1.</translation>
+    </message>
+    <message>
+        <source>conformance.copyOrdinary</source>
+        <translation>It claims no standard.</translation>
+    </message>
+    <message>
+        <source>conformance.copyColour</source>
+        <translation>No %1 copy was made: its colours would have to be rewritten, which RawPage does not do (Show Details).</translation>
+    </message>
+    <message>
+        <source>conformance.removed</source>
+        <translation>Removed: %1</translation>
+    </message>
+    <message>
+        <source>conformance.changed</source>
+        <translation>Made to conform: %1</translation>
+    </message>
+    <message>
+        <source>conformance.added</source>
+        <translation>Added: %1</translation>
+    </message>
+    <message>
+        <source>conformance.pageFlattened</source>
+        <translation>Drawn as a picture, its text kept invisibly (page, dpi, characters): %1</translation>
+    </message>
+    <message>
+        <source>conformance.pageNotFlattened</source>
+        <translation>Not drawn as a picture (page, why): %1</translation>
+    </message>
+    <message>
+        <source>conformance.identified</source>
+        <translation>Claims %1</translation>
+    </message>
+    <message>
+        <source>conformance.notIdentified</source>
+        <translation>The claim was not written: %1</translation>
+    </message>
+    <message>
+        <source>conformance.notRepaired</source>
+        <translation>Not made to conform: %1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.jpx</source>
+        <translation>A JPEG 2000 image, which PDF/A-1 does not admit</translation>
+    </message>
+    <message>
+        <source>conformance.rule.xmpSchema</source>
+        <translation>Metadata of a schema neither predefined nor described: %1</translation>
     </message>
     <message>
         <source>conformance.rule.fileHeader</source>

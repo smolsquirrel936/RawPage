@@ -311,6 +311,14 @@ FPDF_SYSFONTINFO g_sysFontInfo{
 
 // ===============================================================================================
 
+core::Result<platform::FontMatch> FontResolverBridge::resolve(const platform::IFontResolver::Request& request)
+{
+    const std::lock_guard<std::mutex> guard(g_mutex);
+    if (g_resolver == nullptr)
+        return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.font.noResolver"), request.family};
+    return g_resolver->resolve(request);
+}
+
 core::Status FontResolverBridge::install(const platform::IFontResolver& resolver)
 {
     // The engine has to be up first: `FPDF_SetSystemFontInfo` writes into state

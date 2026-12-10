@@ -425,10 +425,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Stage 8 T11: fonts-liberation, the faces tst_conformancecopy's stand-in lends a conforming copy for the standard
+      # names (the metrics of Arial, Times New Roman and Courier New) -- a TEST's faces, never the product's, which asks
+      # the platform's resolver on Windows. Without them a copy of a page in Helvetica claims nothing here.
       - name: Install build tools and QtCore
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build qt6-base-dev
+          sudo apt-get install -y ninja-build qt6-base-dev fonts-liberation
 
       # ubuntu-latest ships vcpkg but exports it as VCPKG_INSTALLATION_ROOT, not VCPKG_ROOT
       # (windows-latest sets both, which is why this only failed on Linux). The preset reads
@@ -534,13 +537,16 @@ jobs:
       # Stage 8 T1, guide case A-16 (D8-19, D8-34, the plan's P-4): veraPDF judges what claims to be PDF/A, after two
       # one-byte controls a file that must be refused. A VERIFICATION tool, as qpdf and OpenSSL are: pinned by version
       # and hash, run here, never linked and never shipped -- it is dual-licensed GPL-3.0-or-later / MPL-2.0-or-later.
-      # The stage's own PDF/A copies join the list at T11.
+      # The stage's own PDF/A copies joined at T11 (--claims, below).
       # Stage 8 T10 (guide A-63, D8-18): then veraPDF judges EVERY corpus file at 1b, 2b and 3b, one run a level, beside
       # the verdicts tst_conformance wrote (build/portable-asan/written/conformance-verdicts.tsv): a file we pass and
       # veraPDF does not FAILS the step; a file we fail and veraPDF passes is listed, to be settled before T11.
-      - name: A-16, A-63 -- veraPDF judges the corpus's PDF/A files, and every corpus file beside our checker
+      # Stage 8 T11 (guide A-65, D8-19): and every CONFORMING COPY the suite wrote that claims a part
+      # (build/portable-asan/written/conformance-claims.tsv, tst_conformancecopy's) at that part -- one that is not
+      # compliant FAILS the step.
+      - name: A-16, A-63, A-65 -- veraPDF judges the corpus's PDF/A files, every corpus file beside our checker, and every claimed copy
         if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           version=1.30.4
           curl -fsSL --retry 3 -o verapdf.zip "https://software.verapdf.org/releases/1.30/verapdf-greenfield-$version-installer.zip"
@@ -563,7 +569,8 @@ jobs:
           java -jar verapdf-installer/verapdf-greenfield-$version/verapdf-izpack-installer-$version.jar verapdf-install.xml
           python3 tests/gates/check-verapdf.py --verapdf verapdf/verapdf \
               1b=corpus/export/conform/good-a1b.pdf 2b=corpus/export/conform/good-a2b.pdf 3b=corpus/export/conform/good-a3b.pdf \
-              --agreement build/portable-asan/written/conformance-verdicts.tsv --corpus corpus
+              --agreement build/portable-asan/written/conformance-verdicts.tsv --corpus corpus \
+              --claims build/portable-asan/written/conformance-claims.tsv --written build/portable-asan/written
 
   # =====================================================================================
   # 4. libFuzzer over the COS reader (guide cases A-25 and A-26). Stage 2 T18.

@@ -99,11 +99,40 @@ public:
     // value. For the simple properties a conformance check reads (`pdfaid:part`, `pdfxid:GTS_PDFXVersion`,
     // `pdf:Trapped`, `xmpMM:DocumentID`); nothing for a packet not parsed or a property not there.
     std::optional<QString> simpleProperty(const QString& namespaceUri, const QString& localName) const;
+    // Stage 8 T11 (D8-18's `xmpSchema` rule): the namespace of every PROPERTY of a parsed packet -- each child element of
+    // an `rdf:Description` under `rdf:RDF`, and each of its attributes but RDF's, XML's and declarations -- once each, in
+    // order; and every namespace an extension schema describes (`pdfaSchema:namespaceURI`, ISO 19005-1 6.7.8). Empty
+    // for a packet not parsed.
+    std::vector<QString> propertyNamespaces() const;
+    std::vector<QString> describedNamespaces() const;
 
     // THE EDIT: the packet with each of `values` written, every other byte as it was (the header). An empty
     // value written over a property the packet does not have adds nothing. Refused by `error.xmp.notEditable`
     // for a packet that is not parsed, with nothing changed.
     Result<QByteArray> withValues(const std::vector<std::pair<XmpField, QString>>& values) const;
+
+    // Stage 8 T11 (D8-19): a SIMPLE property by namespace -- `pdfaid:part`, `pdfxid:GTS_PDFXVersion`, `pdf:Trapped`,
+    // `xmpMM:DocumentID` -- written as `withValues` writes a field: an element whose whole content is text, or an
+    // attribute of an `rdf:Description`, has its value replaced and nothing else; a property the packet lacks is
+    // inserted whole with `prefix` declared on itself. **The result is parsed again and must read back** -- each property
+    // its value, each `XmpField` what it was -- or the edit is refused by `error.xmp.notEditable` (`readBack`): a form
+    // this does not edit (a property with child elements, two of the same name) is never half-written.
+    struct SimpleProperty {
+        QString namespaceUri;
+        QString prefix;
+        QString localName;
+        QString value;
+    };
+    Result<QByteArray> withSimpleProperties(const std::vector<SimpleProperty>& properties) const;
+    // Each property of that namespace and local name TAKEN OUT -- an element of text alone, or an attribute of an
+    // `rdf:Description` -- every other byte as it was. Read back as `withSimpleProperties` is: none of them left, every
+    // `XmpField` what it was, or `error.xmp.notEditable`. A conforming copy's first act (Stage 8 T11): a claim the source
+    // made is not the copy's.
+    Result<QByteArray> withoutSimpleProperties(const std::vector<std::pair<QString, QString>>& properties) const;
+
+    // Stage 8 T11: a NEW packet -- UTF-8, one `rdf:Description`, the `xpacket` wrapper PDF/A asks for (no `bytes` or
+    // `encoding` attribute) -- holding `values`. For a document that has none; parses as `Parsed`.
+    static Result<QByteArray> fresh(const std::vector<std::pair<XmpField, QString>>& values);
 
     // Where `field`'s VALUE lies in `bytes()`, as [begin, end) byte offsets -- the characters an edit of it
     // replaces. For a case that compares the packet outside it (guide A-34). Nothing for a property absent

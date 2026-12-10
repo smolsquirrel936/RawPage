@@ -13,6 +13,7 @@
 #include "pdf/ops/AttachmentFiles.h"
 #include "pdf/ops/DocumentAssembler.h"
 #include "pdf/ops/DocumentRewriter.h"
+#include "pdf/ops/FontSubsetter.h"
 #include "pdf/ops/DocumentMerger.h"
 #include "pdf/ops/FdfCodec.h"
 #include "pdf/cos/XrefRepair.h"
@@ -28,6 +29,7 @@
 #include "pdf/ops/TransitionReader.h"
 #include "pdf/ops/RevisionWriter.h"
 #include "pdf/ops/SignatureFields.h"
+#include "pdf/render/FontResolverBridge.h"
 #include "pdf/render/PdfiumDocument.h"
 #include "pdf/render/PdfiumRasterizer.h"
 #include "pdf/render/PdfiumTextExtractor.h"
@@ -951,6 +953,38 @@ core::Result<std::unique_ptr<core::AssemblySource>> DocumentBackendImpl::assembl
 // bytes a save would compose (D3-6's complete section for a repaired document) -- for a COPY. Refused before that when
 // the engine and the first-party reader read the document differently: a copy is written from the first-party reading
 // and drawn by everyone else's. A document with no sink is its opened bytes, which the rewriter declines when encrypted.
+// Stage 8 T11 (D8-15): THE FACE A CONFORMING COPY EMBEDS for a font the file names and does not carry -- the installed
+// resolver's answer (`platform::IFontResolver`, through the bridge that already holds it), read from its file, one face of
+// it. Three standard names are asked for by their metric-compatible families, whose advances are the standard metrics
+// the pass then holds them to: Helvetica as Arial, Times as Times New Roman, Courier as Courier New. Refused by key:
+// no resolver, no face, a face not backed by a file, a file that does not read.
+core::Result<std::string> DocumentBackendImpl::faceFor(const core::FontFaceRequest& asked)
+{
+    platform::IFontResolver::Request request;
+    request.family = asked.family;
+    if (asked.family.compare(QLatin1String("Helvetica"), Qt::CaseInsensitive) == 0) request.family = QStringLiteral("Arial");
+    else if (asked.family.compare(QLatin1String("Times"), Qt::CaseInsensitive) == 0) request.family = QStringLiteral("Times New Roman");
+    else if (asked.family.compare(QLatin1String("Courier"), Qt::CaseInsensitive) == 0) request.family = QStringLiteral("Courier New");
+    request.weight = asked.weight;
+    request.italic = asked.italic;
+    request.serif = asked.serif;
+    request.fixedPitch = asked.fixedPitch;
+    request.symbolic = asked.symbolic;
+    auto match = render::FontResolverBridge::resolve(request);
+    if (!match) return match.error();
+    const core::Error none{core::ErrorCode::NotFound, QLatin1String("error.font.noFace"), asked.family};
+    if (match.value().filePath.isEmpty()) return none;
+    QFile file(match.value().filePath);
+    if (!file.open(QIODevice::ReadOnly)) return none;
+    const QByteArray bytes = file.readAll();
+    auto face = ops::sfntFace(std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())),
+                              static_cast<unsigned>(std::max(0, match.value().faceIndex)));
+    if (!face) return none;
+    RAWPAGE_LOG_INFO(core::LogSubsystem::Save) << "backend: a face for" << asked.family << "--" << match.value().family
+                                               << static_cast<qlonglong>(face->size()) << "bytes";
+    return std::move(*face);
+}
+
 core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteSource(core::DocumentHandle document)
 {
     Open* entry = nullptr;
@@ -973,10 +1007,14 @@ core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteS
         if (!composed) return composed.error();
         whole = std::move(composed.value().bytes);
     }
-    // Stage 8 T7 (D8-14): a JBIG2 image's pixels are the engine's (Stage 2 guide I-06). Stage 8 T8: no face source yet
-    // -- embedding a font the file does not carry is a conforming copy's (T11), and nothing before it asks.
+    // Stage 8 T7 (D8-14): a JBIG2 image's pixels are the engine's (Stage 2 guide I-06). Stage 8 T11: a face for a font
+    // the file does not carry (D8-15) and a page drawn as a picture (D8-12), both for a conforming copy.
     core::RewriteEngine engine;
     engine.images = [](const std::string& onePage) { return render::PdfiumDocument::imagePixels(onePage); };
+    engine.fonts = &DocumentBackendImpl::faceFor;
+    engine.pages = [](const std::string& pdf, int pageIndex, int dpi, const std::function<bool()>& stop) {
+        return render::PdfiumDocument::pagePicture(pdf, pageIndex, dpi, stop);
+    };
     // Shared with the open file's buffer, not copied (Stage 8 guide I-23).
     const qsizetype wholeBytes = whole.size();
     auto source = ops::DocumentRewriter::Source::open(std::move(whole), std::move(engine));

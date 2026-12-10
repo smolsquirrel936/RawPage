@@ -98,6 +98,13 @@ public:
 
     // Every target's report, from one read of `file` -- a whole file, as on disk or as a save would write it.
     static core::Result<core::ConformanceReports> check(std::string_view file);
+
+    // Stage 8 T11: the lists the rules read, for `pdf/ops/ConformanceRepair` -- so what a conforming copy removes is
+    // exactly what the check would report, read from one place. An annotation subtype `target` admits
+    // (`annotationType`); an action type -- `named`, a named action's `/N` -- it admits (`forbiddenAction`). A PDF/X
+    // target restricts neither.
+    static bool annotationAdmitted(std::string_view subtype, core::ConformanceTarget target);
+    static bool actionAdmitted(std::string_view kind, std::string_view named, core::ConformanceTarget target);
 };
 
 } // namespace rawpage::pdf::ops

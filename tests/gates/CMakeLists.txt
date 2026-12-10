@@ -1098,6 +1098,28 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B} --agreement ${AGREEMENT}/agreement-empty.tsv
                 --corpus ${CMAKE_SOURCE_DIR}/corpus
         EXPECT_EXIT 1 EXPECT_MATCH "nothing was checked")
+    # Stage 8 T11 (guide A-65, D8-19): --claims, veraPDF over every conforming copy the suite wrote that claims a part
+    # (`conformance-claims.tsv`), on the stand-in that reads a copy's claimed part: a true claim passes, a FALSE one
+    # fails the step by name, and a list of nothing fails too.
+    rawpage_add_gate_test(NAME gates.judges.verapdf_claims_true_pass
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B} --claims ${AGREEMENT}/claims-true.tsv
+                --written ${CMAKE_SOURCE_DIR}/corpus
+        EXPECT_EXIT 0 EXPECT_MATCH "claims PDF/A-1b: 1 copies claim it, 1 compliant"
+        EXPECT_MATCH "claims: 2 copies judged; 0 claim what they are not")
+    rawpage_add_gate_test(NAME gates.judges.verapdf_claims_false_fails
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B} --claims ${AGREEMENT}/claims-false.tsv
+                --written ${CMAKE_SOURCE_DIR}/corpus
+        EXPECT_EXIT 1 EXPECT_MATCH "FALSE     export/conform/good-a1b.pdf claims PDF/A-2b and veraPDF says NOT COMPLIANT")
+    rawpage_add_gate_test(NAME gates.judges.verapdf_claims_none_fails
+        COMMAND ${CHECK_VERAPDF} --prefix=verapdf-reads ${GOOD_A1B} --claims ${AGREEMENT}/claims-empty.tsv
+                --written ${CMAKE_SOURCE_DIR}/corpus
+        EXPECT_EXIT 1 EXPECT_MATCH "no copy claims anything -- nothing was checked")
+
+    # Stage 8 T11 (D8-34): pdf/ops/SrgbProfile.inc -- the sRGB profile a conforming copy embeds -- is GENERATED from
+    # corpus/iccenc.py, whose curve is computed in integers; held to its generator byte for byte, as the CJK table is.
+    rawpage_add_gate_test(NAME gates.srgb_profile.reproducible
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/srgb-profile/make-srgb-profile.py --verify
+        EXPECT_EXIT 0 EXPECT_MATCH "2508 bytes regenerate byte-identically")
 
     set(CHECK_LINEARIZATION ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check-linearization.py
         --control ${CMAKE_SOURCE_DIR}/corpus/assembly/refs-every-kind.pdf)

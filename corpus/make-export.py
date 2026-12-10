@@ -1732,6 +1732,21 @@ def bad_object_streams(name):
     return data, objstm_number(data), -1, "/ObjStm", None
 
 
+@bad("jpx", "PDF/A-1b", "The image is JPEG 2000, a filter PDF 1.4 -- which part 1 is -- does not have.")
+def bad_jpx(name):
+    record = {}
+
+    def resources(doc):
+        rings = [0 if 14 * 14 <= (x - 32) ** 2 + (y - 32) ** 2 <= 24 * 24 else 255 for y in range(64) for x in range(64)]
+        record["image"] = doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/Image"), (b"/Width", pb.num(64)),
+                                              (b"/Height", pb.num(64)), (b"/ColorSpace", b"/DeviceGray"),
+                                              (b"/BitsPerComponent", b"8"), (b"/Filter", b"/JPXDecode")],
+                                             jpxenc.encode(64, 64, rings, 1))
+        return [(b"/XObject", pb.dictionary([(b"/Im0", pb.ref(record["image"]))]))]
+    data, _ = a1(name, resources=resources)
+    return data, record["image"], 0, "/JPXDecode", None
+
+
 @bad("embeddedFile", "PDF/A-1b", "A CSV file is embedded, which part 1 does not allow at all.")
 def bad_embedded_file(name):
     record = {}
@@ -1994,6 +2009,15 @@ def bad_identification(name):
 def bad_info_matches(name):
     data, doc = a1(name, info_override={"title": "Another Title"})
     return data, doc.info, -1, "Another Title", None
+
+
+@bad("xmpSchema", "PDF/A-1b", "The packet holds zoo:Animal, a property of a schema neither predefined nor described.")
+def bad_xmp_schema(name):
+    packet = lambda fields: xmp(extra_ns=' xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" xmlns:zoo="http://example.org/ns/zoo/1.0/"',
+                                extra="   <pdfaid:part>1</pdfaid:part>\n   <pdfaid:conformance>B</pdfaid:conformance>\n"
+                                      "   <zoo:Animal>Lynx</zoo:Animal>\n", **fields)
+    data, doc = a1(name, packet_of=packet)
+    return data, doc.metadata, -1, "<zoo:Animal>Lynx<", None
 
 
 def x1a(name, **over):

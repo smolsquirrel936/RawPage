@@ -466,6 +466,23 @@ RAWPAGE_SHELL_STRING(ConformanceAgain,             "conformance.again")
 RAWPAGE_SHELL_STRING(ConformanceCopy,              "conformance.copy")
 RAWPAGE_SHELL_STRING(ConformanceCopied,            "conformance.copied")
 RAWPAGE_SHELL_STRING(ConformanceDone,              "conformance.done")
+// Stage 8 T11 (D8-19, D8-12): the conforming copy -- its dialog, its progress, what is left and the two answers.
+RAWPAGE_SHELL_STRING(ConformanceCopyTitle,         "conformance.copyTitle")
+RAWPAGE_SHELL_STRING(ConformanceCopyTarget,        "conformance.copyTarget")
+RAWPAGE_SHELL_STRING(ConformanceCopyDpi,           "conformance.copyDpi")
+RAWPAGE_SHELL_STRING(ConformanceCopyDpiUnit,       "conformance.copyDpiUnit")
+RAWPAGE_SHELL_STRING(ConformanceCopyNote,          "conformance.copyNote")
+RAWPAGE_SHELL_STRING(ConformanceCopySave,          "conformance.copySave")
+RAWPAGE_SHELL_STRING(ConformanceCopyName,          "conformance.copyName")
+RAWPAGE_SHELL_STRING(ConformanceCopyWorking,       "conformance.copyWorking")
+RAWPAGE_SHELL_STRING(ConformanceCopyRefused,       "conformance.copyRefused")
+RAWPAGE_SHELL_STRING(ConformanceCopyClaims,        "conformance.copyClaims")
+RAWPAGE_SHELL_STRING(ConformanceCopyLeft,          "conformance.copyLeft")
+RAWPAGE_SHELL_STRING(ConformanceCopyKeep,          "conformance.copyKeep")
+RAWPAGE_SHELL_STRING(ConformanceCopyDiscard,       "conformance.copyDiscard")
+RAWPAGE_SHELL_STRING(ConformanceCopyNotKept,       "conformance.copyNotKept")
+RAWPAGE_SHELL_STRING(ConformanceCopyOrdinary,      "conformance.copyOrdinary")
+RAWPAGE_SHELL_STRING(ConformanceCopyColour,        "conformance.copyColour")
 
 // The page box, once a document carries `/PageLabels`. `pageTotalLabelled` is what makes the
 // physical index visible beside the label: a document with roman front matter has two page 1s, and

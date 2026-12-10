@@ -73,11 +73,31 @@ const std::set<std::string>& partTwoAnnotations()
     return types;
 }
 
+// The schemas XMP itself defines, which a PDF/A packet may use without describing them (ISO 19005-1 6.7.8: those of
+// the XMP Specification of 2004; -2 6.6.2.3: of 2005 -- the same namespaces), PDF/A's own identification and
+// extension schemas, and the structures and qualifiers their values are written with.
+const std::set<QString>& predefinedSchemas()
+{
+    static const std::set<QString> namespaces{
+        QStringLiteral("http://purl.org/dc/elements/1.1/"), QStringLiteral("http://ns.adobe.com/xap/1.0/"),
+        QStringLiteral("http://ns.adobe.com/xap/1.0/rights/"), QStringLiteral("http://ns.adobe.com/xap/1.0/mm/"),
+        QStringLiteral("http://ns.adobe.com/xap/1.0/bj/"), QStringLiteral("http://ns.adobe.com/xap/1.0/t/pg/"),
+        QStringLiteral("http://ns.adobe.com/xmp/1.0/DynamicMedia/"), QStringLiteral("http://ns.adobe.com/pdf/1.3/"),
+        QStringLiteral("http://ns.adobe.com/photoshop/1.0/"), QStringLiteral("http://ns.adobe.com/camera-raw-settings/1.0/"),
+        QStringLiteral("http://ns.adobe.com/exif/1.0/"), QStringLiteral("http://ns.adobe.com/exif/1.0/aux/"),
+        QStringLiteral("http://ns.adobe.com/tiff/1.0/"), QStringLiteral("http://www.aiim.org/pdfa/ns/id/"),
+        QStringLiteral("http://www.aiim.org/pdfa/ns/extension/"), QStringLiteral("http://ns.adobe.com/xmp/Identifier/qual/1.0/"),
+    };
+    return namespaces;
+}
+
 // The targets an action of type `kind` (`named`: a named action's `/N`) breaks: ISO 19005-1 6.6.1, -2 6.5.1.
 unsigned forbiddenBy(const std::string& kind, const std::string& named)
 {
-    static const std::set<std::string> everyPart{"Launch", "Sound", "Movie", "ResetForm", "ImportData", "JavaScript"};
-    static const std::set<std::string> laterParts{"Hide", "SetOCGState", "Rendition", "Trans", "GoTo3DView"};
+    // Part 1 forbids Hide too, and the deprecated set-state and no-op actions (ISO 19005-1 6.6.1 as corrected; Stage 8
+    // T11 added the three, for the copies its repair takes them out of).
+    static const std::set<std::string> everyPart{"Launch", "Sound", "Movie", "ResetForm", "ImportData", "JavaScript", "Hide", "SetState", "NoOp"};
+    static const std::set<std::string> laterParts{"SetOCGState", "Rendition", "Trans", "GoTo3DView"};
     if (everyPart.count(kind) != 0) return AALL;
     if (laterParts.count(kind) != 0) return A2 | A3;
     if (kind == "Named" && named != "NextPage" && named != "PrevPage" && named != "FirstPage" && named != "LastPage")
@@ -354,6 +374,10 @@ void Check::objects()
                 if (resolve(value->get("Interpolate")) != nullptr && resolve(value->get("Interpolate"))->booleanValue())
                     add(ConformanceRule::ImageInterpolate, AALL, number, {}, {}, imageBox(number, -1));
                 if (value->has("Alternates")) add(ConformanceRule::ImageAlternates, AALL, number, {}, {}, imageBox(number, -1));
+                bool jpx = filter != nullptr && filter->isName() && filter->text() == "JPXDecode";
+                if (filter != nullptr && filter->isArray())
+                    for (const CosObject& item : filter->items()) jpx = jpx || (item.isName() && item.text() == "JPXDecode");
+                if (jpx) add(ConformanceRule::Jpx, A1, number, {}, {}, imageBox(number, -1));
                 const CosObject& intent = value->get("Intent");
                 if (intent.isName() && !knownIntent(intent.text())) add(ConformanceRule::RenderingIntent, AALL, number, text(intent.text()));
             } else if (subtype == "PS") {
@@ -491,8 +515,10 @@ void Check::catalog()
     if (pdfx.empty()) add(ConformanceRule::OutputIntentX, XALL, root_, QStringLiteral("none"), -1);
     else if (pdfx.size() > 1) add(ConformanceRule::OutputIntentX, XALL, pdfx[1]->object, QStringLiteral("several"), -1);
     else if (!pdfx.front()->identified) add(ConformanceRule::OutputIntentX, XALL, pdfx.front()->object, QStringLiteral("OutputConditionIdentifier"), -1);
-    else if (!pdfx.front()->registered && pdfx.front()->profile < 0)
-        add(ConformanceRule::OutputIntentX, XALL, pdfx.front()->object, QStringLiteral("DestOutputProfile"), -1);
+    else if (pdfx.front()->profile < 0)
+        // X-1a may name a registered condition instead of embedding its profile; X-4 embeds it (ISO 15930-7, whose `p`
+        // variant alone refers to one outside the file). Stage 8 T11 added X-4's half.
+        add(ConformanceRule::OutputIntentX, pdfx.front()->registered ? X4 : XALL, pdfx.front()->object, QStringLiteral("DestOutputProfile"), -1);
     for (std::size_t index = 0; index < pages_.size(); ++index) {
         const CosObject* page = fetch(pages_[index]);
         if (page != nullptr && !page->has("TrimBox") && !page->has("ArtBox"))
@@ -862,6 +888,12 @@ void Check::metadata()
                     break;
                 }
             }
+            // Every property's schema predefined, or described in the packet (ISO 19005-1 6.7.8, -2 6.6.2.3).
+            const std::vector<QString> described = packet.describedNamespaces();
+            for (const QString& ns : packet.propertyNamespaces()) {
+                if (predefinedSchemas().count(ns) != 0 || std::find(described.begin(), described.end(), ns) != described.end()) continue;
+                add(ConformanceRule::XmpSchema, AALL, packetObject, ns, -1);
+            }
             // Part 1: every Info entry has its XMP counterpart, and they agree (dates as instants).
             for (int f = 0; f < core::Metadata::kFieldCount; ++f) {
                 const auto field = static_cast<core::Metadata::Field>(f);
@@ -965,6 +997,19 @@ QString ConformanceChecker::clause(const ConformanceRuleRow& row, ConformanceTar
     case ConformanceTarget::PdfX4: return QStringLiteral("ISO 15930-7");
     }
     return {};
+}
+
+bool ConformanceChecker::annotationAdmitted(std::string_view subtype, ConformanceTarget target)
+{
+    const std::string kind(subtype);
+    if (target == ConformanceTarget::PdfA1b) return partOneAnnotations().count(kind) != 0;
+    if (target == ConformanceTarget::PdfA2b || target == ConformanceTarget::PdfA3b) return partTwoAnnotations().count(kind) != 0;
+    return true;
+}
+
+bool ConformanceChecker::actionAdmitted(std::string_view kind, std::string_view named, ConformanceTarget target)
+{
+    return (forbiddenBy(std::string(kind), std::string(named)) & core::conformanceTargetBit(target)) == 0;
 }
 
 core::Result<core::ConformanceReports> ConformanceChecker::check(std::string_view file)

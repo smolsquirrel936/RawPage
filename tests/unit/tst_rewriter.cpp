@@ -956,7 +956,8 @@ TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file 
             const qint64 ms = clock.elapsed();
             if (verdict.skipped) continue;
             ++admitted;
-            if (relative == "ordinary/text-900.pdf") textAdmitted = verdict.copies == fuzz::kRewriteWays;
+            // Every way but the conforming one, which its own bound keeps off a file of 1,848 objects (the body's header).
+            if (relative == "ordinary/text-900.pdf") textAdmitted = verdict.copies == fuzz::kRewriteWays - 1;
             if (ms > slowest) {
                 slowest = ms;
                 slowestFile = relative;
@@ -971,7 +972,9 @@ TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file 
         // through this body after T7's two profile ways: 482 ms here, 1,060 ms in run 48301787466). So 2 s on CI is
         // about 11 s in the soak, inside its 30 s `-timeout`, and 2 s here would be about 24 s -- this machine reads
         // the case leniently, CI's runner closely. `text-900.pdf` measured 123 ms at I-18's fix, with five ways.
-        // Unoptimized and under ASan it proves the run ENDS.
+        // Unoptimized and under ASan it proves the run ENDS. Since Stage 8 T11 the eighth way, a conforming copy, runs
+        // only on inputs of at most `kFuzzMaxConformingObjects`: on `text-900.pdf` it cost about 400 ms here, and the
+        // debug build read 11.9 s against its 10 s with it (T11's first full run) -- its own bound, not a looser budget.
 #if defined(RAWPAGE_TEST_UNDER_ASAN)
         CHECK(slowest < 30000);
 #elif defined(NDEBUG)

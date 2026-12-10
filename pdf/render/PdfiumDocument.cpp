@@ -902,6 +902,89 @@ core::Result<core::EnginePixels> PdfiumDocument::imagePixels(const std::string& 
     return out;
 }
 
+core::Result<core::EnginePage> PdfiumDocument::pagePicture(const std::string& pdf, int pageIndex, int dpi,
+                                                          const std::function<bool()>& stop)
+{
+    const core::Error failed{core::ErrorCode::ParseFailure, QLatin1String("error.render.failed"), QString::number(pageIndex)};
+    if (core::Status ready = ensure(); !ready) return ready.error();
+    if (dpi <= 0) return failed;
+    FPDF_DOCUMENT document = nullptr;
+    {
+        const std::lock_guard<EngineMutex> guard(engineLock());
+        document = FPDF_LoadMemDocument64(pdf.data(), pdf.size(), nullptr);
+    }
+    if (document == nullptr) return failed;
+    struct Closer {
+        FPDF_DOCUMENT document;
+        ~Closer()
+        {
+            const std::lock_guard<EngineMutex> guard(engineLock());
+            FPDF_CloseDocument(document);
+        }
+    } closer{document};
+
+    core::EnginePage out;
+    int quarters = 0;
+    FS_RECTF box{};
+    {
+        const std::lock_guard<EngineMutex> guard(engineLock());
+        FPDF_PAGE page = FPDF_LoadPage(document, pageIndex);
+        if (page == nullptr) return failed;
+        const bool bounded = FPDF_GetPageBoundingBox(page, &box) != 0;
+        quarters = std::max(0, FPDFPage_GetRotation(page)) % 4;
+        core::text::PageTextModel text(pageIndex);
+        const bool read = PdfiumTextExtractor::readPage(page, text);
+        FPDF_ClosePage(page);
+        if (!bounded) return failed;
+        if (read) out.text = std::move(text);
+    }
+    const double width = static_cast<double>(box.right) - box.left;
+    const double height = static_cast<double>(box.top) - box.bottom;
+    if (!(width > 0.0) || !(height > 0.0)) return failed;
+    const int columns = std::max(1, static_cast<int>(std::ceil(width * dpi / 72.0)));
+    const int rows = std::max(1, static_cast<int>(std::ceil(height * dpi / 72.0)));
+    if (static_cast<long long>(columns) * rows > 100'000'000LL)
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.render.tooLarge"), QString::number(pageIndex)};
+    out.width = columns;
+    out.height = rows;
+    out.box = core::PdfRect{core::PdfPoint{static_cast<double>(box.left), static_cast<double>(box.bottom)}, core::PdfSize{width, height}};
+    out.rgb.resize(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows) * 3u);
+    // D8-20's band: a million pixels, never less than a row.
+    const int bandRows = std::max(1, (1 << 20) / columns);
+    std::vector<unsigned char> band(static_cast<std::size_t>(columns) * static_cast<std::size_t>(bandRows) * 4u);
+    const int undo = (4 - quarters) % 4;   // `rotate` is added to the page's own turn: this cancels it
+    for (int top = 0; top < rows; top += bandRows) {
+        if (stop && stop()) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.rewrite.cancelled"), QString()};
+        const int count = std::min(bandRows, rows - top);
+        {
+            const std::lock_guard<EngineMutex> guard(engineLock());
+            FPDF_PAGE page = FPDF_LoadPage(document, pageIndex);
+            if (page == nullptr) return failed;
+            FPDF_BITMAP bitmap = FPDFBitmap_CreateEx(columns, count, FPDFBitmap_BGRx, band.data(), columns * 4);
+            if (bitmap == nullptr) {
+                FPDF_ClosePage(page);
+                return failed;
+            }
+            FPDFBitmap_FillRect(bitmap, 0, 0, columns, count, 0xFFFFFFFF);
+            FPDF_RenderPageBitmap(bitmap, page, 0, -top, columns, rows, undo, FPDF_PRINTING);
+            FPDFBitmap_Destroy(bitmap);
+            FPDF_ClosePage(page);
+        }
+        for (int y = 0; y < count; ++y) {
+            const unsigned char* from = band.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(columns) * 4u;
+            unsigned char* to = out.rgb.data() + (static_cast<std::size_t>(top + y) * static_cast<std::size_t>(columns)) * 3u;
+            for (int x = 0; x < columns; ++x) {
+                to[0] = from[2];
+                to[1] = from[1];
+                to[2] = from[0];
+                to += 3;
+                from += 4;
+            }
+        }
+    }
+    return out;
+}
+
 core::Result<int> PdfiumDocument::signatureValues() const
 {
     const std::lock_guard<EngineMutex> guard(engineLock());
