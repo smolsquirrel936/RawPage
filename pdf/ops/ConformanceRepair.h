@@ -17,10 +17,20 @@
 // -------------------------------------------------------------------------------------------
 // `run` -- THE REPAIRS, each where the target's rule asks for it (`pdf/ops/ConformanceRules.def`)
 // -------------------------------------------------------------------------------------------
+//   * THE PAGE TREE (every target; guide I-26, from what veraPDF could not read): a tree the check refuses -- a loop,
+//     a `/Count` or a `/Parent` wrong (`ConformanceChecker::pageTreeFault`) -- written again FLAT, its root node
+//     listing every page `PageOps::walk` found in its order, each page holding the `/Resources`, `/MediaBox`,
+//     `/CropBox` and `/Rotate` it inherited down the path the walk took (`changed pageTree`). A sound tree is kept.
+//   * A PAGE'S OWN RESOURCES (parts 2 and 3; guide I-26): a page with content and none of its own is given what it
+//     inherits, or an empty dictionary (`added resources`) -- ISO 19005-2 6.2.2 counts only its own.
+//   * LAYER CONFIGURATIONS (parts 2 and 3; guide I-26): `/D` and each `/Configs` entry named where it is not, or not
+//     uniquely (`added optionalContent Name`); its `/AS` taken out; its `/Order` given every group it does not list.
 //   * METADATA (every PDF/A target, X-4): the XMP packet made to agree with the Info dictionary -- edited in place by
 //     span where there is one that parses (`core/doc/XmpPacket::withValues`, every unknown schema kept), written new
 //     where there is none or it is malformed -- and written UNFILTERED (ISO 19005-1 6.7.2). An Info date that does
-//     not read as a date is taken out of the Info dictionary (`changed date`): it can agree with nothing.
+//     not read as a date is taken out of the Info dictionary (`changed date`): it can agree with nothing. In a PDF/A
+//     copy, a property of a predefined schema that the schema does not define -- `pdf:Trapped` -- is taken out
+//     (`removed metadata Trapped`; guide I-26), unless an extension schema in the packet describes its namespace.
 //   * THE OUTPUT INTENT (PDF/A): a `GTS_PDFA1` intent. One the document has is kept; one sharing the profile of the
 //     document's own intent where it has another (`intent shared`), so every intent names the SAME profile; else the
 //     generated sRGB profile (`intent sRGB`, D8-34, `pdf/ops/SrgbProfile.inc`). A document that paints with DeviceCMYK
@@ -33,10 +43,13 @@
 //     shows what it showed; any other gets Print and loses Hidden, Invisible and NoView (ToggleNoView too in parts 2
 //     and 3: `flags`) -- so a comment that was on screen and not on paper now prints. An appearance dictionary keeps
 //     `/N` alone (`appearance D`). `/NeedAppearances` true is taken out only where every widget has its appearance.
+//     In part 1 a widget of NO size with no appearance -- a signature's -- is given an empty one (`added appearance
+//     Widget`; guide I-26): it shows nothing either way. One with a size and none is left for the check.
 //   * ATTACHMENTS: none in part 1 (the `/EmbeddedFiles` tree, `/AF`, and FileAttachment annotations by subtype); in
 //     part 2 those that do not themselves claim PDF/A-1 or -2 (`attachment`); in part 3 each kept, given
 //     `/AFRelationship /Unspecified`, `/F` and `/UF` from each other and a `/Subtype` where it lacks them
-//     (`relationship`), and listed in the catalog's `/AF`.
+//     (`relationship`), and listed in the catalog's `/AF` -- the tree's, and since guide I-26 a FileAttachment
+//     annotation's too, one written inside the annotation first made an object of its own (`relationship FS`).
 //   * IMAGES: `/Interpolate` true taken off (`interpolate`); `/Alternates` (`alternates`). Neither changes a pixel
 //     PDFium draws.
 //   * A PAGE GROUP alone (part 1, X-1a): a page whose only transparency is its own `/Group` loses it -- with nothing
@@ -48,8 +61,9 @@
 //     one is left with `outputIntentX`.
 // What is NOT repaired is left for the check to report: optional content (part 1), a transfer function, a rendering
 // intent of no known name, an unknown operator, PostScript, an external stream, a font no face could be found for or
-// whose face's widths differ, a TrueType font's encoding, an annotation with no appearance, `/CA` in part 1, a device
-// colour the intent does not match, and every colour PDF/X-1a forbids (D8-19: *"refused with the list"*).
+// whose face's widths differ, a TrueType font's encoding, a code a font draws with no glyph, JPEG 2000 data, an
+// annotation with no appearance, `/CA` in part 1, a device colour the intent does not match, a packet property of a
+// schema neither predefined nor described, and every colour PDF/X-1a forbids (D8-19: *"refused with the list"*).
 //
 // `identify` writes the claim: `pdfaid:part` and `pdfaid:conformance B` (PDF/A); `/GTS_PDFXVersion (PDF/X-1a:2003)` in
 // the Info dictionary (X-1a, ISO 15930-4's form); `pdfxid:GTS_PDFXVersion` and the Info key (X-4).
@@ -90,8 +104,9 @@ public:
     static std::string_view srgbProfile();
 
     // THE TEST SEAM (guide A-66): a repair named here is not made -- `metadata`, `intent`, `actions`, `annotations`,
-    // `attachments`, `images`, `pageGroup`, `trapped`, `trimBox`, `xmpIdentifiers`. Process-wide, empty in the product;
-    // every case that sets it clears it.
+    // `attachments`, `images`, `pageGroup`, `trapped`, `trimBox`, `xmpIdentifiers`, and guide I-26's `pageTree`,
+    // `pageResources`, `optionalContent`, `fieldAppearance`, `xmpProperties`. Process-wide, empty in the product; every
+    // case that sets it clears it.
     static void setSkippedForTesting(std::vector<std::string> repairs);
 };
 

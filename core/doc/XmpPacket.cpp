@@ -552,9 +552,20 @@ std::optional<QString> XmpPacket::simpleProperty(const QString& namespaceUri, co
 std::vector<QString> XmpPacket::propertyNamespaces() const
 {
     std::vector<QString> out;
-    if (state_ != State::Parsed) return out;
-    const auto addOnce = [&out](const QString& ns) {
+    for (const auto& [ns, name] : properties()) {
+        (void)name;
         if (std::find(out.begin(), out.end(), ns) == out.end()) out.push_back(ns);
+    }
+    return out;
+}
+
+std::vector<std::pair<QString, QString>> XmpPacket::properties() const
+{
+    std::vector<std::pair<QString, QString>> out;
+    if (state_ != State::Parsed) return out;
+    const auto addOnce = [&out](const QString& ns, const QString& name) {
+        const std::pair<QString, QString> property{ns, name};
+        if (std::find(out.begin(), out.end(), property) == out.end()) out.push_back(property);
     };
     const qsizetype skip = (!text_.isEmpty() && text_.at(0) == QChar(0xFEFF)) ? 1 : 0;
     QXmlStreamReader xml(QStringView(text_).mid(skip).toString());
@@ -569,12 +580,12 @@ std::vector<QString> XmpPacket::propertyNamespaces() const
             int kind = 0;
             if (xml.namespaceUri() == kRdf && xml.name() == QLatin1String("RDF")) kind = 1;
             else if (parent == 1 && xml.namespaceUri() == kRdf && xml.name() == QLatin1String("Description")) kind = 2;
-            if (parent == 2) addOnce(xml.namespaceUri().toString());
+            if (parent == 2) addOnce(xml.namespaceUri().toString(), xml.name().toString());
             if (kind == 2) {
                 for (const QXmlStreamAttribute& attribute : xml.attributes()) {
                     const QString ns = attribute.namespaceUri().toString();
                     if (ns.isEmpty() || ns == kRdf || ns == kXml) continue;
-                    addOnce(ns);
+                    addOnce(ns, attribute.name().toString());
                 }
             }
             kinds.push_back(kind);

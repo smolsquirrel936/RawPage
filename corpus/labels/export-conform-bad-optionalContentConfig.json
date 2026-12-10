@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-optionalContentConfig.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-2b",
+ "rule": "optionalContentConfig",
+ "object": 16,
+ "page": -1,
+ "fault": "A layer, and its default configuration /D has no /Name (guide I-26).",
+ "base": "export/conform/good-a2b.pdf",
+ "present": "/OCProperties",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

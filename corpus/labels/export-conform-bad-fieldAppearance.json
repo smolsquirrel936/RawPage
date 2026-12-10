@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-fieldAppearance.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "fieldAppearance",
+ "object": 7,
+ "page": 0,
+ "fault": "A signature field's widget, of no size, has no appearance (guide I-26).",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/FT /Sig",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

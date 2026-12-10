@@ -107,6 +107,9 @@ class Doc:
         self.parent = self.pdf.reserve()
         self.pages = []
         self.faces = []
+        # Stage 8 guide I-26: the page's /Resources written on the page tree's node instead, so the page inherits them.
+        self.resources_on_parent = False
+        self.inherited = None
         if base14:
             self.faces = [(b"/F1", pb.ref(pb.base14(self.pdf, "Helvetica"))),
                           (b"/F2", pb.ref(pb.base14(self.pdf, "Helvetica-Bold")))]
@@ -121,10 +124,13 @@ class Doc:
         """`resources` are pairs beside /Font. Returns the page's object number."""
         number = number if number is not None else self.pdf.reserve()
         stream = contents if contents is not None else pb.ref(self.contents(ops))
+        written = pb.dictionary([self.fonts(fonts)] + list(resources))
+        if self.resources_on_parent:
+            self.inherited = written
         pairs = [(b"/Type", b"/Page"), (b"/Parent", pb.ref(self.parent)),
-                 (b"/MediaBox", pb.rect(0, 0, media[0], media[1])),
-                 (b"/Resources", pb.dictionary([self.fonts(fonts)] + list(resources))),
-                 (b"/Contents", stream)] + list(extra)
+                 (b"/MediaBox", pb.rect(0, 0, media[0], media[1]))] + \
+                ([] if self.resources_on_parent else [(b"/Resources", written)]) + \
+                [(b"/Contents", stream)] + list(extra)
         self.pdf.set(number, pb.dictionary(pairs))
         self.pages.append(number)
         return number
@@ -132,7 +138,7 @@ class Doc:
     def catalog(self, extra=()):
         self.pdf.set(self.parent, pb.dictionary([
             (b"/Type", b"/Pages"), (b"/Kids", pb.array([pb.ref(n) for n in self.pages])),
-            (b"/Count", pb.num(len(self.pages)))]))
+            (b"/Count", pb.num(len(self.pages)))] + ([(b"/Resources", self.inherited)] if self.inherited is not None else [])))
         return self.pdf.add(pb.dictionary(
             [(b"/Type", b"/Catalog"), (b"/Pages", pb.ref(self.parent))] + list(extra)))
 
@@ -1397,15 +1403,18 @@ def meta_entity():
 
 def conforming(name, version, title, words, packet_of, profile, intent, page_extra=(), ops_extra=(), resources=(),
                catalog_extra=None, info_extra=(), annots=None, objstm=False, fill=b"0.1 0.2 0.5 rg", images=None,
-               no_intent=False, more_intents=(), face_options=None, fonts_extra=(), info_override=None):
+               no_intent=False, more_intents=(), face_options=None, fonts_extra=(), info_override=None,
+               resources_on_parent=False):
     """One A4 page in the block face, embedded, with a metadata packet and an output intent.
 
     The conformance set's hooks (Stage 8 T10), each off by default so the good files are as T1 wrote them:
     `no_intent` writes no /OutputIntents; `more_intents` adds intents (callables: pdf -> object); `face_options` goes to
     `Face`; `fonts_extra` adds fonts to the page's resources (callables: doc -> (key, ref)); `info_override` changes
-    the document information's fields AFTER the packet was made of them. The objects a label names are left on `doc`:
+    the document information's fields AFTER the packet was made of them; `resources_on_parent` (Stage 8 guide I-26)
+    writes the page's resources on its page tree node. The objects a label names are left on `doc`:
     `root`, `info`, `intents`, `metadata`, `face`."""
     doc = Doc(version, base14=False)
+    doc.resources_on_parent = resources_on_parent
     pdf = doc.pdf
     face = Face(pdf, "RawPageCorpusBlockTT", "TrueType", **(face_options or {}))
     doc.face = face
@@ -1747,6 +1756,13 @@ def bad_jpx(name):
     return data, record["image"], 0, "/JPXDecode", None
 
 
+@bad("pageTree", "PDF/A-1b", "The page tree's node says /Count 2 over its one page (guide I-26).")
+def bad_page_tree(name):
+    data, doc = a1(name)
+    assert data.count(b"/Count 1 ") == 1
+    return data.replace(b"/Count 1 ", b"/Count 2 "), doc.parent, -1, "/Count 2 ", None
+
+
 @bad("embeddedFile", "PDF/A-1b", "A CSV file is embedded, which part 1 does not allow at all.")
 def bad_embedded_file(name):
     record = {}
@@ -1776,6 +1792,16 @@ def bad_optional_content(name):
         return [(b"/OCProperties", pb.dictionary([(b"/OCGs", pb.array([pb.ref(group)])), (b"/D", pb.dictionary([
             (b"/Order", pb.array([pb.ref(group)])), (b"/ON", pb.array([pb.ref(group)]))]))]))]
     data, doc = a1(name, catalog_extra=layers)
+    return data, doc.root, -1, "/OCProperties", None
+
+
+@bad("optionalContentConfig", "PDF/A-2b", "A layer, and its default configuration /D has no /Name (guide I-26).")
+def bad_optional_content_config(name):
+    def layers(doc):
+        group = doc.pdf.add(b"<< /Type /OCG /Name (Notes) >>")
+        return [(b"/OCProperties", pb.dictionary([(b"/OCGs", pb.array([pb.ref(group)])), (b"/D", pb.dictionary([
+            (b"/Order", pb.array([pb.ref(group)])), (b"/ON", pb.array([pb.ref(group)]))]))]))]
+    data, doc = a2(name, catalog_extra=layers)
     return data, doc.root, -1, "/OCProperties", None
 
 
@@ -1899,6 +1925,12 @@ def bad_unknown_operator(name):
     return data, doc.pages[0], 0, "rawpageop", None
 
 
+@bad("pageResources", "PDF/A-2b", "The page has no /Resources of its own: its page tree node holds them (guide I-26).")
+def bad_page_resources(name):
+    data, doc = a2(name, resources_on_parent=True)
+    return data, doc.pages[0], 0, "/Count 1 /Resources", None
+
+
 @bad("fontNotEmbedded", "PDF/A-1b", "A line is shown in Helvetica, which the file does not embed.")
 def bad_font_not_embedded(name):
     record = {}
@@ -1914,6 +1946,12 @@ def bad_font_not_embedded(name):
 def bad_font_widths(name):
     data, doc = a1(name, face_options={"width_shift": (ord("A"), 150)})
     return data, doc.face.object, 0, None, None
+
+
+@bad("fontGlyphs", "PDF/A-1b", "The block face draws a lower-case q, a code its program has no glyph for (guide I-26).")
+def bad_font_glyphs(name):
+    data, doc = a1(name, ops_extra=[DRAW_JPEG, b"BT /Fb 18 Tf 1 0 0 1 48 400 Tm (q) Tj ET"])
+    return data, doc.face.object, 0, "(q) Tj", None
 
 
 @bad("trueTypeEncoding", "PDF/A-1b", "The non-symbolic TrueType font has no /Encoding.")
@@ -1964,6 +2002,20 @@ def bad_appearance_missing(name):
     record = {}
     data, _ = a2(name, annots=square_with(record, appearance=False))
     return data, record["square"], 0, None, "/AP"
+
+
+@bad("fieldAppearance", "PDF/A-1b", "A signature field's widget, of no size, has no appearance (guide I-26).")
+def bad_field_appearance(name):
+    record = {}
+
+    def annots(doc, page):
+        record["widget"] = doc.pdf.add(pb.dictionary([
+            (b"/Type", b"/Annot"), (b"/Subtype", b"/Widget"), (b"/FT", b"/Sig"), (b"/T", b"(Signature1)"),
+            (b"/Rect", pb.rect(0, 0, 0, 0)), (b"/F", b"132"), (b"/P", pb.ref(page))]))
+        return printed_square(doc, page) + [record["widget"]]
+    data, _ = a1(name, annots=annots, catalog_extra=lambda doc: [(b"/AcroForm", pb.dictionary([
+        (b"/Fields", pb.array([pb.ref(record["widget"])])), (b"/SigFlags", b"1")]))])
+    return data, record["widget"], 0, "/FT /Sig", None
 
 
 @bad("forbiddenAction", "PDF/A-1b", "The link runs JavaScript.")

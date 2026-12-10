@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "SaveSession.h"
+#include "TinyPdf.h"
 #include "core/doc/Conformance.h"
 #include "core/doc/XmpPacket.h"
 #include "pdf/cos/IncrementalWriter.h"
@@ -265,6 +266,12 @@ TEST_CASE("conformance copy with any one repair planted out claims nothing and l
         {"trapped", "export/conform/bad-trapped.pdf", ConformanceTarget::PdfX1a, "trapped", nullptr},
         {"trimBox", "export/conform/bad-trimBox.pdf", ConformanceTarget::PdfX4, "trimBox", nullptr},
         {"xmpIdentifiers", "export/conform/bad-xmpIdentifiers.pdf", ConformanceTarget::PdfX4, "xmpIdentifiers", nullptr},
+        // Stage 8 guide I-26's five.
+        {"pageTree", "export/conform/bad-pageTree.pdf", ConformanceTarget::PdfA1b, "pageTree", nullptr},
+        {"pageResources", "export/conform/bad-pageResources.pdf", ConformanceTarget::PdfA2b, "pageResources", nullptr},
+        {"optionalContent", "export/conform/bad-optionalContentConfig.pdf", ConformanceTarget::PdfA2b, "optionalContentConfig", nullptr},
+        {"fieldAppearance", "export/conform/bad-fieldAppearance.pdf", ConformanceTarget::PdfA1b, "fieldAppearance", nullptr},
+        {"xmpProperties", "export/conform/good-x4.pdf", ConformanceTarget::PdfA2b, "xmpSchema", nullptr},
         {"", "export/conform/bad-fontNotEmbedded.pdf", ConformanceTarget::PdfA1b, "fontNotEmbedded", "fonts"},
         {"", "export/conform/bad-blendMode.pdf", ConformanceTarget::PdfA1b, "blendMode", "pages"},
     };
@@ -525,6 +532,9 @@ TEST_CASE("conformance copy of each bad file whose rule a repair answers claims 
         {"infoMatchesXmp", ConformanceTarget::PdfA1b}, {"trimBox", ConformanceTarget::PdfX4}, {"trapped", ConformanceTarget::PdfX1a},
         {"xmpIdentifiers", ConformanceTarget::PdfX4}, {"trailerId", ConformanceTarget::PdfA1b}, {"afterEof", ConformanceTarget::PdfA1b},
         {"fileHeader", ConformanceTarget::PdfA1b},
+        // Stage 8 guide I-26's four that a repair answers (`fontGlyphs` and part 2's `jpx` no repair can).
+        {"pageTree", ConformanceTarget::PdfA1b}, {"pageResources", ConformanceTarget::PdfA2b},
+        {"optionalContentConfig", ConformanceTarget::PdfA2b}, {"fieldAppearance", ConformanceTarget::PdfA1b},
     };
     for (const auto& [rule, target] : repaired) {
         INFO(rule);
@@ -589,4 +599,296 @@ TEST_CASE("conformance part 1 forbids Hide SetState and NoOp and admits what mov
     CHECK_FALSE(ConformanceChecker::actionAdmitted("SetOCGState", "", ConformanceTarget::PdfA2b));
     CHECK(ConformanceChecker::annotationAdmitted("Caret", ConformanceTarget::PdfA2b));
     CHECK_FALSE(ConformanceChecker::annotationAdmitted("Caret", ConformanceTarget::PdfA1b));
+}
+
+// ==========================================================================================
+// Stage 8 guide I-26 -- what veraPDF found 31 claimed copies were not, each repaired or refused
+// ==========================================================================================
+
+namespace {
+
+bool noted(const core::BuiltCopy& copy, const char* key, const QString& context)
+{
+    return std::any_of(copy.report.entries.begin(), copy.report.entries.end(), [&](const core::RewriteEntry& entry) {
+        return entry.key == QLatin1String(key) && entry.context.startsWith(context);
+    });
+}
+
+// An object of `table`, `value` resolved -- an empty dictionary where there is none.
+pdf::cos::CosObject resolved(pdf::cos::XrefTable& table, const pdf::cos::CosObject& value)
+{
+    if (!value.isReference()) return value;
+    auto fetched = table.fetch(value.reference().number);
+    return fetched ? fetched.value().object : pdf::cos::CosObject::makeDictionary({});
+}
+
+pdf::cos::CosObject catalogOf(pdf::cos::XrefTable& table) { return resolved(table, table.trailer().get("Root")); }
+
+std::string box(const std::string& type, const std::string& body)
+{
+    const std::size_t length = body.size() + 8;
+    std::string out{static_cast<char>((length >> 24) & 0xFF), static_cast<char>((length >> 16) & 0xFF),
+                    static_cast<char>((length >> 8) & 0xFF), static_cast<char>(length & 0xFF)};
+    return out + type + body;
+}
+std::string ihdr(int channels, int depth)
+{
+    std::string body("\x00\x00\x00\x10\x00\x00\x00\x10", 8);   // 16 by 16
+    body += static_cast<char>(channels >> 8);
+    body += static_cast<char>(channels & 0xFF);
+    body += static_cast<char>(depth);
+    body += std::string("\x07\x00\x00", 3);
+    return box("ihdr", body);
+}
+std::string colr(int method, int approx, int enumerated)
+{
+    std::string body{static_cast<char>(method), '\x00', static_cast<char>(approx)};
+    body += std::string("\x00\x00\x00", 3) + static_cast<char>(enumerated);
+    return box("colr", body);
+}
+std::string jp2(const std::string& header)
+{
+    return std::string("\x00\x00\x00\x0C\x6A\x50\x20\x20\x0D\x0A\x87\x0A", 12) + box("ftyp", std::string("jp2 \x00\x00\x00\x00jp2 ", 12))
+           + box("jp2h", header) + box("jp2c", std::string("\xFF\x4F\xFF\x51", 4));
+}
+
+} // namespace
+
+TEST_CASE("conformance copy writes a damaged page tree again flat and leaves a sound one as it is", "[conformancecopy][S8-I-26]")
+{
+    for (const char* fixture : {"malformed/pages-loop.pdf", "malformed/pages-count-wrong.pdf"}) {
+        INFO(fixture);
+        const std::string bytes = read(fixture);
+        auto source = pdf::cos::openWithRepair(bytes);
+        REQUIRE(source.hasValue());
+        CHECK(ConformanceChecker::pageTreeFault(source.value().table).has_value());   // what veraPDF gave no verdict on
+        auto pages = pdf::ops::PageOps::walk(source.value().table);
+        REQUIRE(pages.hasValue());
+        auto copy = copyOf(bytes, ConformanceTarget::PdfA1b);
+        REQUIRE(copy.hasValue());
+        CHECK(copy.value().report.claimed);
+        CHECK(noted(copy.value(), "conformance.changed", QStringLiteral("pageTree")));
+        auto written = pdf::cos::openWithRepair(copy.value().bytes);
+        REQUIRE(written.hasValue());
+        CHECK_FALSE(ConformanceChecker::pageTreeFault(written.value().table).has_value());
+        auto after = pdf::ops::PageOps::walk(written.value().table);
+        REQUIRE(after.hasValue());
+        CHECK(after.value().pages.size() == pages.value().pages.size());
+    }
+    // The other half (convention 22): a SOUND tree three levels deep keeps every node it had.
+    auto copy = copyOf(read("assembly/inherit-resources.pdf"), ConformanceTarget::PdfA1b);
+    REQUIRE(copy.hasValue());
+    CHECK_FALSE(noted(copy.value(), "conformance.changed", QStringLiteral("pageTree")));
+    auto written = pdf::cos::openWithRepair(copy.value().bytes);
+    REQUIRE(written.hasValue());
+    auto shape = pdf::ops::PageOps::shape(written.value().table);
+    REQUIRE(shape.hasValue());
+    CHECK(shape.value().nodes.size() == 7);
+}
+
+TEST_CASE("conformance copy to part 2 gives a page the resources it inherits and a page with its own nothing", "[conformancecopy][S8-I-26]")
+{
+    auto copy = copyOf(read("assembly/inherit-resources.pdf"), ConformanceTarget::PdfA2b);
+    REQUIRE(copy.hasValue());
+    CHECK(copy.value().report.claimed);
+    auto written = pdf::cos::openWithRepair(copy.value().bytes);
+    REQUIRE(written.hasValue());
+    auto pages = pdf::ops::PageOps::walk(written.value().table);
+    REQUIRE(pages.hasValue());
+    REQUIRE(pages.value().pages.size() == 5);
+    for (const pdf::ops::PageEntry& page : pages.value().pages) {
+        auto dictionary = written.value().table.fetch(page.number);
+        REQUIRE(dictionary.hasValue());
+        CHECK(dictionary.value().object.has("Resources"));
+    }
+    // Part 1 has no such rule, and a page that has its own is not touched.
+    auto one = copyOf(read("assembly/inherit-resources.pdf"), ConformanceTarget::PdfA1b);
+    REQUIRE(one.hasValue());
+    CHECK_FALSE(noted(one.value(), "conformance.added", QStringLiteral("resources")));
+    auto own = copyOf(read("export/conform/good-a2b.pdf"), ConformanceTarget::PdfA2b);
+    REQUIRE(own.hasValue());
+    CHECK(own.value().report.claimed);
+    CHECK_FALSE(noted(own.value(), "conformance.added", QStringLiteral("resources")));
+}
+
+TEST_CASE("conformance copy to part 2 names each layer configuration and takes its AS out", "[conformancecopy][S8-I-26]")
+{
+    auto copy = copyOf(read("assembly/layers.pdf"), ConformanceTarget::PdfA2b);
+    REQUIRE(copy.hasValue());
+    CHECK(copy.value().report.claimed);
+    CHECK(noted(copy.value(), "conformance.removed", QStringLiteral("optionalContent AS")));
+    auto written = pdf::cos::openWithRepair(copy.value().bytes);
+    REQUIRE(written.hasValue());
+    pdf::cos::XrefTable& table = written.value().table;
+    const pdf::cos::CosObject properties = resolved(table, catalogOf(table).get("OCProperties"));
+    const pdf::cos::CosObject d = resolved(table, properties.get("D"));
+    CHECK(d.get("Name").isString());
+    CHECK_FALSE(d.has("AS"));
+    // The fixture's default was already named: it keeps its name (`Default`, the corpus's), not a made one.
+    CHECK(d.get("Name").text() == "Default");
+    CHECK_FALSE(noted(copy.value(), "conformance.added", QStringLiteral("optionalContent Name")));
+
+    // An `/Order` that leaves a group out is given it (added when the plant taking that out, P10, stayed green): the
+    // corpus has no such file, so this one is built here.
+    tests::TinyPdf pdf;
+    const int catalog = pdf.reserve();
+    const int pages = pdf.reserve();
+    const int page = pdf.reserve();
+    const int shown = pdf.add("<< /Type /OCG /Name (Shown) >>");
+    const int unlisted = pdf.add("<< /Type /OCG /Name (Unlisted) >>");
+    const auto ref = [](int n) { return std::to_string(n) + " 0 R"; };
+    pdf.set(catalog, "<< /Type /Catalog /Pages " + ref(pages) + " /OCProperties << /OCGs [ " + ref(shown) + " " + ref(unlisted)
+                         + " ] /D << /Name (Default) /Order [ " + ref(shown) + " ] >> >> >>");
+    pdf.set(pages, "<< /Type /Pages /Kids [ " + ref(page) + " ] /Count 1 >>");
+    pdf.set(page, "<< /Type /Page /Parent " + ref(pages) + " /MediaBox [ 0 0 612 792 ] /Resources << >> >>");
+    auto ordered = copyOf(pdf.bytes(catalog), ConformanceTarget::PdfA2b);
+    REQUIRE(ordered.hasValue());
+    CHECK(noted(ordered.value(), "conformance.changed", QStringLiteral("optionalContent Order")));
+    auto reopened = pdf::cos::openWithRepair(ordered.value().bytes);
+    REQUIRE(reopened.hasValue());
+    pdf::cos::XrefTable& again = reopened.value().table;
+    const pdf::cos::CosObject order = resolved(again, resolved(again, resolved(again, catalogOf(again).get("OCProperties")).get("D")).get("Order"));
+    CHECK(order.items().size() == 2);
+    auto checked = ConformanceChecker::check(ordered.value().bytes);
+    REQUIRE(checked.hasValue());
+    for (const core::ConformanceViolation& v : checked.value().of(ConformanceTarget::PdfA2b)->violations)
+        CHECK(v.rule != QLatin1String("optionalContentConfig"));
+}
+
+TEST_CASE("conformance copy to part 1 gives a signature's widget of no size an empty appearance", "[conformancecopy][S8-I-26]")
+{
+    for (const char* fixture : {"signed/approval.pdf", "signed/certified-nochanges.pdf"}) {
+        INFO(fixture);
+        auto copy = copyOf(read(fixture), ConformanceTarget::PdfA1b);
+        REQUIRE(copy.hasValue());
+        CHECK(copy.value().report.claimed);
+        CHECK(noted(copy.value(), "conformance.added", QStringLiteral("appearance Widget")));
+    }
+    // Parts 2 and 3 exempt a widget of no size: nothing is added there.
+    auto two = copyOf(read("signed/approval.pdf"), ConformanceTarget::PdfA2b);
+    REQUIRE(two.hasValue());
+    CHECK(two.value().report.claimed);
+    CHECK_FALSE(noted(two.value(), "conformance.added", QStringLiteral("appearance Widget")));
+}
+
+TEST_CASE("conformance copy to part 3 associates a file attachment annotation's file and the check sees one that is not", "[conformancecopy][S8-I-26]")
+{
+    auto copy = copyOf(read("ordinary/attachments.pdf"), ConformanceTarget::PdfA3b);
+    REQUIRE(copy.hasValue());
+    CHECK(copy.value().report.claimed);
+    auto written = pdf::cos::openWithRepair(copy.value().bytes);
+    REQUIRE(written.hasValue());
+    pdf::cos::XrefTable& table = written.value().table;
+    const pdf::cos::CosObject af = resolved(table, catalogOf(table).get("AF"));
+    std::set<long long> listed;
+    for (const pdf::cos::CosObject& item : af.items())
+        if (item.isReference()) listed.insert(item.reference().number);
+    auto pages = pdf::ops::PageOps::walk(table);
+    REQUIRE(pages.hasValue());
+    int attachments = 0;
+    for (const pdf::ops::PageEntry& page : pages.value().pages) {
+        const pdf::cos::CosObject annots = resolved(table, resolved(table, pdf::cos::CosObject::makeReference(page.number, 0)).get("Annots"));
+        for (const pdf::cos::CosObject& item : annots.items()) {
+            const pdf::cos::CosObject annotation = resolved(table, item);
+            if (!(annotation.get("Subtype").isName() && annotation.get("Subtype").text() == "FileAttachment")) continue;
+            ++attachments;
+            REQUIRE(annotation.get("FS").isReference());
+            CHECK(listed.count(annotation.get("FS").reference().number) == 1);
+        }
+    }
+    CHECK(attachments == 1);
+    // The check's half: the same copy with every `/AF` key misspelt (one byte, offsets kept) lists each file as not
+    // associated -- the reading veraPDF's 6.8 has, which T11's checker did not.
+    std::string unlisted = copy.value().bytes;
+    for (std::size_t at = unlisted.find("/AF ["); at != std::string::npos; at = unlisted.find("/AF [", at)) unlisted[at + 2] = 'G';
+    auto checked = ConformanceChecker::check(unlisted);
+    REQUIRE(checked.hasValue());
+    const core::ConformanceReport& three = *checked.value().of(ConformanceTarget::PdfA3b);
+    CHECK_FALSE(three.conforms());
+    CHECK(std::any_of(three.violations.begin(), three.violations.end(), [](const core::ConformanceViolation& v) {
+        return v.rule == QLatin1String("embeddedFileRelation") && v.context == QLatin1String("AF");
+    }));
+}
+
+TEST_CASE("conformance copy to part 2 takes pdf Trapped out of the packet and keeps what the schemas define", "[conformancecopy][S8-I-26]")
+{
+    auto copy = copyOf(read("export/conform/good-x4.pdf"), ConformanceTarget::PdfA2b);
+    REQUIRE(copy.hasValue());
+    CHECK(copy.value().report.claimed);
+    CHECK(noted(copy.value(), "conformance.removed", QStringLiteral("metadata Trapped")));
+    auto written = pdf::cos::openWithRepair(copy.value().bytes);
+    REQUIRE(written.hasValue());
+    const pdf::ops::MetadataOps::Reading reading = pdf::ops::MetadataOps::read(written.value().table);
+    const QString pdf13 = QStringLiteral("http://ns.adobe.com/pdf/1.3/");
+    const QString mm = QStringLiteral("http://ns.adobe.com/xap/1.0/mm/");
+    CHECK_FALSE(reading.metadata.xmp.simpleProperty(pdf13, QStringLiteral("Trapped")).has_value());
+    CHECK(reading.metadata.xmp.simpleProperty(pdf13, QStringLiteral("Producer")).has_value());
+    CHECK(reading.metadata.xmp.simpleProperty(mm, QStringLiteral("DocumentID")).has_value());
+    // ...and to X-4 it stays: X-4 asks for it.
+    auto x4 = copyOf(read("export/conform/good-x4.pdf"), ConformanceTarget::PdfX4);
+    REQUIRE(x4.hasValue());
+    CHECK(x4.value().report.claimed);
+    CHECK_FALSE(noted(x4.value(), "conformance.removed", QStringLiteral("metadata Trapped")));
+}
+
+TEST_CASE("conformance xmp properties are admitted by name where their schema's are listed and by namespace elsewhere", "[conformancecopy][S8-I-26]")
+{
+    const QString pdf13 = QStringLiteral("http://ns.adobe.com/pdf/1.3/");
+    const QString xmp = QStringLiteral("http://ns.adobe.com/xap/1.0/");
+    const QString mm = QStringLiteral("http://ns.adobe.com/xap/1.0/mm/");
+    for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b}) {
+        INFO(levelName(target));
+        CHECK_FALSE(ConformanceChecker::xmpPropertyAdmitted(pdf13, QStringLiteral("Trapped"), target));
+        CHECK(ConformanceChecker::xmpPropertyAdmitted(pdf13, QStringLiteral("Producer"), target));
+        CHECK(ConformanceChecker::xmpPropertyAdmitted(mm, QStringLiteral("DocumentID"), target));
+        CHECK(ConformanceChecker::xmpPropertyAdmitted(QStringLiteral("http://ns.adobe.com/photoshop/1.0/"), QStringLiteral("Anything"), target));
+        CHECK_FALSE(ConformanceChecker::xmpPropertyAdmitted(QStringLiteral("http://example.org/ns/zoo/1.0/"), QStringLiteral("Animal"), target));
+    }
+    // XMP 2005's additions: parts 2 and 3, not part 1.
+    CHECK_FALSE(ConformanceChecker::xmpPropertyAdmitted(xmp, QStringLiteral("Rating"), ConformanceTarget::PdfA1b));
+    CHECK(ConformanceChecker::xmpPropertyAdmitted(xmp, QStringLiteral("Rating"), ConformanceTarget::PdfA2b));
+    CHECK_FALSE(ConformanceChecker::xmpPropertyAdmitted(mm, QStringLiteral("InstanceID"), ConformanceTarget::PdfA1b));
+    CHECK(ConformanceChecker::xmpPropertyAdmitted(mm, QStringLiteral("InstanceID"), ConformanceTarget::PdfA3b));
+    CHECK(ConformanceChecker::xmpPropertyAdmitted(pdf13, QStringLiteral("Trapped"), ConformanceTarget::PdfX4));
+}
+
+TEST_CASE("conformance jpeg 2000 data in parts 2 and 3 is read as a JP2 file and a sound one passes", "[conformancecopy][S8-I-26]")
+{
+    const std::string sound = jp2(ihdr(3, 7) + colr(1, 0, 16));
+    CHECK(ConformanceChecker::jpxFault(sound).isEmpty());
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(1, 7) + colr(1, 1, 17) + colr(2, 0, 0))).isEmpty());   // one of the best fidelity
+    CHECK(ConformanceChecker::jpxFault(std::string("\xFF\x4F\xFF\x51", 4)) == QStringLiteral("codestream"));
+    CHECK(ConformanceChecker::jpxFault(jp2(colr(1, 0, 16))) == QStringLiteral("ihdr"));
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(2, 7) + colr(1, 0, 16))) == QStringLiteral("channels"));
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(3, 255) + box("bpcc", std::string("\x07\x07\x0F", 3)) + colr(1, 0, 16))) == QStringLiteral("depth"));
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(3, 255) + box("bpcc", std::string("\x07\x07\x07", 3)) + colr(1, 0, 16))).isEmpty());
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(3, 7))) == QStringLiteral("colr"));
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(3, 7) + colr(1, 0, 16) + colr(2, 0, 0))) == QStringLiteral("approx"));
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(3, 7) + colr(4, 0, 0))) == QStringLiteral("method"));
+    CHECK(ConformanceChecker::jpxFault(jp2(ihdr(3, 7) + colr(1, 0, 19))) == QStringLiteral("enumCs"));
+    // The corpus's own: a bare codestream, refused in every part, so neither its file nor `bad-jpx.pdf` claims 2b.
+    auto copy = copyOf(read("ordinary/image-jpx.pdf"), ConformanceTarget::PdfA2b);
+    REQUIRE(copy.hasValue());
+    CHECK_FALSE(copy.value().report.claimed);
+    REQUIRE(copy.value().report.conformance.has_value());
+    CHECK(rulesLeft(*copy.value().report.conformance).count("jpx") == 1);
+}
+
+TEST_CASE("conformance a code a simple font draws with no glyph is refused and the copy of such a file claims nothing", "[conformancecopy][S8-I-26]")
+{
+    // `latin-embedded.pdf` draws O and P in a face of seven glyphs: veraPDF's 6.3.5 / 6.2.11.4.1, which T11's width
+    // check skipped (it compared no `.notdef`).
+    for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b}) {
+        INFO(levelName(target));
+        auto copy = copyOf(read("ordinary/latin-embedded.pdf"), target);
+        REQUIRE(copy.hasValue());
+        CHECK_FALSE(copy.value().report.claimed);
+        REQUIRE(copy.value().report.conformance.has_value());
+        CHECK(rulesLeft(*copy.value().report.conformance).count("fontGlyphs") == 1);
+        CHECK(rulesLeft(*copy.value().report.conformance).count("fontWidths") == 0);   // the fault is the glyph, said once
+    }
+    // The other half: its sibling with every glyph it draws claims each part.
+    auto sibling = copyOf(read("ordinary/cjk-embedded.pdf"), ConformanceTarget::PdfA2b);
+    REQUIRE(sibling.hasValue());
+    CHECK(sibling.value().report.claimed);
 }

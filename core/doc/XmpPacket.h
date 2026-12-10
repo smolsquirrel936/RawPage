@@ -105,6 +105,10 @@ public:
     // for a packet not parsed.
     std::vector<QString> propertyNamespaces() const;
     std::vector<QString> describedNamespaces() const;
+    // Stage 8 guide I-26: every such PROPERTY as its namespace and local name, once each, in order -- a schema's
+    // namespace being predefined does not make every name in it so (`pdf:Trapped` is no property of XMP 2004's or
+    // 2005's Adobe PDF schema, and veraPDF says so).
+    std::vector<std::pair<QString, QString>> properties() const;
 
     // THE EDIT: the packet with each of `values` written, every other byte as it was (the header). An empty
     // value written over a property the packet does not have adds nothing. Refused by `error.xmp.notEditable`

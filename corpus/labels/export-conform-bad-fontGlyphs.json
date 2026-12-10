@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-fontGlyphs.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "fontGlyphs",
+ "object": 5,
+ "page": 0,
+ "fault": "The block face draws a lower-case q, a code its program has no glyph for (guide I-26).",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "(q) Tj",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

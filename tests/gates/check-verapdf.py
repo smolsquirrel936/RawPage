@@ -181,11 +181,19 @@ def claims(arguments):
 
 
 def failures(report):
-    """What veraPDF says is wrong, shortly."""
+    """What veraPDF says is wrong, shortly -- and WHERE: each failed rule's first two checks, their context (the object
+    path veraPDF walked) and message. Stage 8 guide I-26: a clause alone did not say which of three fonts was at fault."""
     out = []
-    for clause, description in re.findall(r"<rule [^>]*clause=\"([^\"]*)\"[^>]*status=\"failed\".*?<description>(.*?)</description>",
-                                          report, re.S):
-        out.append("  %s: %s" % (clause, re.sub(r"\s+", " ", description).strip()))
+    for rule in re.findall(r"<rule [^>]*status=\"failed\".*?</rule>", report, re.S):
+        clause = re.search(r"clause=\"([^\"]*)\"", rule)
+        description = re.search(r"<description>(.*?)</description>", rule, re.S)
+        out.append("  %s: %s" % (clause.group(1) if clause else "?",
+                                 re.sub(r"\s+", " ", description.group(1)).strip() if description else ""))
+        for check in re.findall(r"<check [^>]*status=\"failed\".*?</check>", rule, re.S)[:2]:
+            context = re.search(r"<context>(.*?)</context>", check, re.S)
+            message = re.search(r"<errorMessage>(.*?)</errorMessage>", check, re.S)
+            out.append("      at %s%s" % (context.group(1).strip() if context else "?",
+                                        (" -- " + re.sub(r"\s+", " ", message.group(1)).strip()) if message else ""))
     return "\n".join(out) or report.strip()[-2000:]
 
 

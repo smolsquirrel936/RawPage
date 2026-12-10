@@ -195,6 +195,10 @@ public:
             for (const PageEntry& page : walk.value().pages) pages_.push_back(page);
         }
         const bool pdfa = core::isPdfA(target_);
+        // Guide I-26: the structure first -- every later repair reads pages through what this leaves.
+        if (!skipped("pageTree")) pageTree();
+        if (laterPart(target_) && !skipped("pageResources")) pageResources();
+        if (laterPart(target_) && !skipped("optionalContent")) optionalContent();
         if (pdfa && !skipped("actions")) actions();
         if (pdfa && !skipped("annotations")) annotations();
         if (pdfa && !skipped("attachments")) attachments();
@@ -217,6 +221,179 @@ public:
     }
 
 private:
+    // --- The page tree and what pages inherit (guide I-26) --------------------------------------
+    // What each page inherits of `PageOps::kInheritable`, read DOWN the tree as `PageOps::walk` reads it -- a node met
+    // twice skipped -- so a page under a loop inherits what the path the walk took gives it. By page object.
+    std::map<long long, std::map<std::string, CosObject>> inherited()
+    {
+        std::map<long long, std::map<std::string, CosObject>> out;
+        const CosObject* catalog = e_.current(root_);
+        const CosObject* pages = catalog != nullptr && catalog->isDictionary() ? catalog->find("Pages") : nullptr;
+        if (pages == nullptr || !pages->isReference()) return out;
+        struct Item {
+            long long number;
+            std::map<std::string, CosObject> passed;
+            int depth;
+        };
+        std::vector<Item> stack{{pages->reference().number, {}, 0}};
+        std::set<long long> visited;
+        while (!stack.empty()) {
+            Item item = std::move(stack.back());
+            stack.pop_back();
+            if (item.depth > PageOps::kMaxDepth || !visited.insert(item.number).second) continue;
+            const CosObject* node = e_.current(item.number);
+            if (node == nullptr || !node->isDictionary()) continue;
+            const CosObject* kids = e_.resolve(node->get("Kids"));
+            if (kids == nullptr || !kids->isArray()) {
+                out.emplace(item.number, std::move(item.passed));
+                continue;
+            }
+            for (const char* key : PageOps::kInheritable)
+                if (const CosObject* value = node->find(key)) item.passed[key] = *value;
+            const std::vector<CosObject> list = kids->items();
+            for (auto kid = list.rbegin(); kid != list.rend(); ++kid)
+                if (kid->isReference()) stack.push_back({kid->reference().number, item.passed, item.depth + 1});
+        }
+        return out;
+    }
+
+    // A tree the check would refuse (`ConformanceChecker::pageTreeFault`: a loop, a `/Count` or a `/Parent` wrong) is
+    // written again FLAT: the root node lists every page the walk found, in its order, and each page holds what it
+    // inherited -- the nodes it hung from are no longer reached.
+    void pageTree()
+    {
+        const std::optional<long long> fault = ConformanceChecker::pageTreeFault(e_.table());
+        if (!fault || pages_.empty()) return;
+        const CosObject* catalog = e_.current(root_);
+        const CosObject* pages = catalog != nullptr && catalog->isDictionary() ? catalog->find("Pages") : nullptr;
+        if (pages == nullptr || !pages->isReference()) return;
+        const long long node = pages->reference().number;
+        const auto passed = inherited();
+        std::vector<CosObject> kids;
+        for (const PageEntry& page : pages_) {
+            const CosObject* dictionary = e_.current(page.number);
+            if (dictionary == nullptr || !dictionary->isDictionary()) continue;
+            CosObject next = with(*dictionary, "Parent", CosObject::makeReference(node, 0));
+            if (const auto found = passed.find(page.number); found != passed.end())
+                for (const auto& [key, value] : found->second)
+                    if (!next.has(key)) next.insert(key, value);
+            e_.set(page.number, std::move(next));
+            kids.push_back(CosObject::makeReference(page.number, 0));
+        }
+        const long long count = static_cast<long long>(kids.size());
+        e_.set(node, CosObject::makeDictionary({{"Type", name("Pages")}, {"Kids", CosObject::makeArray(std::move(kids))}, {"Count", integer(count)}}));
+        e_.note("conformance.changed", *fault, QStringLiteral("pageTree %1").arg(count));
+    }
+
+    // Parts 2 and 3: a page with content and no `/Resources` of its own is given what it inherits -- or an empty
+    // dictionary, where it inherits none -- since only its own are "explicitly associated" (ISO 19005-2 6.2.2).
+    void pageResources()
+    {
+        std::optional<std::map<long long, std::map<std::string, CosObject>>> passed;
+        for (const PageEntry& page : pages_) {
+            const CosObject* dictionary = e_.current(page.number);
+            if (dictionary == nullptr || !dictionary->isDictionary() || dictionary->has("Resources") || !dictionary->has("Contents")) continue;
+            if (!passed) passed = inherited();
+            CosObject resources = CosObject::makeDictionary({});
+            if (const auto found = passed->find(page.number); found != passed->end())
+                if (const auto value = found->second.find("Resources"); value != found->second.end()) resources = value->second;
+            e_.set(page.number, with(*dictionary, "Resources", std::move(resources)));
+            e_.note("conformance.added", page.number, QStringLiteral("resources"));
+        }
+    }
+
+    // Parts 2 and 3 (ISO 19005-2 6.9): each optional content configuration named, uniquely; its `/AS` taken out; and
+    // its `/Order`, where it has one, listing every group -- those missing added at its end.
+    void optionalContent()
+    {
+        const CosObject* catalog = e_.current(root_);
+        if (catalog == nullptr || !catalog->isDictionary() || !catalog->has("OCProperties")) return;
+        std::set<std::string> used;
+        int made = 0;
+        const auto fixed = [&](const CosObject& config, long long object) -> std::optional<CosObject> {
+            if (!config.isDictionary()) return std::nullopt;
+            CosObject next = config;
+            bool changed = false;
+            const CosObject* written = e_.resolve(config.get("Name"));
+            if (written == nullptr || !written->isString() || written->text().empty() || used.count(written->text()) != 0) {
+                std::string chosen;
+                do chosen = made++ == 0 ? std::string("Default") : "Configuration " + std::to_string(made);
+                while (used.count(chosen) != 0);
+                next = with(next, "Name", CosObject::makeString(chosen));
+                used.insert(chosen);
+                e_.note("conformance.added", object, QStringLiteral("optionalContent Name"));
+                changed = true;
+            } else {
+                used.insert(written->text());
+            }
+            if (next.has("AS")) {
+                next = without(next, {"AS"});
+                e_.note("conformance.removed", object, QStringLiteral("optionalContent AS"));
+                changed = true;
+            }
+            return changed ? std::optional<CosObject>(std::move(next)) : std::nullopt;
+        };
+        e_.edit(root_, "OCProperties", [&](const CosObject& properties) -> std::optional<CosObject> {
+            if (!properties.isDictionary()) return properties;
+            std::vector<CosObject> groups;
+            if (const CosObject* list = e_.resolve(properties.get("OCGs")); list != nullptr && list->isArray()) groups = list->items();
+            CosObject out = properties;
+            const auto one = [&](const CosObject& value) -> std::optional<CosObject> {
+                const CosObject* config = e_.resolve(value);
+                if (config == nullptr) return std::nullopt;
+                const long long object = value.isReference() ? value.reference().number : root_;
+                std::optional<CosObject> next = fixed(*config, object);
+                // The order: every group listed somewhere in it, those that are not appended.
+                const CosObject& base = next ? *next : *config;
+                if (const CosObject* order = e_.resolve(base.get("Order")); order != nullptr && order->isArray()) {
+                    std::set<long long> listed;
+                    std::vector<CosObject> pending{*order};
+                    while (!pending.empty()) {
+                        CosObject item = std::move(pending.back());
+                        pending.pop_back();
+                        if (item.isReference()) listed.insert(item.reference().number);
+                        else if (item.isArray())
+                            for (const CosObject& inner : item.items()) pending.push_back(inner);
+                    }
+                    std::vector<CosObject> items = order->items();
+                    for (const CosObject& group : groups)
+                        if (group.isReference() && listed.insert(group.reference().number).second) items.push_back(group);
+                    if (items.size() != order->items().size()) {
+                        next = with(base, "Order", CosObject::makeArray(std::move(items)));
+                        e_.note("conformance.changed", object, QStringLiteral("optionalContent Order"));
+                    }
+                }
+                if (!next) return std::nullopt;
+                if (value.isReference()) {
+                    e_.set(value.reference().number, std::move(*next));
+                    return std::nullopt;
+                }
+                return next;
+            };
+            if (const CosObject* d = out.find("D")) {
+                if (std::optional<CosObject> next = one(*d)) out = with(out, "D", std::move(*next));
+            }
+            if (const CosObject* configs = out.find("Configs")) {
+                const CosObject* list = e_.resolve(*configs);
+                if (list != nullptr && list->isArray()) {
+                    std::vector<CosObject> items = list->items();
+                    bool changed = false;
+                    for (CosObject& item : items) {
+                        if (std::optional<CosObject> next = one(item)) {
+                            item = std::move(*next);
+                            changed = true;
+                        }
+                    }
+                    if (changed) {
+                        if (configs->isReference()) e_.set(configs->reference().number, CosObject::makeArray(std::move(items)));
+                        else out = with(out, "Configs", CosObject::makeArray(std::move(items)));
+                    }
+                }
+            }
+            return out;
+        });
+    }
+
     // --- Actions -------------------------------------------------------------------------------
     // An action value -- a dictionary, a reference to one, or an array of them -- with every action the target forbids
     // taken out of its `/Next` chain. Nothing: none is left.
@@ -344,6 +521,15 @@ private:
     }
 
     // --- Annotations ---------------------------------------------------------------------------
+    // An annotation whose `/Rect` has no width and no height.
+    bool sizeless(const CosObject& annotation)
+    {
+        const CosObject* rect = e_.resolve(annotation.get("Rect"));
+        if (rect == nullptr || !rect->isArray() || rect->items().size() != 4) return false;
+        const auto n = [&](std::size_t i) { return e_.resolve(rect->items()[i]) != nullptr ? e_.resolve(rect->items()[i])->numberValue() : 0.0; };
+        return n(0) == n(2) && n(1) == n(3);
+    }
+
     void annotations()
     {
         std::set<long long> widgetsWithout;   // widgets with no normal appearance, for `/NeedAppearances`
@@ -438,7 +624,21 @@ private:
                     anyWidget = true;
                     if (acting) triggers(object, true, "Widget");
                     const CosObject* appearance = e_.resolve(e_.current(object)->get("AP"));
-                    if (appearance == nullptr || !appearance->isDictionary() || !appearance->has("N")) widgetsWithout.insert(object);
+                    if (appearance == nullptr || !appearance->isDictionary() || !appearance->has("N")) {
+                        // Part 1 wants every widget's appearance, one of no size too (guide I-26: a signature's). It shows
+                        // nothing, so an empty one changes nothing; a widget with a size and none stays for the check.
+                        if (partOne(target_) && !skipped("fieldAppearance") && sizeless(*e_.current(object))) {
+                            if (emptyForm_ < 0)
+                                emptyForm_ = e_.add(CosObject::makeStream(std::vector<CosObject::Entry>{{"Type", name("XObject")}, {"Subtype", name("Form")},
+                                                                                                        {"BBox", CosObject::makeArray({integer(0), integer(0), integer(0), integer(0)})}},
+                                                                          cos::CosStreamData{}),
+                                                    std::string());
+                            e_.set(object, with(*e_.current(object), "AP", CosObject::makeDictionary({{"N", CosObject::makeReference(emptyForm_, 0)}})));
+                            e_.note("conformance.added", object, QStringLiteral("appearance Widget"));
+                        } else {
+                            widgetsWithout.insert(object);
+                        }
+                    }
                 } else if (acting) {
                     triggers(object, false, "Annotation");
                 }
@@ -660,6 +860,10 @@ private:
             if (af != nullptr && af->isArray())
                 for (const CosObject& item : std::vector<CosObject>(af->items())) fix(item, holder);
         }
+        // A FileAttachment annotation's file, ASSOCIATED with the document too (guide I-26: ISO 19005-3 6.8 wants every
+        // embedded file listed by an `/AF` array, and the annotation's `/FS` is none) -- one written inside the annotation
+        // made an object of its own first, so an array can name it.
+        std::vector<CosObject> annotated;
         for (const PageEntry& page : pages_) {
             const CosObject* dictionary = e_.current(page.number);
             const CosObject* list = dictionary != nullptr ? e_.resolve(dictionary->get("Annots")) : nullptr;
@@ -671,19 +875,27 @@ private:
                 const CosObject spec = annotation->get("FS");
                 if (spec.isReference()) {
                     fix(spec, item.reference().number);
-                } else if (std::optional<CosObject> next = related(spec)) {
-                    e_.set(item.reference().number, with(*annotation, "FS", std::move(*next)));
-                    e_.note("conformance.changed", item.reference().number, QStringLiteral("relationship"));
+                    if (const CosObject* value = e_.current(spec.reference().number); value != nullptr && value->isDictionary() && value->has("EF"))
+                        annotated.push_back(spec);
+                } else if (spec.isDictionary() && spec.has("EF")) {
+                    const long long made = e_.add(related(spec).value_or(spec));
+                    e_.set(item.reference().number, with(*annotation, "FS", CosObject::makeReference(made, 0)));
+                    e_.note("conformance.changed", item.reference().number, QStringLiteral("relationship FS"));
+                    annotated.push_back(CosObject::makeReference(made, 0));
                 }
             }
         }
         std::set<long long> listed;
-        if (const CosObject* af = e_.resolve(e_.current(root_)->get("AF")); af != nullptr && af->isArray())
-            for (const CosObject& item : af->items())
-                if (item.isReference()) listed.insert(item.reference().number);
+        for (const long long holder : afHolders()) {
+            const CosObject* value = e_.current(holder);
+            if (const CosObject* af = value != nullptr ? e_.resolve(value->get("AF")) : nullptr; af != nullptr && af->isArray())
+                for (const CosObject& item : af->items())
+                    if (item.isReference()) listed.insert(item.reference().number);
+        }
         std::vector<CosObject> added;
-        for (const CosObject& spec : tree)
-            if (spec.isReference() && listed.insert(spec.reference().number).second) added.push_back(spec);
+        for (const std::vector<CosObject>* specs : std::initializer_list<const std::vector<CosObject>*>{&tree, &annotated})
+            for (const CosObject& spec : *specs)
+                if (spec.isReference() && listed.insert(spec.reference().number).second) added.push_back(spec);
         if (!added.empty()) {
             const CosObject* now = e_.current(root_);
             std::vector<CosObject> af;
@@ -929,6 +1141,29 @@ private:
                 e_.note("conformance.changed", reading.packetNumber, QStringLiteral("metadata replaced"));
             }
         }
+        // Guide I-26: a property of a predefined schema that the schema does not define -- `pdf:Trapped`, which X-4 asks
+        // for and no PDF/A part's Adobe PDF schema has -- taken out, unless an extension schema in the packet describes
+        // its namespace. One of a schema neither predefined nor described is kept, and the check says so (`xmpSchema`).
+        if (core::isPdfA(target_) && !skipped("xmpProperties")) {
+            const core::XmpPacket now = core::XmpPacket::parse(written);
+            const std::vector<QString> described = now.describedNamespaces();
+            std::vector<std::pair<QString, QString>> foreign;
+            for (const auto& [ns, local] : now.properties()) {
+                if (std::find(described.begin(), described.end(), ns) != described.end()) continue;
+                if (ConformanceChecker::xmpSchemaPredefined(ns) && !ConformanceChecker::xmpPropertyAdmitted(ns, local, target_))
+                    foreign.emplace_back(ns, local);
+            }
+            if (!foreign.empty()) {
+                auto fewer = now.withoutSimpleProperties(foreign);
+                if (fewer) {
+                    written = std::move(fewer).value();
+                    for (const auto& [ns, local] : foreign)
+                        e_.note("conformance.removed", reading.packetNumber, QStringLiteral("metadata %1").arg(local));
+                } else {
+                    e_.note("conformance.notRepaired", reading.packetNumber, QStringLiteral("xmpSchema"));
+                }
+            }
+        }
         if (target_ == ConformanceTarget::PdfX4 && !skipped("xmpIdentifiers")) {
             const core::XmpPacket now = core::XmpPacket::parse(written);
             // A document's identity: the trailer's first `/ID` element, as a UUID's digits -- the same document, the same id.
@@ -971,6 +1206,7 @@ private:
     ConformanceTarget target_;
     long long root_ = -1;
     long long infoMade_ = -1;
+    long long emptyForm_ = -1;   // the one empty appearance every sizeless widget is given
     std::vector<PageEntry> pages_;
 };
 

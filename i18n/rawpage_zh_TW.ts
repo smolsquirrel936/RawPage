@@ -9569,11 +9569,31 @@
     </message>
     <message>
         <source>conformance.rule.jpx</source>
-        <translation>JPEG 2000 影像，PDF/A-1 不允許</translation>
+        <translation>JPEG 2000 影像，PDF/A-1 不允許，或其資料不為 PDF/A-2、-3 所允許：%1</translation>
     </message>
     <message>
         <source>conformance.rule.xmpSchema</source>
         <translation>中繼資料使用了既未預先定義、也未說明的結構描述：%1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.pageTree</source>
+        <translation>頁面樹已損壞：有迴圈，或頁數、上層節點有誤</translation>
+    </message>
+    <message>
+        <source>conformance.rule.optionalContentConfig</source>
+        <translation>圖層設定沒有名稱、含有 /AS，或未排列所有圖層：%1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.pageResources</source>
+        <translation>頁面沒有自己的資源</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fontGlyphs</source>
+        <translation>內嵌字型缺少其所繪字元的字符：%1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fieldAppearance</source>
+        <translation>表單欄位沒有外觀</translation>
     </message>
     <message>
         <source>conformance.rule.fileHeader</source>
@@ -9781,7 +9801,7 @@
     </message>
     <message>
         <source>conformance.unchecked.optionalContentSet</source>
-        <translation>圖層設定</translation>
+        <translation>圖層設定：名稱、/AS 與排列以外的部分</translation>
     </message>
     <message>
         <source>conformance.unchecked.formDetails</source>

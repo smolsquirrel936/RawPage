@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-pageResources.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-2b",
+ "rule": "pageResources",
+ "object": 6,
+ "page": 0,
+ "fault": "The page has no /Resources of its own: its page tree node holds them (guide I-26).",
+ "base": "export/conform/good-a2b.pdf",
+ "present": "/Count 1 /Resources",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

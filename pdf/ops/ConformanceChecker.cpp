@@ -91,6 +91,65 @@ const std::set<QString>& predefinedSchemas()
     return namespaces;
 }
 
+// Stage 8 guide I-26: the PROPERTIES of the predefined schemas a conforming copy meets -- those every part admits, and
+// those XMP 2005 added, which parts 2 and 3 admit (ISO 19005-2 6.6.2.3 names XMP 2005; -1 6.7.8, XMP 2004). A schema
+// predefined and not listed here is read by namespace alone, a bound the `xmpSchemas` row keeps saying.
+struct ListedSchema {
+    std::set<QString> everyPart;
+    std::set<QString> laterParts;
+};
+const std::map<QString, ListedSchema>& predefinedProperties()
+{
+    const auto names = [](std::initializer_list<const char*> list) {
+        std::set<QString> out;
+        for (const char* one : list) out.insert(QLatin1String(one));
+        return out;
+    };
+    static const std::map<QString, ListedSchema> schemas{
+        {QStringLiteral("http://purl.org/dc/elements/1.1/"),
+         {names({"contributor", "coverage", "creator", "date", "description", "format", "identifier", "language", "publisher",
+                 "relation", "rights", "source", "subject", "title", "type"}), {}}},
+        {QStringLiteral("http://ns.adobe.com/xap/1.0/"),
+         {names({"Advisory", "BaseURL", "CreateDate", "CreatorTool", "Identifier", "MetadataDate", "ModifyDate", "Nickname",
+                 "Thumbnails"}),
+          names({"Label", "Rating"})}},
+        {QStringLiteral("http://ns.adobe.com/xap/1.0/rights/"), {names({"Certificate", "Marked", "Owner", "UsageTerms", "WebStatement"}), {}}},
+        {QStringLiteral("http://ns.adobe.com/xap/1.0/mm/"),
+         {names({"DerivedFrom", "DocumentID", "History", "ManagedFrom", "Manager", "ManageTo", "ManageUI", "ManagerVariant",
+                 "RenditionClass", "RenditionParams", "VersionID", "Versions", "LastURL", "RenditionOf", "SaveID"}),
+          names({"InstanceID"})}},
+        {QStringLiteral("http://ns.adobe.com/pdf/1.3/"), {names({"Keywords", "PDFVersion", "Producer"}), {}}},
+        {QStringLiteral("http://www.aiim.org/pdfa/ns/id/"), {names({"part", "conformance", "amd"}), {}}},
+    };
+    return schemas;
+}
+
+// The JP2 file's boxes (ISO 15444-1 Annex I), each as its type and its contents; nothing past a box that does not fit.
+std::vector<std::pair<std::string, std::string_view>> boxes(std::string_view data)
+{
+    std::vector<std::pair<std::string, std::string_view>> out;
+    std::size_t at = 0;
+    const auto u32 = [&data](std::size_t i) {
+        return (static_cast<unsigned long long>(static_cast<unsigned char>(data[i])) << 24) | (static_cast<unsigned char>(data[i + 1]) << 16)
+               | (static_cast<unsigned char>(data[i + 2]) << 8) | static_cast<unsigned char>(data[i + 3]);
+    };
+    while (at + 8 <= data.size() && out.size() < 1024) {
+        unsigned long long length = u32(at);
+        std::size_t header = 8;
+        if (length == 1) {
+            if (at + 16 > data.size()) break;
+            length = (u32(at + 8) << 32) | u32(at + 12);
+            header = 16;
+        } else if (length == 0) {
+            length = data.size() - at;
+        }
+        if (length < header || length > data.size() - at) break;
+        out.emplace_back(std::string(data.substr(at + 4, 4)), data.substr(at + header, static_cast<std::size_t>(length) - header));
+        at += static_cast<std::size_t>(length);
+    }
+    return out;
+}
+
 // The targets an action of type `kind` (`named`: a named action's `/N`) breaks: ISO 19005-1 6.6.1, -2 6.5.1.
 unsigned forbiddenBy(const std::string& kind, const std::string& named)
 {
@@ -165,12 +224,15 @@ private:
 
     void reach();
     void structure();
+    void associate();
     void objects();
-    void written(long long holder, const CosObject& value, int depth);
-    void embeddedFile(long long number, const CosObject& spec);
+    void written(long long holder, const CosObject& value, int depth, bool inAf);
+    void embeddedFile(long long number, const CosObject& spec, bool associated);
     void graphicsStates(long long holder, const CosObject& resources);
     void intents();
     void catalog();
+    void optionalContent(const CosObject& catalog);
+    void pageResources();
     void walked();
     void fonts();
     void widths(long long object, const CosObject& font, const CosObject& descriptor, const FontUse& use);
@@ -185,6 +247,7 @@ private:
     bool repaired_ = false;
     std::map<long long, std::optional<CosObject>> cache_;
     std::set<long long> reachable_;
+    std::set<long long> associated_;   // file specifications an `/AF` array lists
     std::map<long long, int> firstPage_;
     std::vector<long long> pages_;
     long long root_ = -1;
@@ -377,7 +440,13 @@ void Check::objects()
                 bool jpx = filter != nullptr && filter->isName() && filter->text() == "JPXDecode";
                 if (filter != nullptr && filter->isArray())
                     for (const CosObject& item : filter->items()) jpx = jpx || (item.isName() && item.text() == "JPXDecode");
-                if (jpx) add(ConformanceRule::Jpx, A1, number, {}, {}, imageBox(number, -1));
+                if (jpx) {
+                    add(ConformanceRule::Jpx, A1, number, QStringLiteral("JPXDecode"), {}, imageBox(number, -1));
+                    // Parts 2 and 3: the data itself, read as the JP2 file it must be -- through no filter but its own.
+                    const QString fault = filter->isName() ? ConformanceChecker::jpxFault(value->rawStreamData(table_.sourceOf(number)))
+                                                           : QStringLiteral("filters");
+                    if (!fault.isEmpty()) add(ConformanceRule::Jpx, A2 | A3, number, fault, {}, imageBox(number, -1));
+                }
                 const CosObject& intent = value->get("Intent");
                 if (intent.isName() && !knownIntent(intent.text())) add(ConformanceRule::RenderingIntent, AALL, number, text(intent.text()));
             } else if (subtype == "PS") {
@@ -388,24 +457,56 @@ void Check::objects()
                     add(ConformanceRule::PostScript, AALL | XALL, number, QStringLiteral("Form"));
             }
         }
-        written(number, *value, 0);
+        written(number, *value, 0, false);
+    }
+}
+
+// Every file specification an `/AF` array lists by reference, wherever the array is (guide I-26: ISO 19005-3 6.8
+// wants each embedded file associated with the document or a part of it). One written inside the array is seen there.
+void Check::associate()
+{
+    std::vector<const CosObject*> pending;
+    for (const long long number : reachable_) {
+        if (const CosObject* value = fetch(number)) pending.push_back(value);
+    }
+    std::size_t visited = 0;
+    while (!pending.empty() && ++visited < 1'000'000) {
+        const CosObject* value = pending.back();
+        pending.pop_back();
+        if (value->isArray()) {
+            for (const CosObject& item : value->items())
+                if (item.isArray() || item.isDictionary()) pending.push_back(&item);
+            continue;
+        }
+        if (!value->isDictionary()) continue;
+        for (const CosObject::Entry& entry : value->entries()) {
+            if (entry.key == "AF") {
+                const CosObject* list = resolve(entry.value);
+                if (list != nullptr && list->isArray())
+                    for (const CosObject& item : list->items())
+                        if (item.isReference()) associated_.insert(item.reference().number);
+            } else if (entry.value.isArray() || entry.value.isDictionary()) {
+                pending.push_back(&entry.value);
+            }
+        }
     }
 }
 
 // What is written INSIDE an object, not as one of its own: a page's `/Resources << /ExtGState << ... >> >>`, a file
-// specification in an `/AF` array. Direct values only -- a reference is an object `objects` visits for itself.
-void Check::written(long long holder, const CosObject& value, int depth)
+// specification in an `/AF` array. Direct values only -- a reference is an object `objects` visits for itself. `inAf`:
+// the value is written in an `/AF` array; at depth 0 it is the object `holder` itself.
+void Check::written(long long holder, const CosObject& value, int depth, bool inAf)
 {
     if (depth > 32) return;
     if (value.isArray()) {
-        for (const CosObject& item : value.items()) written(holder, item, depth + 1);
+        for (const CosObject& item : value.items()) written(holder, item, depth + 1, inAf);
         return;
     }
     if (!value.isDictionary()) return;
-    if (value.has("EF")) embeddedFile(holder, value);
+    if (value.has("EF")) embeddedFile(holder, value, inAf || (depth == 0 && associated_.count(holder) != 0));
     if (const CosObject* states = resolve(value.get("ExtGState")); states != nullptr && states->isDictionary())
         graphicsStates(numberOr(value.get("ExtGState"), holder), *states);
-    for (const CosObject::Entry& entry : value.entries()) written(holder, entry.value, depth + 1);
+    for (const CosObject::Entry& entry : value.entries()) written(holder, entry.value, depth + 1, entry.key == "AF");
 }
 
 void Check::graphicsStates(long long holder, const CosObject& resources)
@@ -424,8 +525,8 @@ void Check::graphicsStates(long long holder, const CosObject& resources)
 }
 
 // A file specification with an embedded file: none in part 1; a PDF/A-1 or -2 in part 2, by its own claim; named and
-// related in part 3 (ISO 19005-1 6.1.11; -2 and -3 6.8).
-void Check::embeddedFile(long long number, const CosObject& spec)
+// related in part 3, and listed by some `/AF` array (ISO 19005-1 6.1.11; -2 and -3 6.8).
+void Check::embeddedFile(long long number, const CosObject& spec, bool associated)
 {
     add(ConformanceRule::EmbeddedFile, A1, number);
 
@@ -455,6 +556,8 @@ void Check::embeddedFile(long long number, const CosObject& spec)
     else if (!spec.has("UF")) missing = QStringLiteral("UF");
     else if (const CosObject* data = stream >= 0 ? fetch(stream) : nullptr; data == nullptr || !data->get("Subtype").isName())
         missing = QStringLiteral("Subtype");
+    else if (!associated)
+        missing = QStringLiteral("AF");
     if (!missing.isEmpty()) add(ConformanceRule::EmbeddedFileRelation, A3, number, missing);
 }
 
@@ -498,6 +601,7 @@ void Check::catalog()
     const CosObject* catalog = root_ >= 0 ? fetch(root_) : nullptr;
     if (catalog == nullptr || !catalog->isDictionary()) return;
     if (catalog->has("OCProperties")) add(ConformanceRule::OptionalContent, A1 | X1, root_, {}, -1);
+    optionalContent(*catalog);
     if (catalog->has("AA")) add(ConformanceRule::AdditionalActions, AALL, root_, QStringLiteral("Catalog"), -1);
     if (const CosObject* form = resolve(catalog->get("AcroForm")); form != nullptr && form->isDictionary()) {
         const CosObject* need = resolve(form->get("NeedAppearances"));
@@ -523,6 +627,51 @@ void Check::catalog()
         const CosObject* page = fetch(pages_[index]);
         if (page != nullptr && !page->has("TrimBox") && !page->has("ArtBox"))
             add(ConformanceRule::TrimBox, XALL, pages_[index], {}, static_cast<int>(index));
+    }
+}
+
+// Parts 2 and 3 (ISO 19005-2 6.9, guide I-26): each configuration -- `/D` and every `/Configs` entry -- named (an empty
+// name is none, as veraPDF reads it), the names distinct, no `/AS`, and an `/Order`, where there is one, listing every group of `/OCGs`.
+void Check::optionalContent(const CosObject& catalog)
+{
+    const CosObject* properties = resolve(catalog.get("OCProperties"));
+    if (properties == nullptr || !properties->isDictionary()) return;
+    const long long holder = numberOr(catalog.get("OCProperties"), root_);
+    std::set<long long> groups;
+    if (const CosObject* list = resolve(properties->get("OCGs")); list != nullptr && list->isArray())
+        for (const CosObject& item : list->items())
+            if (item.isReference()) groups.insert(item.reference().number);
+    std::vector<CosObject> configs;
+    if (properties->has("D")) configs.push_back(properties->get("D"));
+    if (const CosObject* more = resolve(properties->get("Configs")); more != nullptr && more->isArray())
+        for (const CosObject& item : more->items()) configs.push_back(item);
+    std::set<std::string> names;
+    for (const CosObject& value : configs) {
+        const CosObject* config = resolve(value);
+        if (config == nullptr || !config->isDictionary()) continue;
+        const long long object = numberOr(value, holder);
+        const CosObject* name = resolve(config->get("Name"));
+        if (name == nullptr || !name->isString() || name->text().empty() || !names.insert(name->text()).second)
+            add(ConformanceRule::OptionalContentConfig, A2 | A3, object, QStringLiteral("Name"), -1);
+        if (config->has("AS")) add(ConformanceRule::OptionalContentConfig, A2 | A3, object, QStringLiteral("AS"), -1);
+        if (const CosObject* order = resolve(config->get("Order")); order != nullptr && order->isArray()) {
+            std::vector<long long> listed;
+            references(*order, listed, 0);
+            const std::set<long long> inOrder(listed.begin(), listed.end());
+            if (!std::includes(inOrder.begin(), inOrder.end(), groups.begin(), groups.end()))
+                add(ConformanceRule::OptionalContentConfig, A2 | A3, object, QStringLiteral("Order"), -1);
+        }
+    }
+}
+
+// Parts 2 and 3 (ISO 19005-2 6.2.2, guide I-26): a page with content has resources of its OWN -- veraPDF does not count
+// those it inherits as "explicitly associated". Stricter than it where a page's content names no resource at all.
+void Check::pageResources()
+{
+    for (std::size_t index = 0; index < pages_.size(); ++index) {
+        const CosObject* page = fetch(pages_[index]);
+        if (page == nullptr || !page->isDictionary() || page->has("Resources") || !page->has("Contents")) continue;
+        add(ConformanceRule::PageResources, A2 | A3, pages_[index], {}, static_cast<int>(index));
     }
 }
 
@@ -681,7 +830,10 @@ void Check::widths(long long object, const CosObject& font, const CosObject& des
     const bool symbolic = (resolve(descriptor.get("Flags")) != nullptr ? resolve(descriptor.get("Flags"))->integerValue() : 0) & 4;
     const SimpleEncoding encoding = simpleEncodingOf(font, [this](const CosObject& value) { return resolve(value); });
     const QString name = font.get("BaseFont").isName() ? text(font.get("BaseFont").text()) : QString();
+    bool glyphMissing = false;
+    bool widthWrong = false;
     for (const CharCode& code : use.codes) {
+        if (glyphMissing && widthWrong) return;
         const long long at = static_cast<long long>(code.value) - first;
         double width = missing;
         if (at >= 0 && at < static_cast<long long>(list->items().size())) {
@@ -692,7 +844,14 @@ void Check::widths(long long object, const CosObject& font, const CosObject& des
         if (!glyphs) continue;
         std::set<unsigned> candidates = glyphs->glyphs;
         candidates.erase(0);
-        if (candidates.empty()) continue;
+        if (candidates.empty()) {
+            // It draws `.notdef` (ISO 19005-1 6.3.5, -2 6.2.11.4.1) -- where the font is drawn at all, which is where the
+            // codes are: a font shown only in render mode 3 is exempt, and one shown both ways is read as drawn.
+            if (use.rendered && !glyphMissing) add(ConformanceRule::FontGlyphs, AALL, object, name + QLatin1Char(' ') + QString::number(code.value));
+            glyphMissing = true;
+            continue;
+        }
+        if (widthWrong) continue;
         bool fits = false;
         for (const unsigned glyph : candidates) {
             const auto advance = face.advance(glyph);
@@ -700,7 +859,7 @@ void Check::widths(long long object, const CosObject& font, const CosObject& des
         }
         if (!fits) {
             add(ConformanceRule::FontWidths, AALL, object, name + QLatin1Char(' ') + QString::number(code.value));
-            return;
+            widthWrong = true;
         }
     }
 }
@@ -759,6 +918,8 @@ void Check::annotations()
             const bool normal = appearance != nullptr && appearance->isDictionary() && appearance->has("N");
             if (!normal && subtype != "Popup" && subtype != "Link" && (width > 0.0 || height > 0.0))
                 add(ConformanceRule::AppearanceMissing, A2 | A3, object, kind, page, box);
+            // Part 1's form rule has no exception for size: a signature's widget of none has an appearance too.
+            if (!normal && subtype == "Widget") add(ConformanceRule::FieldAppearance, A1, object, kind, page, box);
             if (subtype == "Widget" && annotation->has("AA")) add(ConformanceRule::AdditionalActions, AALL, object, kind, page, box);
         }
     }
@@ -888,11 +1049,19 @@ void Check::metadata()
                     break;
                 }
             }
-            // Every property's schema predefined, or described in the packet (ISO 19005-1 6.7.8, -2 6.6.2.3).
+            // Every property predefined, or of a schema described in the packet (ISO 19005-1 6.7.8, -2 6.6.2.3) -- a
+            // property of a schema whose properties are listed, by name (guide I-26).
             const std::vector<QString> described = packet.describedNamespaces();
-            for (const QString& ns : packet.propertyNamespaces()) {
-                if (predefinedSchemas().count(ns) != 0 || std::find(described.begin(), described.end(), ns) != described.end()) continue;
-                add(ConformanceRule::XmpSchema, AALL, packetObject, ns, -1);
+            for (const auto& [ns, local] : packet.properties()) {
+                if (std::find(described.begin(), described.end(), ns) != described.end()) continue;
+                if (predefinedProperties().count(ns) == 0) {
+                    if (predefinedSchemas().count(ns) == 0) add(ConformanceRule::XmpSchema, AALL, packetObject, ns, -1);
+                    continue;
+                }
+                unsigned breaks = 0;
+                for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b})
+                    if (!ConformanceChecker::xmpPropertyAdmitted(ns, local, target)) breaks |= core::conformanceTargetBit(target);
+                if (breaks != 0) add(ConformanceRule::XmpSchema, breaks, packetObject, ns + QLatin1Char(' ') + local, -1);
             }
             // Part 1: every Info entry has its XMP counterpart, and they agree (dates as instants).
             for (int f = 0; f < core::Metadata::kFieldCount; ++f) {
@@ -932,11 +1101,15 @@ core::Result<core::ConformanceReports> Check::run()
 
     reach();
     structure();
+    if (const std::optional<long long> fault = ConformanceChecker::pageTreeFault(table_))
+        add(ConformanceRule::PageTree, AALL | XALL, *fault, {}, -1);
+    associate();
     objects();
     intents();
     catalog();
     walked();
     fonts();
+    pageResources();
     annotations();
     actions();
     metadata();
@@ -1010,6 +1183,90 @@ bool ConformanceChecker::annotationAdmitted(std::string_view subtype, Conformanc
 bool ConformanceChecker::actionAdmitted(std::string_view kind, std::string_view named, ConformanceTarget target)
 {
     return (forbiddenBy(std::string(kind), std::string(named)) & core::conformanceTargetBit(target)) == 0;
+}
+
+bool ConformanceChecker::xmpPropertyAdmitted(const QString& namespaceUri, const QString& localName, ConformanceTarget target)
+{
+    if (!core::isPdfA(target)) return true;
+    const auto listed = predefinedProperties().find(namespaceUri);
+    if (listed == predefinedProperties().end()) return predefinedSchemas().count(namespaceUri) != 0;
+    if (listed->second.everyPart.count(localName) != 0) return true;
+    return target != ConformanceTarget::PdfA1b && listed->second.laterParts.count(localName) != 0;
+}
+
+bool ConformanceChecker::xmpSchemaPredefined(const QString& namespaceUri)
+{
+    return predefinedProperties().count(namespaceUri) != 0 || predefinedSchemas().count(namespaceUri) != 0;
+}
+
+std::optional<long long> ConformanceChecker::pageTreeFault(cos::XrefTable& table)
+{
+    auto walk = PageOps::walk(table);
+    if (!walk) return std::nullopt;   // no tree at all: the check's own refusal says it
+    if (!walk.value().notes.empty()) return walk.value().notes.front().objectNumber;
+    auto shape = PageOps::shape(table);
+    if (!shape) return std::nullopt;
+    for (const PageTreeNode& node : shape.value().nodes) {
+        auto fetched = table.fetch(node.number);
+        if (!fetched || !fetched.value().object.isDictionary()) return node.number;
+        const CosObject& count = fetched.value().object.get("Count");
+        if (!count.isInteger() || count.integerValue() != node.leaves) return node.number;
+        for (const PageTreeNode::Kid& kid : node.kids) {
+            auto child = table.fetch(kid.number);
+            if (!child || !child.value().object.isDictionary()) return kid.number;
+            const CosObject& parent = child.value().object.get("Parent");
+            if (!parent.isReference() || parent.reference().number != node.number) return kid.number;
+        }
+    }
+    return std::nullopt;
+}
+
+QString ConformanceChecker::jpxFault(std::string_view data)
+{
+    static constexpr std::string_view kSignature("\x00\x00\x00\x0C\x6A\x50\x20\x20\x0D\x0A\x87\x0A", 12);
+    if (data.substr(0, kSignature.size()) != kSignature) return QStringLiteral("codestream");
+    std::string_view header;
+    for (const auto& [type, contents] : boxes(data)) {
+        if (type == "jp2h") {
+            header = contents;
+            break;
+        }
+    }
+    std::optional<std::string_view> ihdr, bpcc;
+    std::vector<std::string_view> colours;
+    for (const auto& [type, contents] : boxes(header)) {
+        if (type == "ihdr" && !ihdr) ihdr = contents;
+        else if (type == "bpcc" && !bpcc) bpcc = contents;
+        else if (type == "colr") colours.push_back(contents);
+    }
+    if (!ihdr || ihdr->size() < 14) return QStringLiteral("ihdr");
+    const auto byte = [](std::string_view s, std::size_t i) { return static_cast<unsigned>(static_cast<unsigned char>(s[i])); };
+    const unsigned channels = (byte(*ihdr, 8) << 8) | byte(*ihdr, 9);
+    if (channels != 1 && channels != 3 && channels != 4) return QStringLiteral("channels");
+    // Each channel's depth: the header's one, or -- 255 -- each in `bpcc`; one depth, of 1 to 38 bits.
+    std::set<unsigned> depths;
+    if (byte(*ihdr, 10) != 255) depths.insert(byte(*ihdr, 10));
+    else if (bpcc && bpcc->size() >= channels)
+        for (std::size_t i = 0; i < channels; ++i) depths.insert(byte(*bpcc, i));
+    if (depths.size() != 1 || ((*depths.begin() & 0x7F) + 1) > 38) return QStringLiteral("depth");
+    if (colours.empty()) return QStringLiteral("colr");
+    std::string_view chosen = colours.front();
+    if (colours.size() > 1) {
+        int best = 0;
+        for (const std::string_view colour : colours) {
+            if (colour.size() >= 3 && byte(colour, 2) == 1) {
+                ++best;
+                chosen = colour;
+            }
+        }
+        if (best != 1) return QStringLiteral("approx");
+    }
+    if (chosen.size() < 3) return QStringLiteral("colr");
+    const unsigned method = byte(chosen, 0);
+    if (method < 1 || method > 3) return QStringLiteral("method");
+    if (method == 1 && chosen.size() >= 7 && ((byte(chosen, 3) << 24) | (byte(chosen, 4) << 16) | (byte(chosen, 5) << 8) | byte(chosen, 6)) == 19)
+        return QStringLiteral("enumCs");
+    return {};
 }
 
 core::Result<core::ConformanceReports> ConformanceChecker::check(std::string_view file)

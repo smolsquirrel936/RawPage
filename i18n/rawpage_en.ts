@@ -9569,11 +9569,31 @@
     </message>
     <message>
         <source>conformance.rule.jpx</source>
-        <translation>A JPEG 2000 image, which PDF/A-1 does not admit</translation>
+        <translation>A JPEG 2000 image that PDF/A-1 does not admit, or whose data PDF/A-2 and -3 do not: %1</translation>
     </message>
     <message>
         <source>conformance.rule.xmpSchema</source>
         <translation>Metadata of a schema neither predefined nor described: %1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.pageTree</source>
+        <translation>The page tree is damaged: a loop, a page count or a parent that is wrong</translation>
+    </message>
+    <message>
+        <source>conformance.rule.optionalContentConfig</source>
+        <translation>A layer configuration has no name, has /AS, or does not order every layer: %1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.pageResources</source>
+        <translation>A page has no resources of its own</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fontGlyphs</source>
+        <translation>An embedded font has no glyph for a character it draws: %1</translation>
+    </message>
+    <message>
+        <source>conformance.rule.fieldAppearance</source>
+        <translation>A form field has no appearance</translation>
     </message>
     <message>
         <source>conformance.rule.fileHeader</source>
@@ -9781,7 +9801,7 @@
     </message>
     <message>
         <source>conformance.unchecked.optionalContentSet</source>
-        <translation>Layer configurations</translation>
+        <translation>Layer configurations, beyond each one's name, its /AS and its order</translation>
     </message>
     <message>
         <source>conformance.unchecked.formDetails</source>

@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-pageTree.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "pageTree",
+ "object": 1,
+ "page": -1,
+ "fault": "The page tree's node says /Count 2 over its one page (guide I-26).",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/Count 2 ",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

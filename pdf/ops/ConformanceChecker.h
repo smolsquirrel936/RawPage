@@ -8,13 +8,15 @@
 // The first-party reader (`cos::openWithRepair`) and D8-6's walk of every page (`ContentWalker`), and nothing else:
 //   * **The file's bytes** -- the header at offset 0 and its comment of four bytes above 127; what follows the last
 //     `%%EOF` (one end-of-line marker at most); whether the cross-reference is a stream or anything is packed.
-//   * **The trailer**: its `/ID`.
+//   * **The trailer**: its `/ID`. **The page tree** (guide I-26): a loop, a `/Count`, a `/Parent` (`pageTreeFault`).
 //   * **Every object the trailer reaches**, once each: a stream dictionary's `/F`, `/FFilter`, `/FDecodeParms` and an
 //     LZW filter; an image's `/Interpolate`, `/Alternates` and `/Intent`; a PostScript XObject, or a form that is one by
 //     `/Subtype2` or `/PS`; every extended graphics state a resource dictionary lists, for `/TR`, `/TR2` and `/RI`;
 //     every file specification with an embedded file -- refused in part 1, its claim read in part 2 (the attached
-//     PDF opened and its `pdfaid:part` read: 1 or 2), its relationship and names in part 3.
-//   * **The catalog**: `/OCProperties`, `/AA`, `/AcroForm /NeedAppearances`, `/OutputIntents` -- the PDF/A intent's
+//     PDF opened and its `pdfaid:part` read: 1 or 2), its relationship and names in part 3, and there that some `/AF`
+//     array lists it (guide I-26); an image's JPEG 2000 data in parts 2 and 3, its JP2 header (`jpxFault`).
+//   * **The catalog**: `/OCProperties` -- in parts 2 and 3 each configuration's `/Name`, `/AS` and `/Order` (guide
+//     I-26) -- `/AA`, `/AcroForm /NeedAppearances`, `/OutputIntents` -- the PDF/A intent's
 //     profile and its `/N`, that every intent with a profile names the SAME profile, the PDF/X intent's identifier and
 //     its profile where no registry names the condition; `/Names /JavaScript`.
 //   * **The walk**: each page's colour spaces painted with (an Indexed, Separation or DeviceN one by its base too, a
@@ -25,10 +27,13 @@
 //     a TrueType font's `/Encoding` against its symbolic flag; and for a simple font whose program is an sfnt or a CFF,
 //     every code shown: the advance of the glyph it draws -- mapped by T8's own reading (`simpleGlyphs`) -- against its
 //     `/Widths` entry, to within one unit in a thousand (ISO 19005-1 6.3.6); a code that maps to several possible
-//     glyphs is a fault only when NONE of them fits.
+//     glyphs is a fault only when NONE of them fits. A code DRAWN that maps to no glyph but `.notdef` is `fontGlyphs`
+//     (guide I-26), and its width is not compared: the fault is the glyph.
+//   * **Each page's own `/Resources`** in parts 2 and 3: a page with content and none of its own (guide I-26).
 //   * **Annotations**, each page's `/Annots`: the subtype against each part's list; `/F` (printed, and not hidden,
 //     invisible or no-view, part 2 and 3 adding toggle-no-view); `/CA` in part 1; an appearance dictionary with any
-//     key but `/N`; in parts 2 and 3 an annotation with no normal appearance, but a pop-up, a link or one of no size.
+//     key but `/N`; in parts 2 and 3 an annotation with no normal appearance, but a pop-up, a link or one of no size;
+//     in part 1 a widget with none, of any size (guide I-26).
 //   * **Actions** wherever one is: the catalog's open action and `/AA`, each page's `/AA`, each annotation's `/A` and
 //     `/AA`, the outline's, the form fields', each one's `/Next` -- by type: what each part forbids, and a named action
 //     beyond the four page moves. `/AA` itself on the catalog, a widget or a field (part 1), and a page (parts 2, 3).
@@ -37,7 +42,7 @@
 //     ALSO reported: `metadataMissing` says it** -- and in part 1 every Info entry against its XMP counterpart, dates as
 //     instants (`core::Metadata::disagrees`). PDF/X-1a's `/GTS_PDFXVersion` and `/Trapped` in the Info dictionary,
 //     X-4's `pdfxid:GTS_PDFXVersion`, `pdf:Trapped` and `xmpMM:DocumentID`, `VersionID`, `RenditionClass` in the packet;
-//     and every page's `/TrimBox` or `/ArtBox`.
+//     and every page's `/TrimBox` or `/ArtBox`. Every packet property's schema (`xmpPropertyAdmitted`).
 //
 // -------------------------------------------------------------------------------------------
 // WHAT IT ANSWERS
@@ -66,8 +71,13 @@
 
 #include <QString>
 
+#include <optional>
 #include <string_view>
 #include <vector>
+
+namespace rawpage::pdf::cos {
+class XrefTable;
+}
 
 namespace rawpage::pdf::ops {
 
@@ -105,6 +115,22 @@ public:
     // target restricts neither.
     static bool annotationAdmitted(std::string_view subtype, core::ConformanceTarget target);
     static bool actionAdmitted(std::string_view kind, std::string_view named, core::ConformanceTarget target);
+
+    // Stage 8 guide I-26, for the same reason:
+    //   * a packet property `target` admits without an extension schema describing it (`xmpSchema`): one of a schema
+    //     whose PROPERTIES are listed (Dublin Core, XMP Basic, XMP Rights, XMP Media Management, Adobe PDF, PDF/A's
+    //     identification), if it is one of them -- `pdf:Trapped` is not; any of another predefined schema; none else;
+    //   * the object at fault in the page tree (`pageTree`), nothing when it is sound: what the walk noted (a loop, a
+    //     node listed twice, a kid that is no dictionary), else the first node whose `/Count` is not the pages beneath
+    //     it, or the first kid whose `/Parent` is not the node it hangs from;
+    //   * what is wrong with an image's JPEG 2000 data in parts 2 and 3 (`jpx`, ISO 19005-2 6.2.8.3), empty when
+    //     nothing: `codestream` (no JP2 wrapper -- veraPDF then reads no channels, no depth, no colour), `ihdr`,
+    //     `channels` (not 1, 3 or 4), `depth` (not one depth of 1 to 38 bits), `colr` (none), `approx` (several, not
+    //     exactly one of them the best fidelity), `method` (not 1, 2 or 3), `enumCs` (CIEJab).
+    static bool xmpPropertyAdmitted(const QString& namespaceUri, const QString& localName, core::ConformanceTarget target);
+    static bool xmpSchemaPredefined(const QString& namespaceUri);   // whatever its properties
+    static std::optional<long long> pageTreeFault(cos::XrefTable& table);
+    static QString jpxFault(std::string_view data);
 };
 
 } // namespace rawpage::pdf::ops
