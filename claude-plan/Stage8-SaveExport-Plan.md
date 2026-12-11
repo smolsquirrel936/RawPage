@@ -29,7 +29,7 @@
 > **T11 was done 2026-12-10**; D8-19's row says what the conforming copy is as built, D8-12's what flattening a page
 > measured -- **§3.4's bar not met whole, every pixel past it on an edge, the user's to accept or overturn at 8a** -- D8-15's
 > how a standard font with no descriptor is embedded, and D8-18's the two rules and two readings T11 added (Stage 8 guide I-25).
-> **T11's push failed A-65** -- 31 copies claimed what veraPDF says they are not (guide I-26, S1), **fixed 2026-12-11**: D8-18's
+> **T11's push failed A-65** -- 31 copies claimed what veraPDF says they are not (guide I-26, S1), **fixed and closed 2026-12-11** (CI run 48633218652, 482 of 482): D8-18's
 > row says the five rules it added, D8-19's the five repairs.
 > This file is a plan, not a progress log:
 > Stage 8's live status, task by task and deviation by deviation, will be the **Stage 8 status block in
