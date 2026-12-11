@@ -42,6 +42,7 @@ add_library(rawpage_ui STATIC
     shell/MainWindowMetadata.cpp    # Stage 8 T5 -- Document Properties' command and Revert (D8-8, D8-10)
     shell/MainWindowOptimize.cpp    # Stage 8 T9 -- save.optimize and save.reduceSize: the copy, its run, its bar (D8-17)
     shell/MainWindowConformance.cpp # Stage 8 T10 -- save.checkConformance: the report, its check, a row to its page (D8-18)
+    shell/MainWindowPrint.cpp     # Stage 8 T13 -- file.print: the plan previewed, then drawn in bands onto the printer (D8-24, D8-25)
     shell/MainWindowExport.cpp    # Stage 8 T12 -- export.image and export.images: pictures of pages, the document's own (D8-22, D8-23)
     # S6 T14 (D6-18): the window's half of a sound comment -- the recorder and the WAV asked, a sound played.
     shell/MainWindowAudio.cpp
@@ -381,6 +382,12 @@ add_library(rawpage_ui STATIC
     # Stage 8 T12 (D8-22): what a picture export draws and how it writes it.
     dialogs/ExportDialog.h
     dialogs/ExportDialog.cpp
+    # Stage 8 T13 (D8-24, D8-25): what to print, on what, how -- and the plan previewed by drawing it.
+    dialogs/PrintDialog.h
+    dialogs/PrintDialog.cpp
+    # Stage 8 T13 (D8-24, Q5): a print plan drawn side by side in bands, onto a QPrinter or the preview's images.
+    print/PagePrinter.h
+    print/PagePrinter.cpp
 
     # Stage 3 T11. The recovery prompt's question -- recover, discard or decide later, per document -- and
     # nothing else: app/RecoveryPrompt discovers, and MainWindow::recoverDocument replays.
@@ -407,7 +414,8 @@ target_link_libraries(rawpage_ui PUBLIC rawpage_core)
 
 # Multimedia since Stage 6 T14 (D6-18, Tech-Stack-Plan.md 6.1): ui/ ONLY -- core/ never links it, which the A-07
 # deployment case checks against the unit binary's imports.
-rawpage_link_qt(rawpage_ui Widgets Gui Svg Multimedia)
+# PrintSupport since Stage 8 T13 (`Stage8-SaveExport-Plan.md` D8-24): QPrinter, the sixth linked Qt module.
+rawpage_link_qt(rawpage_ui Widgets Gui Svg Multimedia PrintSupport)
 
 # --- Qt Multimedia beside the executable: Media Foundation, and NOTHING of FFmpeg (D6-18, guide A-07) -------------
 # The Qt prefix carries two Windows backends, and Qt 6 prefers FFmpeg wherever its plugin can be found. So the build

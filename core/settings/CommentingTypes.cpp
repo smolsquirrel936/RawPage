@@ -41,6 +41,7 @@ constexpr std::array<std::string_view, 8> kBlends = {"normal", "multiply", "scre
 constexpr std::array<const char*, 8> kPdfBlends = {"", "Multiply", "Screen", "Overlay",
                                                    "Darken", "Lighten", "Difference", "Exclusion"};
 constexpr std::array<std::string_view, 3> kPopups = {"always", "onHover", "never"};
+constexpr std::array<std::string_view, 2> kPrintComments = {"none", "asPrinted"};
 
 QString number(double value)
 {
@@ -337,6 +338,18 @@ std::optional<PopupBehaviour> popupBehaviourFromName(std::string_view name) noex
     const int at = indexOf(kPopups, name);
     if (at < 0) return std::nullopt;
     return static_cast<PopupBehaviour>(at);
+}
+
+std::string_view printCommentsName(PrintComments value) noexcept
+{
+    return kPrintComments[static_cast<std::size_t>(value)];
+}
+
+std::optional<PrintComments> printCommentsFromName(std::string_view name) noexcept
+{
+    const int at = indexOf(kPrintComments, name);
+    if (at < 0) return std::nullopt;
+    return static_cast<PrintComments>(at);
 }
 
 } // namespace rawpage::core

@@ -62,6 +62,8 @@
 #include "ui/dialogs/ConformanceCopyDialog.h"
 #include "ui/dialogs/ExportDialog.h"
 #include "core/export/ExportRunner.h"
+#include "ui/dialogs/PrintDialog.h"   // S8 T13
+#include "ui/print/PagePrinter.h"     // S8 T13
 #include "ui/dialogs/ConformanceReportDialog.h"
 #include "ui/dialogs/OptimizerDialog.h"
 #include "ui/dialogs/PageOpsDialogs.h"
@@ -750,6 +752,20 @@ public:
                                           std::optional<QString> imagesFolder);
     const std::optional<core::PictureOutcome>& lastPictureOutcome() const { return lastPictureOutcome_; }
     const std::optional<core::EmbeddedImagesReport>& lastImagesReport() const { return lastImagesReport_; }
+    // PRINTING (Stage 8 T13, D8-24, D8-25; `ui/shell/MainWindowPrint.cpp` says the order). Print not allowed refuses it by
+    // key; `PrintDialog` (or a case's answer) chooses and previews the plan; `ui/print/PagePrinter` draws it side by side
+    // in bands onto the printer, a non-modal window's Cancel aborting the job within a band; the status bar says how many
+    // sides went where. It changes nothing in the document.
+    core::Status printDocument(DocumentWindow* document);
+    // What the print dialog is opened on for `document`: this machine's printers, each page as it shows, the current page
+    // and the selection, `commenting/printComments`, the document's resolution cap (D8-25), and what the preview draws from.
+    core::Result<PrintDialog::Offer> printOffer(DocumentWindow* document) const;
+    bool isPrinting() const;
+    void cancelPrint();
+    // A case's answer (convention 16): the dialog's choice -- a PDF file in place of a printer among them. Unset: a person
+    // is asked; offscreen, nobody, and `file.print` is disabled.
+    static void setPrintAnswerForTesting(std::optional<PrintDialog::Choice> choice);
+    const std::optional<PrintOutcome>& lastPrintOutcome() const { return lastPrintOutcome_; }
 
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }
@@ -903,6 +919,7 @@ private:
     void registerOptimizeActions();     // S8 T9 -- `ui/shell/MainWindowOptimize.cpp`
     void registerConformanceActions();  // S8 T10 -- `ui/shell/MainWindowConformance.cpp`
     void registerExportActions();       // S8 T12 -- `ui/shell/MainWindowExport.cpp`
+    void registerPrintActions();        // S8 T13 -- `ui/shell/MainWindowPrint.cpp`
     core::Status runImagesExport(DocumentWindow* document, core::EmbeddedImagesRequest request);   // S8 T12
     // S8 T9: the copy's runner, made on first use; the files other tabs hold; where a copy is proposed and asked for.
     core::CopyRunner& copyRunner();
@@ -980,6 +997,11 @@ private:
     QPointer<QWidget> exportProgress_;
     std::optional<core::PictureOutcome> lastPictureOutcome_;
     std::optional<core::EmbeddedImagesReport> lastImagesReport_;
+    // S8 T13: the print in progress, if any -- its printer, sheets and runner -- the window that shows it, and what the
+    // last print answered.
+    std::unique_ptr<PrinterJob> printJob_;
+    QPointer<QWidget> printProgress_;
+    std::optional<PrintOutcome> lastPrintOutcome_;
 
     Ribbon*             ribbon_ = nullptr;
     QuickAccessToolbar* qat_ = nullptr;

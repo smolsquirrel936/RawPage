@@ -166,6 +166,14 @@ enum class PopupBehaviour { Always, OnHover, Never };
 std::string_view popupBehaviourName(PopupBehaviour behaviour) noexcept;   // always, onHover, never
 std::optional<PopupBehaviour> popupBehaviourFromName(std::string_view name) noexcept;
 
+// ---- What a printed page carries of its comments: `commenting/printComments` (Stage 8 T13, D8-24) -------------------
+// NONE prints the page and its form fields -- a field's value is the document's, not a comment on it; AS PRINTED adds every
+// annotation whose print flag is set, as Acrobat's *Document and Markups* does. The third value D8-24 names -- the
+// comments summary printed after the document -- is Stage 8 T17's, and is declared by the task that reads it.
+enum class PrintComments { None, AsPrinted };
+std::string_view printCommentsName(PrintComments value) noexcept;   // none, asPrinted
+std::optional<PrintComments> printCommentsFromName(std::string_view name) noexcept;
+
 } // namespace rawpage::core
 
 #endif // RAWPAGE_CORE_SETTINGS_COMMENTINGTYPES_H

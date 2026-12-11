@@ -457,12 +457,14 @@ TEST_CASE("Ctrl Alt Enter writes the armed tool's properties as its defaults and
     CHECK(rectangle.borderStyle == QStringLiteral("D"));
     CHECK(rectangle.dashPattern == core::dashFor(core::LineStyle::Dashed, 4.0));
 
-    // THE COMMENTING PAGE: its two generated rows, and the tool editor writes the family.
+    // THE COMMENTING PAGE: its generated rows -- three since Stage 8 T13 declared `commenting/printComments` (D8-24) --
+    // and the tool editor writes the family.
     ui::PreferencesDialog* preferences = d.window->showPreferences();
     REQUIRE(preferences != nullptr);
     ui::SettingsPage* page = preferences->settingsPage(core::SettingsGroup::Commenting);
     REQUIRE(page != nullptr);
-    CHECK(page->rowPaths() == QStringList{QStringLiteral("commenting/stickyTool"), QStringLiteral("commenting/popupBehaviour")});
+    CHECK(page->rowPaths() == QStringList{QStringLiteral("commenting/stickyTool"), QStringLiteral("commenting/popupBehaviour"),
+                                          QStringLiteral("commenting/printComments")});
     ui::ToolDefaultsEditor* editor = preferences->toolDefaultsEditor();
     REQUIRE(editor != nullptr);
     editor->showTool(core::CommentingTool::Rectangle);

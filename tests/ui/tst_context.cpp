@@ -564,14 +564,14 @@ TEST_CASE("a chord whose command is not registered yet leaves the key alone", "[
     MainWindow window(fixture.services());
     window.show();
 
-    // Ctrl+P is file.print: declared, and not registered as of Stage 3 T10. The event must come back
-    // UNACCEPTED, so whatever else would have handled it still can.
+    // Ctrl+N is file.new: declared, and not registered. The event must come back UNACCEPTED, so whatever else would
+    // have handled it still can. It was Ctrl+P, `file.print`, until Stage 8 T13 registered printing.
     //
     // MOVED, NOT DELETED (Stage 3 guide case A-81). This case pressed Ctrl+S until Stage 3 T10 registered
     // `file.save`; a registered command that is refused CONSUMES its key (`ShortcutBinder::consumes`), so
     // Ctrl+S no longer says anything about an unregistered one. What the case proves is unchanged.
-    REQUIRE_FALSE(fixture.actions.isRegistered(core::ActionId::FilePrint));
-    QKeyEvent press(QEvent::KeyPress, Qt::Key_P, Qt::ControlModifier);
+    REQUIRE_FALSE(fixture.actions.isRegistered(core::ActionId::FileNew));
+    QKeyEvent press(QEvent::KeyPress, Qt::Key_N, Qt::ControlModifier);
     press.ignore();
     QCoreApplication::sendEvent(&window, &press);
     CHECK_FALSE(press.isAccepted());

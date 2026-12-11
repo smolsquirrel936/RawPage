@@ -670,6 +670,12 @@ RAWPAGE_SETTING(commenting, stickyTool, bool,
                 "commenting/stickyTool", false, Commenting, true)
 RAWPAGE_SETTING(commenting, popupBehaviour, PopupBehaviour,
                 "commenting/popupBehaviour", PopupBehaviour::OnHover, Commenting, true)
+// WHAT A PRINTED PAGE CARRIES OF ITS COMMENTS -- Stage 8 T13 (`Stage8-SaveExport-Plan.md` D8-24, D8-33; guide A-78, A-79,
+// M-07): `asPrinted` (the default -- what Acrobat's *Document and Markups* prints: every annotation whose print flag is set)
+// or `none` (the page and its form fields). The print dialog opens on it and writes back what the person chose. T17 adds
+// the comments summary printed after the document.
+RAWPAGE_SETTING(commenting, printComments, PrintComments,
+                "commenting/printComments", PrintComments::AsPrinted, Commenting, true)
 
 // =============================================================================================
 // The five Stage 6 `measuring/` rows -- S6 T12, `Stage6-Annotations-Plan.md` D6-13 and D6-14. They fill the

@@ -166,6 +166,25 @@
 //   * The drops come exactly every 100 ms, a held key's rate, faster than a hand drags -- an upper bound, as §3.1's
 //     burst is.
 
+// ---------------------------------------------------------------------------------------------
+// A2 AT STAGE 8, READ THROUGH THE SHIPPED PRINT PATH -- Stage 8 T13, decision D8-21; guide case A-103
+// (`Stage8-SaveExport-Testing-Guide.md` §5.22), graded on that guide's §3.1
+// ---------------------------------------------------------------------------------------------
+// T2 measured Stage 8's workload with `bench_pipeline --stage8` BEFORE any surface exported or printed: it drove
+// `PageRasterJob` itself. This is the PRINT half of the second reading (T20 reads the export's). `--stage8` runs three
+// columns on each of `pages-900.pdf` and `text-900.pdf`, one window holding three tabs -- `image-dct-rgb.pdf` and
+// `transparency-groups.pdf`, then the document scrolled, in front:
+//   * **print viewer**: the page view scrolled a screen a round at D4-16's pace for `--seconds`. Nothing prints. The
+//     CONTROL, read first (`CLAUDE.md` -> *Traps -> Measuring*: this machine reads at two speeds).
+//   * **+ print 300**, **+ print 600**: the same, while `MainWindow::printDocument` -- the window's own print path,
+//     its answer set as a case's is -- prints the two other tabs in turn, each as soon as the last has finished, at
+//     that resolution, into a PDF in a scratch folder that is removed when its print ends. `ui/print/PagePrinter` draws
+//     every page in bands on the `Background` lane, and Qt's PDF engine compresses each on the band's own thread.
+// Reported: the viewport's VISIBLE p95, median and maximum (§3.1's graded figures), the sides printed and their rate,
+// and the LONGEST GAP between two sides finished while the viewer scrolled -- §3.1's *never stopped for more than 5 s*.
+// **What it does not cover** (convention 19): a printer -- the job goes to Qt's PDF engine, so a driver's own cost on
+// the UI thread, if any, is M-07's to feel; and the export, T20's.
+
 #include "app/Application.h"
 #include "app/CompositionRoot.h"
 
@@ -187,6 +206,7 @@
 
 #include "ui/dialogs/CompareDialog.h"
 #include "ui/dialogs/PageOpsDialogs.h"
+#include "ui/dialogs/PrintDialog.h"
 #include "ui/panes/SearchPane.h"
 #include "ui/panes/ThumbnailsPane.h"
 #include "ui/shell/DocumentWindow.h"
@@ -214,6 +234,7 @@
 #include <QLineEdit>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QProgressDialog>
 #include <QScrollBar>
 #include <QString>
 #include <QStringList>
@@ -383,7 +404,114 @@ struct Column {
     // the thumbnails pane open; `drag` drops the selected range one place down every 100 ms, then inserts.
     bool stage7 = false;
     bool drag = false;
+    // Stage 8 T13 (D8-21, guide A-103): the page view scrolled while the window prints its other tabs at `printDpi`
+    // (0: nothing printed -- the control).
+    bool stage8 = false;
+    int printDpi = 0;
 };
+
+// Stage 8 T13: the copies one print command asks for -- each document printed is one page.
+constexpr int kStage8Copies = 40;
+
+// Stage 8 T13: what one print column measured.
+struct Stage8Run {
+    std::vector<double> scroll;     // the viewport's Visible tiles, §3.1's figure
+    int rounds = 0;
+    int prints = 0;                 // print runs started
+    int sides = 0;                  // sides finished while the viewer scrolled
+    double longestGapMs = 0.0;      // the longest the print went without finishing a side, while it ran
+    double longestStallMs = 0.0;    // the UI thread's longest gap between two slices of its event loop, the print
+    int stallsOverBudget = 0;       //   command excepted
+    double longestCommandMs = 0.0;  // the print command itself on the UI thread: the offer, the plan, the printer
+    double seconds = 0.0;
+    std::string refused;
+};
+
+// THE PRINT COLUMN (above main): `seconds` of scrolling, printing `printed` in turn at `dpi` when it is not 0.
+Stage8Run measureStage8(app::CompositionRoot& root, ui::MainWindow& window, ui::DocumentWindow& tab,
+                        const std::vector<ui::DocumentWindow*>& printed, int dpi, const QString& scratch, Samples& samples,
+                        int seconds, int pumpMs)
+{
+    Stage8Run run;
+    (void)root;
+    int which = 0;
+    QString printing;
+    QElapsedTimer slice;
+    slice.start();
+    const auto startPrint = [&]() -> bool {
+        if (!printing.isEmpty()) QFile::remove(printing);
+        ui::PrintDialog::Choice choice;
+        choice.outputFile = QDir(scratch).filePath(QStringLiteral("print-%1.pdf").arg(run.prints));
+        choice.outputDpi = dpi;
+        // MANY COPIES A COMMAND, so the print runs on and a new command is rare: each document is one page.
+        choice.spec.copies = kStage8Copies;
+        printing = choice.outputFile;
+        ui::MainWindow::setPrintAnswerForTesting(choice);
+        QElapsedTimer command;
+        command.start();
+        const core::Status started = window.printDocument(printed[static_cast<std::size_t>(which++ % printed.size())]);
+        run.longestCommandMs = std::max(run.longestCommandMs, static_cast<double>(command.nsecsElapsed()) / 1.0e6);
+        slice.restart();   // the command's own time is reported as itself, not as a stall
+        if (!started) {
+            run.refused = std::string("the print refused -- ") + started.error().messageKey.data();
+            return false;
+        }
+        ++run.prints;
+        return true;
+    };
+    samples.clear();
+    QElapsedTimer total;
+    total.start();
+    QElapsedTimer sinceSide;
+    sinceSide.start();
+    int lastValue = -1;
+    const auto everySlice = [&] {
+        const double gap = static_cast<double>(slice.nsecsElapsed()) / 1.0e6;
+        slice.restart();
+        run.longestStallMs = std::max(run.longestStallMs, gap);
+        if (gap > kFrameBudgetMs) ++run.stallsOverBudget;
+        if (dpi <= 0) return;
+        if (const auto* progress = window.findChild<QProgressDialog*>(QStringLiteral("printProgress"))) {
+            if (progress->value() != lastValue) {
+                if (progress->value() > lastValue && lastValue >= 0) {
+                    run.sides += progress->value() - lastValue;
+                    run.longestGapMs = std::max(run.longestGapMs, static_cast<double>(sinceSide.elapsed()));
+                    sinceSide.restart();
+                }
+                lastValue = progress->value();
+            }
+        }
+        if (!window.isPrinting() && run.refused.empty()) {
+            // A print ended: its last sides counted from its outcome, then the next print -- the gap runs on across it.
+            if (const std::optional<ui::PrintOutcome>& outcome = window.lastPrintOutcome(); outcome && outcome->sidesDone > std::max(0, lastValue)) {
+                run.sides += outcome->sidesDone - std::max(0, lastValue);
+                run.longestGapMs = std::max(run.longestGapMs, static_cast<double>(sinceSide.elapsed()));
+                sinceSide.restart();
+            }
+            lastValue = -1;
+            (void)startPrint();
+        }
+    };
+    if (dpi > 0 && !startPrint()) return run;
+    while (total.elapsed() < static_cast<qint64>(seconds) * 1000) {
+        samples.round = run.rounds++;
+        if (ui::PageView* view = tab.view()) view->nextScreen();
+        pump(pumpMs, everySlice);
+    }
+    run.seconds = static_cast<double>(total.elapsed()) / 1000.0;
+    run.scroll = samples.visible;
+    if (dpi > 0) {
+        window.cancelPrint();
+        QElapsedTimer drain;
+        drain.start();
+        while (window.isPrinting() && drain.elapsed() < 20000) pump(20);
+        if (window.isPrinting()) run.refused = "the print did not stop in 20 s after its cancel";
+        if (!printing.isEmpty()) QFile::remove(printing);
+        ui::MainWindow::setPrintAnswerForTesting(std::nullopt);
+        if (run.sides == 0 && run.refused.empty()) run.refused = "no side printed -- it measured nothing";
+    }
+    return run;
+}
 
 // The longest a Stage 5 column scrolls waiting for its work to finish, in rounds: two minutes at
 // the default pace. A column that reaches it says so rather than grading a truncated run.
@@ -1133,6 +1261,7 @@ int main(int argc, char** argv)
     bool stage5Only = false;
     bool stage6Only = false;
     bool stage7Only = false;
+    bool stage8Only = false;
     int stage6Seconds = 30;   // §3.1's 30 s a column
     // An ATTRIBUTION switch, not a workload: the comparison at *text only*, which asks for no raster,
     // so its difference from the shipped column is what the 72-dpi rasters cost the viewport.
@@ -1146,6 +1275,7 @@ int main(int argc, char** argv)
         if (argument == QLatin1String("--stage5")) { stage5Only = true; continue; }
         if (argument == QLatin1String("--stage6")) { stage6Only = true; continue; }
         if (argument == QLatin1String("--stage7")) { stage7Only = true; continue; }
+        if (argument == QLatin1String("--stage8")) { stage8Only = true; continue; }
         if (argument == QLatin1String("--seconds") && hasValue) { stage6Seconds = std::max(1, arguments.at(++at).toInt()); continue; }
         if (argument == QLatin1String("--comparison-text-only")) { comparisonTextOnly = true; continue; }
         if (argument == QLatin1String("--pump") && hasValue) { pumpMs = arguments.at(++at).toInt(); continue; }
@@ -1178,7 +1308,7 @@ int main(int argc, char** argv)
                 "    window, T11's named work) are reported beside it and are NOT graded. A Stage 5\n"
                 "    column grades only the tiles delivered WHILE ITS TEXT WORK RAN.\n");
 
-    Column columns[15] = {
+    Column columns[21] = {
         {"viewer",       false, false, false},
         {"+ split",      true,  false, false},
         {"+ pane",       true,  true,  false},
@@ -1194,6 +1324,12 @@ int main(int argc, char** argv)
         {"+ drag",            true, true},
         {"text page viewer",  true, true},
         {"text + drag",       true, true},
+        {"print viewer"},
+        {"+ print 300"},
+        {"+ print 600"},
+        {"text print viewer"},
+        {"text + print 300"},
+        {"text + print 600"},
     };
     const TextWork stage5Work[] = {TextWork::None, TextWork::Find, TextWork::Folder, TextWork::Compare};
     for (int at = 0; at < 4; ++at) {
@@ -1209,6 +1345,11 @@ int main(int argc, char** argv)
         columns[at].drag = at == 12 || at == 14;
         if (at >= 13) columns[at].document = "ordinary/text-900.pdf";
     }
+    for (int at = 15; at < 21; ++at) {
+        columns[at].stage8 = true;
+        columns[at].printDpi = (at - 15) % 3 == 0 ? 0 : (at - 15) % 3 == 1 ? 300 : 600;
+        if (at >= 18) columns[at].document = "ordinary/text-900.pdf";
+    }
     std::map<std::string, Stage6Run> stage6Runs;
     std::map<std::string, Stage7Run> stage7Runs;
 
@@ -1217,7 +1358,7 @@ int main(int argc, char** argv)
     // §5.6). Copied only when the folder column will run.
     QTemporaryDir folderScratch;
     int folderFiles = 0;
-    if (!stage4Only && !stage6Only && !stage7Only && (only.isEmpty() || only == QLatin1String("+ folder search"))) {
+    if (!stage4Only && !stage6Only && !stage7Only && !stage8Only && (only.isEmpty() || only == QLatin1String("+ folder search"))) {
         if (!folderScratch.isValid()) {
             std::fprintf(stderr, "surface: no scratch directory for the folder\n");
             return 1;
@@ -1244,10 +1385,11 @@ int main(int argc, char** argv)
 
     for (const Column& column : columns) {
         if (!only.isEmpty() && only != QLatin1String(column.label)) continue;
-        if (stage4Only && (column.stage5 || column.stage6 || column.stage7)) continue;
+        if (stage4Only && (column.stage5 || column.stage6 || column.stage7 || column.stage8)) continue;
         if (stage5Only && !column.stage5) continue;
         if (stage6Only && !column.stage6) continue;
         if (stage7Only && !column.stage7) continue;
+        if (stage8Only && !column.stage8) continue;
         const QString document = corpusFile(column.document);
         const int runs = column.stage5 ? repeats : 1;
         for (int run = 0; run < runs; ++run) {
@@ -1279,8 +1421,16 @@ int main(int argc, char** argv)
             window->resize(static_cast<int>(kDeviceViewportWidth / kA2MonitorScale),
                            static_cast<int>(kDeviceViewportHeight / kA2MonitorScale));
             window->show();
+            // STAGE 8: the two documents printed open FIRST, so the one scrolled is the tab in front.
+            if (column.stage8) {
+                window->openFiles({corpusFile("ordinary/image-dct-rgb.pdf"), corpusFile("ordinary/transparency-groups.pdf")});
+                if (window->documentCount() != 2) {
+                    std::fprintf(stderr, "surface: the documents to print did not open\n");
+                    return 1;
+                }
+            }
             window->openFiles({document});
-            if (window->documentCount() != 1) {
+            if (window->documentCount() != (column.stage8 ? 3 : 1)) {
                 std::fprintf(stderr, "surface: %s did not open\n", document.toStdString().c_str());
                 return 1;
             }
@@ -1494,6 +1644,37 @@ int main(int argc, char** argv)
                     measuredAll = false;
                 }
                 stage6Runs[column.label] = measured;
+                root.renderScheduler().setLatencyProbe({});
+                window.reset();
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                pump(50);
+                continue;
+            }
+
+            // STAGE 8: ITS OWN MEASUREMENT (above main), then the same teardown.
+            if (column.stage8) {
+                std::vector<ui::DocumentWindow*> printed;
+                for (int index = 0; index < window->documentCount(); ++index)
+                    if (window->documentAt(index) != tab) printed.push_back(window->documentAt(index));
+                const Stage8Run measured =
+                    measureStage8(root, *window, *tab, printed, column.printDpi, scratch.path(), samples, stage6Seconds, pumpMs);
+                const double worst = measured.scroll.empty() ? 0.0 : *std::max_element(measured.scroll.begin(), measured.scroll.end());
+                std::printf("\n    %-18s %s -- VISIBLE p95 %7.3f ms  median %7.3f  max %7.1f  n %zu\n", column.label, column.document,
+                            percentile(measured.scroll, 0.95), percentile(measured.scroll, 0.50), worst, measured.scroll.size());
+                std::printf("                       %d round(s) of a screen in %.1f s; the UI thread's longest stall %.1f ms, %d over"
+                            " the frame budget\n",
+                            measured.rounds, measured.seconds, measured.longestStallMs, measured.stallsOverBudget);
+                if (column.printDpi > 0)
+                    std::printf("                       printing at %d dpi: %d print(s) of %d copies, %d side(s), %.1f a minute; the"
+                                " longest gap between two sides %.0f ms (section 3.1: at most 5,000); the print command on the UI"
+                                " thread at most %.1f ms\n",
+                                column.printDpi, measured.prints, kStage8Copies, measured.sides,
+                                measured.seconds > 0.0 ? measured.sides * 60.0 / measured.seconds : 0.0, measured.longestGapMs,
+                                measured.longestCommandMs);
+                if (!measured.refused.empty()) {
+                    std::fprintf(stderr, "surface: %s -- %s: no measurement\n", column.label, measured.refused.c_str());
+                    measuredAll = false;
+                }
                 root.renderScheduler().setLatencyProbe({});
                 window.reset();
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);

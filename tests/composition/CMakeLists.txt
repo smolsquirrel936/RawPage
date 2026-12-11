@@ -95,6 +95,8 @@ add_executable(rawpage_composition_tests
     # showing its identity through the live engine), A-57 from a real file, a delete's report, A-27's warning half on the
     # signed corpus, and `[D7-13]`: pages pasted by a SECOND process, by hand on the `windows` platform.
     tst_pagesproduct.cpp
+    tst_printproduct.cpp        # S8 T13 -- printing through the window into a PDF a fresh engine reads: ink and identity where
+                                #   the plan puts them, what printing shows, imposed at print time, refused by permission (A-77, A-78, A-80, A-82)
     tst_exportproduct.cpp       # S8 T12 -- pictures out through the window: files, settings, replace, cancel, the selection,
                                 #   the document's own images, copy not allowed -- Stage 5's copy and snapshot too (A-71 ... A-74)
     tst_conformanceproduct.cpp  # S8 T10 -- the report through the window: the unsaved document checked, a row to its page (A-64)

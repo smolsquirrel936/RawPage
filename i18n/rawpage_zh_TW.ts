@@ -4477,6 +4477,42 @@
         <source>error.print.forbidden</source>
         <translation>此文件不允許列印。</translation>
     </message>
+    <message>
+        <source>error.print.busy</source>
+        <translation>已有列印工作正在進行。</translation>
+    </message>
+    <message>
+        <source>error.print.noPages</source>
+        <translation>沒有可列印的頁面（%1）。</translation>
+    </message>
+    <message>
+        <source>error.print.badSpec</source>
+        <translation>列印設定無效（%1）。</translation>
+    </message>
+    <message>
+        <source>error.print.tooManySheets</source>
+        <translation>一次列印的面數過多（%1）。</translation>
+    </message>
+    <message>
+        <source>error.print.failed</source>
+        <translation>印表機拒絕了此工作（%1）。</translation>
+    </message>
+    <message>
+        <source>error.print.documentChanged</source>
+        <translation>列印第 %1 頁時文件已變更。</translation>
+    </message>
+    <message>
+        <source>error.print.printersUnavailable</source>
+        <translation>Windows 無法列出印表機（%1）。</translation>
+    </message>
+    <message>
+        <source>error.print.noPrinter</source>
+        <translation>未安裝印表機「%1」。</translation>
+    </message>
+    <message>
+        <source>error.print.cancelled</source>
+        <translation>已取消列印。</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -4934,6 +4970,18 @@
     <message>
         <source>prefs.choice.popupBehaviour.never</source>
         <translation>永不</translation>
+    </message>
+    <message>
+        <source>prefs.setting.commenting.printComments</source>
+        <translation>列印頁面上的註解</translation>
+    </message>
+    <message>
+        <source>prefs.choice.printComments.none</source>
+        <translation>無（頁面與其表單欄位）</translation>
+    </message>
+    <message>
+        <source>prefs.choice.printComments.asPrinted</source>
+        <translation>依文件的列印設定</translation>
     </message>
     <message>
         <source>prefs.group.measuring</source>
@@ -10081,6 +10129,205 @@
     <message>
         <source>exports.imagesIncomplete</source>
         <translation>有頁面無法完整讀取，其上的影像可能遺漏。</translation>
+    </message>
+</context>
+<context>
+    <name>printing</name>
+    <message>
+        <source>printing.title</source>
+        <translation>列印</translation>
+    </message>
+    <message>
+        <source>printing.printer</source>
+        <translation>印表機</translation>
+    </message>
+    <message>
+        <source>printing.tray</source>
+        <translation>紙張來源</translation>
+    </message>
+    <message>
+        <source>printing.trayAuto</source>
+        <translation>由印表機決定</translation>
+    </message>
+    <message>
+        <source>printing.copies</source>
+        <translation>份數</translation>
+    </message>
+    <message>
+        <source>printing.collate</source>
+        <translation>自動分頁</translation>
+    </message>
+    <message>
+        <source>printing.pages</source>
+        <translation>頁面</translation>
+    </message>
+    <message>
+        <source>printing.pagesAll</source>
+        <translation>全部 %1 頁</translation>
+    </message>
+    <message>
+        <source>printing.pagesCurrent</source>
+        <translation>目前頁面（%1）</translation>
+    </message>
+    <message>
+        <source>printing.pagesRange</source>
+        <translation>頁面：</translation>
+    </message>
+    <message>
+        <source>printing.pagesSelected</source>
+        <translation>選取的 %1 頁</translation>
+    </message>
+    <message>
+        <source>printing.subsetAll</source>
+        <translation>奇數與偶數頁</translation>
+    </message>
+    <message>
+        <source>printing.subsetOdd</source>
+        <translation>僅奇數頁</translation>
+    </message>
+    <message>
+        <source>printing.subsetEven</source>
+        <translation>僅偶數頁</translation>
+    </message>
+    <message>
+        <source>printing.reversed</source>
+        <translation>反向順序</translation>
+    </message>
+    <message>
+        <source>printing.layout</source>
+        <translation>版面</translation>
+    </message>
+    <message>
+        <source>printing.layoutPages</source>
+        <translation>每面一頁</translation>
+    </message>
+    <message>
+        <source>printing.layoutNUp</source>
+        <translation>每面 %1 頁</translation>
+    </message>
+    <message>
+        <source>printing.layoutBooklet</source>
+        <translation>小冊子</translation>
+    </message>
+    <message>
+        <source>printing.bindingLeft</source>
+        <translation>左側裝訂</translation>
+    </message>
+    <message>
+        <source>printing.bindingRight</source>
+        <translation>右側裝訂</translation>
+    </message>
+    <message>
+        <source>printing.scaling</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>printing.scalingFit</source>
+        <translation>符合</translation>
+    </message>
+    <message>
+        <source>printing.scalingShrink</source>
+        <translation>縮小過大頁面</translation>
+    </message>
+    <message>
+        <source>printing.scalingActual</source>
+        <translation>實際大小</translation>
+    </message>
+    <message>
+        <source>printing.scalingPercent</source>
+        <translation>自訂比例</translation>
+    </message>
+    <message>
+        <source>printing.percentUnit</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>printing.orientation</source>
+        <translation>方向</translation>
+    </message>
+    <message>
+        <source>printing.orientationAuto</source>
+        <translation>自動直向或橫向</translation>
+    </message>
+    <message>
+        <source>printing.orientationPortrait</source>
+        <translation>直向</translation>
+    </message>
+    <message>
+        <source>printing.orientationLandscape</source>
+        <translation>橫向</translation>
+    </message>
+    <message>
+        <source>printing.centre</source>
+        <translation>置中於頁面</translation>
+    </message>
+    <message>
+        <source>printing.duplex</source>
+        <translation>單雙面</translation>
+    </message>
+    <message>
+        <source>printing.duplexNone</source>
+        <translation>單面</translation>
+    </message>
+    <message>
+        <source>printing.duplexLong</source>
+        <translation>雙面，長邊翻頁</translation>
+    </message>
+    <message>
+        <source>printing.duplexShort</source>
+        <translation>雙面，短邊翻頁</translation>
+    </message>
+    <message>
+        <source>printing.grey</source>
+        <translation>以灰階列印</translation>
+    </message>
+    <message>
+        <source>printing.comments</source>
+        <translation>註解</translation>
+    </message>
+    <message>
+        <source>printing.lowQuality</source>
+        <translation>此文件僅允許低品質列印：頁面以 %1 dpi 繪製。</translation>
+    </message>
+    <message>
+        <source>printing.noPrinter</source>
+        <translation>未安裝任何印表機。</translation>
+    </message>
+    <message>
+        <source>printing.sideOf</source>
+        <translation>第 %1 面，共 %2 面</translation>
+    </message>
+    <message>
+        <source>printing.previous</source>
+        <translation>上一面</translation>
+    </message>
+    <message>
+        <source>printing.next</source>
+        <translation>下一面</translation>
+    </message>
+    <message>
+        <source>printing.print</source>
+        <translation>列印</translation>
+    </message>
+    <message>
+        <source>printing.working</source>
+        <translation>列印中：第 %1 面，共 %2 面</translation>
+    </message>
+    <message>
+        <source>printing.done</source>
+        <translation>已傳送 %1 面至 %2。</translation>
+    </message>
+    <message>
+        <source>printing.cancelled</source>
+        <translation>已於 %1 面後取消列印；未傳送任何內容。</translation>
+    </message>
+    <message>
+        <source>printing.stopped</source>
+        <translation>列印於 %1 面後停止：%2</translation>
+    </message>
+    <message>
+        <source>printing.refused</source>
+        <translation>未列印：%1</translation>
     </message>
 </context>
 </TS>

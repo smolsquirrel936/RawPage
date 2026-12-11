@@ -344,8 +344,13 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
         //
         // GATED ON THE ANNOTATIONS FLAG, because a widget IS an annotation. Someone turning
         // annotations off and still getting form fields would be reading a flag that half works.
+        //
+        // OR ON `FormFields` ALONE (Stage 8 T13, D8-24): a page printed with no comments still carries its form fields -- a
+        // field's value is the document's, not a comment on it -- so the widgets are drawn and every other annotation is
+        // not. Nothing asked for `FormFields` without `Annotations` before T13.
         auto* form = static_cast<FPDF_FORMHANDLE>(document_.formHandle());
-        if (form != nullptr && (flags & FPDF_ANNOT) != 0) {
+        const bool fieldsAlone = (flags & FPDF_ANNOT) == 0 && core::render::hasFlag(request.flags, core::render::RenderFlags::FormFields);
+        if (form != nullptr && ((flags & FPDF_ANNOT) != 0 || fieldsAlone)) {
             // `FORM_OnAfterLoadPage` is what gives PDFium a per-page view of the form for this
             // page; `FPDF_FFLDraw` without it draws nothing at all on some documents and is the
             // kind of omission that looks like the feature simply not working. Its partner is
@@ -360,7 +365,7 @@ core::Result<core::RasterImage> PdfiumRasterizer::raster(const core::render::Ren
             // typed into has nowhere to live across two tiles of the same page.
             const FieldsForPaper paper(enginePage, (flags & FPDF_PRINTING) != 0);
             FORM_OnAfterLoadPage(enginePage, form);
-            FPDF_FFLDraw(form, bitmap, enginePage, -left, -top, pageWidth, pageHeight, rotate, flags);
+            FPDF_FFLDraw(form, bitmap, enginePage, -left, -top, pageWidth, pageHeight, rotate, fieldsAlone ? (flags | FPDF_ANNOT) : flags);
             FORM_OnBeforeClosePage(enginePage, form);
         }
 

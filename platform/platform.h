@@ -123,12 +123,30 @@ struct ScannerDevice {
     bool    supportsDuplex = false;
 };
 
+// A paper source, as the driver numbers and names it. `id` is the driver's own bin number -- 1 ... 15 are the ones
+// every driver shares (upper, lower, manual, auto ...), 256 and up a driver's own.
+struct PrinterTray {
+    int     id = 0;
+    QString name;
+};
+
+// Stage 8 T13 (D8-24): what a printer can do that `QPrinter` does not say, and the geometry of its default paper -- so
+// the print dialog can plan and preview a sheet before a `QPrinter` exists. Lengths in POINTS, as the driver holds the
+// paper (portrait unless its default is landscape); the printable area from the paper's top-left corner. Zero where the
+// driver would not say -- a printer offline, or one with no device context to ask (some fax and note-taking drivers).
 struct PrinterInfo {
     QString name;
     bool    isDefault = false;
     bool    supportsDuplex = false;
     bool    supportsColor = false;
-    QStringList trays;
+    std::vector<PrinterTray> trays;
+    int     dpi = 0;                    // the resolution it prints at by default, dots per inch
+    double  paperWidth = 0.0;
+    double  paperHeight = 0.0;
+    double  printableX = 0.0;           // the unprintable margins, as what is left between them
+    double  printableY = 0.0;
+    double  printableWidth = 0.0;
+    double  printableHeight = 0.0;
 };
 
 // =======================================================================================
@@ -467,22 +485,19 @@ public:
 // what T7 is for; §4.3 has been given its row.
 //
 // Ordinary printing stays with `QPrinter` and is NOT behind this interface. What Qt cannot express
-// is tray selection by name, the printer's real duplex and colour capabilities, and submitting a
-// job with a page range the driver understands rather than one we rasterize ourselves.
+// is a printer's trays by NAME, its real duplex and colour capabilities, and the unprintable margins
+// of its paper before a job is begun.
+//
+// STAGE 8 T13 (`Stage8-SaveExport-Plan.md` D8-24, Q5) REMOVED `submit(filePath, JobOptions)`: it was
+// declared at Stage 1 for a design nobody had -- handing the spooler a FILE -- and RawPage prints
+// PIXELS it draws itself, sheet by sheet through `QPrinter` (`ui/print/PagePrinter`). Nothing here
+// sends a job: `printers()` only asks.
 class IPrinting {
 public:
     virtual ~IPrinting() = default;
 
-    struct JobOptions {
-        QString printerName;
-        QString trayName;
-        bool    duplex = false;
-        bool    color = true;
-        int     copies = 1;
-    };
-
+    // Every printer Windows lists for this user -- local and connected -- in its order, the default flagged.
     virtual Result<std::vector<PrinterInfo>> printers() const = 0;
-    virtual Result<int> submit(const QString& filePath, const JobOptions&) = 0;
 };
 
 // =======================================================================================

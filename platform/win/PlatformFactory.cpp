@@ -5,6 +5,7 @@
 #include "platform/win/WinDurableFiles.h"
 #include "platform/win/WinFontResolver.h"
 #include "platform/win/WinPowerSession.h"
+#include "platform/win/WinPrinting.h"
 #include "platform/win/WinShellIntegration.h"
 #include "platform/win/WinSingleInstanceBus.h"
 
@@ -52,6 +53,10 @@ std::unique_ptr<Platform> createWindowsPlatform(const PlatformOptions& options)
     // Stage 3 T7 (D3-4): the flush and the replace Save is built on. Stateless, so it costs nothing
     // until a save asks, and it decides nothing -- whether and where to save is SaveCoordinator's.
     platform->durableFiles = std::make_unique<WinDurableFiles>();
+
+    // Stage 8 T13 (D8-24): what a printer can do and what its paper is. It asks Windows when asked and sends nothing;
+    // which printer and how to place a page on its paper are the print dialog's and `core/print/PrintPlan`'s.
+    platform->printing = std::make_unique<WinPrinting>();
 
     // Every other slot stays null, and the count is LOGGED rather than left implicit. "Twelve of
     // eighteen interfaces are not built yet" is a fact a later stage should be able to see in a

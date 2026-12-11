@@ -37,6 +37,8 @@ add_executable(rawpage_platform_tests
     # a replace keeps, the refusals that leave both files, and the flush (guide cases A-47 ... A-49).
     tst_durablefiles.cpp
 
+    tst_printing.cpp            # Stage 8 T13 -- WinPrinting against Qt's own reading of this machine's printers (A-81)
+
     # Stage 2 issue I-35: rawpage.exe's embedded manifest (the segment heap). Its subject is app/'s
     # build output, so the target below depends on `rawpage` and is handed its path.
     tst_manifest.cpp
@@ -73,6 +75,9 @@ target_link_libraries(rawpage_platform_tests PRIVATE
     rawpage_platform
     Catch2::Catch2
 )
+
+# Stage 8 T13: QtPrintSupport for tst_printing's oracle, QPrinterInfo -- Qt's reading of the printers WinPrinting lists.
+rawpage_link_qt(rawpage_platform_tests PrintSupport)
 
 rawpage_common_flags(rawpage_platform_tests)
 

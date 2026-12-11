@@ -4477,6 +4477,42 @@
         <source>error.print.forbidden</source>
         <translation>This document does not permit printing.</translation>
     </message>
+    <message>
+        <source>error.print.busy</source>
+        <translation>A print is already running.</translation>
+    </message>
+    <message>
+        <source>error.print.noPages</source>
+        <translation>There are no pages to print (%1).</translation>
+    </message>
+    <message>
+        <source>error.print.badSpec</source>
+        <translation>The print settings are not valid (%1).</translation>
+    </message>
+    <message>
+        <source>error.print.tooManySheets</source>
+        <translation>That is too many sides to print at once (%1).</translation>
+    </message>
+    <message>
+        <source>error.print.failed</source>
+        <translation>The printer refused the job (%1).</translation>
+    </message>
+    <message>
+        <source>error.print.documentChanged</source>
+        <translation>The document changed while page %1 was being printed.</translation>
+    </message>
+    <message>
+        <source>error.print.printersUnavailable</source>
+        <translation>Windows could not list the printers (%1).</translation>
+    </message>
+    <message>
+        <source>error.print.noPrinter</source>
+        <translation>The printer &quot;%1&quot; is not installed.</translation>
+    </message>
+    <message>
+        <source>error.print.cancelled</source>
+        <translation>Printing was cancelled.</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -4934,6 +4970,18 @@
     <message>
         <source>prefs.choice.popupBehaviour.never</source>
         <translation>Never</translation>
+    </message>
+    <message>
+        <source>prefs.setting.commenting.printComments</source>
+        <translation>Comments on a printed page</translation>
+    </message>
+    <message>
+        <source>prefs.choice.printComments.none</source>
+        <translation>None (the page and its form fields)</translation>
+    </message>
+    <message>
+        <source>prefs.choice.printComments.asPrinted</source>
+        <translation>As the document prints them</translation>
     </message>
     <message>
         <source>prefs.group.measuring</source>
@@ -10081,6 +10129,205 @@
     <message>
         <source>exports.imagesIncomplete</source>
         <translation>A page could not be read to its end, so an image on it may be missing.</translation>
+    </message>
+</context>
+<context>
+    <name>printing</name>
+    <message>
+        <source>printing.title</source>
+        <translation>Print</translation>
+    </message>
+    <message>
+        <source>printing.printer</source>
+        <translation>Printer</translation>
+    </message>
+    <message>
+        <source>printing.tray</source>
+        <translation>Paper source</translation>
+    </message>
+    <message>
+        <source>printing.trayAuto</source>
+        <translation>The printer's choice</translation>
+    </message>
+    <message>
+        <source>printing.copies</source>
+        <translation>Copies</translation>
+    </message>
+    <message>
+        <source>printing.collate</source>
+        <translation>Collate</translation>
+    </message>
+    <message>
+        <source>printing.pages</source>
+        <translation>Pages</translation>
+    </message>
+    <message>
+        <source>printing.pagesAll</source>
+        <translation>All %1 pages</translation>
+    </message>
+    <message>
+        <source>printing.pagesCurrent</source>
+        <translation>The current page (%1)</translation>
+    </message>
+    <message>
+        <source>printing.pagesRange</source>
+        <translation>Pages:</translation>
+    </message>
+    <message>
+        <source>printing.pagesSelected</source>
+        <translation>The %1 selected pages</translation>
+    </message>
+    <message>
+        <source>printing.subsetAll</source>
+        <translation>Odd and even pages</translation>
+    </message>
+    <message>
+        <source>printing.subsetOdd</source>
+        <translation>Odd pages only</translation>
+    </message>
+    <message>
+        <source>printing.subsetEven</source>
+        <translation>Even pages only</translation>
+    </message>
+    <message>
+        <source>printing.reversed</source>
+        <translation>Reverse the order</translation>
+    </message>
+    <message>
+        <source>printing.layout</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <source>printing.layoutPages</source>
+        <translation>One page a side</translation>
+    </message>
+    <message>
+        <source>printing.layoutNUp</source>
+        <translation>%1 pages a side</translation>
+    </message>
+    <message>
+        <source>printing.layoutBooklet</source>
+        <translation>Booklet</translation>
+    </message>
+    <message>
+        <source>printing.bindingLeft</source>
+        <translation>Left binding</translation>
+    </message>
+    <message>
+        <source>printing.bindingRight</source>
+        <translation>Right binding</translation>
+    </message>
+    <message>
+        <source>printing.scaling</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>printing.scalingFit</source>
+        <translation>Fit</translation>
+    </message>
+    <message>
+        <source>printing.scalingShrink</source>
+        <translation>Shrink oversized pages</translation>
+    </message>
+    <message>
+        <source>printing.scalingActual</source>
+        <translation>Actual size</translation>
+    </message>
+    <message>
+        <source>printing.scalingPercent</source>
+        <translation>Custom scale</translation>
+    </message>
+    <message>
+        <source>printing.percentUnit</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>printing.orientation</source>
+        <translation>Orientation</translation>
+    </message>
+    <message>
+        <source>printing.orientationAuto</source>
+        <translation>Auto portrait or landscape</translation>
+    </message>
+    <message>
+        <source>printing.orientationPortrait</source>
+        <translation>Portrait</translation>
+    </message>
+    <message>
+        <source>printing.orientationLandscape</source>
+        <translation>Landscape</translation>
+    </message>
+    <message>
+        <source>printing.centre</source>
+        <translation>Centre on the page</translation>
+    </message>
+    <message>
+        <source>printing.duplex</source>
+        <translation>Sides</translation>
+    </message>
+    <message>
+        <source>printing.duplexNone</source>
+        <translation>One-sided</translation>
+    </message>
+    <message>
+        <source>printing.duplexLong</source>
+        <translation>Two-sided, flip on the long edge</translation>
+    </message>
+    <message>
+        <source>printing.duplexShort</source>
+        <translation>Two-sided, flip on the short edge</translation>
+    </message>
+    <message>
+        <source>printing.grey</source>
+        <translation>Print in grey</translation>
+    </message>
+    <message>
+        <source>printing.comments</source>
+        <translation>Comments</translation>
+    </message>
+    <message>
+        <source>printing.lowQuality</source>
+        <translation>This document permits printing at low quality only: its pages are drawn at %1 dpi.</translation>
+    </message>
+    <message>
+        <source>printing.noPrinter</source>
+        <translation>No printer is installed.</translation>
+    </message>
+    <message>
+        <source>printing.sideOf</source>
+        <translation>Side %1 of %2</translation>
+    </message>
+    <message>
+        <source>printing.previous</source>
+        <translation>Previous</translation>
+    </message>
+    <message>
+        <source>printing.next</source>
+        <translation>Next</translation>
+    </message>
+    <message>
+        <source>printing.print</source>
+        <translation>Print</translation>
+    </message>
+    <message>
+        <source>printing.working</source>
+        <translation>Printing: side %1 of %2</translation>
+    </message>
+    <message>
+        <source>printing.done</source>
+        <translation>%1 side(s) sent to %2.</translation>
+    </message>
+    <message>
+        <source>printing.cancelled</source>
+        <translation>Printing cancelled after %1 side(s); nothing was sent.</translation>
+    </message>
+    <message>
+        <source>printing.stopped</source>
+        <translation>Printing stopped after %1 side(s): %2</translation>
+    </message>
+    <message>
+        <source>printing.refused</source>
+        <translation>Not printed: %1</translation>
     </message>
 </context>
 </TS>

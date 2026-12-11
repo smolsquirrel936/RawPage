@@ -929,6 +929,17 @@ export's longest stop 12.4 to 20.7 ms. **Through the shipped panes, one run each
 viewer-alone column every tile drawn ahead (915) and none waited for; beside the drag 0.79 on `pages-900.pdf` and 0.83 on `text-900.pdf`, drop to pixels p95 0.15 and 0.14 (`--stage7`),
 **with no stall** this time (the UI thread's longest 15.0 ms). *A2 at Stage 6*'s edit-to-pixels reads 10.4 s, I-16's, below.
 
+**READ THROUGH THE SHIPPED PRINT PATH, Stage 8 T13, 2026-12-12 (guide A-103, the print half)** -- `bench_surface --stage8`, three runs at
+05:34, 05:37 and 05:41, 288.0 dpi over 1920 x 1080 device pixels: the page view scrolled while `MainWindow::printDocument` printed the
+window's two other tabs, 40 copies a command, into PDFs. **Every column inside every bound of `go`** (the guide's §3.1). The control
+first -- the viewer ALONE: p95 **0.50–0.52 ms** on `pages-900.pdf` and **0.55–0.66** on `text-900.pdf`. **Printing at 300 dpi: 0.58–0.62
+and 0.54–0.70 ms; at 600: 0.57–0.62 and 0.57–0.59**; the maximum 7.1 ms at most; the print never more than **567 ms** between two sides
+(§3.1's 5 s), about 800 sides a minute at 300 dpi and 233 at 600. Sub-millisecond because at this bench's pace the 512-pixel ring holds
+the next screen already drawn (the note above); what printing adds is under 0.2 ms of p95. **Beside it, not graded: the print COMMAND
+holds the UI thread 274–405 ms** -- the printer list (`WinPrinting`, about 180 ms over this machine's four printers) and `QPrinter`'s
+set-up -- once per print, before the first band; while it prints the UI thread's longest stall is 10.0–11.7 ms. The export's half is
+T20's; the verdict the user's at 8a.
+
 **FOUND BESIDE IT (Stage 8 guide I-16): *A2 at Stage 6*'s edit-to-pixels, not re-read since 2026-10-20, is now p95 9.0–11.2 s** through the shipped panes (`bench_surface --stage6`, ten runs, whatever the tile's size and with
 or without I-11's and I-15's fixes), where Stage 6's last commit reads 0.63–0.77 s on the same machine in the same hour. The scrolling pane beside it is better: 6.7–7.5 ms against 24.5–28.4.
 **Fixed the same day (the guide's I-16):** a view cancels and asks again for every tile at each revision, and the tile in the engine an edit did not reach was thrown away and drawn again, so once the
@@ -1343,6 +1354,13 @@ and a developer's PATH reaches the Qt prefix whose `plugins\multimedia` holds bo
 already names one. Measured the same day: a test process loads
 `build\x64-release\bin\multimedia\windowsmediaplugin.dll` and no `ffmpegmediaplugin.dll`, and `license-audit` reads
 five Qt modules with Multimedia among them.
+
+**`QtPrintSupport` is the SIXTH linked module, since Stage 8 T13 (2026-12-12, `Stage8-SaveExport-Plan.md` D8-24)**:
+`QPrinter` for `ui/print/PagePrinter` and `ui/dialogs/PrintDialog`, linked into `ui/` only (and the platform suite, whose
+A-81 oracle is `QPrinterInfo`) -- never `core/`, whose `core/print/PrintPlan` decides what is printed and names no printer.
+LGPL-3.0 like the rest, dynamically linked. It brings no plugin: Qt 6's Windows print support is inside the module, so
+nothing is deployed beyond `Qt6PrintSupport.dll`, found as `Qt6Widgets.dll` is. `license-audit` read **six Qt modules**
+the same day.
 
 **Explicitly not taken:** `QtWebEngine` (enormous, and we render PDFs ourselves), `QtCharts` and
 `QtDataVisualization` (**GPL-3.0 only under the open-source license — taking either would breach

@@ -63,14 +63,15 @@ TEST_CASE("the toolbar starts at the factory defaults and renders every one of t
     // is what fails if a mutation ever stops rebuilding the row.
     CHECK(qat->renderedCommands() == ui::QuickAccessToolbar::factoryDefaults());
 
-    // One of the three defaults is declared and not yet registered -- it is on the toolbar, disabled,
-    // exactly as it is on the ribbon. A default toolbar of only the commands that already work would
-    // look complete and then grow silently over thirteen stages. `file.save` was the second until
-    // Stage 3 T10 registered it, and is now on the toolbar and disabled for a different reason: there is
-    // nothing to save.
+    // ALL THREE DEFAULTS ARE REGISTERED since Stage 8 T13 registered `file.print`, the last of them; each is on the
+    // toolbar and disabled with nothing open -- `file.save` with nothing to save, `file.print` with nothing to print and,
+    // offscreen, nobody to ask (convention 16). Until then one was declared and not registered, on the toolbar disabled
+    // exactly as on the ribbon: a default toolbar of only the commands that already worked would have looked complete
+    // and grown silently.
     CHECK(fixture.actions.isRegistered(ActionId::FileSave));
     CHECK_FALSE(fixture.actions.isEnabled(ActionId::FileSave));
-    CHECK_FALSE(fixture.actions.isRegistered(ActionId::FilePrint));
+    CHECK(fixture.actions.isRegistered(ActionId::FilePrint));
+    CHECK_FALSE(fixture.actions.isEnabled(ActionId::FilePrint));
 }
 
 TEST_CASE("add remove and reorder each change the row and refuse the no-op", "[qat]")

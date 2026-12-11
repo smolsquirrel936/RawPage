@@ -224,7 +224,8 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     // The count is asserted as well as the names on purpose: a name-only check stays green when a
     // forty-ninth registration is added by accident, and "the window registers exactly what it can
     // service" is a claim about the whole set rather than about four members of it.
-    CHECK(fixture.actions.registeredCount() == 245);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 246);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+                                                       // +1 at S8 T13 (`file.print`, declared since Stage 1, D8-24);
                                                        // +1 at S8 T10 (`save.checkConformance`, the conformance report);
                                                        // +1 at S8 T11 (`save.conformance`, a conforming copy);
                                                        // +2 at S8 T12 (`export.image`, declared since Stage 1, and the
@@ -434,10 +435,11 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     CHECK(fixture.actions.isRegistered(core::ActionId::ToolSnapshot));   // S5 T10 -- absent from S4 (D4-15) until here
 
     // The distinction A-22 pinned down at T3, seen from the shell: a command that has not arrived
-    // yet is NotFound, not a silent no-op. `file.print` is one of the ~310 that are declared and
-    // unregistered; it used to be `file.open`, which T12 registered, then `file.save`, which Stage 3 T10 did.
+    // yet is NotFound, not a silent no-op. `export.epub` is declared and unregistered by decision -- EPUB is the
+    // roadmap's deferral (`Stage8-SaveExport-Plan.md` §11); it used to be `file.open`, which T12 registered, then
+    // `file.save`, which Stage 3 T10 did, then `file.print`, which Stage 8 T13 did.
     const core::Result<void> notYet =
-        fixture.actions.dispatch(core::ActionId::FilePrint, core::KeyContext::Global);
+        fixture.actions.dispatch(core::ActionId::ExportEpub, core::KeyContext::Global);
     REQUIRE_FALSE(notYet);
     CHECK(notYet.error().code == core::ErrorCode::NotFound);
 

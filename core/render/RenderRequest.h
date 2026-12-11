@@ -53,7 +53,7 @@ namespace rawpage::core::render {
 enum class RenderFlags : std::uint32_t {
     None = 0,
     Annotations = 1u << 0,   // draw annotation appearances
-    FormFields = 1u << 1,    // draw form field appearances
+    FormFields = 1u << 1,    // draw form field appearances -- WITHOUT `Annotations`, the widgets alone (S8 T13, D8-24)
     Grayscale = 1u << 2,     // render to grey, for print preview and low-ink modes
     NoSmoothText = 1u << 3,  // disable text antialiasing (a print path, and a golden-image lever)
     NoSmoothImage = 1u << 4,

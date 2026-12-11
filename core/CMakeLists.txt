@@ -207,6 +207,10 @@ add_library(rawpage_core STATIC
     export/ExportPlan.cpp
     export/ExportRunner.h
     export/ExportRunner.cpp
+    # Stage 8 T13 (D8-24) -- printing as a PLAN: which page goes where on which side of which sheet, in what order, how
+    # many times -- the print dialog's preview and the printer both drawing the one plan.
+    print/PrintPlan.h
+    print/PrintPlan.cpp
     # Stage 7 T14 (D7-7, D7-14, D7-44) -- a header, a footer or a Bates number: its fields expanded and its lines placed
     # per page as shown, and one Bates number line shared by several documents.
     doc/HeaderFooter.h

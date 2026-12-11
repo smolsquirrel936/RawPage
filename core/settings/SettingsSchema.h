@@ -531,6 +531,20 @@ template <> struct SettingsCodec<PopupBehaviour> {
     static PopupBehaviour fromDefault(PopupBehaviour value) { return value; }
 };
 
+// The S8 T13 enum -- `commenting/printComments` (D8-24). The token is `core/settings/CommentingTypes.h`'s name.
+template <> struct SettingsCodec<PrintComments> {
+    static QVariant toVariant(PrintComments value)
+    {
+        const std::string_view name = printCommentsName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<PrintComments> fromVariant(const QVariant& variant)
+    {
+        return printCommentsFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static PrintComments fromDefault(PrintComments value) { return value; }
+};
+
 template <> struct SettingsCodec<LogLevel> {
     static QVariant toVariant(LogLevel value) { return QVariant(QString::fromUtf8(logLevelName(value))); }
     static std::optional<LogLevel> fromVariant(const QVariant& variant)
@@ -875,6 +889,19 @@ template <> struct SettingsEditorTraits<PopupBehaviour> {
         for (const PopupBehaviour behaviour : {PopupBehaviour::Always, PopupBehaviour::OnHover, PopupBehaviour::Never}) {
             const std::string token(popupBehaviourName(behaviour));
             out.push_back(SettingsChoice{token, "prefs.choice.popupBehaviour." + token});
+        }
+        return out;
+    }
+};
+
+template <> struct SettingsEditorTraits<PrintComments> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (const PrintComments value : {PrintComments::None, PrintComments::AsPrinted}) {
+            const std::string token(printCommentsName(value));
+            out.push_back(SettingsChoice{token, "prefs.choice.printComments." + token});
         }
         return out;
     }

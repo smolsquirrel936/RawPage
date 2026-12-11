@@ -113,14 +113,15 @@ TEST_CASE("census: the Windows bundle implements six of eighteen interfaces", "[
     CHECK(platform->powerSession != nullptr);
     CHECK(platform->fontResolver != nullptr);
     CHECK(platform->durableFiles != nullptr);
+    CHECK(platform->printing != nullptr);   // Stage 8 T13 (D8-24): the seventh
 
     // Still null, and asserted rather than assumed -- see the note above the case.
     CHECK(platform->acceleratedSurface == nullptr);
 
     const std::vector<std::string_view> missing = unimplementedInterfaces(*platform);
-    CHECK(missing.size() == kPlatformInterfaceCount - 6);
+    CHECK(missing.size() == kPlatformInterfaceCount - 7);
 
-    // Named, not just counted: a bundle that implemented six DIFFERENT interfaces would satisfy a
+    // Named, not just counted: a bundle that implemented seven DIFFERENT interfaces would satisfy a
     // count and would mean the factory wired the wrong things.
     for (const std::string_view name : missing) {
         CHECK(name != "ISingleInstanceBus");
@@ -129,6 +130,7 @@ TEST_CASE("census: the Windows bundle implements six of eighteen interfaces", "[
         CHECK(name != "IPowerSession");
         CHECK(name != "IFontResolver");
         CHECK(name != "IDurableFiles");
+        CHECK(name != "IPrinting");
     }
     // The eighteenth name is the last, in the order of the `Platform` members.
     CHECK(platformInterfaceNames().back() == "IDurableFiles");

@@ -56,6 +56,11 @@ add_library(rawpage_platform STATIC
     # replace that keeps a target's streams; kernel32 only, so no link line changes below.
     win/WinDurableFiles.h
     win/WinDurableFiles.cpp
+
+    # Stage 8 T13 (D8-24) -- the seventh: printers, their trays, duplex and colour, and their paper's unprintable margins,
+    # asked through winspool and an information context. It sends no job.
+    win/WinPrinting.h
+    win/WinPrinting.cpp
 )
 
 target_include_directories(rawpage_platform PUBLIC "${CMAKE_SOURCE_DIR}")
@@ -73,6 +78,6 @@ target_link_libraries(rawpage_platform PUBLIC rawpage_core)
 # what makes a match usable by a rasterizer that is handed bytes (S2 T16). ole32 comes with it:
 # DWriteCreateFactory hands back COM interfaces.
 target_link_libraries(rawpage_platform PRIVATE shell32 advapi32 user32 shcore wtsapi32
-                                                dwrite ole32)
+                                                dwrite ole32 winspool gdi32)
 
 rawpage_common_flags(rawpage_platform)
