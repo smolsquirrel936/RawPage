@@ -112,7 +112,8 @@ TEST_CASE("the two new Preferences pages are built from the table, not laid out 
     // appear" is a claim about the list and a member check stays green when another is added by
     // accident.
     const std::vector<SettingsGroup>& pages = ui::PreferencesDialog::shippedPages();
-    CHECK(pages.size() == 12);   // S6 T12: Measuring
+    CHECK(pages.size() == 13);   // S6 T12: Measuring; S8 T12: Convert from PDF
+    CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::ConvertFromPdf) != pages.end());
     CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::PageDisplay) != pages.end());
     CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::PerformanceAndCache) != pages.end());
     CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::FullScreen) != pages.end());
@@ -123,7 +124,7 @@ TEST_CASE("the two new Preferences pages are built from the table, not laid out 
 
     QListWidget* list = dialog.findChild<QListWidget*>(QStringLiteral("preferencesPageList"));
     REQUIRE(list != nullptr);
-    CHECK(list->count() == 12);
+    CHECK(list->count() == 13);   // S8 T12: Convert from PDF
 
     // ONE EDITOR PER DECLARED KEY, and the count comes from the TABLE rather than from a literal --
     // a case that said "11" would be a second copy of the row count and would go stale the day a

@@ -23,6 +23,7 @@
 #include "core/Result.h"
 #include "core/doc/Conformance.h"
 #include "core/doc/SpaceAudit.h"
+#include "core/export/ImageExport.h"
 #include "core/text/PageTextModel.h"
 
 #include <QString>
@@ -145,10 +146,15 @@ struct RewriteOptions {
 // -- the image's stream and what its dictionary names, copied -- and the backend answers with the pixels PDFium decoded:
 // one byte each, 0 black and 255 white, rows top first, at the image's own size. Empty: no engine, the image is left
 // and listed (`optimize.imageLeft`, `notDecoded`).
+// Stage 8 T12 (D8-23): and `rgb`, three bytes a pixel: the image as the engine DRAWS it, its colour space applied, on
+// white -- what an image's export writes when only the engine converts its colour space (Separation, DeviceN, Lab). `grey`
+// is the decoded samples, which for a one-component image like a Separation are its tint and not its colour. Empty where
+// the engine drew it at another size.
 struct EnginePixels {
     int width = 0;
     int height = 0;
     std::vector<unsigned char> grey;
+    std::vector<unsigned char> rgb;
 };
 using EngineImageDecoder = std::function<Result<EnginePixels>(const std::string& onePagePdf)>;
 
@@ -307,6 +313,11 @@ public:
     // (`pdf/ops/ConformanceChecker`) -- the numbering every identity in the session uses, so a violation's object is the
     // object the person has. Pure reading; any thread, once at a time, as `write`.
     virtual Result<ConformanceReports> checkConformance() = 0;
+
+    // Stage 8 T12 (D8-23): the source's OWN IMAGES, as a save would write it, exported as they are into
+    // `request.folder` (`pdf/ops/ExportOps` says what each becomes and how it is named). The refusals and the cancel are
+    // `ExportOps::exportImages`'. Any thread, once at a time, as `write`.
+    virtual Result<EmbeddedImagesReport> exportImages(const EmbeddedImagesRequest& request, const EmbeddedImagesProgress& progress) = 0;
 };
 
 } // namespace rawpage::core

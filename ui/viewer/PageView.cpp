@@ -2311,6 +2311,11 @@ PageView::SnapshotRegion PageView::snapshotRegionFor(const QRect& band) const
 
 bool PageView::takeSnapshot(const QRect& band)
 {
+    // S8 T12 (D8-25, Stage 8 guide I-27): a document that does not permit copying gives no picture to the clipboard.
+    if (!copyPermitted_) {
+        emit snapshotRefused();
+        return false;
+    }
     const SnapshotRegion region = snapshotRegionFor(band);
     if (!region.request.isValid()) return false;
 
@@ -2319,7 +2324,32 @@ bool PageView::takeSnapshot(const QRect& band)
     snapshotResolution_ = region.resolution;
     snapshotRaster_->clear();
     snapshotRaster_->aim(region.request);
+    // S8 T12: the band's page region, in points as shown, for a picture export of the selection (`exportRegion`).
+    const double scale = region.request.deviceScale;
+    if (controller_->viewRotation() == core::PageRotation::None && scale > 0.0)
+        lastSnapshotRegion_ = ExportRegion{region.request.pageIndex,
+                                           core::ShownRect{region.request.tile.x / scale, region.request.tile.y / scale,
+                                                           region.request.tile.width / scale, region.request.tile.height / scale}};
     return true;
+}
+
+std::optional<PageView::ExportRegion> PageView::exportRegion() const
+{
+    if (controller_->viewRotation() != core::PageRotation::None) return std::nullopt;
+    if (selection_ != nullptr && selection_->hasSelection()) {
+        const core::render::PageLayout& layout = engine_.layout();
+        const int page = selection_->selection().firstPage();
+        const core::render::PageSlot* slot = layout.slotForPage(page);
+        const double presented = layout.presentedScale();
+        if (slot == nullptr || presented <= 0.0) return std::nullopt;
+        QRectF box;
+        for (const core::DeviceRect& rect : selection_->highlightRects(layout, page))
+            box |= QRectF(rect.left(), rect.top(), rect.size.width, rect.size.height);
+        if (box.isEmpty()) return std::nullopt;
+        return ExportRegion{page, core::ShownRect{(box.left() - slot->rect.left()) / presented, (box.top() - slot->rect.top()) / presented,
+                                                  box.width() / presented, box.height() / presented}};
+    }
+    return lastSnapshotRegion_;
 }
 
 bool PageView::cropToBox(int page, core::PdfRect box)

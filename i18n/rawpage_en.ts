@@ -1611,6 +1611,10 @@
         <source>action.save.checkConformance</source>
         <translation>Check Conformance</translation>
     </message>
+    <message>
+        <source>action.export.images</source>
+        <translation>Document Images</translation>
+    </message>
 </context>
 <context>
     <name>shell</name>
@@ -4397,6 +4401,82 @@
         <source>error.render.tooLarge</source>
         <translation>Page %1 would be too large a picture.</translation>
     </message>
+    <message>
+        <source>error.export.exists</source>
+        <translation>A file named %1 is already in the folder.</translation>
+    </message>
+    <message>
+        <source>error.export.writeFailed</source>
+        <translation>Could not write %1.</translation>
+    </message>
+    <message>
+        <source>error.export.badRows</source>
+        <translation>The picture's rows did not match its page (%1).</translation>
+    </message>
+    <message>
+        <source>error.export.onePage</source>
+        <translation>Only a TIFF file holds more than one page (%1).</translation>
+    </message>
+    <message>
+        <source>error.export.tooLarge</source>
+        <translation>The picture is too large for this format (%1 pixels).</translation>
+    </message>
+    <message>
+        <source>error.export.noPages</source>
+        <translation>There is no page %1 to export.</translation>
+    </message>
+    <message>
+        <source>error.export.badDpi</source>
+        <translation>A resolution of %1 dpi is outside 72 to 600 dpi.</translation>
+    </message>
+    <message>
+        <source>error.export.multiPageTiffOnly</source>
+        <translation>Only TIFF holds several pages in one file.</translation>
+    </message>
+    <message>
+        <source>error.export.regionOnePage</source>
+        <translation>A selection is a region of one page.</translation>
+    </message>
+    <message>
+        <source>error.export.emptyRegion</source>
+        <translation>There is no selection to export.</translation>
+    </message>
+    <message>
+        <source>error.export.emptyPattern</source>
+        <translation>The file names' pattern is empty.</translation>
+    </message>
+    <message>
+        <source>error.export.namesCollide</source>
+        <translation>Two pages would get one file name (pages and name: %1). Add {page} to the pattern.</translation>
+    </message>
+    <message>
+        <source>error.export.busy</source>
+        <translation>An export is already running.</translation>
+    </message>
+    <message>
+        <source>error.export.copyForbidden</source>
+        <translation>This document does not permit copying its text or images.</translation>
+    </message>
+    <message>
+        <source>error.export.documentChanged</source>
+        <translation>The document changed while page %1 was being exported.</translation>
+    </message>
+    <message>
+        <source>error.export.unreadable</source>
+        <translation>The document's images could not be read (%1).</translation>
+    </message>
+    <message>
+        <source>error.export.notDecoded</source>
+        <translation>An image could not be decoded (%1).</translation>
+    </message>
+    <message>
+        <source>error.export.cancelled</source>
+        <translation>The export was cancelled.</translation>
+    </message>
+    <message>
+        <source>error.print.forbidden</source>
+        <translation>This document does not permit printing.</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -5506,6 +5586,50 @@
     <message>
         <source>prefs.choice.conformanceTarget.x4</source>
         <translation>PDF/X-4</translation>
+    </message>
+    <message>
+        <source>prefs.group.convertfromPDF</source>
+        <translation>Convert from PDF</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.exportFormat</source>
+        <translation>Picture format</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.exportDpi</source>
+        <translation>Picture resolution (dpi)</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.exportColourSpace</source>
+        <translation>Picture colour</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.png</source>
+        <translation>PNG</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.jpeg</source>
+        <translation>JPEG</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.bmp</source>
+        <translation>BMP</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.tiff</source>
+        <translation>TIFF</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageColour.rgb</source>
+        <translation>Colour (sRGB)</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageColour.grey</source>
+        <translation>Greyscale</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageColour.bw</source>
+        <translation>Black and white</translation>
     </message>
 </context>
 <context>
@@ -9810,6 +9934,153 @@
     <message>
         <source>conformance.unchecked.pdfxDetails</source>
         <translation>PDF/X details: registered printing conditions, box geometry, marks in the trim area, X-4's other XMP properties</translation>
+    </message>
+</context>
+<context>
+    <name>exports</name>
+    <message>
+        <source>exports.title</source>
+        <translation>Export Pictures</translation>
+    </message>
+    <message>
+        <source>exports.format</source>
+        <translation>Format:</translation>
+    </message>
+    <message>
+        <source>exports.resolution</source>
+        <translation>Resolution:</translation>
+    </message>
+    <message>
+        <source>exports.dpiUnit</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>exports.colour</source>
+        <translation>Colour:</translation>
+    </message>
+    <message>
+        <source>exports.monochrome</source>
+        <translation>Black and white by:</translation>
+    </message>
+    <message>
+        <source>exports.threshold</source>
+        <translation>Threshold</translation>
+    </message>
+    <message>
+        <source>exports.diffusion</source>
+        <translation>Error diffusion</translation>
+    </message>
+    <message>
+        <source>exports.antialias</source>
+        <translation>Smooth text, images and line art</translation>
+    </message>
+    <message>
+        <source>exports.pages</source>
+        <translation>Pages:</translation>
+    </message>
+    <message>
+        <source>exports.pagesAll</source>
+        <translation>All pages (%1)</translation>
+    </message>
+    <message>
+        <source>exports.pagesCurrent</source>
+        <translation>Current page (%1)</translation>
+    </message>
+    <message>
+        <source>exports.pagesRange</source>
+        <translation>Range:</translation>
+    </message>
+    <message>
+        <source>exports.pagesSelected</source>
+        <translation>Selected thumbnails (%1 pages)</translation>
+    </message>
+    <message>
+        <source>exports.pagesRegion</source>
+        <translation>The selection on page %1, as one picture</translation>
+    </message>
+    <message>
+        <source>exports.multiPage</source>
+        <translation>All pages in one TIFF file</translation>
+    </message>
+    <message>
+        <source>exports.folder</source>
+        <translation>Folder:</translation>
+    </message>
+    <message>
+        <source>exports.browse</source>
+        <translation>Browse…</translation>
+    </message>
+    <message>
+        <source>exports.chooseFolder</source>
+        <translation>Choose a Folder</translation>
+    </message>
+    <message>
+        <source>exports.namePattern</source>
+        <translation>File names:</translation>
+    </message>
+    <message>
+        <source>exports.namePatternDefault</source>
+        <translation>{name}-{page}</translation>
+    </message>
+    <message>
+        <source>exports.nameHint</source>
+        <translation>{name} is the document's name, {page} the page number, {label} the page label.</translation>
+    </message>
+    <message>
+        <source>exports.noFolder</source>
+        <translation>Choose the folder the pictures go to.</translation>
+    </message>
+    <message>
+        <source>exports.export</source>
+        <translation>Export</translation>
+    </message>
+    <message>
+        <source>exports.replaceTitle</source>
+        <translation>Replace Files?</translation>
+    </message>
+    <message>
+        <source>exports.replaceQuestion</source>
+        <translation>%1 file(s) of these names are already in the folder, the first %2. Replace them?</translation>
+    </message>
+    <message>
+        <source>exports.working</source>
+        <translation>Exporting pictures: page %1 of %2</translation>
+    </message>
+    <message>
+        <source>exports.done</source>
+        <translation>%1 picture(s) written to %2.</translation>
+    </message>
+    <message>
+        <source>exports.cancelled</source>
+        <translation>Export cancelled: %1 picture(s) were written to %2 before it stopped.</translation>
+    </message>
+    <message>
+        <source>exports.stopped</source>
+        <translation>Export stopped after %1 picture(s): %2</translation>
+    </message>
+    <message>
+        <source>exports.refused</source>
+        <translation>Not exported: %1</translation>
+    </message>
+    <message>
+        <source>exports.imagesTitle</source>
+        <translation>Export the Document's Images</translation>
+    </message>
+    <message>
+        <source>exports.imagesWorking</source>
+        <translation>Exporting images: %1 of %2</translation>
+    </message>
+    <message>
+        <source>exports.imagesDone</source>
+        <translation>%1 image(s) written to %2; %3 not written.</translation>
+    </message>
+    <message>
+        <source>exports.imagesCancelled</source>
+        <translation>Image export cancelled: %1 image(s) were written to %2.</translation>
+    </message>
+    <message>
+        <source>exports.imagesIncomplete</source>
+        <translation>A page could not be read to its end, so an image on it may be missing.</translation>
     </message>
 </context>
 </TS>

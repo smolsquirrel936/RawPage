@@ -95,6 +95,8 @@ add_executable(rawpage_composition_tests
     # showing its identity through the live engine), A-57 from a real file, a delete's report, A-27's warning half on the
     # signed corpus, and `[D7-13]`: pages pasted by a SECOND process, by hand on the `windows` platform.
     tst_pagesproduct.cpp
+    tst_exportproduct.cpp       # S8 T12 -- pictures out through the window: files, settings, replace, cancel, the selection,
+                                #   the document's own images, copy not allowed -- Stage 5's copy and snapshot too (A-71 ... A-74)
     tst_conformanceproduct.cpp  # S8 T10 -- the report through the window: the unsaved document checked, a row to its page (A-64)
     tst_optimizeproduct.cpp     # S8 T9 -- an optimized copy through the window: the estimate is the file, the tab unmoved (A-59)
     tst_flattenproduct.cpp      # S8 T6 -- a flatten through its dialog: the screen shows what the saved file draws (A-44)

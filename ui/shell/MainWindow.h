@@ -60,6 +60,8 @@
 #include "ui/dialogs/BookmarkDialogs.h"
 #include "ui/dialogs/MergeDialog.h"
 #include "ui/dialogs/ConformanceCopyDialog.h"
+#include "ui/dialogs/ExportDialog.h"
+#include "core/export/ExportRunner.h"
 #include "ui/dialogs/ConformanceReportDialog.h"
 #include "ui/dialogs/OptimizerDialog.h"
 #include "ui/dialogs/PageOpsDialogs.h"
@@ -733,6 +735,21 @@ public:
     static void setConformanceAnswerForTesting(std::optional<ConformanceCopyDialog::Choice> choice, std::optional<bool> keepUnclaimed);
     // The last conforming copy's report, as the window received it: what it repaired and what was left.
     const std::optional<core::RewriteReport>& lastConformanceReport() const { return lastConformanceReport_; }
+    // PICTURES OUT (Stage 8 T12, D8-22, D8-23, D8-25; `ui/shell/MainWindowExport.cpp` says the order). `exportPictures`:
+    // copy not allowed refuses it by key; `ExportDialog` (or a case's answer) chooses; the names a folder holds are asked
+    // about; `core::ExportRunner` draws in bands and writes, a non-modal window's Cancel stopping it within a band; the
+    // status bar says how many files went where. `exportImages`: the same refusal, a folder, and the document's own
+    // images through this window's `core::CopyRunner`, one run at a time with a copy. Neither changes the document.
+    core::Status exportPictures(DocumentWindow* document);
+    core::Status exportImages(DocumentWindow* document);
+    bool isExporting() const;
+    void cancelExport();
+    // A case's answers (convention 16): the dialog's choice, whether to replace files a folder holds, and the folder the
+    // images go to. Unset: a person is asked -- offscreen, nobody, and the action is disabled.
+    static void setExportAnswerForTesting(std::optional<ExportDialog::Choice> choice, std::optional<bool> replace,
+                                          std::optional<QString> imagesFolder);
+    const std::optional<core::PictureOutcome>& lastPictureOutcome() const { return lastPictureOutcome_; }
+    const std::optional<core::EmbeddedImagesReport>& lastImagesReport() const { return lastImagesReport_; }
 
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }
@@ -885,6 +902,8 @@ private:
     void registerTagActions();          // S7 T18 -- `ui/shell/MainWindowTags.cpp`
     void registerOptimizeActions();     // S8 T9 -- `ui/shell/MainWindowOptimize.cpp`
     void registerConformanceActions();  // S8 T10 -- `ui/shell/MainWindowConformance.cpp`
+    void registerExportActions();       // S8 T12 -- `ui/shell/MainWindowExport.cpp`
+    core::Status runImagesExport(DocumentWindow* document, core::EmbeddedImagesRequest request);   // S8 T12
     // S8 T9: the copy's runner, made on first use; the files other tabs hold; where a copy is proposed and asked for.
     core::CopyRunner& copyRunner();
     std::vector<QString> pathsHeldByTabs() const;
@@ -955,6 +974,12 @@ private:
     QPointer<ConformanceReportDialog> conformanceReport_;
     // S8 T11: the last conforming copy's report (`lastConformanceReport`).
     std::optional<core::RewriteReport> lastConformanceReport_;
+    // S8 T12: the picture export in progress, if any -- made on first use, one per window -- the window that shows it, and
+    // what the last of each kind of export answered.
+    std::unique_ptr<core::ExportRunner> exportRunner_;
+    QPointer<QWidget> exportProgress_;
+    std::optional<core::PictureOutcome> lastPictureOutcome_;
+    std::optional<core::EmbeddedImagesReport> lastImagesReport_;
 
     Ribbon*             ribbon_ = nullptr;
     QuickAccessToolbar* qat_ = nullptr;

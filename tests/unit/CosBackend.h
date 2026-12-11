@@ -42,6 +42,7 @@
 #include "pdf/ops/PageStamp.h"
 #include "pdf/ops/DocumentAssembler.h"
 #include "pdf/ops/DocumentRewriter.h"
+#include "pdf/ops/ImageWriter.h"
 #include "pdf/ops/DocumentMerger.h"
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/StructureOps.h"
@@ -312,6 +313,12 @@ public:
     }
     // Stage 8 T4: the shipped backend's copy source -- its refusal of readings that disagree, the sink's composed file or
     // the bytes opened, and the same rewriter.
+    // Stage 8 T12: the shipped encoders.
+    core::Result<std::unique_ptr<core::ImageFileWriter>> imageFileWriter(const QString& path, const core::ImageEncoding& encoding,
+                                                                         bool overwrite) override
+    {
+        return pdf::ops::ImageWriter::open(path, encoding, overwrite);
+    }
     core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle handle) override
     {
         auto* entry = find(handle);

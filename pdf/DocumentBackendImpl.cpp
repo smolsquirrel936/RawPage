@@ -12,6 +12,7 @@
 #include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/AttachmentFiles.h"
 #include "pdf/ops/DocumentAssembler.h"
+#include "pdf/ops/ImageWriter.h"
 #include "pdf/ops/DocumentRewriter.h"
 #include "pdf/ops/FontSubsetter.h"
 #include "pdf/ops/DocumentMerger.h"
@@ -738,6 +739,8 @@ core::Result<core::DocumentHandle> DocumentBackendImpl::assemble(Opening& openin
     if (entry->fromBytes)
         entry->permissions = core::Permissions::readOnly(entry->origin == core::BytesOrigin::Assembly ? "error.edit.unsavedAssembly"
                                                                                                     : "error.edit.attachmentCopy");
+    // S8 T12 (D8-25): what the document permits a reader, the engine's reading, whatever its edits are refused for.
+    entry->permissions.setRights(core::DocumentRights::fromBits(entry->document->permissionBits()));
     if (sink && (entry->permissions.canEditPages() || entry->fromBytes)) {
         for (const ops::PageEntry& page : sink.value()->pages().pages) entry->openObjects.push_back(page.number);
         entry->sink = std::move(sink).value();
@@ -983,6 +986,12 @@ core::Result<std::string> DocumentBackendImpl::faceFor(const core::FontFaceReque
     RAWPAGE_LOG_INFO(core::LogSubsystem::Save) << "backend: a face for" << asked.family << "--" << match.value().family
                                                << static_cast<qlonglong>(face->size()) << "bytes";
     return std::move(*face);
+}
+
+core::Result<std::unique_ptr<core::ImageFileWriter>> DocumentBackendImpl::imageFileWriter(const QString& path,
+                                                                                         const core::ImageEncoding& encoding, bool overwrite)
+{
+    return ops::ImageWriter::open(path, encoding, overwrite);
 }
 
 core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteSource(core::DocumentHandle document)

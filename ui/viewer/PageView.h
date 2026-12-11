@@ -43,6 +43,7 @@
 #include "core/doc/Destinations.h"
 #include "core/doc/Revision.h"
 #include "core/doc/TagTree.h"
+#include "core/export/ExportPlan.h"   // S8 T12: `core::ShownRect`, an export's region
 #include "core/render/PagePresentation.h"
 #include "core/render/RenderRequest.h"
 #include "ui/viewer/AnnotationOverlay.h"
@@ -486,6 +487,8 @@ signals:
     // shell's (`ui/viewer/` holds no catalog key); `snapshotFailed` is the raster coming back invalid.
     void snapshotCopied(int width, int height, int dpi, bool reduced, int askedDpi);
     void snapshotFailed();
+    // S8 T12 (D8-25): a band was dragged over a document that does not permit copying, and nothing was asked for.
+    void snapshotRefused();
     // S7 T9 (D7-15): the Crop tool's box, dragged on page `page` (zero-based) in its own points -- the shell decides
     // what a person is asked; `ui/viewer/` constructs no command.
     void cropAsked(int page, core::PdfRect box);
@@ -766,7 +769,27 @@ public:
     // The snapshot's scheduler client, read-only, for the cases.
     const LoupeRaster& snapshotRaster() const noexcept { return *snapshotRaster_; }
 
+    // ---- What a picture export may draw as ONE picture (S8 T12, D8-22) ----------------------------------
+    // The text selection's box on its first page, or -- with no text selected -- the last snapshot band's page region,
+    // in POINTS of the page as shown, from its top left (`core::ShownRect`). None with neither, under a view rotation (an
+    // export draws the page as the document shows it, never the session's quarter-turn), or where the selection's page
+    // has no slot in the layout. The snapshot's region is kept from the band, not from the raster: a band whose raster
+    // failed still names a region.
+    struct ExportRegion {
+        int page = 0;
+        core::ShownRect rect;
+    };
+    std::optional<ExportRegion> exportRegion() const;
+
+    // S8 T12 (D8-25, Stage 8 guide I-27): may this document's pictures be copied out? False where its permissions refuse
+    // copying -- a snapshot band then asks for nothing and says `snapshotRefused`. The tab sets it from
+    // `Permissions::mayExport` when it hands the pane its document.
+    void setCopyPermitted(bool permitted) noexcept { copyPermitted_ = permitted; }
+    bool copyPermitted() const noexcept { return copyPermitted_; }
+
 private:
+    bool copyPermitted_ = true;   // S8 T12
+    std::optional<ExportRegion> lastSnapshotRegion_;   // S8 T12: the last band's, in points as shown
     bool paintSharpLens(QPainter& painter, const QRect& lens, const QRectF& source) const override;
 
     // S4 T8: the grid and the guides painted over the tiles, and the page-colour inversion that

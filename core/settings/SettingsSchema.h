@@ -38,6 +38,7 @@
 #include "core/doc/PaperSize.h"
 #include "core/doc/PdfVersionTarget.h"
 #include "core/doc/ConformanceTarget.h"
+#include "core/export/ImageExport.h"   // S8 T12: `convertFrom/exportFormat` and `/exportColourSpace` name its enums
 #include "core/doc/SaveMode.h"
 #include "core/text/CompareSensitivity.h"
 
@@ -461,6 +462,33 @@ template <> struct SettingsCodec<ConformanceTarget> {
     static ConformanceTarget fromDefault(ConformanceTarget value) { return value; }
 };
 
+// The S8 T12 enums -- `convertFrom/exportFormat`, `convertFrom/exportColourSpace` (D8-22, D8-33). The tokens are
+// `core/export/ImageExport.h`'s names.
+template <> struct SettingsCodec<ImageFormat> {
+    static QVariant toVariant(ImageFormat value)
+    {
+        const std::string_view name = imageFormatName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<ImageFormat> fromVariant(const QVariant& variant)
+    {
+        return imageFormatFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static ImageFormat fromDefault(ImageFormat value) { return value; }
+};
+template <> struct SettingsCodec<ImageColour> {
+    static QVariant toVariant(ImageColour value)
+    {
+        const std::string_view name = imageColourName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<ImageColour> fromVariant(const QVariant& variant)
+    {
+        return imageColourFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static ImageColour fromDefault(ImageColour value) { return value; }
+};
+
 template <> struct SettingsCodec<PaperSize> {
     static QVariant toVariant(PaperSize value)
     {
@@ -782,6 +810,32 @@ template <> struct SettingsEditorTraits<ConformanceTarget> {
         for (const ConformanceTarget value : kConformanceTargets) {
             const std::string token(conformanceTargetName(value));
             out.push_back(SettingsChoice{token, "prefs.choice.conformanceTarget." + token});
+        }
+        return out;
+    }
+};
+
+// S8 T12: `prefs.choice.imageFormat.png`, `prefs.choice.imageColour.bw`.
+template <> struct SettingsEditorTraits<ImageFormat> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (const ImageFormat value : kImageFormats) {
+            const std::string token(imageFormatName(value));
+            out.push_back(SettingsChoice{token, "prefs.choice.imageFormat." + token});
+        }
+        return out;
+    }
+};
+template <> struct SettingsEditorTraits<ImageColour> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (const ImageColour value : kImageColours) {
+            const std::string token(imageColourName(value));
+            out.push_back(SettingsChoice{token, "prefs.choice.imageColour." + token});
         }
         return out;
     }

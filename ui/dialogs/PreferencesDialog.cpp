@@ -82,6 +82,11 @@ const std::vector<SettingsGroup>& PreferencesDialog::shippedPages()
         // before Performance & Cache, which is where `Features.md` §9.1 puts it relative to both.
         SettingsGroup::Search,
 
+        // S8 T12. The `ConvertFromPdf` group, empty in `SettingsGroup` since Stage 1, filled by the three
+        // `convertFrom/export*` rows (D8-22, D8-33): what a picture export offers first. **Thirteen of 26 groups ship.**
+        // After Search and before Performance & Cache, where `SettingsGroup` and `Features.md` §9.1 put it.
+        SettingsGroup::ConvertFromPdf,
+
         SettingsGroup::PerformanceAndCache,
 
         SettingsGroup::Logging,

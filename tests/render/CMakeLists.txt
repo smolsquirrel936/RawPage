@@ -34,6 +34,9 @@ add_executable(rawpage_render_tests
     tst_docmodels.cpp             # Stage 4 T4 -- guide cases A-25 to A-28 and A-30: what the
                                   #   facade actually reads out of a file for core/doc/Outline,
                                   #   Destinations and Metadata
+    tst_exportengine.cpp          # Stage 8 T12 -- pictures out through the engine: each file the page it names and no
+                                  #   other, a region, an unsaved turn, a multi-page TIFF, JBIG2 and a spot colour by the
+                                  #   engine, cancel, copy not allowed, 900 pages' live heap (A-70 ... A-75); A-70's files
     tst_flattenengine.cpp         # Stage 8 T6 -- every annotated and form fixture flattened, on screen and as printed,
                                   #   saved and redrawn by PDFium against the page unflattened: 0 pixels (A-40)
     tst_metadataengine.cpp        # Stage 8 T5 -- the Info dictionary as PDFium reads it against the first-party reading over
@@ -193,7 +196,10 @@ target_compile_definitions(rawpage_render_tests PRIVATE
     RAWPAGE_A4_PAGES_DIR="${CMAKE_BINARY_DIR}/a4-product-pages"
     # Stage 7 T6 (S7 guide A-126): the same four files after a page command and a SAVE AS with nobody to ask -- which
     # keeps their signatures (D7-25, convention 16) -- for OpenSSL.
-    RAWPAGE_A4_SAVEAS_DIR="${CMAKE_BINARY_DIR}/a4-product-saveas")
+    RAWPAGE_A4_SAVEAS_DIR="${CMAKE_BINARY_DIR}/a4-product-saveas"
+    # Stage 8 T12 (guide A-70): the pictures the product exports, and the pages drawn whole beside them, for Pillow to read
+    # back (`render.export.readback`). The BUILD tree: measurements, regenerated every run.
+    RAWPAGE_EXPORT_READBACK_DIR="${CMAKE_BINARY_DIR}/export-readback")
 
 target_include_directories(rawpage_render_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 
@@ -213,12 +219,15 @@ target_include_directories(rawpage_render_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 # rawpage_ops JOINED AT Stage 3 T3 for tst_pageopsengine: the page walk has to be held to the engine's
 # page order, and this is the only target that links both. It adds no engine to anything -- rawpage_ops
 # is portable and links none (D3-3).
+# Stage 8 T12: libtiff reads the multi-page TIFFs and the one-bit images an export writes (tst_exportengine).
+find_package(TIFF REQUIRED)
 target_link_libraries(rawpage_render_tests PRIVATE
     rawpage_core
     rawpage_cos
     rawpage_ops
     rawpage_pdfium
     rawpage_platform
+    TIFF::TIFF
     Catch2::Catch2WithMain
 )
 
@@ -277,6 +286,22 @@ set_tests_properties(render.a4_product.saveas.openssl PROPERTIES
 set_tests_properties(render.a4_product.openssl render.a4_product.annotation.openssl render.a4_product.pages.openssl
                      render.a4_product.saveas.openssl
                      PROPERTIES RUN_SERIAL TRUE)
+
+# --- A-70 (Stage 8 T12): the product's pictures read back by Pillow ---------------------------------------------------
+# tst_exportengine's hidden `[A-70-files]` writes every format, colour, resolution and smoothing of one page through the
+# shipped runner and encoders into the build tree; tests/gates/check-image-export.py reads each with Pillow and numpy and
+# holds it to the guide's §3.7. A missing Python, Pillow or numpy FAILS it -- the checker exits 2 -- never skips it.
+# RUN_SERIAL: it writes one fixed build-tree folder (CLAUDE.md -> Traps), and it grades nothing by time.
+find_package(Python3 3.9 COMPONENTS Interpreter QUIET)
+add_test(NAME render.export.readback
+    COMMAND ${CMAKE_COMMAND}
+            "-DTEST_BINARY=$<TARGET_FILE:rawpage_render_tests>"
+            "-DOUT_DIR=${CMAKE_BINARY_DIR}/export-readback"
+            "-DCHECKER=${CMAKE_SOURCE_DIR}/tests/gates/check-image-export.py"
+            "-DPYTHON=${Python3_EXECUTABLE}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/RunExportReadback.cmake")
+set_tests_properties(render.export.readback PROPERTIES RUN_SERIAL TRUE
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 
 include(Catch)
 catch_discover_tests(rawpage_render_tests

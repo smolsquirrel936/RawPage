@@ -542,11 +542,89 @@ public:
 
     // Null for both unless `editable` (Stage 3 T10). A null permissions pointer hydrates to "not assessed",
     // which refuses editing -- the safe reading for a fake whose pages come from nowhere.
+    // Stage 8 T12 (D8-25): what a document permits a reader, by handle -- an encrypted file's `/P`. A handle named here
+    // answers a read-only assessment (`error.edit.encrypted`, as the real backend's) carrying these rights.
+    std::map<std::uint64_t, core::DocumentRights> rightsOf;
     const core::Permissions* permissions(core::DocumentHandle handle) const override
     {
         const std::lock_guard<std::recursive_mutex> state(stateMutex);
+        if (const auto rights = rightsOf.find(handle.id); rights != rightsOf.end()) {
+            core::Permissions& held = readOnlyPermissions_[handle.id];
+            held = core::Permissions::readOnly("error.edit.encrypted");
+            held.setRights(rights->second);
+            return &held;
+        }
         const auto found = edits.find(handle.id);
         return found == edits.end() ? nullptr : &found->second->permissions;
+    }
+
+    // Stage 8 T12 (D8-22): a picture writer that RECORDS -- the real encoders are `tst_imagewriter`'s and the render
+    // suite's to judge. Each file written is a few bytes naming its pages' sizes, put in place at `finish` and not
+    // before, refused where it exists unless asked, exactly as `pdf/ops/ImageWriter`'s contract says. `failWriteAt`:
+    // the n-th file made (1-based) refuses its first rows, `error.export.writeFailed`.
+    struct WrittenPicture {
+        QString path;
+        core::ImageEncoding encoding;
+        std::vector<std::pair<int, int>> pages;   // width, height
+    };
+    std::vector<WrittenPicture> picturesWritten;
+    int picturesMade = 0;
+    int failWriteAt = 0;
+    class FakePictureWriter final : public core::ImageFileWriter {
+    public:
+        FakePictureWriter(FakeBackend& owner, QString path, core::ImageEncoding encoding, bool overwrite, bool failing)
+            : owner_(owner), path_(std::move(path)), encoding_(encoding), overwrite_(overwrite), failing_(failing) {}
+        core::Status beginPage(int width, int height) override
+        {
+            if (!pages_.empty() && encoding_.format != core::ImageFormat::Tiff)
+                return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.onePage"), path_};
+            pages_.emplace_back(width, height);
+            rows_ = 0;
+            return {};
+        }
+        core::Status writeRows(const core::RasterImage& rows) override
+        {
+            if (failing_) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), path_};
+            if (pages_.empty() || rows.width != pages_.back().first) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.badRows")};
+            rows_ += rows.height;
+            return {};
+        }
+        core::Status endPage() override
+        {
+            if (pages_.empty() || rows_ != pages_.back().second) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.badRows")};
+            return {};
+        }
+        core::Result<qint64> finish() override
+        {
+            if (QFileInfo::exists(path_) && !overwrite_) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), path_};
+            QSaveFile file(path_);
+            QByteArray bytes = "fake picture";
+            for (const auto& [w, h] : pages_) bytes += ' ' + QByteArray::number(w) + 'x' + QByteArray::number(h);
+            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+                return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), path_};
+            finished_ = true;
+            owner_.picturesWritten.push_back(WrittenPicture{path_, encoding_, pages_});
+            return static_cast<qint64>(bytes.size());
+        }
+        void abandon() override { finished_ = true; }
+
+    private:
+        FakeBackend& owner_;
+        QString path_;
+        core::ImageEncoding encoding_;
+        bool overwrite_ = false;
+        bool failing_ = false;
+        bool finished_ = false;
+        int rows_ = 0;
+        std::vector<std::pair<int, int>> pages_;
+    };
+    core::Result<std::unique_ptr<core::ImageFileWriter>> imageFileWriter(const QString& path, const core::ImageEncoding& encoding,
+                                                                         bool overwrite) override
+    {
+        if (!overwrite && QFileInfo::exists(path))
+            return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), QFileInfo(path).fileName()};
+        ++picturesMade;
+        return std::unique_ptr<core::ImageFileWriter>(new FakePictureWriter(*this, path, encoding, overwrite, picturesMade == failWriteAt));
     }
     const core::DocumentId* documentId(core::DocumentHandle handle) const override
     {
@@ -632,6 +710,7 @@ public:
     }
     core::AnnotationStore annotations_ = core::AnnotationStore::fromReading({});
     mutable std::map<std::uint64_t, std::unique_ptr<core::AnnotationStore>> listedStores_;
+    mutable std::map<std::uint64_t, core::Permissions> readOnlyPermissions_;   // S8 T12: `rightsOf`'s answers
 
     // S6 T11 (D6-17): the document-level files every document of this fake has -- none, read -- and the bytes
     // `attachmentData` hands out, by key (a document file) or by annotation id string (`obj:12`, `nm:...`).

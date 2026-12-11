@@ -268,6 +268,8 @@
     "second picture of the same page claiming nothing the twin's does not. The checker and veraPDF judge them, not pixels."
   ],
   "excluded": [
+    { "file": "encrypted/no-copy.pdf",
+      "reason": "a permission fixture (Stage 8 T12, D8-25): the two pages of encrypted/aes-128.pdf, which is captured, but for their title line -- its permission bits change nothing drawn" },
     { "file": "malformed/missing-endobj.pdf",
       "reason": "the engine refuses it (error.open.damaged); nothing to rasterize" },
     { "file": "malformed/no-root.pdf",

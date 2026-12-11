@@ -112,6 +112,9 @@ public:
         core::Result<Audits> audit() override;
         // Stage 8 T10 (D8-18): this source as a save would write it, checked against the five targets.
         core::Result<core::ConformanceReports> checkConformance() override;
+        // Stage 8 T12 (D8-23): this source as a save would write it, its own images exported (`ExportOps`).
+        core::Result<core::EmbeddedImagesReport> exportImages(const core::EmbeddedImagesRequest& request,
+                                                              const core::EmbeddedImagesProgress& progress) override;
 
     private:
         Source() = default;

@@ -204,7 +204,7 @@ TEST_CASE("walker sees every character the engine extracts from every page of th
         REQUIRE(backend.close(handle.value()));
     }
     for (const auto& [font, times] : droppedIn) dropped += times;
-    // Every file but the five encrypted ones, the three past repair, and what is no PDF at all. `cjk-embedded.pdf`'s font
+    // Every file but the encrypted ones (six since S8 T12), the three past repair, and what is no PDF at all. `cjk-embedded.pdf`'s font
     // says what its glyphs look like and not what they mean, and a Type 3 font has no name.
     CHECK(files > 140);
     CHECK(characters > 1'000'000);

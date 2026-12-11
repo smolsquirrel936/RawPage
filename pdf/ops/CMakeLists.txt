@@ -154,6 +154,13 @@ add_library(rawpage_ops STATIC
     CodeSpace.cpp
     ContentWalker.h
     ContentWalker.cpp
+
+    # S8 T12 (D8-22, D8-23): a picture written as PNG, JPEG, BMP or TIFF a row at a time, and a document's own images
+    # exported as they are.
+    ImageWriter.h
+    ImageWriter.cpp
+    ExportOps.h
+    ExportOps.cpp
 )
 
 target_include_directories(rawpage_ops PUBLIC "${CMAKE_SOURCE_DIR}")
@@ -164,5 +171,13 @@ target_link_libraries(rawpage_ops PUBLIC rawpage_core rawpage_cos)
 # with no default features -- no FreeType, no ICU. Licence: tools/license-audit/spdx-map.json's `harfbuzz` row.
 find_package(harfbuzz CONFIG REQUIRED)
 target_link_libraries(rawpage_ops PRIVATE harfbuzz::harfbuzz-subset harfbuzz::harfbuzz)
+
+# The picture encoders (Stage 8 T12, D8-22): libpng, libtiff and libjpeg-turbo, all three in vcpkg's `codecs` feature on the
+# Windows and Linux presets (Stage8-SaveExport-Plan.md 2's row) and already audited by tools/license-audit, which reads the
+# installed tree. PRIVATE, as HarfBuzz is: no pdf/ops/ header names one (pdf/ops/ImageWriter.h holds none).
+find_package(PNG REQUIRED)
+find_package(TIFF REQUIRED)
+find_package(JPEG REQUIRED)
+target_link_libraries(rawpage_ops PRIVATE PNG::PNG TIFF::TIFF JPEG::JPEG)
 
 rawpage_strict(rawpage_ops)           # -Werror, like the rest of pdf/

@@ -175,6 +175,10 @@ public:
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "rewriteSource");
     }
+    core::Result<std::unique_ptr<core::ImageFileWriter>> imageFileWriter(const QString&, const core::ImageEncoding&, bool) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "imageFileWriter");
+    }
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>&, const core::MergeOptions&,
                                                   const core::MergeProgress&) override
     {

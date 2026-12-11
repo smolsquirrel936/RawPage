@@ -1,5 +1,6 @@
 #include "ui/shell/MainWindow.h"
 
+#include "core/doc/Permissions.h"   // S8 T12 (D8-25): copy not allowed
 #include "core/doc/Attachments.h"
 #include "core/cmd/commands/AnnotationCommands.h"
 #include "core/cmd/commands/AttachmentCommands.h"
@@ -1089,6 +1090,11 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
     connect(document, &DocumentWindow::snapshotFailed, this, [this, document] {
         if (document != currentDocument() || !status_) return;
         status_->setMessage(catalog::translate(catalog::key::StatusSnapshotFailed));
+    });
+    // S8 T12 (D8-25, Stage 8 guide I-27): refused by the document's permissions, by key.
+    connect(document, &DocumentWindow::snapshotRefused, this, [this, document] {
+        if (document != currentDocument() || !status_) return;
+        status_->setMessage(catalog::translateError(QStringLiteral("error.export.copyForbidden"), QString()));
     });
     // S6 T5: a refused annotation change, said in the status bar (guide A-39's last clause) -- for the tab in
     // front, as the copy and the snapshot are; and the selection or the bar changing re-asks the commands.
@@ -2329,6 +2335,15 @@ void MainWindow::registerViewerActions()
                     if (MainWindow* window = activeShell()) (void)window->copyAnnotations();
                     return;
                 }
+                // S8 T12 (D8-25, Stage 8 guide I-27): text out of a document that does not permit copying is refused by key.
+                if (MainWindow* window = activeShell(); window != nullptr && window->currentDocument() != nullptr) {
+                    const core::Permissions* permissions = window->services_.backend.permissions(window->currentDocument()->handle());
+                    if (permissions != nullptr)
+                        if (const core::Status allowed = permissions->mayExport(); !allowed) {
+                            if (window->status_) window->status_->setMessage(catalog::translateError(QString(allowed.error().messageKey), allowed.error().context));
+                            return;
+                        }
+                }
                 if (SelectionOverlay* selection = selectionInFront()) (void)selection->copy();
             };
             copy.enable = [selectionInFront, annotationsInFront] {
@@ -3492,6 +3507,7 @@ void MainWindow::registerActions()
     registerTagActions();          // S7 T18
     registerOptimizeActions();     // S8 T9
     registerConformanceActions();  // S8 T10
+    registerExportActions();       // S8 T12
 
     // --- Documents and windows (T12) --------------------------------------------------------
     // `file.open` raises a file dialog and hands what it collects to `openFiles`, which checks a

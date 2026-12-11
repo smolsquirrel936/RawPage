@@ -4,6 +4,7 @@
 
 #include "core/doc/PageMap.h"
 #include "core/doc/PageTree.h"
+#include "core/export/ImageExport.h"
 
 #include <algorithm>
 #include <cmath>
@@ -124,6 +125,23 @@ Status Permissions::mayRestructurePages() const
     if (treeDamage_)
         return Error{ErrorCode::Unsupported, QLatin1String("error.pdf.pageTreeDamaged"), QString::number(*treeDamage_)};
     return Status{};
+}
+
+Status Permissions::mayExport() const
+{
+    if (rights_.copy) return Status{};
+    return Error{ErrorCode::PermissionDenied, QLatin1String("error.export.copyForbidden"), QString()};
+}
+
+Status Permissions::mayPrint() const
+{
+    if (rights_.print) return Status{};
+    return Error{ErrorCode::PermissionDenied, QLatin1String("error.print.forbidden"), QString()};
+}
+
+int Permissions::printDpiCap() const noexcept
+{
+    return rights_.printHighQuality ? kMaxExportDpi : kLowQualityDpi;
 }
 
 bool Permissions::readingsDisagree() const noexcept

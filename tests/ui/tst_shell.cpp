@@ -224,9 +224,11 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     // The count is asserted as well as the names on purpose: a name-only check stays green when a
     // forty-ninth registration is added by accident, and "the window registers exactly what it can
     // service" is a claim about the whole set rather than about four members of it.
-    CHECK(fixture.actions.registeredCount() == 243);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 245);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
                                                        // +1 at S8 T10 (`save.checkConformance`, the conformance report);
                                                        // +1 at S8 T11 (`save.conformance`, a conforming copy);
+                                                       // +2 at S8 T12 (`export.image`, declared since Stage 1, and the
+                                                       //   minted `export.images` -- pictures out, D8-22, D8-23);
                                                        // +5 at S7 T14 (`headerFooter.add/update/remove`, `bates.add/remove`);
                                                        // +3 at S7 T15 (`watermark.add/update/remove`);
                                                        // +2 at S7 T16 (`imposition.booklet`, `imposition.nUp`);

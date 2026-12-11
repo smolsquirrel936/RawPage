@@ -119,7 +119,9 @@ public:
     // STAGE 8 T7 (D8-14): THE PIXELS OF AN IMAGE ONLY THE ENGINE DECODES -- a JBIG2 one, for which there is no
     // permissible decoder of our own (Stage 2 guide I-06). `onePagePdf` draws the image alone
     // (`pdf/ops/OptimizeOps::onePagePdf`); its first image object is decoded by `FPDFImageObj_GetBitmap` at its own size and
-    // answered as grey, 0 black and 255 white -- `core::EngineImageDecoder`'s contract. Under the engine lock, from any
+    // answered as grey, 0 black and 255 white -- `core::EngineImageDecoder`'s contract -- and since Stage 8 T12 as RGB too: the
+    // image as the page DRAWS it (`FPDFImageObj_GetRenderedBitmap`, put on white), because `GetBitmap` gives a Separation's
+    // tint as grey with its colour space not applied (D8-23: an image whose colour space only the engine converts). Under the engine lock, from any
     // thread; the document is opened and closed here. Refused by key: the bytes do not open
     // (`error.render.imageNotDecoded`), or hold no image the engine decodes.
     static core::Result<core::EnginePixels> imagePixels(const std::string& onePagePdf);
@@ -191,6 +193,10 @@ public:
         return annotationFacts_;
     }
     const QString& path() const noexcept { return path_; }
+    // STAGE 8 T12 (D8-25): the document's `/P` as the engine answers it at open -- `FPDF_GetDocPermissions`, which is
+    // every bit set for a document opened with its owner password or not encrypted (NOT `FPDF_GetDocUserPermissions`,
+    // which answers the user's permissions even then). `core::DocumentRights::fromBits` reads it.
+    unsigned long permissionBits() const noexcept { return permissionBits_; }
 
     // What the first-party COS reader had to reconstruct, for the same bytes. **PDFium does its own
     // silent repair and reports nothing**, so this is the only source of a `RepairReport` -- and it
@@ -439,6 +445,7 @@ private:
     QString path_;
     core::PageTree pages_;
     std::vector<std::vector<core::AnnotationFact>> annotationFacts_;
+    unsigned long permissionBits_ = 0xFFFFFFFFul;   // S8 T12
     core::RepairReport repair_;
     core::Outline outline_;
     core::Destinations destinations_;

@@ -1611,6 +1611,10 @@
         <source>action.save.checkConformance</source>
         <translation>檢查標準符合性</translation>
     </message>
+    <message>
+        <source>action.export.images</source>
+        <translation>文件影像</translation>
+    </message>
 </context>
 <context>
     <name>shell</name>
@@ -4397,6 +4401,82 @@
         <source>error.render.tooLarge</source>
         <translation>第 %1 頁的圖片會過大。</translation>
     </message>
+    <message>
+        <source>error.export.exists</source>
+        <translation>資料夾中已有名為 %1 的檔案。</translation>
+    </message>
+    <message>
+        <source>error.export.writeFailed</source>
+        <translation>無法寫入 %1。</translation>
+    </message>
+    <message>
+        <source>error.export.badRows</source>
+        <translation>圖片的列與其頁面不符（%1）。</translation>
+    </message>
+    <message>
+        <source>error.export.onePage</source>
+        <translation>只有 TIFF 檔案可容納多頁（%1）。</translation>
+    </message>
+    <message>
+        <source>error.export.tooLarge</source>
+        <translation>圖片對此格式而言過大（%1 像素）。</translation>
+    </message>
+    <message>
+        <source>error.export.noPages</source>
+        <translation>沒有可匯出的第 %1 頁。</translation>
+    </message>
+    <message>
+        <source>error.export.badDpi</source>
+        <translation>解析度 %1 dpi 不在 72 至 600 dpi 之間。</translation>
+    </message>
+    <message>
+        <source>error.export.multiPageTiffOnly</source>
+        <translation>只有 TIFF 可在單一檔案中容納多頁。</translation>
+    </message>
+    <message>
+        <source>error.export.regionOnePage</source>
+        <translation>選取範圍只能是單一頁面上的區域。</translation>
+    </message>
+    <message>
+        <source>error.export.emptyRegion</source>
+        <translation>沒有可匯出的選取範圍。</translation>
+    </message>
+    <message>
+        <source>error.export.emptyPattern</source>
+        <translation>檔案名稱的樣式是空的。</translation>
+    </message>
+    <message>
+        <source>error.export.namesCollide</source>
+        <translation>兩個頁面會得到相同的檔案名稱（頁面與名稱：%1）。請在樣式中加入 {page}。</translation>
+    </message>
+    <message>
+        <source>error.export.busy</source>
+        <translation>已有匯出正在進行。</translation>
+    </message>
+    <message>
+        <source>error.export.copyForbidden</source>
+        <translation>此文件不允許複製其文字或影像。</translation>
+    </message>
+    <message>
+        <source>error.export.documentChanged</source>
+        <translation>匯出第 %1 頁時文件已變更。</translation>
+    </message>
+    <message>
+        <source>error.export.unreadable</source>
+        <translation>無法讀取文件的影像（%1）。</translation>
+    </message>
+    <message>
+        <source>error.export.notDecoded</source>
+        <translation>無法解碼影像（%1）。</translation>
+    </message>
+    <message>
+        <source>error.export.cancelled</source>
+        <translation>已取消匯出。</translation>
+    </message>
+    <message>
+        <source>error.print.forbidden</source>
+        <translation>此文件不允許列印。</translation>
+    </message>
 </context>
 <context>
     <name>ribbon</name>
@@ -5506,6 +5586,50 @@
     <message>
         <source>prefs.choice.conformanceTarget.x4</source>
         <translation>PDF/X-4</translation>
+    </message>
+    <message>
+        <source>prefs.group.convertfromPDF</source>
+        <translation>從 PDF 轉換</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.exportFormat</source>
+        <translation>圖片格式</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.exportDpi</source>
+        <translation>圖片解析度（dpi）</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.exportColourSpace</source>
+        <translation>圖片色彩</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.png</source>
+        <translation>PNG</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.jpeg</source>
+        <translation>JPEG</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.bmp</source>
+        <translation>BMP</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageFormat.tiff</source>
+        <translation>TIFF</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageColour.rgb</source>
+        <translation>彩色（sRGB）</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageColour.grey</source>
+        <translation>灰階</translation>
+    </message>
+    <message>
+        <source>prefs.choice.imageColour.bw</source>
+        <translation>黑白</translation>
     </message>
 </context>
 <context>
@@ -9810,6 +9934,153 @@
     <message>
         <source>conformance.unchecked.pdfxDetails</source>
         <translation>PDF/X 細節：已註冊的印刷條件、方塊幾何、裁切區內的標記、X-4 的其他 XMP 屬性</translation>
+    </message>
+</context>
+<context>
+    <name>exports</name>
+    <message>
+        <source>exports.title</source>
+        <translation>匯出圖片</translation>
+    </message>
+    <message>
+        <source>exports.format</source>
+        <translation>格式：</translation>
+    </message>
+    <message>
+        <source>exports.resolution</source>
+        <translation>解析度：</translation>
+    </message>
+    <message>
+        <source>exports.dpiUnit</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>exports.colour</source>
+        <translation>色彩：</translation>
+    </message>
+    <message>
+        <source>exports.monochrome</source>
+        <translation>黑白方式：</translation>
+    </message>
+    <message>
+        <source>exports.threshold</source>
+        <translation>臨界值</translation>
+    </message>
+    <message>
+        <source>exports.diffusion</source>
+        <translation>誤差擴散</translation>
+    </message>
+    <message>
+        <source>exports.antialias</source>
+        <translation>平滑處理文字、影像與線條</translation>
+    </message>
+    <message>
+        <source>exports.pages</source>
+        <translation>頁面：</translation>
+    </message>
+    <message>
+        <source>exports.pagesAll</source>
+        <translation>所有頁面（%1 頁）</translation>
+    </message>
+    <message>
+        <source>exports.pagesCurrent</source>
+        <translation>目前頁面（第 %1 頁）</translation>
+    </message>
+    <message>
+        <source>exports.pagesRange</source>
+        <translation>範圍：</translation>
+    </message>
+    <message>
+        <source>exports.pagesSelected</source>
+        <translation>選取的縮圖（%1 頁）</translation>
+    </message>
+    <message>
+        <source>exports.pagesRegion</source>
+        <translation>第 %1 頁上的選取範圍，作為一張圖片</translation>
+    </message>
+    <message>
+        <source>exports.multiPage</source>
+        <translation>所有頁面存成單一 TIFF 檔案</translation>
+    </message>
+    <message>
+        <source>exports.folder</source>
+        <translation>資料夾：</translation>
+    </message>
+    <message>
+        <source>exports.browse</source>
+        <translation>瀏覽…</translation>
+    </message>
+    <message>
+        <source>exports.chooseFolder</source>
+        <translation>選擇資料夾</translation>
+    </message>
+    <message>
+        <source>exports.namePattern</source>
+        <translation>檔案名稱：</translation>
+    </message>
+    <message>
+        <source>exports.namePatternDefault</source>
+        <translation>{name}-{page}</translation>
+    </message>
+    <message>
+        <source>exports.nameHint</source>
+        <translation>{name} 為文件名稱，{page} 為頁碼，{label} 為頁面標籤。</translation>
+    </message>
+    <message>
+        <source>exports.noFolder</source>
+        <translation>請選擇圖片要存放的資料夾。</translation>
+    </message>
+    <message>
+        <source>exports.export</source>
+        <translation>匯出</translation>
+    </message>
+    <message>
+        <source>exports.replaceTitle</source>
+        <translation>要取代檔案嗎？</translation>
+    </message>
+    <message>
+        <source>exports.replaceQuestion</source>
+        <translation>資料夾中已有 %1 個同名檔案，第一個為 %2。要取代它們嗎？</translation>
+    </message>
+    <message>
+        <source>exports.working</source>
+        <translation>正在匯出圖片：第 %1 頁，共 %2 頁</translation>
+    </message>
+    <message>
+        <source>exports.done</source>
+        <translation>已將 %1 張圖片寫入 %2。</translation>
+    </message>
+    <message>
+        <source>exports.cancelled</source>
+        <translation>已取消匯出：停止前已將 %1 張圖片寫入 %2。</translation>
+    </message>
+    <message>
+        <source>exports.stopped</source>
+        <translation>匯出在 %1 張圖片後停止：%2</translation>
+    </message>
+    <message>
+        <source>exports.refused</source>
+        <translation>未匯出：%1</translation>
+    </message>
+    <message>
+        <source>exports.imagesTitle</source>
+        <translation>匯出文件中的影像</translation>
+    </message>
+    <message>
+        <source>exports.imagesWorking</source>
+        <translation>正在匯出影像：%1 / %2</translation>
+    </message>
+    <message>
+        <source>exports.imagesDone</source>
+        <translation>已將 %1 個影像寫入 %2；%3 個未寫入。</translation>
+    </message>
+    <message>
+        <source>exports.imagesCancelled</source>
+        <translation>已取消影像匯出：已將 %1 個影像寫入 %2。</translation>
+    </message>
+    <message>
+        <source>exports.imagesIncomplete</source>
+        <translation>有頁面無法完整讀取，其上的影像可能遺漏。</translation>
     </message>
 </context>
 </TS>

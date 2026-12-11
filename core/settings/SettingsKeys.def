@@ -366,6 +366,21 @@ RAWPAGE_SETTING(documents, linearizeOnSave, bool,
 RAWPAGE_SETTING(documents, conformanceTarget, ConformanceTarget,
                 "documents/conformanceTarget", ConformanceTarget::PdfA2b, Documents, true)
 
+// --- Convert from PDF ---------------------------------------------------------------------------
+// PICTURES OF PAGES -- Stage 8 T12 (`Stage8-SaveExport-Plan.md` D8-22, D8-33; guide A-70, M-08): what the export dialog
+// offers first, and what a run with nobody to ask uses. The dialog writes back what the person chose. `exportFormat` is
+// the PICTURE format -- `png` (the default: lossless and read everywhere), `jpeg`, `bmp`, `tiff`
+// (`core/export/ImageExport.h`); T14's text and Office exports have dialogs of their own and do not read it.
+// `exportDpi`: 150, a page read on a screen and printed small; 72 ... 600, the guide's §3.7 range (`core::kMinExportDpi`,
+// `kMaxExportDpi`). `exportColourSpace`: `rgb` (sRGB, as the engine draws), `grey` or `bw` (black and white). These are
+// the first rows of the group, and with them the Convert from PDF page of `Features.md` §9.1 ships.
+RAWPAGE_SETTING(convertFrom, exportFormat, ImageFormat,
+                "convertFrom/exportFormat", ImageFormat::Png, ConvertFromPdf, true)
+RAWPAGE_SETTING_RANGED(convertFrom, exportDpi, int,
+                       "convertFrom/exportDpi", 150, ConvertFromPdf, true, 72, 600)
+RAWPAGE_SETTING(convertFrom, exportColourSpace, ImageColour,
+                "convertFrom/exportColourSpace", ImageColour::Rgb, ConvertFromPdf, true)
+
 // THE BATES NUMBERING THE BATES DIALOG OFFERS FIRST -- Stage 7 T14 (D7-14, D7-22, guide A-92, A-93): the first number, how
 // many digits it is padded to, and the text before and after it (`core::BatesFormat`). The dialog's choice is the run's;
 // these change no page already numbered. The start's range is what an `int` holds; the digits are `core::BatesFormat`'s

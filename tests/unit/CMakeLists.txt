@@ -157,6 +157,11 @@ add_executable(rawpage_tests
                                   #   kind, the setting resolved; the estimate written to the byte (S8 guide A-57, A-58)
     tst_conformance.cpp           # Stage 8 T10 -- conformance: every rule fires on its bad file alone, the good files clean
     tst_conformancecopy.cpp       # Stage 8 T11 -- a conforming copy: repaired, checked, claimed only when its own file passes
+    tst_imagewriter.cpp           # Stage 8 T12 -- the picture encoders read back by libpng, libtiff, libjpeg and a BMP reader:
+                                  #   every format, colour and resolution, diffusion, multi-page TIFF, no file half-written (A-70, A-73)
+    tst_exportplan.cpp            # Stage 8 T12 -- which pages into which files: names, a pattern that collides refused, the
+                                  #   permission bits read (A-71, A-73, A-74 headless halves)
+    tst_exportops.cpp             # Stage 8 T12 -- a document's own images as they are, against the corpus labels' hashes (A-72)
                                   #   and what is not checked said, our verdicts written for veraPDF (S8 guide A-61 ... A-63)
     tst_fonts.cpp                 # Stage 8 T8  -- fonts: each face cut to its label's glyphs, what stays whole and why,
                                   #   unembedding by name and width, embedding a stand-in's face (S8 guide A-52 ... A-55)
@@ -335,6 +340,8 @@ target_include_directories(rawpage_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 # vcpkg `codecs` feature on the Windows and Linux presets; pdf/ links libjpeg itself and nothing links libtiff before T12.
 find_package(TIFF REQUIRED)
 find_package(JPEG REQUIRED)
+# Stage 8 T12 (guide A-70): libpng's decoder reads every PNG the picture export writes.
+find_package(PNG REQUIRED)
 
 target_link_libraries(rawpage_tests PRIVATE
     rawpage_core
@@ -342,6 +349,7 @@ target_link_libraries(rawpage_tests PRIVATE
     rawpage_ops        # Stage 3 T3 (D3-3): portable, no engine -- gates.headless_assert.ops_* prove it
     TIFF::TIFF
     JPEG::JPEG
+    PNG::PNG
     Catch2::Catch2WithMain
 )
 

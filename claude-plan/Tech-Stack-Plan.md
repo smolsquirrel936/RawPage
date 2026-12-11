@@ -1683,7 +1683,11 @@ signature in a file we saved is judged by the **OpenSSL** command line, never by
 (Apache-2.0) in CI's Ubuntu `gates` job, which must report *"No syntax or stream encoding errors
 found"* for each — decided 2026-10-04 by the user's answer to `Stage6-Annotations-Plan.md` Q8.
 Both are verification tools only: installed on the CI runner, never linked, never shipped, and not
-needed on a developer machine.
+needed on a developer machine. **From Stage 8 T12 the pictures the product exports are read back by Pillow**
+(HPND) **with numpy** (BSD-3-Clause) -- `tests/gates/check-image-export.py`, run by `render.export.readback` on the Windows
+job, pinned there by `pip` (`Stage8-SaveExport-Plan.md` D8-34's *for image files Python reading them back*). Verification
+tools likewise: never linked, never shipped; a developer machine running the suite needs them, and a missing one fails
+the case rather than skipping it.
 
 **Layering (§4.2).** `tools/layer-lint --explain` prints the include graph; assert no edge points
 outward. Deliberately add `#include "pdf/cos/CosDict.h"` to a `core/` file → CI fails.

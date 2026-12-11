@@ -891,6 +891,31 @@ core::Result<core::EnginePixels> PdfiumDocument::imagePixels(const std::string& 
                         pixels.grey.push_back(step == 1 ? p[0] : static_cast<unsigned char>((p[0] * 29u + p[1] * 150u + p[2] * 77u + 128u) >> 8));
                     }
                 }
+                // S8 T12 (D8-23): THE COLOUR AS DRAWN. `GetBitmap` answers a one-component image -- a Separation's tint -- as
+                // grey samples, its colour space not applied (measured on `images-every-kind.pdf`'s spot colour: grey);
+                // the RENDERED bitmap is the image converted as the page draws it, onto transparency, here put on white.
+                // Kept only where it is the image's own size, as `onePagePdf` draws it.
+                if (FPDF_BITMAP drawn = FPDFImageObj_GetRenderedBitmap(document, page, object); drawn != nullptr) {
+                    const int dw = FPDFBitmap_GetWidth(drawn);
+                    const int dh = FPDFBitmap_GetHeight(drawn);
+                    const int dstride = FPDFBitmap_GetStride(drawn);
+                    const int dformat = FPDFBitmap_GetFormat(drawn);
+                    const auto* dbuffer = static_cast<const unsigned char*>(FPDFBitmap_GetBuffer(drawn));
+                    const int dstep = dformat == FPDFBitmap_BGR ? 3 : dformat == FPDFBitmap_BGRx || dformat == FPDFBitmap_BGRA ? 4 : 0;
+                    if (dbuffer != nullptr && dstep > 0 && dw == width && dh == height) {
+                        pixels.rgb.reserve(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3);
+                        for (int y = 0; y < height; ++y) {
+                            const unsigned char* row = dbuffer + static_cast<std::ptrdiff_t>(y) * dstride;
+                            for (int x = 0; x < width; ++x) {
+                                const unsigned char* p = row + static_cast<std::ptrdiff_t>(x) * dstep;
+                                const unsigned alpha = dformat == FPDFBitmap_BGRA ? p[3] : 255u;
+                                for (const int c : {2, 1, 0})
+                                    pixels.rgb.push_back(static_cast<unsigned char>((p[c] * alpha + 255u * (255u - alpha) + 127u) / 255u));
+                            }
+                        }
+                    }
+                    FPDFBitmap_Destroy(drawn);
+                }
                 out = std::move(pixels);
             }
             FPDFBitmap_Destroy(bitmap);
@@ -1921,6 +1946,7 @@ core::Status PdfiumDocument::Opening::step()
         {
             const std::lock_guard<EngineMutex> guard(engineLock());
             count_ = FPDF_GetPageCount(self->engine_->document);
+            self->permissionBits_ = FPDF_GetDocPermissions(self->engine_->document);   // S8 T12 (D8-25)
         }
         pages_.reserve(static_cast<std::size_t>(std::max(0, count_)));
         annotationFacts_.reserve(static_cast<std::size_t>(std::max(0, count_)));

@@ -263,6 +263,9 @@ RAWPAGE_ACTION(ExportText,             "export.text",             Global, "actio
 RAWPAGE_ACTION(ExportImage,            "export.image",            Global, "action.export.image")
 RAWPAGE_ACTION(ExportEpub,             "export.epub",             Global, "action.export.epub")
 RAWPAGE_ACTION(ExportXml,              "export.xml",              Global, "action.export.xml")
+// Stage 8 T12 (D8-23): the IMAGES THE DOCUMENT HOLDS, exported as they are -- a JPEG byte for byte, the rest decoded at its
+// own size. Minted here (the plan's §4); `export.image` stays pictures OF PAGES (D8-22).
+RAWPAGE_ACTION(ExportImages,           "export.images",           Global, "action.export.images")
 
 RAWPAGE_ACTION(ConvertBatch,           "convert.batch",           Global, "action.convert.batch")
 RAWPAGE_ACTION(ConvertProfiles,        "convert.profiles",        Global, "action.convert.profiles")

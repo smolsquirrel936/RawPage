@@ -145,6 +145,8 @@ add_executable(rawpage_ui_tests
     # logical label, the read-only properties dialog, and a reading mode that restores the window it
     # hid rather than a default one.
     tst_properties.cpp
+    tst_exportdialog.cpp            # Stage 8 T12 -- the picture export's dialog: the settings first, the pages offered, a range
+                                    #   that does not read, black and white and one TIFF (S8 guide A-70, A-71)
     tst_conformancecopydialog.cpp   # Stage 8 T11 -- the conforming copy's dialog: the target, the resolution for part 1 alone (S8 guide A-65)
     tst_conformancedialog.cpp     # S8 T10 -- the conformance report: its rows, a row to its place, the targets, copy (A-64)
     tst_optimizerdialog.cpp       # S8 T9 -- what save.optimize asks: profiles, the audit, the estimate and its staleness (A-59)

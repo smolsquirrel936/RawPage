@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates `corpus/encrypted/` -- four genuinely encrypted documents.
+"""Generates `corpus/encrypted/` -- six genuinely encrypted documents.
 
 WHY THEY ARE REAL RATHER THAN DECORATIVE. D2-6 (`Stage2-Rendering-Plan.md` section 3) splits
 Stage 2's encryption story in two: PDFium opens these through a password callback, and the
@@ -153,13 +153,28 @@ def owner_empty_user():
 
     It opens with no prompt, which is what makes it worth having: a reader that treats "no password
     needed" as "not encrypted" gets every byte of this document wrong, and nothing on screen says
-    so. The permission bits are also the only place in the corpus where they are not the default --
-    they are a Stage 10 concern (`core/doc/Permissions`), recorded here so the fixture exists
-    before the code that reads it."""
-    # -3904: printing (bit 3) and high-quality printing (bit 12) cleared, the rest allowed.
+    so. Its permission bits were the corpus's first that are not the default."""
+    # -3904 (0xFFFFF0C0): bits 3 to 6 and 9 to 12 cleared -- printing, modifying, COPYING, annotating, filling forms,
+    # extracting, assembling and high-quality printing all denied; only bits 7 and 8 (reserved, 1) and 13 up stay set.
+    # (This comment said "printing and high-quality printing cleared, the rest allowed" until Stage 8 T12 read the
+    # bits through the engine: copying is denied too.)
     return _build(4, "encrypted/owner-empty-user.pdf",
                   "AES-128, empty user password, printing denied",
                   user="", permissions=-3904)
+
+
+@generator("no-copy.pdf")
+def no_copy():
+    """AES-128 with a USER password, copying denied and printing allowed at low quality only.
+
+    Stage 8 T12 (`Stage8-SaveExport-Plan.md` D8-25; guide A-74): the document a reader must refuse every export of
+    text or images and print at no more than 150 dpi -- opened with the user password -- and allow everything once the
+    owner password opens it. `owner-empty-user.pdf` cannot be the second half: its user password is empty, so it opens
+    with no prompt and never as its owner."""
+    # -2068 (0xFFFFF7EC): copying (bit 5) and high-quality printing (bit 12) cleared, the rest allowed.
+    return _build(4, "encrypted/no-copy.pdf",
+                  "AES-128, copying denied, printing at low quality only",
+                  permissions=-2068)
 
 
 def generate():

@@ -1,5 +1,6 @@
 #include "ui/shell/DocumentWindow.h"
 
+#include "core/doc/Permissions.h"   // S8 T12 (D8-25): copy not allowed
 #include "core/Log.h"
 #include "core/cmd/ActionRegistry.h"
 #include "core/cmd/CommandJournal.h"
@@ -1020,6 +1021,10 @@ void DocumentWindow::handDocumentTo(PageView* pane)
     // never a lambda, which is where `Qt::UniqueConnection` is a debug-only fail-fast (S4 guide I-09).
     connect(pane, &PageView::snapshotCopied, this, &DocumentWindow::snapshotCopied, Qt::UniqueConnection);
     connect(pane, &PageView::snapshotFailed, this, &DocumentWindow::snapshotFailed, Qt::UniqueConnection);
+    // S8 T12 (D8-25, Stage 8 guide I-27): a document that does not permit copying gives the snapshot nothing.
+    connect(pane, &PageView::snapshotRefused, this, &DocumentWindow::snapshotRefused, Qt::UniqueConnection);
+    if (const core::Permissions* permissions = services_.backend.permissions(handle_); permissions != nullptr)
+        pane->setCopyPermitted(static_cast<bool>(permissions->mayExport()));
     connect(pane, &PageView::cropAsked, this, &DocumentWindow::cropAsked, Qt::UniqueConnection);   // S7 T9
     connect(pane, &PageView::linkAsked, this, &DocumentWindow::linkAsked, Qt::UniqueConnection);   // S7 T12
     connect(pane, &PageView::linkClicked, this, &DocumentWindow::linkClicked, Qt::UniqueConnection);

@@ -40,6 +40,18 @@
 // both readers' facts and calls `assess()`; `tst_permissions` plants each disagreement with no engine
 // linked at all.
 
+// -------------------------------------------------------------------------------------------
+// WHAT STAGE 8 ADDS: WHAT AN ENCRYPTED DOCUMENT PERMITS A READER (D8-25)
+// -------------------------------------------------------------------------------------------
+// `DocumentRights`: the three facts of ISO 32000-1 Table 22 a reader must honour before Stage 10 enforces the rest --
+// print (bit 3), print at full quality (bit 12) and copy or otherwise extract text and graphics (bit 5). The ENGINE
+// reads them (`FPDF_GetDocPermissions`, which answers everything allowed for a document opened with its owner password
+// and for one not encrypted at all), the backend sets them at open, and they are kept whatever the document's edits
+// are refused for -- an encrypted document is refused every edit and is still exported as it permits.
+//   * `mayExport()`: every export of text or images, a copy to the clipboard, a snapshot and a drag -- refused by
+//     `error.export.copyForbidden` where copying is not permitted.
+//   * `mayPrint()`: `error.print.forbidden`; and `printDpiCap()`, `core::kLowQualityDpi` where only low quality is.
+
 #ifndef RAWPAGE_CORE_DOC_PERMISSIONS_H
 #define RAWPAGE_CORE_DOC_PERMISSIONS_H
 
@@ -65,6 +77,24 @@ class PageTree;
 // ISO 32000-1 Table 22 grants annotation and document assembly separately, and Stage 10 answers each by its bit.
 // EditOutline: Stage 7 T11; EditLayers: T17; EditTags: T18 -- the structure tree and the document's language (D7-48).
 enum class Operation { EditPages, Annotate, Attach, EditOutline, EditLayers, EditTags, EditMetadata };   // S8 T5: the last
+
+// D8-25: the three permission bits a reader honours. Default: everything allowed, as for a document not encrypted.
+struct DocumentRights {
+    bool print = true;
+    bool printHighQuality = true;
+    bool copy = true;
+
+    // From the `/P` value the engine answers (a signed 32-bit field, as unsigned). Bit 12 matters only with bit 3.
+    static DocumentRights fromBits(unsigned long bits) noexcept
+    {
+        DocumentRights out;
+        out.print = (bits & (1ul << 2)) != 0;
+        out.copy = (bits & (1ul << 4)) != 0;
+        out.printHighQuality = out.print && (bits & (1ul << 11)) != 0;
+        return out;
+    }
+    bool operator==(const DocumentRights&) const = default;
+};
 
 // One entry of a page's `/Annots`, as either reader sees it -- what D6-3 compares.
 struct AnnotationFact {
@@ -142,6 +172,14 @@ public:
     // its pictures and its printing are the engine's reading alone and stay allowed.
     bool readingsDisagree() const noexcept;
 
+    // STAGE 8 T12 (D8-25): what the document permits a reader -- set by the backend at open, kept through every other
+    // assessment. The header's last section.
+    void setRights(const DocumentRights& rights) noexcept { rights_ = rights; }
+    const DocumentRights& rights() const noexcept { return rights_; }
+    Status mayExport() const;
+    Status mayPrint() const;
+    int printDpiCap() const noexcept;
+
     bool canEditPages() const noexcept { return editable_; }
     QLatin1String refusalKey() const noexcept { return refusalKey_; }
     const QString& refusalContext() const noexcept { return refusalContext_; }
@@ -154,6 +192,7 @@ private:
     QString refusalContext_;
     std::vector<int> disagreeing_;   // 0-based pages whose /Annots the two readers read differently
     std::optional<long long> treeDamage_;   // S7 T2: an object the page walk noted
+    DocumentRights rights_;                 // S8 T12 (D8-25)
 };
 
 } // namespace rawpage::core

@@ -853,6 +853,13 @@ public:
     // A repaired document is copied from its repaired reading -- D3-6's complete section. Changes nothing.
     virtual Result<std::unique_ptr<RewriteSource>> rewriteSource(DocumentHandle document) = 0;
 
+    // A PICTURE FILE BEING WRITTEN -- Stage 8 T12 (`Stage8-SaveExport-Plan.md` D8-22; `core/export/ImageExport.h`). The
+    // encoders are `pdf/ops/`'s, because `ui/` may not write a file and a batch run has no `ui/`; `core/export/ExportRunner`
+    // feeds what the rasterizer drew into one of these, band by band. No document: it encodes rows, whatever drew them.
+    // Refused by key: `path` exists and `overwrite` is false (`error.export.exists`); the file cannot be made
+    // (`error.export.writeFailed`). Any thread.
+    virtual Result<std::unique_ptr<ImageFileWriter>> imageFileWriter(const QString& path, const ImageEncoding& encoding, bool overwrite) = 0;
+
     // MANY FILES MADE ONE -- Stage 7 T10 (`Stage7-Assembly-Plan.md` D7-16, `core/doc/Merge.h`). Each input read from its
     // path through the first-party reader, its pages copied with their comments, links, outline, form fields and
     // layers, and all of them built into ONE new document, verified as an extract's is -- returned in memory, never

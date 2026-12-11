@@ -225,7 +225,8 @@ look correct while PDFium silently failed.
 | `encrypted/rc4-128.pdf` | R3 / V2 | RC4, 128-bit key, with the 50-round key derivation that arrived with revision 3 |
 | `encrypted/aes-128.pdf` | R4 / V4 | AES-128 through a named crypt filter (`/StdCF`, `/CFM /AESV2`) — revision 4 is where crypt filters appear |
 | `encrypted/aes-256.pdf` | R6 / V5 | AES-256 (`/AESV3`), the ISO 32000-2 handler. **The only one not built on MD5**: Algorithm 2.B's iterated SHA-2/AES password hash, the file key wrapped in `/UE` and `/OE`, and no per-object key derivation at all. A reader that handles R2–R4 shares almost no code with one that handles this |
-| `encrypted/owner-empty-user.pdf` | R4 / V4 | AES-128 with an **empty user password** and printing denied (`/P -3904`). It opens with no prompt, which is what makes it worth having: a reader that treats *“no password needed”* as *“not encrypted”* gets every byte wrong and nothing on screen says so |
+| `encrypted/no-copy.pdf` | R4 / V4 | **Stage 8 T12.** AES-128 with the user password `user`, **copying denied and printing at low quality only** (`/P -2068`). Opened with the user password, every export of text or images is refused and a print is held to 150 dpi (D8-25, guide A-74); opened with `owner`, everything is allowed -- which `owner-empty-user.pdf`, opening with no prompt, can never show |
+| `encrypted/owner-empty-user.pdf` | R4 / V4 | AES-128 with an **empty user password** and printing denied (`/P -3904`, which denies copying and every other right too -- read through the engine at Stage 8 T12). It opens with no prompt, which is what makes it worth having: a reader that treats *“no password needed”* as *“not encrypted”* gets every byte wrong and nothing on screen says so |
 
 **Not here, and why.** No public-key (`/Filter /Adobe.PubSec`) encryption: opening it needs a
 recipient's private key, and a private key committed to a repository is a bad habit even when it

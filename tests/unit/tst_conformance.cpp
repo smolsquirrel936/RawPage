@@ -432,7 +432,7 @@ TEST_CASE("conformance every corpus file is checked at every target and our verd
     // The refusals that are not encryption: files with no page tree a walk can follow, damaged on purpose -- each listed,
     // so a new refusal is a red case, not a smaller count.
     for (const std::string& r : refusedOthers) UNSCOPED_INFO("refused: " << r);
-    CHECK(refusedOthers.size() + 5 == static_cast<std::size_t>(refused));
+    CHECK(refusedOthers.size() + 6 == static_cast<std::size_t>(refused));   // the six encrypted files; five until S8 T12's no-copy.pdf
     for (const std::string& r : refusedOthers) CHECK((r.rfind("malformed/", 0) == 0 || r.rfind("assembly/merge-not-a-pdf.pdf", 0) == 0));
     CHECK(files + refused == static_cast<int>(everyCorpusPdf().size()));
     UNSCOPED_INFO("checked " << files << " corpus files, " << refused << " refused");

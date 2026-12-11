@@ -42,6 +42,7 @@ add_library(rawpage_ui STATIC
     shell/MainWindowMetadata.cpp    # Stage 8 T5 -- Document Properties' command and Revert (D8-8, D8-10)
     shell/MainWindowOptimize.cpp    # Stage 8 T9 -- save.optimize and save.reduceSize: the copy, its run, its bar (D8-17)
     shell/MainWindowConformance.cpp # Stage 8 T10 -- save.checkConformance: the report, its check, a row to its page (D8-18)
+    shell/MainWindowExport.cpp    # Stage 8 T12 -- export.image and export.images: pictures of pages, the document's own (D8-22, D8-23)
     # S6 T14 (D6-18): the window's half of a sound comment -- the recorder and the WAV asked, a sound played.
     shell/MainWindowAudio.cpp
     shell/CommentMigration.h
@@ -377,6 +378,9 @@ add_library(rawpage_ui STATIC
     dialogs/ConformanceReportDialog.cpp
     dialogs/ConformanceCopyDialog.h    # S8 T11 (D8-19, D8-12): a conforming copy's target and flattening resolution
     dialogs/ConformanceCopyDialog.cpp
+    # Stage 8 T12 (D8-22): what a picture export draws and how it writes it.
+    dialogs/ExportDialog.h
+    dialogs/ExportDialog.cpp
 
     # Stage 3 T11. The recovery prompt's question -- recover, discard or decide later, per document -- and
     # nothing else: app/RecoveryPrompt discovers, and MainWindow::recoverDocument replays.

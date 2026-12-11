@@ -145,6 +145,7 @@
           "controls": [
             { "action": "export.html", "size": "small" },
             { "action": "export.text", "size": "small" },
+            { "action": "export.images", "size": "small" },
             { "action": "export.epub", "size": "small" },
             { "action": "export.xml", "size": "small" }
           ]

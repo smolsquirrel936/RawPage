@@ -10,6 +10,7 @@
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/ConformanceChecker.h"
 #include "pdf/ops/ConformanceRepair.h"
+#include "pdf/ops/ExportOps.h"
 #include "pdf/ops/FlattenOps.h"
 #include "pdf/ops/OptimizeOps.h"
 #include "pdf/ops/PageOps.h"
@@ -474,6 +475,12 @@ core::Result<core::RewriteSource::Audits> DocumentRewriter::Source::audit()
 core::Result<core::ConformanceReports> DocumentRewriter::Source::checkConformance()
 {
     return ConformanceChecker::check(view());
+}
+
+core::Result<core::EmbeddedImagesReport> DocumentRewriter::Source::exportImages(const core::EmbeddedImagesRequest& request,
+                                                                                const core::EmbeddedImagesProgress& progress)
+{
+    return ExportOps::exportImages(view(), request, engine_.images, progress);
 }
 
 core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,

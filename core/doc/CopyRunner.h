@@ -75,6 +75,7 @@ public:
     using AuditDone = std::function<void(Result<RewriteSource::Audits>)>;
     using EstimateDone = std::function<void(Result<CopyEstimate>)>;
     using CheckDone = std::function<void(Result<ConformanceReports>)>;
+    using ImagesDone = std::function<void(Result<EmbeddedImagesReport>)>;
 
     // `durableFiles` may be null, and every copy is then refused by key, as every save is.
     CopyRunner(IDocumentBackend& backend, platform::IDurableFiles* durableFiles);
@@ -106,6 +107,13 @@ public:
     // at a time with the others, refused at once by `error.rewrite.busy` beside one and by the backend's refusal of the
     // snapshot (an encrypted document: `error.pdf.encrypted`); `done` exactly once, posted back. Nothing written.
     Status check(DocumentHandle document, CheckDone done);
+
+    // ---- Stage 8 T12 (D8-23): THE DOCUMENT'S OWN IMAGES exported as they are, from the document as a save would write it
+    // NOW, on the worker (`RewriteSource::exportImages`): one run at a time with the others, refused at once by
+    // `error.rewrite.busy` beside one and by the backend's refusal of the snapshot (an encrypted document:
+    // `error.pdf.encrypted`); `progress` posted back between images; `cancel` answers the images finished so far with
+    // `cancelled` set. `done` exactly once, posted back. The permission to copy is the caller's to ask first (D8-25).
+    Status exportImages(DocumentHandle document, EmbeddedImagesRequest request, Progress progress, ImagesDone done);
 
     bool isRunning() const noexcept { return running_; }
     void cancel() noexcept { cancelled_->store(true); }

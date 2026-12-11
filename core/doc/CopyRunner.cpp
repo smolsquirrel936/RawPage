@@ -170,6 +170,30 @@ Status CopyRunner::check(DocumentHandle document, CheckDone done)
     return Status{};
 }
 
+Status CopyRunner::exportImages(DocumentHandle document, EmbeddedImagesRequest request, Progress progress, ImagesDone done)
+{
+    if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};
+    Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document);
+    if (!snapshot) return snapshot.error();
+    std::shared_ptr<RewriteSource> source(std::move(snapshot).value());
+    RAWPAGE_LOG_INFO(LogSubsystem::Save) << "images: started into" << request.folder << (request.overwrite ? "(replacing)" : "");
+    launch<EmbeddedImagesReport>(
+        [source, request = std::move(request)](const RewriteProgress& step, const std::atomic<bool>&) {
+            return source->exportImages(request, step);
+        },
+        std::move(progress), std::move(done), [](const Result<EmbeddedImagesReport>& answer) {
+            if (!answer) {
+                RAWPAGE_LOG_INFO(LogSubsystem::Save) << "images: refused --" << answer.error().messageKey << answer.error().context;
+                return;
+            }
+            RAWPAGE_LOG_INFO(LogSubsystem::Save) << "images:" << answer.value().written() << "written of"
+                                                 << static_cast<int>(answer.value().images.size())
+                                                 << (answer.value().cancelled ? "-- cancelled" : "")
+                                                 << (answer.value().complete ? "" : "-- a page not read to its end");
+        });
+    return Status{};
+}
+
 Status CopyRunner::estimate(DocumentHandle document, RewriteOptions options, Progress progress, EstimateDone done)
 {
     if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};

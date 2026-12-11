@@ -200,6 +200,13 @@ add_library(rawpage_core STATIC
     doc/Conformance.h
     doc/Conformance.cpp
     doc/ConformanceTarget.h
+    # Stage 8 T12 (D8-22, D8-23) -- pictures out: what a picture is written as and the writer the backend lends; which
+    # pages, which names, and the run that draws them in bands and writes them.
+    export/ImageExport.h
+    export/ExportPlan.h
+    export/ExportPlan.cpp
+    export/ExportRunner.h
+    export/ExportRunner.cpp
     # Stage 7 T14 (D7-7, D7-14, D7-44) -- a header, a footer or a Bates number: its fields expanded and its lines placed
     # per page as shown, and one Bates number line shared by several documents.
     doc/HeaderFooter.h
