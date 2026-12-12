@@ -24,6 +24,8 @@
 > then), open. M-07 not walked -- P-3, a printer on paper, is still open.** **The push of T12 and T13 (run 48902344815) raised
 > I-29 and I-30, two of T12's cases red on CI and nothing in the product, both fixed and closed 2026-12-12 (run 48914919033);
 > the soak of 2026-12-11 raised I-31, `fuzz_assembly` hung past its budget with no log kept, open.**
+> **M-01 (metadata and Revert) walked and signed off by the user 2026-12-12**, raising nothing; M-02, M-03, M-05, M-07 and M-08,
+> 8a's other walks, not walked.
 > **133 automated** (A-01 … A-133) and **11 manual** (M-01 … M-11).
 >
 > **Two halves, per [`CLAUDE.md`](../CLAUDE.md): [§5 Automated](#5-automated-verification--i-run-this)**
@@ -1290,16 +1292,28 @@ Three things about the state you will be walking, so a planned absence is not re
 
 ---
 
-**M-01 · Metadata and Revert** ☐
+**M-01 · Metadata and Revert** ✅ *signed off by the user 2026-12-12*
 - **Goal** What you type is what other programs show.
 - **Pre** T5. Copies of `meta-disagree.pdf` and one of your own PDFs in `tests\manual\M-01`; P-2.
 - **Steps**
   1. `Ctrl+D` on the first; read how the two disagreeing titles are shown. Change the title and the keywords; save.
   2. Open it in Acrobat (File › Properties) and look at Explorer's *Details*.
   3. On your own file, change the author only; save; compare in Acrobat everything else that was there.
-  4. Move three pages, then revert.
+  4. On a file of four pages or more -- your own, or a copy of `assembly/odd-count-17.pdf` -- move three pages, then revert.
 - **Expect** The disagreement is plain before the edit and gone after it; Acrobat shows your values and a modification date of the save; nothing else in your file's properties changed; revert asks, and the pages are back where the file has them.
 - **If it fails** Note the field and the program; a field lost from your own file is S1.
+- **Walked 2026-12-12 by the user** on the release build of `7b0d4dc` (`rawpage` unchanged since T13's `cbf9db6`; ninja had
+  no work), copies in `tests\manual\M-01`, its chords swept first with `RegisterHotKey` -- `Ctrl+D`, `Ctrl+S`, `Ctrl+Shift+U`
+  and `Ctrl+Z` free, the sweep's control (`Ctrl+Shift+F12`, taken by the sweep itself first) reported held (1409). Every step
+  as expected, the user's word. **Read back with pypdf:** `meta-disagree.pdf` saved incrementally, its title, author and
+  keywords one value in both halves, `/ModDate` and `xmp:ModifyDate`/`xmp:MetadataDate` the save's second (16:31:32 +08:00),
+  every other Info and XMP field as generated. **Deviation:** step 4 cannot be walked on a one-page file, so it was walked on
+  a copy of `assembly/odd-count-17.pdf` -- three pages moved, reverted, the file on disk still `C17-0001` … `C17-0017` in
+  order -- and step 3 first on that copy too (five Info keys, no packet), then **again on the user's own file**, a 22-page,
+  55 MB Canva export with an XMP packet and a custom Info key (`/containsAiGeneratedContent`): its revision before the save,
+  cut at its first `%%EOF`, against the file after -- Info changed in `/Author` and `/ModDate` alone, `/Trapped` and the
+  custom key kept; the packet differing in `dc:creator` and the two dates alone, every other line byte for byte; 3,732 bytes
+  appended. Step 4 named no file until this walk; it now names one of four pages or more.
 
 **M-02 · The copies in other readers** ☐
 - **Goal** D8-34's last oracle: files we packed, renumbered and linearized, in readers that are not PDFium.
