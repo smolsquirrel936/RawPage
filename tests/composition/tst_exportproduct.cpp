@@ -156,7 +156,15 @@ TEST_CASE("export through the window: the snapshot's band is the selection, draw
     ui::MainWindow::setExportAnswerForTesting(asked, std::nullopt, std::nullopt);
     REQUIRE(product.window->exportPictures(product.document()));
     waitUntil([&] { return !product.window->isExporting(); });
-    REQUIRE(product.window->lastPictureOutcome()->written == std::vector<QString>{QStringLiteral("cut.bmp")});
+    // Stage 8 guide I-36: WHY a run stopped is named before what it wrote -- CI's runner once wrote nothing here, and the
+    // case's first assertion on the outcome was the one that lost its cause.
+    REQUIRE(product.window->lastPictureOutcome().has_value());
+    const core::PictureOutcome& outcome = *product.window->lastPictureOutcome();
+    INFO("failed " << (outcome.failed ? QString(outcome.failed->messageKey).toStdString() + " " + outcome.failed->context.toStdString()
+                                      : std::string("no"))
+                   << ", pages drawn " << outcome.pagesDrawn << " of " << outcome.pagesAsked << ", cancelled " << outcome.cancelled);
+    CHECK_FALSE(outcome.failed.has_value());
+    REQUIRE(outcome.written == std::vector<QString>{QStringLiteral("cut.bmp")});
     // Its size is the region's, at 144 dpi: two pixels a point, give or take the edge rounded outward.
     QFile file(QDir(out).filePath(QStringLiteral("cut.bmp")));
     REQUIRE(file.open(QIODevice::ReadOnly));
