@@ -180,11 +180,20 @@ jobs:
       # a single malformed file that takes 30 s to lex or parse is a hang by any reading.
       #
       # `set -o pipefail` so tee cannot swallow the fuzzer's exit code.
+      #
+      # `timeout`: the soak plus ten minutes, then SIGABRT, then SIGKILL 30 s on. A hang that -timeout
+      # does not catch must end the STEP, not the job: the job's limit skips every later step, the log's
+      # upload among them, and GitHub then keeps no log of the job either -- run 48857835188's
+      # fuzz_assembly ran 40 minutes past its 600 s and left nothing to read (Stage 8 guide I-31).
+      # SIGABRT, not SIGTERM, because libFuzzer answers an abort as a crash -- the stack in the log and
+      # the input it was running written to soak/artifacts/crash-* -- and a TERM only as "interrupted".
+      # Exit 124 or 137 is that hang, and the summary then shows no final stats.
       - name: Soak ${{ matrix.target }} for ${{ env.SOAK_SECONDS }} s
         run: |
           set -o pipefail
           mkdir -p soak/corpus soak/artifacts
-          ./build/portable-fuzz/bin/${{ matrix.target }} soak/corpus ${{ matrix.seeds }} \
+          timeout --signal=ABRT --kill-after=30 $(( SOAK_SECONDS + 600 )) \
+            ./build/portable-fuzz/bin/${{ matrix.target }} soak/corpus ${{ matrix.seeds }} \
               -max_total_time="$SOAK_SECONDS" \
               -timeout=30 \
               -error_exitcode=1 \

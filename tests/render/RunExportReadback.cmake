@@ -16,7 +16,7 @@ endforeach()
 # THE JUDGE FIRST (convention 7): six planted faults in Pillow's own files, each of which it must find, and a clean set.
 execute_process(COMMAND "${PYTHON}" "${CHECKER}" --self-test RESULT_VARIABLE judged)
 if(NOT judged EQUAL 0)
-    message(FATAL_ERROR "check-image-export.py --self-test: exit ${judged} -- the judge does not find what it must; nothing was read back")
+    message(FATAL_ERROR "check-image-export.py --self-test under ${PYTHON}: exit ${judged} -- the judge does not find what it must; nothing was read back")
 endif()
 
 execute_process(COMMAND "${TEST_BINARY}" "[A-70-files]" RESULT_VARIABLE rc)

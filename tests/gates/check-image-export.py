@@ -30,7 +30,8 @@ try:
     import numpy as np
     from PIL import Image
 except ImportError as missing:   # pragma: no cover - the judge's own absence
-    print("check-image-export: needs Pillow and numpy -- %s" % missing)
+    # The interpreter named, so a judge run by another Python than the one they were installed into says so (Stage 8 guide I-30).
+    print("check-image-export: needs Pillow and numpy -- %s (in %s)" % (missing, sys.executable))
     sys.exit(2)
 
 

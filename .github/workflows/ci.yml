@@ -322,16 +322,24 @@ jobs:
         run: .\scripts\fetch-pdfium.ps1
 
       # Stage 8 T12 (guide A-70): render.export.readback's judge, tests/gates/check-image-export.py, reads the product's
-      # pictures with Pillow and numpy -- verification tools, pinned, never linked and never shipped (plan D8-34). Into the
-      # interpreter CMake's find_package(Python3) finds, which is the runner's default python.
+      # pictures with Pillow and numpy -- verification tools, pinned, never linked and never shipped (plan D8-34).
+      # Installed into the runner's default python, and Configure is HANDED that interpreter: left to itself,
+      # find_package(Python3) chose another of the runner's Pythons, and the case failed "No module named 'numpy'"
+      # (Stage 8 guide I-30, run 48902344815).
       - name: Pillow and numpy for the picture read-back
         shell: pwsh
-        run: python -m pip install pillow==11.0.0 numpy==2.1.3
+        run: |
+          $python = (Get-Command python).Source
+          & $python -m pip install pillow==11.0.0 numpy==2.1.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $python -c "import sys, numpy, PIL; print(sys.executable, sys.version.split()[0], 'numpy', numpy.__version__, 'Pillow', PIL.__version__)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "RAWPAGE_PYTHON=$python" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       # Configure is where vcpkg builds the manifest's ports, into VCPKG_DEFAULT_BINARY_CACHE.
       - name: Configure
         id: configure
-        run: cmake --preset x64-release
+        run: cmake --preset x64-release "-DPython3_EXECUTABLE=$env:RAWPAGE_PYTHON"
 
       # Saved straight after Configure, even when a later step fails, for the reason the Qt cache
       # is -- and only when Configure SUCCEEDED: a configure that stopped part-way (a download

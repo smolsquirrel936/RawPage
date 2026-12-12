@@ -178,13 +178,16 @@ struct JpegReadError {
     std::jmp_buf escape;
 };
 void jpegReadExit(j_common_ptr info) { std::longjmp(reinterpret_cast<JpegReadError*>(info->err)->escape, 1); }
-bool jpegDecode(jpeg_decompress_struct& reader, JpegReadError& error, const QByteArray& bytes, Decoded& out)
+// `samplingH` is read BEFORE `jpeg_finish_decompress`: libjpeg frees `comp_info` with the image's pool there, and
+// reading it after was a use-after-free that only CI's ASan saw (Stage 8 guide I-29).
+bool jpegDecode(jpeg_decompress_struct& reader, JpegReadError& error, const QByteArray& bytes, Decoded& out, int* samplingH)
 {
     if (setjmp(error.escape) != 0) return false;
     jpeg_create_decompress(&reader);
     jpeg_mem_src(&reader, reinterpret_cast<const unsigned char*>(bytes.constData()), static_cast<unsigned long>(bytes.size()));
     jpeg_read_header(&reader, TRUE);
     jpeg_start_decompress(&reader);
+    if (samplingH != nullptr && reader.num_components > 0) *samplingH = reader.comp_info[0].h_samp_factor;
     out.width = static_cast<int>(reader.output_width);
     out.height = static_cast<int>(reader.output_height);
     out.channels = reader.output_components;
@@ -205,8 +208,7 @@ std::optional<Decoded> readJpeg(const QString& path, int* samplingH = nullptr)
     reader.err = jpeg_std_error(&error.base);
     error.base.error_exit = &jpegReadExit;
     Decoded out;
-    const bool ok = jpegDecode(reader, error, bytes, out);
-    if (ok && samplingH != nullptr && reader.num_components > 0) *samplingH = reader.comp_info[0].h_samp_factor;
+    const bool ok = jpegDecode(reader, error, bytes, out, samplingH);
     jpeg_destroy_decompress(&reader);
     if (!ok) return std::nullopt;
     return out;
