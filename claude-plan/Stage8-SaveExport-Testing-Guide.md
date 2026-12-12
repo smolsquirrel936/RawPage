@@ -31,8 +31,9 @@
 > reading back its copies found **I-35 (S2**: a copy keeps the original's `/Producer`, which D8-9 says a copy sets, and an
 > unsaved edit's copy keeps the old date -- the date's rule decided by the user the same day). **All four fixed the same day
 > at the user's word (A-134 … A-138; 27 planted faults, 25 red at once, P6 red once A-135 gained a check, S5 green and the flag it planted out removed): I-35 closed, I-32 … I-34 fixed and
-> the look, the size and the wheel the user's to judge on the real desktop.** M-02 is not yet signed off; M-03, M-05, M-07
-> and M-08, 8a's other walks, not walked.
+> the look, the size and the wheel the user's to judge on the real desktop.** **M-02 signed off by the user 2026-12-12**, its
+> *Fast Web View: No* on the smallest copy Acrobat's size and not the writer (M-02's record). M-03, M-05, M-07 and M-08, 8a's
+> other walks, not walked.
 > **138 automated** (A-01 … A-138) and **11 manual** (M-01 … M-11).
 >
 > **Two halves, per [`CLAUDE.md`](../CLAUDE.md): [§5 Automated](#5-automated-verification--i-run-this)**
@@ -1402,7 +1403,7 @@ Three things about the state you will be walking, so a planned absence is not re
   custom key kept; the packet differing in `dc:creator` and the two dates alone, every other line byte for byte; 3,732 bytes
   appended. Step 4 named no file until this walk; it now names one of four pages or more.
 
-**M-02 · The copies in other readers** ☐
+**M-02 · The copies in other readers** ✅ *signed off by the user 2026-12-12*
 - **Goal** D8-34's last oracle: files we packed, renumbered and linearized, in readers that are not PDFium.
 - **Pre** T9. Copies of `refs-every-kind.pdf`, `merge-a.pdf`, `layers.pdf` and two of your own in `tests\manual\M-02`; P-2.
 - **Steps**
@@ -1411,6 +1412,23 @@ Three things about the state you will be walking, so a planned absence is not re
   3. In Acrobat, look at *Fast Web View* in the properties.
 - **Expect** No repair message anywhere; everything works as in the original; *Fast Web View: Yes*; the tab kept its name, its undo and its own file.
 - **If it fails** Note the reader, the file and what is missing; anything missing is S1.
+- **Walked 2026-12-12 by the user** on the release build of `7b0d4dc` (`rawpage` unchanged since T13), copies in
+  `tests\manual\M-02`: `refs-every-kind.pdf`, `merge-a.pdf`, `layers.pdf` and two of the user's -- a 22-page Canva export
+  (PDF 1.4) and a 79-page pdfTeX paper -- each given a page turn (`Ctrl+R`) left unsaved, then *Optimize* from *Lossless*,
+  packed and renumbered, *Fast Web View* ticked, *Compatibility* PDF 1.7. Its chords swept first with `RegisterHotKey` --
+  `Ctrl+R`, `Ctrl+Z`, `Ctrl+O`, `Ctrl+D` free, the sweep's control (`Ctrl+Shift+F12`, taken by the sweep itself first)
+  reported held (1409). **Steps 1 and 2 as expected, the user's word** -- each copy in Acrobat 26.3 and Firefox with no repair
+  message, bookmarks, links, page labels, fields and layers as the original, each tab its own name and `Ctrl+Z` turning its
+  page back. **Step 3: *Fast Web View: Yes* on four, *No* on `layers (optimized).pdf`** -- **Acrobat's size, not the writer:**
+  qpdf 11.9.1 finds all five linearized (`tests/gates/check-linearization.py`, its controls behaving), and of qpdf's own
+  linearizations Acrobat said *No* to `layers.pdf`'s and *Yes* to `merge-a.pdf`'s; of four further controls of `layers.pdf`
+  -- passed through the controls' script unchanged, padded past 6 KB, without its `/AS`, without `/OCProperties` -- only the
+  padded one read *Yes*. Every linearized file of 3,864 bytes or less read *No* in this Acrobat, of 4,694 or more *Yes*; our
+  copy is 2,946 bytes (2,951 made again after I-35's fix). **Read back:** `qpdf --check` no error in any copy, each packed
+  (2 … 89 object streams), each holding the unsaved turn; the three corpus originals byte-identical to the corpus, the
+  user's not modified. **Raised:** I-33 and I-34 by the user, I-35 by the read-back -- all three fixed the same day
+  (`08dcd2b`, A-134 … A-137); `layers (optimized).pdf` made again at 21:16 on that build says *RawPage 0.1.0* and the
+  second it was made.
 
 **M-03 · A 200 MB scan made smaller** ☐
 - **Goal** The roadmap's emphasis: whether what is left is still worth reading.
