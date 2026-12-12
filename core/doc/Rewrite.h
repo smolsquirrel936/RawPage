@@ -26,6 +26,7 @@
 #include "core/export/ImageExport.h"
 #include "core/text/PageTextModel.h"
 
+#include <QDateTime>
 #include <QString>
 
 #include <functional>
@@ -273,6 +274,17 @@ struct BuiltCopy {
     std::string bytes;      // the whole file; `report.bytes` is its size
     RewriteReport report;
     SpaceAudit audit;       // of `bytes`: its sum is `bytes`' size
+};
+
+// WHAT A COPY SAYS OF ITSELF -- Stage 8 guide I-35 (D8-9, as the user decided it 2026-12-12). Handed to
+// `IDocumentBackend::rewriteSource` by `CopyRunner` for a copy it makes; empty for anything else that reads a snapshot.
+//   `modified`: the copy's date, composed into the snapshot as a save composes its own -- written beside the unsaved
+//               update and never instead of one, so a copy holding changes the file on disk does not have is dated and
+//               a copy of an unchanged document keeps the document's date. A copy's own passes are not a change.
+//   `producer`: its `/Producer` and `pdf:Producer` (`pdf/ops/MetadataOps::produce`); empty, the source's as written.
+struct CopyStamp {
+    std::optional<QDateTime> modified;
+    QString producer;
 };
 
 class RewriteSource {

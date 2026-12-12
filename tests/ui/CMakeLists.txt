@@ -152,6 +152,8 @@ add_executable(rawpage_ui_tests
     tst_conformancecopydialog.cpp   # Stage 8 T11 -- the conforming copy's dialog: the target, the resolution for part 1 alone (S8 guide A-65)
     tst_conformancedialog.cpp     # S8 T10 -- the conformance report: its rows, a row to its place, the targets, copy (A-64)
     tst_optimizerdialog.cpp       # S8 T9 -- what save.optimize asks: profiles, the audit, the estimate and its staleness (A-59)
+    tst_wheelguard.cpp            # S8 guide I-34 -- the wheel steps a dropdown or a number box only while focused (A-136)
+    tst_dialogsizer.cpp           # S8 guide I-33 -- a dialog opens at its content's size, capped to its screen (A-137)
     tst_flattendialog.cpp         # S8 T6 -- what save.flatten asks and the one command its OK makes (S8 guide A-44)
     tst_metadatadialog.cpp        # S8 T5 -- Document Properties edits: one command per OK, a packet refused in place, a
                                   #   disagreement shown with neither half chosen, read-only saying why (S8 guide A-37)

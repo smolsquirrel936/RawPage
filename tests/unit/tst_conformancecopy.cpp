@@ -17,6 +17,7 @@
 #include "SaveSession.h"
 #include "TinyPdf.h"
 #include "core/doc/Conformance.h"
+#include "core/doc/CopyRunner.h"
 #include "core/doc/XmpPacket.h"
 #include "pdf/cos/IncrementalWriter.h"
 #include "pdf/cos/XrefRepair.h"
@@ -151,9 +152,11 @@ std::vector<std::string> everyCorpusPdf()
     return files;
 }
 
+// Stage 8 guide I-35: with the producer every copy the product makes carries (D8-9), so a claim is judged on the copy
+// the product writes -- the producer in both halves, which PDF/A holds to agree.
 core::Result<core::BuiltCopy> copyOf(const std::string& bytes, ConformanceTarget target, core::RewriteEngine engine = standIn())
 {
-    auto source = DocumentRewriter::Source::open(bytes, std::move(engine));
+    auto source = DocumentRewriter::Source::open(bytes, std::move(engine), core::CopyRunner::defaultProducer());
     if (!source) return source.error();
     return source.value()->build(conforming(target), {});
 }
@@ -193,6 +196,15 @@ TEST_CASE("conformance copy every corpus file to 1b 2b and 3b claims exactly whe
             if (report.claimed) {
                 ++claimed[level];
                 if (!now->conforms() || !now->claimed) failures.push_back(relative + " " + level + ": claimed, and its file does not conform");
+                {
+                    // I-35: the producer in both halves of the copy the claim is made of.
+                    auto opened = pdf::cos::openWithRepair(copy.value().bytes);
+                    REQUIRE(opened);
+                    const pdf::ops::MetadataOps::Reading reading = pdf::ops::MetadataOps::read(opened.value().table);
+                    if (reading.metadata.producer != core::CopyRunner::defaultProducer()
+                        || reading.metadata.xmp.value(core::XmpField::Producer) != std::optional<QString>(core::CopyRunner::defaultProducer()))
+                        failures.push_back(relative + " " + level + ": claimed, and its producer is not ours in both halves");
+                }
                 const QString name = QString::fromStdString(relative).replace(QLatin1Char('/'), QLatin1Char('-'));
                 const QString path = base + QLatin1Char('/') + QString::fromStdString(level) + QLatin1Char('/') + name;
                 QDir().mkpath(QFileInfo(path).absolutePath());

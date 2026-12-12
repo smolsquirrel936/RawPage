@@ -319,7 +319,8 @@ public:
     {
         return pdf::ops::ImageWriter::open(path, encoding, overwrite);
     }
-    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle handle) override
+    // Stage 8 guide I-35: and its stamp -- the date composed beside the unsaved update, the producer handed to the source.
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle handle, const core::CopyStamp& stamp = {}) override
     {
         auto* entry = find(handle);
         if (entry == nullptr) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.backend.unknownDocument")};
@@ -328,11 +329,14 @@ public:
                                QLatin1String(entry->permissions.refusalKey())};
         QByteArray whole = entry->bytes;
         if (entry->sink) {
+            entry->sink->setModified(stamp.modified);
             auto composed = pdf::ops::RevisionWriter::compose(*entry->sink, entry->repair.requiresSaveAs());
+            entry->sink->setModified(std::nullopt);
             if (!composed) return composed.error();
             whole = composed.value().bytes;
         }
-        auto source = pdf::ops::DocumentRewriter::Source::open(std::string(whole.constData(), static_cast<std::size_t>(whole.size())));
+        auto source = pdf::ops::DocumentRewriter::Source::open(std::string(whole.constData(), static_cast<std::size_t>(whole.size())),
+                                                              {}, stamp.producer);
         if (!source) return source.error();
         return std::unique_ptr<core::RewriteSource>(std::move(source).value());
     }

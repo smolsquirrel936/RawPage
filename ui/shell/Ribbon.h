@@ -155,6 +155,35 @@ private:
 };
 
 // -------------------------------------------------------------------------------------------
+// RibbonPage -- one tab's body: its groups, laid out by `RibbonPageLayout`, and THE LINE BETWEEN EACH TWO.
+// -------------------------------------------------------------------------------------------
+// Stage 8 guide I-32 (the look the user chose 2026-12-12): a vertical line in the gap between each two neighbouring
+// groups -- not before the first, not after the last -- inset a few pixels from the body's top and bottom and running
+// past the caption row, so a caption belongs to the group on its left; between collapsed groups as between expanded ones.
+//   * PAINTED, NOT A WIDGET: `RibbonPageLayout` takes every item for a `RibbonGroup` and the tab order is rebuilt on
+//     every change of the collapsed set (Stage 1 guide I-05) -- a separator widget would be an item in both. It is drawn
+//     in the layout's existing gap, so no collapse threshold moves.
+//   * ONE LOGICAL PIXEL FILLED, not a cosmetic hairline: at this machine's 150 % a hairline on a half device pixel is
+//     clipped away (`DockEdge.h`, Stage 5 guide A-123); a filled strip is 1.5 device pixels and always shows.
+//   * `QPalette::Mid`, the theme's `Border` token, which `ThemeManager` sets in both themes (conventions 20 and 21) --
+//     the colour `DockEdge` and the split band already draw their edges in.
+class RibbonPage : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit RibbonPage(QWidget* parent = nullptr);
+
+    // Where each line is drawn, in this widget's coordinates: one per two neighbouring visible groups, in visual order.
+    // Read by the widget suite, so the rule is asserted and not looked at.
+    QList<QRect> dividerRects() const;
+
+    static constexpr int kDividerInset = 4;
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+};
+
+// -------------------------------------------------------------------------------------------
 // Ribbon -- tab strip, overflow chevron, contextual tabs, F9 collapse, key tips.
 // -------------------------------------------------------------------------------------------
 class Ribbon : public QWidget {

@@ -851,7 +851,9 @@ public:
     // key: an unknown handle; a document the first-party reader declines (`error.pdf.encrypted`); one whose two readings
     // disagree (`error.rewrite.readingsDisagree`, `Permissions::readingsDisagree`); an update that does not compose.
     // A repaired document is copied from its repaired reading -- D3-6's complete section. Changes nothing.
-    virtual Result<std::unique_ptr<RewriteSource>> rewriteSource(DocumentHandle document) = 0;
+    // Stage 8 guide I-35: `stamp`, what the copy says of itself (`core/doc/Rewrite.h`) -- its date composed into the
+    // snapshot beside the unsaved update, as a save's is, and its producer handed to the source.
+    virtual Result<std::unique_ptr<RewriteSource>> rewriteSource(DocumentHandle document, const CopyStamp& stamp = {}) = 0;
 
     // A PICTURE FILE BEING WRITTEN -- Stage 8 T12 (`Stage8-SaveExport-Plan.md` D8-22; `core/export/ImageExport.h`). The
     // encoders are `pdf/ops/`'s, because `ui/` may not write a file and a batch run has no `ui/`; `core/export/ExportRunner`

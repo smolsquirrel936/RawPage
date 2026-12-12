@@ -9,6 +9,7 @@
 // groups in visual order. Every one of those is a criterion that a person watching a window would
 // have called "fine".
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/cmd/ActionRegistry.h"
@@ -18,20 +19,29 @@
 #include "ui/shell/Ribbon.h"
 #include "ui/shell/RibbonModel.h"
 #include "ui/shell/RibbonTabBuilder.h"
+#include "ui/shell/ThemeManager.h"
 
+#include <QApplication>
 #include <QCoreApplication>
+#include <QPalette>
+#include <QtMath>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <cmath>
+#include <QImage>
 #include <QLabel>
 #include <QSet>
 #include <QTranslator>
 #include <QTabBar>
 #include <QToolButton>
 #include <QWidget>
+
+#include <algorithm>
+#include <iostream>
 
 using namespace rawpage;
 using namespace rawpage::ui;
@@ -529,3 +539,105 @@ TEST_CASE("Tab visits the groups in visual order after any change of the collaps
     CHECK(lastGroup == groupsInVisualOrder.size() - 1);
 }
 
+
+// ==========================================================================================
+// Stage 8 guide I-32 (A-138): the line between each two groups, and the captions in bold
+// ==========================================================================================
+// WHAT IT DOES NOT COVER (convention 19): a person reading the ribbon on `QT_QPA_PLATFORM=windows` at 150 % -- the line
+// is rendered here into an image at 1.5, at the offscreen platform's metrics, and the walk sees the real one. The two
+// themes are the `Border` token of each, set on the page's own palette (what `ThemeManager::apply` sets process-wide),
+// so no case after this one inherits a theme.
+
+TEST_CASE("ribbon a line is drawn between each two neighbouring groups and nowhere else, at 1 and 1.5, in both themes",
+          "[ribbon][A-138][S8-I-32]")
+{
+    Fixture fixture;
+    REQUIRE(fixture.problems.isEmpty());
+    int pagesSeen = 0;
+    int collapsedSeen = 0;
+    int dividersSeen = 0;
+    for (int index = 0; index < fixture.ribbon.pageCount(); ++index) {
+        RibbonPageLayout* layout = fixture.ribbon.layoutOfPage(index);
+        if (layout == nullptr) continue;
+        auto* page = qobject_cast<RibbonPage*>(layout->parentWidget());
+        INFO("page " << fixture.ribbon.pageTitle(index).toStdString());
+        REQUIRE(page != nullptr);
+        ++pagesSeen;
+        fixture.ribbon.setCurrentPage(index);
+        for (const int width : {layout->sizeHint().width() + 120, 640}) {
+            INFO("width " << width);
+            fixture.resizeTo(width);
+            collapsedSeen += layout->collapsedCount();
+            QList<RibbonGroup*> groups;
+            for (RibbonGroup* group : page->findChildren<RibbonGroup*>(Qt::FindDirectChildrenOnly))
+                if (!group->isHidden()) groups.append(group);
+            std::sort(groups.begin(), groups.end(), [](RibbonGroup* a, RibbonGroup* b) { return a->x() < b->x(); });
+            const QList<QRect> dividers = page->dividerRects();
+            REQUIRE(dividers.size() == groups.size() - 1);
+            dividersSeen += static_cast<int>(dividers.size());
+            for (int i = 0; i < dividers.size(); ++i) {
+                const QRect before = groups[i]->geometry();
+                const QRect after = groups[i + 1]->geometry();
+                // In the gap: never inside a group.
+                CHECK(dividers[i].left() > before.right());
+                CHECK(dividers[i].right() < after.left());
+                CHECK(dividers[i].width() == 1);
+                // Inset at the top, and down past the caption row.
+                CHECK(dividers[i].top() == before.top() + RibbonPage::kDividerInset);
+                CHECK(dividers[i].bottom() >= before.bottom() - kRibbonTitleHeight);
+            }
+            // DRAWN where it says, in each theme's border colour, at both scales; and not beside the row's two ends.
+            for (const ThemeManager::Resolved theme : {ThemeManager::Resolved::Light, ThemeManager::Resolved::Dark}) {
+                const QColor border = ThemeManager::colorFor(ThemeToken::Border, theme);
+                QPalette palette = page->palette();
+                palette.setColor(QPalette::Mid, border);
+                page->setPalette(palette);
+                for (const qreal scale : {1.0, 1.5}) {
+                    INFO("scale " << scale << (theme == ThemeManager::Resolved::Light ? " light" : " dark"));
+                    QImage image(QSize(qCeil(page->width() * scale), qCeil(page->height() * scale)), QImage::Format_ARGB32);
+                    image.setDevicePixelRatio(scale);
+                    image.fill(Qt::transparent);
+                    page->render(&image);
+                    const auto inkAt = [&](int logicalX, int logicalY) {
+                        const int y = qFloor(logicalY * scale);
+                        for (int x = qFloor(logicalX * scale); x < qCeil((logicalX + 1) * scale); ++x)
+                            if (x >= 0 && x < image.width() && QColor(image.pixel(x, y)) == border) return true;
+                        return false;
+                    };
+                    for (const QRect& divider : dividers) {
+                        CHECK(inkAt(divider.x(), divider.center().y()));
+                        CHECK(inkAt(divider.x(), divider.top()));
+                        CHECK(inkAt(divider.x(), divider.bottom()));
+                    }
+                    if (!groups.isEmpty()) {
+                        const int middle = groups.first()->geometry().center().y();
+                        CHECK_FALSE(inkAt(groups.first()->x() - 1, middle));
+                        CHECK_FALSE(inkAt(groups.last()->geometry().right() + 1, middle));
+                    }
+                }
+            }
+            page->setPalette(QPalette());
+        }
+    }
+    std::cout << "ribbon dividers: " << pagesSeen << " pages, " << dividersSeen << " lines checked, " << collapsedSeen
+              << " collapsed groups among them\n";
+    CHECK(pagesSeen > 0);
+    CHECK(collapsedSeen > 0);   // the collapsed state was visited, not only the expanded one
+}
+
+TEST_CASE("ribbon every group's caption is bold at the size and colour it had", "[ribbon][A-138][S8-I-32]")
+{
+    Fixture fixture;
+    int captions = 0;
+    for (RibbonGroup* group : fixture.ribbon.findChildren<RibbonGroup*>()) {
+        const QList<QLabel*> direct = group->findChildren<QLabel*>(Qt::FindDirectChildrenOnly);
+        REQUIRE(direct.size() == 1);   // the caption is the group's one label of its own
+        const QLabel* caption = direct.first();
+        INFO(caption->text().toStdString());
+        CHECK(caption->font().bold());
+        CHECK(caption->font().pointSizeF() == Catch::Approx(group->font().pointSizeF() * 0.85).margin(0.01));
+        CHECK_FALSE(caption->isEnabled());   // the muted colour, as before
+        ++captions;
+    }
+    CHECK(captions > 0);
+}

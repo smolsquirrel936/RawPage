@@ -80,13 +80,19 @@ public:
         std::string prepared;        // the document after the passes: what the writer was given
         cos::FullRewrite file;       // what the writer wrote, and what it did
         core::RewriteReport report;
+        QString producer;            // Stage 8 guide I-35: the producer the copy was given (`make`), empty for none
+        bool producerPacket = false; // and whether its packet was written to say so (`MetadataOps::produce`)
     };
 
     // Steps 1 and 2, in memory. `progress` is asked before each (0 and 1 of `kSteps`); false: `error.rewrite.cancelled`.
     // Stage 8 T7: `engine` decodes what only the engine can (JBIG2, D8-14); T8: and answers a face for a font the file
     // does not carry (D8-15). Either empty: what it would have served is left and listed.
+    // Stage 8 guide I-35 (D8-9): `producer`, the copy's `/Producer` and `pdf:Producer` (`MetadataOps::produce`), written
+    // FIRST -- before the passes, so a copy that discards the metadata (D8-16) discards it too, and a conforming copy's
+    // repair writes its packet from an Info dictionary that already says it. Empty: the source's, as written.
     static core::Result<Made> make(std::string_view source, const core::RewriteOptions& options,
-                                   const core::RewriteProgress& progress = {}, const core::RewriteEngine& engine = {});
+                                   const core::RewriteProgress& progress = {}, const core::RewriteEngine& engine = {},
+                                   const QString& producer = QString());
 
     // Step 4: `written` against what `made` planned (the header). Pure.
     static core::Status verify(std::string_view written, const Made& made, const core::RewriteOptions& options);
@@ -97,8 +103,11 @@ public:
         // `engine`: the backend's JBIG2 decoder (Stage 8 T7) and face source (T8), empty where there is no engine.
         // Stage 8 guide I-23: HELD AS GIVEN -- a `QByteArray` is shared with whoever else holds it (the backend's
         // buffer of the open file), never copied; the snapshot is a reference count, not a second document.
-        static core::Result<std::unique_ptr<Source>> open(QByteArray bytes, core::RewriteEngine engine = {});
-        static core::Result<std::unique_ptr<Source>> open(std::string bytes, core::RewriteEngine engine = {});
+        // Stage 8 guide I-35: `producer`, what every copy this source writes or builds says made it (`make`); empty, none.
+        static core::Result<std::unique_ptr<Source>> open(QByteArray bytes, core::RewriteEngine engine = {},
+                                                          QString producer = QString());
+        static core::Result<std::unique_ptr<Source>> open(std::string bytes, core::RewriteEngine engine = {},
+                                                          QString producer = QString());
 
         int pageCount() const override { return pages_; }
         int signatureCount() const override { return signatures_; }
@@ -121,6 +130,7 @@ public:
         std::string_view view() const { return {bytes_.constData(), static_cast<std::size_t>(bytes_.size())}; }
         QByteArray bytes_;
         core::RewriteEngine engine_;
+        QString producer_;
         int pages_ = 0;
         int signatures_ = 0;
     };
@@ -132,7 +142,8 @@ private:
     // One pass of steps 1 and 2. `identifying`: the second, over a conforming copy already written and checked, whose
     // only pass is the claim (Stage 8 T11, `make` says the order).
     static core::Result<Made> makeOnce(std::string_view source, const core::RewriteOptions& options,
-                                       const core::RewriteProgress& progress, const core::RewriteEngine& engine, bool identifying);
+                                       const core::RewriteProgress& progress, const core::RewriteEngine& engine, bool identifying,
+                                       const QString& producer);
 };
 
 } // namespace rawpage::pdf::ops

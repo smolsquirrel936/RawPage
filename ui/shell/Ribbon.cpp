@@ -13,6 +13,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
+#include <QPainter>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -62,6 +63,7 @@ RibbonGroup::RibbonGroup(QString title, QWidget* parent)
     caption_->setFixedHeight(kRibbonTitleHeight);
     QFont small = caption_->font();
     small.setPointSizeF(small.pointSizeF() * 0.85);
+    small.setBold(true);   // Stage 8 guide I-32: the group's name read as its heading; its size and colour unchanged
     caption_->setFont(small);
     caption_->setEnabled(false);            // the muted group caption of a real ribbon
     column->addWidget(caption_, 0);
@@ -138,6 +140,42 @@ void RibbonGroup::showPopup()
     popup_->adjustSize();
     popup_->move(mapToGlobal(QPoint(0, height())));
     popup_->show();
+}
+
+// =======================================================================================
+// RibbonPage (Stage 8 guide I-32)
+// =======================================================================================
+
+RibbonPage::RibbonPage(QWidget* parent) : QWidget(parent) {}
+
+QList<QRect> RibbonPage::dividerRects() const
+{
+    QList<QRect> out;
+    const auto* pageLayout = qobject_cast<const RibbonPageLayout*>(layout());
+    if (pageLayout == nullptr) return out;
+    QList<const RibbonGroup*> groups;
+    for (int i = 0; i < pageLayout->count(); ++i)
+        if (const auto* group = qobject_cast<const RibbonGroup*>(pageLayout->itemAt(i)->widget()); group && !group->isHidden())
+            groups.append(group);
+    std::stable_sort(groups.begin(), groups.end(), [](const RibbonGroup* a, const RibbonGroup* b) { return a->x() < b->x(); });
+    for (int i = 1; i < groups.size(); ++i) {
+        const QRect before = groups[i - 1]->geometry();
+        const QRect after = groups[i]->geometry();
+        // The middle of the gap between them, which is the layout's spacing.
+        const int x = (before.right() + 1 + after.left()) / 2;
+        const int top = std::min(before.top(), after.top()) + kDividerInset;
+        const int bottom = std::max(before.bottom(), after.bottom()) - kDividerInset;
+        if (bottom > top) out.append(QRect(x, top, 1, bottom - top + 1));
+    }
+    return out;
+}
+
+void RibbonPage::paintEvent(QPaintEvent* event)
+{
+    QWidget::paintEvent(event);
+    QPainter painter(this);
+    const QColor line = palette().color(QPalette::Mid);
+    for (const QRect& divider : dividerRects()) painter.fillRect(divider, line);
 }
 
 // =======================================================================================
@@ -267,6 +305,8 @@ void RibbonPageLayout::setGeometry(const QRect& rect)
         group->setGeometry(x, y, width, kRibbonBodyHeight);
         x += width + spacing();
     }
+    // Stage 8 guide I-32: the lines between the groups moved with them (`RibbonPage`), and a gap is no child's to repaint.
+    if (QWidget* page = parentWidget()) page->update();
 
     // Re-chain Tab whenever the set of collapsed groups changed -- and only then. Running
     // setTabOrder over every control on every relayout would run on each frame of a drag for no

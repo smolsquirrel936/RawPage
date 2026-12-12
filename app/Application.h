@@ -49,6 +49,9 @@
 
 #include "core/settings/SessionState.h"
 
+#include "ui/dialogs/DialogSizer.h"
+#include "ui/shell/WheelGuard.h"
+
 #include <QApplication>
 #include <QHash>
 #include <QRect>
@@ -104,6 +107,9 @@ private:
     bool installCatalog(const QString& localeCode);
 
     std::vector<std::unique_ptr<QTranslator>> translators_;
+    // Stage 8 guide I-34 and I-33: process-wide, installed before any window or dialog exists (the constructor).
+    ui::WheelGuard wheelGuard_;
+    ui::DialogSizer dialogSizer_;
     QString     activeLocale_;
     QStringList loadedCatalogs_;
 };

@@ -26,6 +26,7 @@
 #include "pdf/cos/FullWriter.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/ops/DocumentRewriter.h"
+#include "pdf/ops/MetadataOps.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/RevisionWriter.h"
 #include "pdf/ops/SignatureFields.h"
@@ -36,6 +37,8 @@
 #include <QDirIterator>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QRegularExpression>
+#include <QTimeZone>
 
 #include <filesystem>
 #include <iostream>
@@ -1168,4 +1171,158 @@ TEST_CASE("rewriter a copy's source shares the open file's buffer and a pass's u
     auto plain = pdf::ops::DocumentRewriter::make(view, core::RewriteOptions{});
     REQUIRE(plain);
     CHECK(plain.value().prepared == view);
+}
+
+// ==========================================================================================
+// A-134 -- what a copy says of itself (Stage 8 guide I-35; D8-9 as the user decided it 2026-12-12)
+// ==========================================================================================
+//
+// THROUGH `CopyRunner` and this suite's backend, whose `rewriteSource` composes the stamp as the shipped one does
+// (`tests/unit/CosBackend.h`): the shipped backend's half -- `DocumentBackendImpl::rewriteSource` -- is A-135's
+// (`tests/render/tst_copyengine.cpp`).
+
+namespace {
+
+struct CopyMetadata {
+    core::Metadata metadata;
+    bool packet = false;
+};
+
+CopyMetadata metadataOf(const std::string& bytes)
+{
+    auto opened = pdf::cos::openWithRepair(bytes);
+    REQUIRE(opened);
+    const pdf::ops::MetadataOps::Reading reading = pdf::ops::MetadataOps::read(opened.value().table);
+    return {reading.metadata, reading.packetNumber > 0};
+}
+
+CopyMetadata metadataOfFile(const QString& path) { return metadataOf(bytesOf(tests::readAllBytes(path))); }
+
+std::optional<QString> xmpOf(const CopyMetadata& m, core::XmpField field) { return m.metadata.xmp.value(field); }
+
+} // namespace
+
+TEST_CASE("rewriter a copy says RawPage made it and is dated only when it holds changes its file does not",
+          "[rewriter][A-134][S8-I-35]")
+{
+    Loop loop;
+    const QString producer = core::CopyRunner::defaultProducer();
+    CHECK(QRegularExpression(QStringLiteral("^RawPage \\d+\\.\\d+\\.\\d+$")).match(producer).hasMatch());
+    const QDateTime when(QDate(2026, 12, 12), QTime(16, 0, 0), QTimeZone(8 * 3600));
+
+    // `meta-disagree.pdf`: an Info dictionary and a packet, which disagree in the title, the author and the date.
+    auto session = tests::openCopy("export/meta-disagree.pdf");
+    REQUIRE(session);
+    const CopyMetadata source = metadataOfFile(session->path);
+    REQUIRE(source.packet);
+    REQUIRE(source.metadata.producer != producer);
+    core::CopyRunner runner(session->backend, &session->durableFiles);
+    runner.setClock([when] { return when; });
+    const auto copy = [&](const char* name, core::RewriteOptions options = {}) {
+        const QString target = session->directory.filePath(QString::fromLatin1(name));
+        auto copied = copyThrough(runner, *session, core::CopyRequest{target, {}, options});
+        REQUIRE(copied);
+        return metadataOfFile(target);
+    };
+    const auto keepsTheFilesDate = [&source](const CopyMetadata& got) {
+        CHECK(got.metadata.modificationDate == source.metadata.modificationDate);
+        CHECK(xmpOf(got, core::XmpField::ModifyDate) == xmpOf(source, core::XmpField::ModifyDate));
+        CHECK(xmpOf(got, core::XmpField::MetadataDate) == xmpOf(source, core::XmpField::MetadataDate));
+    };
+
+    SECTION("unchanged: the producer in both halves, every date and every other field as the file has them")
+    {
+        const CopyMetadata got = copy("unchanged.pdf", {true, true, true, 0});
+        CHECK(got.metadata.producer == producer);
+        CHECK(xmpOf(got, core::XmpField::Producer) == std::optional<QString>(producer));
+        keepsTheFilesDate(got);
+        for (const auto field : {core::Metadata::Field::Title, core::Metadata::Field::Author, core::Metadata::Field::Subject,
+                                 core::Metadata::Field::Keywords, core::Metadata::Field::Creator, core::Metadata::Field::Created}) {
+            CHECK(got.metadata.info(field) == source.metadata.info(field));
+            CHECK(got.metadata.fromXmp(field) == source.metadata.fromXmp(field));
+        }
+        CHECK(got.metadata.custom == source.metadata.custom);
+    }
+    SECTION("an edit undone is the file again: not dated")
+    {
+        REQUIRE(session->rotate(0));
+        REQUIRE(session->journal->undo());
+        const CopyMetadata got = copy("undone.pdf");
+        CHECK(got.metadata.producer == producer);
+        keepsTheFilesDate(got);
+    }
+    SECTION("an unsaved edit: dated in the Info dictionary and both of the packet's dates, the clock's second")
+    {
+        REQUIRE(session->rotate(0));
+        const CopyMetadata got = copy("edited.pdf", {true, true, true, 0});
+        CHECK(got.metadata.producer == producer);
+        CHECK(xmpOf(got, core::XmpField::Producer) == std::optional<QString>(producer));
+        CHECK(got.metadata.modificationDate == core::Metadata::pdfDate(when));
+        CHECK(xmpOf(got, core::XmpField::ModifyDate) == std::optional<QString>(core::Metadata::xmpDate(when)));
+        CHECK(xmpOf(got, core::XmpField::MetadataDate) == std::optional<QString>(core::Metadata::xmpDate(when)));
+        // The tab is untouched by the date: its next compose for the screen carries none.
+        CHECK(session->journal->isDirty());
+    }
+    SECTION("a clock answering an invalid time dates nothing, an edit or not")
+    {
+        REQUIRE(session->rotate(0));
+        runner.setClock([] { return QDateTime(); });
+        keepsTheFilesDate(copy("no-clock.pdf"));
+    }
+    SECTION("an empty producer writes none: the file's own, as written")
+    {
+        runner.setProducer(QString());
+        const CopyMetadata got = copy("no-producer.pdf");
+        CHECK(got.metadata.producer == source.metadata.producer);
+        CHECK(xmpOf(got, core::XmpField::Producer) == xmpOf(source, core::XmpField::Producer));
+    }
+    SECTION("a copy that discards the metadata (D8-16) discards the producer with it, and its verify accepts that")
+    {
+        REQUIRE(session->rotate(0));
+        core::RewriteOptions options;
+        options.optimize.discard = core::DiscardMetadata;
+        const CopyMetadata got = copy("discarded.pdf", options);
+        CHECK_FALSE(got.metadata.hasInfo);
+        CHECK_FALSE(got.packet);
+    }
+    SECTION("an estimate is stamped as a copy is")
+    {
+        REQUIRE(session->rotate(0));
+        std::optional<core::Result<core::CopyEstimate>> answer;
+        REQUIRE(runner.estimate(session->handle, core::RewriteOptions{true, true, true, 0}, {},
+                                [&answer](core::Result<core::CopyEstimate> done) { answer = std::move(done); }));
+        QElapsedTimer timer;
+        timer.start();
+        while (!answer && timer.elapsed() < 120000) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        REQUIRE(answer.has_value());
+        REQUIRE(*answer);
+        const CopyMetadata got = metadataOf(answer->value().copy->bytes);
+        CHECK(got.metadata.producer == producer);
+        CHECK(got.metadata.modificationDate == core::Metadata::pdfDate(when));
+    }
+}
+
+TEST_CASE("rewriter a copy of a document with no Info dictionary gains one holding its producer alone",
+          "[rewriter][A-134][S8-I-35]")
+{
+    Loop loop;
+    const QString producer = core::CopyRunner::defaultProducer();
+    for (const char* relative : {"export/meta-xmp-only.pdf", "minimal.pdf"}) {
+        INFO(relative);
+        auto session = tests::openCopy(relative);
+        REQUIRE(session);
+        const CopyMetadata source = metadataOfFile(session->path);
+        REQUIRE_FALSE(source.metadata.hasInfo);
+        core::CopyRunner runner(session->backend, &session->durableFiles);
+        const QString target = session->directory.filePath(QStringLiteral("copy.pdf"));
+        auto copied = copyThrough(runner, *session, core::CopyRequest{target, {}, {true, true, false, 0}});
+        REQUIRE(copied);
+        const CopyMetadata got = metadataOfFile(target);
+        CHECK(got.metadata.hasInfo);
+        CHECK(got.metadata.producer == producer);
+        CHECK(got.metadata.modificationDate.isEmpty());   // unchanged: no date the file did not have
+        CHECK(got.metadata.custom.empty());
+        CHECK(got.packet == source.packet);
+        if (source.packet) CHECK(xmpOf(got, core::XmpField::Producer) == std::optional<QString>(producer));
+    }
 }

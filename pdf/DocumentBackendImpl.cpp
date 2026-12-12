@@ -994,7 +994,8 @@ core::Result<std::unique_ptr<core::ImageFileWriter>> DocumentBackendImpl::imageF
     return ops::ImageWriter::open(path, encoding, overwrite);
 }
 
-core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteSource(core::DocumentHandle document)
+core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteSource(core::DocumentHandle document,
+                                                                                    const core::CopyStamp& stamp)
 {
     Open* entry = nullptr;
     {
@@ -1012,6 +1013,13 @@ core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteS
         awaitVerify(*entry);
         const bool complete = entry->savedReport ? entry->savedReport->requiresSaveAs()
                                                  : entry->document->repairReport().requiresSaveAs();
+        // Stage 8 guide I-35 (D8-9): the copy's date for this compose only, as `writeRevision` hands a save's -- written
+        // beside the unsaved update and never instead of one.
+        entry->sink->setModified(stamp.modified);
+        struct Undated {
+            ops::MutationSinkImpl& sink;
+            ~Undated() { sink.setModified(std::nullopt); }
+        } undated{*entry->sink};
         auto composed = ops::RevisionWriter::compose(*entry->sink, complete);
         if (!composed) return composed.error();
         whole = std::move(composed.value().bytes);
@@ -1026,7 +1034,7 @@ core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteS
     };
     // Shared with the open file's buffer, not copied (Stage 8 guide I-23).
     const qsizetype wholeBytes = whole.size();
-    auto source = ops::DocumentRewriter::Source::open(std::move(whole), std::move(engine));
+    auto source = ops::DocumentRewriter::Source::open(std::move(whole), std::move(engine), stamp.producer);
     if (!source) return source.error();
     RAWPAGE_LOG_INFO(core::LogSubsystem::Save)
         << "backend: a copy source of handle" << static_cast<int>(document.id) << "--" << source.value()->pageCount()

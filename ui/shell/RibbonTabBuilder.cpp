@@ -62,7 +62,7 @@ QStringList RibbonTabBuilder::build(const ribbon::ParseResult& parsed)
         problems << diagnostic.formatted(ribbon::shippedPath());
 
     for (const ribbon::Tab& tab : parsed.spec.tabs) {
-        auto* page = new QWidget;
+        auto* page = new RibbonPage;   // Stage 8 guide I-32: it draws the line between each two groups
         page->setObjectName(tab.id);
 
         // The custom layout, not a QHBoxLayout. See Ribbon.h: collapse changes what a child IS, and

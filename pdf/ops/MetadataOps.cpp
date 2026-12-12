@@ -220,31 +220,94 @@ core::Result<MetadataOps::Expected> MetadataOps::compose(cos::XrefTable& table, 
             bytes = std::move(stamped).value();
         }
         if (packetEdit || bytes != disk.metadata.xmp.bytes()) {
-            if (delta.touches(disk.packetNumber))
-                return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.metadata.notWritten"), QStringLiteral("packet")};
-            auto stream = table.fetch(disk.packetNumber);
-            if (!stream || !stream.value().object.isStream())
-                return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.metadata.notWritten"), QStringLiteral("packet")};
-            std::vector<CosObject::Entry> entries;
-            bool typed = false;
-            bool subtyped = false;
-            for (const CosObject::Entry& entry : stream.value().object.entries()) {
-                // Unfiltered, as PDF/A wants it: every key that describes the encoding goes with it.
-                if (entry.key == "Filter" || entry.key == "DecodeParms" || entry.key == "Length" || entry.key == "DL"
-                    || entry.key == "F" || entry.key == "FFilter" || entry.key == "FDecodeParms")
-                    continue;
-                typed = typed || entry.key == "Type";
-                subtyped = subtyped || entry.key == "Subtype";
-                entries.push_back({entry.key, withoutSpans(entry.value)});
-            }
-            if (!typed) entries.push_back({"Type", CosObject::makeName("Metadata")});
-            if (!subtyped) entries.push_back({"Subtype", CosObject::makeName("XML")});
-            delta.replace(disk.packetNumber, CosObject::makeStream(std::move(entries), cos::CosStreamData{}),
-                          std::string(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+            if (core::Status replaced = replacePacket(table, disk.packetNumber, bytes, delta); !replaced) return replaced.error();
             out.packet = std::move(bytes);
         }
     }
     return out;
+}
+
+core::Result<MetadataOps::Produced> MetadataOps::produce(cos::XrefTable& table, const QString& producer, cos::ObjectDelta& delta)
+{
+    Produced out;
+    if (producer.isEmpty()) return out;
+    const Reading disk = read(table);
+
+    // ---- The Info dictionary: `/Producer` replaced where it differs, every other key as written ------------------
+    if (disk.metadata.producer != producer || !disk.metadata.hasInfo) {
+        std::vector<CosObject::Entry> entries;
+        bool placed = false;
+        if (auto info = infoDictionary(table)) {
+            for (const CosObject::Entry& entry : info->second.entries()) {
+                if (entry.key == "Producer") {
+                    if (!placed) entries.push_back({entry.key, AnnotationOps::textString(producer)});
+                    placed = true;   // a key written twice is written once
+                    continue;
+                }
+                entries.push_back({entry.key, withoutSpans(entry.value)});
+            }
+        }
+        if (!placed) entries.push_back({"Producer", AnnotationOps::textString(producer)});
+        if (disk.infoNumber > 0) {
+            if (delta.touches(disk.infoNumber))
+                return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.metadata.notWritten"), QStringLiteral("info")};
+            delta.replace(disk.infoNumber, CosObject::makeDictionary(std::move(entries)));
+        } else {
+            delta.setInfo(delta.add(std::string("metadata:info"), CosObject::makeDictionary(std::move(entries))));
+        }
+        out.infoWritten = true;
+    }
+
+    // ---- The packet: `pdf:Producer` by span, where one parses and says otherwise ---------------------------------
+    // A packet that does not parse, or a form `withValues` will not edit, is left as it is: never half-written.
+    if (disk.packetNumber > 0 && disk.metadata.xmp.isParsed()
+        && disk.metadata.xmp.value(core::XmpField::Producer) != std::optional<QString>(producer)) {
+        core::Result<QByteArray> stamped = disk.metadata.xmp.withValues({{core::XmpField::Producer, producer}});
+        if (stamped) {
+            if (core::Status replaced = replacePacket(table, disk.packetNumber, stamped.value(), delta); !replaced)
+                return replaced.error();
+            out.packetWritten = true;
+        }
+    }
+    return out;
+}
+
+core::Status MetadataOps::checkProduced(cos::XrefTable& written, const QString& producer, bool packetWritten)
+{
+    if (producer.isEmpty()) return core::Status{};
+    const Reading got = read(written);
+    // An Info dictionary a later pass discarded (D8-16's metadata) has no producer to check; one that is there says ours.
+    if (got.metadata.hasInfo && got.metadata.producer != producer) return mismatch(QStringLiteral("Producer"));
+    if (packetWritten && got.packetNumber > 0 && got.metadata.xmp.isParsed()
+        && got.metadata.xmp.value(core::XmpField::Producer) != std::optional<QString>(producer))
+        return mismatch(QStringLiteral("pdf:Producer"));
+    return core::Status{};
+}
+
+core::Status MetadataOps::replacePacket(cos::XrefTable& table, long long number, const QByteArray& bytes, cos::ObjectDelta& delta)
+{
+    if (delta.touches(number))
+        return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.metadata.notWritten"), QStringLiteral("packet")};
+    auto stream = table.fetch(number);
+    if (!stream || !stream.value().object.isStream())
+        return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.metadata.notWritten"), QStringLiteral("packet")};
+    std::vector<CosObject::Entry> entries;
+    bool typed = false;
+    bool subtyped = false;
+    for (const CosObject::Entry& entry : stream.value().object.entries()) {
+        // Unfiltered, as PDF/A wants it: every key that describes the encoding goes with it.
+        if (entry.key == "Filter" || entry.key == "DecodeParms" || entry.key == "Length" || entry.key == "DL" || entry.key == "F"
+            || entry.key == "FFilter" || entry.key == "FDecodeParms")
+            continue;
+        typed = typed || entry.key == "Type";
+        subtyped = subtyped || entry.key == "Subtype";
+        entries.push_back({entry.key, withoutSpans(entry.value)});
+    }
+    if (!typed) entries.push_back({"Type", CosObject::makeName("Metadata")});
+    if (!subtyped) entries.push_back({"Subtype", CosObject::makeName("XML")});
+    delta.replace(number, CosObject::makeStream(std::move(entries), cos::CosStreamData{}),
+                  std::string(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    return core::Status{};
 }
 
 core::Status MetadataOps::reconcile(cos::XrefTable& written, const Expected& expected)

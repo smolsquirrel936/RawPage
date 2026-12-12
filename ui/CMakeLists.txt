@@ -95,6 +95,8 @@ add_library(rawpage_ui STATIC
     # which is why the binding model is first-party and the conversion happens at this boundary.
     shell/ShortcutBinder.h
     shell/ShortcutBinder.cpp
+    shell/WheelGuard.h              # S8 guide I-34: the wheel steps a dropdown or a number box only while focused
+    shell/WheelGuard.cpp
 
     # S4 T11 -- tile, cascade, merge, the window list and the mirror between two views of one
     # document in two windows (D4-17). It adds no platform/ interface: placing our own top-level
@@ -375,6 +377,8 @@ add_library(rawpage_ui STATIC
     dialogs/FlattenDialog.cpp
     dialogs/OptimizerDialog.h          # S8 T9 (D8-17): what save.optimize asks, the audit and the estimate
     dialogs/OptimizerDialog.cpp
+    dialogs/DialogSizer.h              # S8 guide I-33: a dialog opens at its content's size, capped to its screen
+    dialogs/DialogSizer.cpp
     dialogs/ConformanceReportDialog.h  # S8 T10 (D8-18): the five targets' report, every violation where it is
     dialogs/ConformanceReportDialog.cpp
     dialogs/ConformanceCopyDialog.h    # S8 T11 (D8-19, D8-12): a conforming copy's target and flattening resolution

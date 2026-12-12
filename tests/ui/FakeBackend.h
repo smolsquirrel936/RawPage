@@ -922,7 +922,7 @@ public:
     }
 
     // S8 T4: no copy -- the rewriter is `tst_rewriter`'s and `tst_copyengine`'s; a surface that makes one is T9's.
-    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle) override
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle, const core::CopyStamp&) override
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "rewriteSource");
     }

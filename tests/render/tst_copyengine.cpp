@@ -19,6 +19,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "TextOracle.h"
+#include "core/cmd/CommandJournal.h"
+#include "core/cmd/commands/PageCommands.h"
+#include "core/doc/Document.h"
 #include "core/doc/Annotation.h"
 #include "core/doc/Attachments.h"
 #include "core/doc/Destinations.h"
@@ -27,6 +30,10 @@
 #include "core/doc/Outline.h"
 #include "core/render/RenderRequest.h"
 #include "pdf/DocumentBackendImpl.h"
+#include "pdf/cos/XrefRepair.h"
+#include "pdf/ops/MetadataOps.h"
+#include "pdf/ops/MutationSinkImpl.h"
+#include "pdf/ops/RevisionWriter.h"
 #include "pdf/render/FontResolverBridge.h"
 #include "pdf/render/PdfiumDocument.h"
 #include "platform/win/WinFontResolver.h"
@@ -35,6 +42,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QTimeZone>
 
 #include <algorithm>
 #include <cmath>
@@ -348,4 +356,97 @@ TEST_CASE("render.copy an encrypted document is refused by key and a signed one 
         CHECK(copied.value()->signatureValues().value() == 0);
         CHECK(original.value()->signatureValues().value() == signatures);
     }
+}
+
+// ==========================================================================================
+// A-135 -- the SHIPPED backend's half of I-35 (Stage 8 guide I-35; A-134 is the runner's, over the unit suite's backend)
+// ==========================================================================================
+// `DocumentBackendImpl::rewriteSource` composes the stamp's date into the snapshot through the sink a save uses, and
+// hands the source its producer: dated beside an unsaved edit, not without one, and the tab's own composes after it carry
+// no date. Read first-party (`MetadataOps::read`) and, for the producer, through PDFium's own reading of the copy.
+
+TEST_CASE("render.copy the shipped backend dates a copy beside an unsaved edit only and names its producer",
+          "[render][copy][A-135][S8-I-35]")
+{
+    QTemporaryDir scratch;
+    REQUIRE(scratch.isValid());
+    const QString path = scratch.filePath(QStringLiteral("source.pdf"));
+    REQUIRE(QFile::copy(corpusPath("export/meta-disagree.pdf"), path));
+    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    const QDateTime when(QDate(2026, 12, 12), QTime(16, 0, 0), QTimeZone(8 * 3600));
+    const core::CopyStamp stamp{when, QStringLiteral("RawPage A-135")};
+
+    pdf::DocumentBackendImpl backend;
+    auto handle = backend.open(path, nullptr);
+    REQUIRE(handle);
+    REQUIRE(backend.mutationSink(handle.value()) != nullptr);
+    const QString fileDate = backend.metadata(handle.value())->modificationDate;
+    core::Document document;
+    REQUIRE(document.hydrate(backend, handle.value()));
+    core::CommandJournal journal(std::move(document), backend.mutationSink(handle.value()));
+
+    struct Read {
+        QString producer;
+        QString modDate;
+        std::optional<QString> xmpModify;
+        QString engineProducer;
+    };
+    const auto copyNow = [&](const char* name) {
+        auto snapshot = backend.rewriteSource(handle.value(), stamp);
+        REQUIRE(snapshot);
+        const QString target = scratch.filePath(QString::fromLatin1(name));
+        auto written = snapshot.value()->write(core::RewriteOptions{true, true, true, 0}, target, {});
+        REQUIRE(written);
+        const QByteArray bytes = [&target] {
+            QFile file(target);
+            REQUIRE(file.open(QIODevice::ReadOnly));
+            return file.readAll();
+        }();
+        const std::string view(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+        auto opened = pdf::cos::openWithRepair(view);
+        REQUIRE(opened);
+        const pdf::ops::MetadataOps::Reading reading = pdf::ops::MetadataOps::read(opened.value().table);
+        // And PDFium's reading of the same file -- the engine every other surface reads it through.
+        auto engine = pdf::render::PdfiumDocument::open(target, nullptr);
+        REQUIRE(engine);
+        return Read{reading.metadata.producer, reading.metadata.modificationDate,
+                    reading.metadata.xmp.value(core::XmpField::ModifyDate), engine.value()->metadata().producer};
+    };
+
+    // Unchanged: its producer, and the file's date.
+    const Read unchanged = copyNow("unchanged.pdf");
+    CHECK(unchanged.producer == stamp.producer);
+    CHECK(unchanged.engineProducer == stamp.producer);
+    CHECK(unchanged.modDate == fileDate);
+
+    // An unsaved edit: the stamp's date, both halves.
+    REQUIRE(journal.run(std::make_unique<core::RotatePageCommand>(0, 90)));
+    const Read edited = copyNow("edited.pdf");
+    CHECK(edited.producer == stamp.producer);
+    CHECK(edited.modDate == core::Metadata::pdfDate(when));
+    CHECK(edited.xmpModify == std::optional<QString>(core::Metadata::xmpDate(when)));
+
+    // The copy's date was for that compose only. What the backend composes next WITHOUT setting one -- an extract's
+    // snapshot (`assemblySource`), the screen's update -- is composed here through the very sink, the edit still in it,
+    // and carries the file's date: a date left on the sink would show here and nowhere else (control P6).
+    {
+        auto* sink = dynamic_cast<pdf::ops::MutationSinkImpl*>(backend.mutationSink(handle.value()));
+        REQUIRE(sink != nullptr);
+        auto composed = pdf::ops::RevisionWriter::compose(*sink, false);
+        REQUIRE(composed);
+        const std::string view(composed.value().bytes.constData(), static_cast<std::size_t>(composed.value().bytes.size()));
+        auto opened = pdf::cos::openWithRepair(view);
+        REQUIRE(opened);
+        CHECK(pdf::ops::MetadataOps::read(opened.value().table).metadata.modificationDate == fileDate);
+    }
+    // And a snapshot taken with no stamp, the edit still in it, carries none either.
+    auto plain = backend.rewriteSource(handle.value());
+    REQUIRE(plain);
+    const QString target = scratch.filePath(QStringLiteral("plain.pdf"));
+    REQUIRE(plain.value()->write(core::RewriteOptions{}, target, {}));
+    pdf::DocumentBackendImpl reader;
+    auto opened = reader.open(target, nullptr);
+    REQUIRE(opened);
+    CHECK(reader.metadata(opened.value())->modificationDate == fileDate);
+    CHECK(reader.metadata(opened.value())->producer != stamp.producer);
 }

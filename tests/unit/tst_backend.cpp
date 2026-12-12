@@ -171,7 +171,7 @@ public:
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "assemblySource");
     }
-    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle) override
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle, const core::CopyStamp&) override
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "rewriteSource");
     }

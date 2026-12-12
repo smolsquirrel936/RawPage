@@ -29,6 +29,10 @@
 // the size the dialog showed is the size of the file left, to the byte, and the copy is of the document as it stood
 // when the estimate was asked for. `audit` reads where the document's bytes are, for the dialog's first column.
 //
+// WHAT A COPY SAYS OF ITSELF (Stage 8 guide I-35, D8-9 as the user decided it 2026-12-12): every copy `start` and
+// `estimate` make is handed a `CopyStamp` -- this runner's clock read once and its producer, `RawPage <version>` -- so a
+// copy says what made it, and a copy holding changes the file on disk does not have carries the date it was made.
+//
 // THREADS, as `MergeRunner`: `progress` and `done` are posted to the thread that called `start` and run in its event
 // loop. Destroying the runner cancels a run, waits for its thread, and calls nothing.
 
@@ -40,6 +44,7 @@
 #include "core/doc/Rewrite.h"
 #include "platform/platform.h"
 
+#include <QDateTime>
 #include <QObject>
 #include <QString>
 
@@ -118,11 +123,23 @@ public:
     bool isRunning() const noexcept { return running_; }
     void cancel() noexcept { cancelled_->store(true); }
 
+    // ---- WHAT A COPY SAYS OF ITSELF -- Stage 8 guide I-35 (D8-9; `CopyStamp`, `core/doc/Rewrite.h`). `start` and
+    // `estimate` read the clock once and hand the backend that date with the producer; `audit`, `check` and
+    // `exportImages` make no copy and hand neither. THE CLOCK is injected, as `SaveCoordinator`'s is, so a suite's
+    // copies are reproducible: the product's is the local time with its offset, to the second, and a clock answering an
+    // INVALID time dates nothing. THE PRODUCER is `defaultProducer()` unless a case sets another; empty, none is written.
+    void setClock(std::function<QDateTime()> clock) { clock_ = std::move(clock); }
+    void setProducer(QString producer) { producer_ = std::move(producer); }
+    // "RawPage" and the version `rawpage --version` prints (`project(RawPage VERSION ...)`).
+    static QString defaultProducer();
+
     // The process id the temporary file is named by. The product's own, unless a test says otherwise.
     void setProcessIdForTesting(qint64 processId) { processId_ = processId; }
 
 private:
     void join();
+    // The stamp a copy is made with: the clock read now, and the producer.
+    CopyStamp stamp() const;
     // Step 0's checks of where a copy may go (D8-2).
     Status admit(const QString& ownPath, const CopyRequest& request) const;
     // `work` on the worker, `done` posted back with its answer, `log` first. The one shape of every run.
@@ -137,6 +154,8 @@ private:
     std::shared_ptr<std::atomic<bool>> cancelled_;
     bool running_ = false;
     qint64 processId_;
+    std::function<QDateTime()> clock_;
+    QString producer_ = defaultProducer();
 };
 
 } // namespace rawpage::core

@@ -57,6 +57,12 @@ Application::Application(int& argc, char** argv)
     // has to consider whether any document is still dirty; until then Qt's default -- quit when the
     // last window closes -- is both correct and the one people expect.
     setQuitOnLastWindowClosed(true);
+
+    // Stage 8 guide I-34: a dropdown or a number box takes the wheel only while it has the focus. Stage 8 guide I-33:
+    // a dialog of ours opens at its content's size, capped to its screen. Both before any window or dialog exists, so
+    // the recovery prompt -- the first dialog a launch can show -- is covered too.
+    wheelGuard_.install(*this);
+    dialogSizer_.install(*this);
 }
 
 Application::~Application() = default;

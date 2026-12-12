@@ -145,7 +145,8 @@ public:
     // Stage 7 T7 (D7-5, D7-30): the document as it stands, composed as a save would compose it, through
     // `pdf/ops/DocumentAssembler` -- see core/backend.h.
     core::Result<std::unique_ptr<core::AssemblySource>> assemblySource(core::DocumentHandle document) override;
-    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle document) override;   // S8 T4
+    core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle document,
+                                                                     const core::CopyStamp& stamp = {}) override;   // S8 T4, guide I-35
     core::Result<std::unique_ptr<core::ImageFileWriter>> imageFileWriter(const QString& path, const core::ImageEncoding& encoding,
                                                                          bool overwrite) override;   // S8 T12
     static core::Result<std::string> faceFor(const core::FontFaceRequest& asked);   // S8 T11: a conforming copy's face

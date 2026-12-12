@@ -19,7 +19,10 @@
 // THE DATE (D8-9). When a save hands a date AND the update holds a change -- anything else it writes, or an edit above --
 // `/ModDate` is written into the Info dictionary (a new one where there is none), and `xmp:ModifyDate` and
 // `xmp:MetadataDate` into a parsed packet by span (inserted where it has none). Never instead of a change: an update that
-// would hold the date alone holds nothing. `/CreationDate` and `/Producer` are never touched.
+// would hold the date alone holds nothing. `/CreationDate` and `/Producer` are never touched by a save.
+//
+// A COPY'S PRODUCER (D8-9, Stage 8 guide I-35): `produce`, which `DocumentRewriter` runs over every copy it is handed a
+// producer for -- the one place `/Producer` is written.
 //
 // CHECKED. What a compose wrote is what the file it wrote must read back as (`reconcile`): the fields and custom keys the
 // model holds, the date where one was written, the packet's bytes exactly.
@@ -66,6 +69,25 @@ public:
 
     // `written` reads back as `expected` says.
     static core::Status reconcile(cos::XrefTable& written, const Expected& expected);
+
+    // A COPY'S PRODUCER (D8-9: "a copy sets `/Producer`"; Stage 8 guide I-35). `/Producer` in the Info dictionary
+    // replaced, every other key as written -- a new dictionary holding it alone, which the trailer names, where there is
+    // none -- and `pdf:Producer` written into a packet that parses, by span, every other byte as it was. A packet that
+    // does not parse, or one `withValues` refuses, is left as it is. Nothing written where both already say `producer`;
+    // nothing at all for an empty one. Refused by key, as `compose` is, for an object the update already writes.
+    struct Produced {
+        bool infoWritten = false;
+        bool packetWritten = false;
+    };
+    static core::Result<Produced> produce(cos::XrefTable& table, const QString& producer, cos::ObjectDelta& delta);
+    // The copy as written says `producer`: its Info dictionary, where it has one -- a later pass may discard it (D8-16) --
+    // and its packet, where `produce` wrote one and it is still there and parses.
+    static core::Status checkProduced(cos::XrefTable& written, const QString& producer, bool packetWritten);
+
+private:
+    // The packet's stream written again holding `bytes`, UNFILTERED (PDF/A wants it readable as is): its dictionary kept
+    // but the keys that describe an encoding.
+    static core::Status replacePacket(cos::XrefTable& table, long long number, const QByteArray& bytes, cos::ObjectDelta& delta);
 };
 
 } // namespace rawpage::pdf::ops

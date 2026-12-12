@@ -422,4 +422,6 @@ set_source_files_properties(cmd/ActionId.def cmd/KeyBindingDefaults.def cmd/Comm
 target_include_directories(rawpage_core PUBLIC "${CMAKE_SOURCE_DIR}")
 
 rawpage_link_qt(rawpage_core Core)
+# Stage 8 guide I-35: a copy says what made it (`CopyRunner::defaultProducer`, D8-9) -- the version `--version` prints.
+target_compile_definitions(rawpage_core PRIVATE RAWPAGE_VERSION="${PROJECT_VERSION}")
 rawpage_strict(rawpage_core)          # -Werror: no warning survives in core/

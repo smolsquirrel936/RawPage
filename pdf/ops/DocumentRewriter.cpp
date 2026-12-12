@@ -12,6 +12,7 @@
 #include "pdf/ops/ConformanceRepair.h"
 #include "pdf/ops/ExportOps.h"
 #include "pdf/ops/FlattenOps.h"
+#include "pdf/ops/MetadataOps.h"
 #include "pdf/ops/OptimizeOps.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/SpaceAudit.h"
@@ -112,9 +113,10 @@ void DocumentRewriter::setWriteFaultForTesting(WriteFault fault)
 }
 
 core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view source, const core::RewriteOptions& options,
-                                                            const core::RewriteProgress& progress, const core::RewriteEngine& engine)
+                                                            const core::RewriteProgress& progress, const core::RewriteEngine& engine,
+                                                            const QString& producer)
 {
-    auto first = makeOnce(source, options, progress, engine, false);
+    auto first = makeOnce(source, options, progress, engine, false, producer);
     if (!first || !options.conformance.target) return first;
 
     // --- Stage 8 T11 (D8-19): THE WRITTEN FILE CHECKED, AND THE CLAIM WRITTEN LAST ---------------------------------
@@ -142,7 +144,8 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
 
     core::RewriteOptions again = options;
     again.optimize = core::OptimizeOptions{};
-    auto second = makeOnce(made.file.bytes, again, progress, engine, true);
+    // The producer is in those bytes already (the first run wrote it); the second adds the claim alone.
+    auto second = makeOnce(made.file.bytes, again, progress, engine, true, QString());
     if (!second) {
         if (second.error().code == core::ErrorCode::Cancelled) return second.error();
         made.report.entries.push_back({QStringLiteral("conformance.notIdentified"), -1, QString(second.error().messageKey)});
@@ -162,6 +165,8 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
     entries.insert(entries.end(), out.report.entries.begin(), out.report.entries.end());
     out.report.entries = std::move(entries);
     out.report.signaturesRemoved = made.report.signaturesRemoved;
+    out.producer = made.producer;
+    out.producerPacket = made.producerPacket;
     out.report.conformance = *final;
     out.report.claimed = true;
     return out;
@@ -169,7 +174,8 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view sou
 
 core::Result<DocumentRewriter::Made> DocumentRewriter::makeOnce(std::string_view source, const core::RewriteOptions& options,
                                                                 const core::RewriteProgress& progress,
-                                                                const core::RewriteEngine& engine, bool identifying)
+                                                                const core::RewriteEngine& engine, bool identifying,
+                                                                const QString& producer)
 {
     if (!proceed(progress, 0)) return cancelled();
     Made made;
@@ -257,6 +263,16 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::makeOnce(std::string_view
         opened.emplace(std::move(again).value());
         return core::Status{};
     };
+
+    // --- Stage 8 guide I-35 (D8-9): the copy's producer, before the passes that may discard it or repair from it ------
+    if (!identifying && !producer.isEmpty()) {
+        cos::ObjectDelta delta(opened->table);
+        auto produced = MetadataOps::produce(opened->table, producer, delta);
+        if (!produced) return produced.error();
+        made.producer = producer;
+        made.producerPacket = produced.value().packetWritten;
+        if (core::Status composed = compose(delta); !composed) return composed.error();
+    }
 
     // --- Stage 8 T7: the optimizing passes (D8-14, D8-16), one complete section over what the passes before left. ------
     if (optimize.any()) {
@@ -436,6 +452,9 @@ core::Status DocumentRewriter::verify(std::string_view written, const Made& made
 
     // The report's claims.
     if (made.report.signaturesRemoved > 0 && SignatureFields::count(table) != 0) return verifyFailed("signatures");
+    // Stage 8 guide I-35: the producer the copy was given, in what it kept of its metadata. Not redundant with the
+    // object-for-object check above, which holds the copy to what the writer was GIVEN: this holds that to the producer.
+    if (!MetadataOps::checkProduced(table, made.producer, made.producerPacket)) return verifyFailed("producer");
     // Stage 8 T11: a claimed copy's claim is not checked AGAIN here. `make` checked those very bytes before it called the
     // copy claimed, and every object above is held to what the writer was given -- a planted fault this check alone could
     // see does not exist (guide A-65's control P23 stayed green), so it was taken out rather than kept as a check nothing
@@ -443,12 +462,14 @@ core::Status DocumentRewriter::verify(std::string_view written, const Made& made
     return core::Status{};
 }
 
-core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes, core::RewriteEngine engine)
+core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(std::string bytes, core::RewriteEngine engine,
+                                                                                    QString producer)
 {
-    return open(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())), std::move(engine));
+    return open(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())), std::move(engine), std::move(producer));
 }
 
-core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(QByteArray bytes, core::RewriteEngine engine)
+core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source::open(QByteArray bytes, core::RewriteEngine engine,
+                                                                                    QString producer)
 {
     auto opened = cos::openWithRepair(std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
     if (!opened) return opened.error();
@@ -458,6 +479,7 @@ core::Result<std::unique_ptr<DocumentRewriter::Source>> DocumentRewriter::Source
     if (auto walk = PageOps::walk(opened.value().table)) source->pages_ = static_cast<int>(walk.value().pages.size());
     source->signatures_ = SignatureFields::count(opened.value().table);
     source->engine_ = std::move(engine);
+    source->producer_ = std::move(producer);
     source->bytes_ = std::move(bytes);   // shared, not copied: `opened` views the same buffer, and is not used again
     return source;
 }
@@ -486,7 +508,7 @@ core::Result<core::EmbeddedImagesReport> DocumentRewriter::Source::exportImages(
 core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,
                                                                   const core::RewriteProgress& progress)
 {
-    auto made = make(view(), options, progress, engine_);
+    auto made = make(view(), options, progress, engine_, producer_);
     if (!made) return made.error();
     std::string bytes = made.value().file.bytes;
     {
@@ -529,7 +551,7 @@ core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::Re
 
 core::Result<core::BuiltCopy> DocumentRewriter::Source::build(const core::RewriteOptions& options, const core::RewriteProgress& progress)
 {
-    auto made = make(view(), options, progress, engine_);
+    auto made = make(view(), options, progress, engine_, producer_);
     if (!made) return made.error();
     core::BuiltCopy out;
     out.bytes = std::move(made.value().file.bytes);

@@ -34,6 +34,27 @@ CopyRunner::~CopyRunner()
     join();
 }
 
+QString CopyRunner::defaultProducer()
+{
+    return QStringLiteral("RawPage ") + QLatin1String(RAWPAGE_VERSION);
+}
+
+CopyStamp CopyRunner::stamp() const
+{
+    CopyStamp out;
+    out.producer = producer_;
+    QDateTime now;
+    if (clock_) {
+        now = clock_();
+    } else {
+        // To the second, in local time with its offset: what both halves write (`Metadata::pdfDate`, `xmpDate`).
+        const QDateTime local = QDateTime::currentDateTime();
+        now = local.addMSecs(-local.time().msec());
+    }
+    if (now.isValid()) out.modified = now;
+    return out;
+}
+
 void CopyRunner::join()
 {
     if (worker_.joinable()) worker_.join();
@@ -89,7 +110,7 @@ void CopyRunner::launch(std::function<Result<T>(const RewriteProgress&, const st
 Status CopyRunner::start(DocumentHandle document, const QString& ownPath, CopyRequest request, Progress progress, Done done)
 {
     if (Status admitted = admit(ownPath, request); !admitted) return admitted;
-    Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document);
+    Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document, stamp());
     if (!snapshot) return snapshot.error();
 
     const QString temporary = SaveCoordinator::temporaryPathFor(request.target, processId_);
@@ -197,7 +218,7 @@ Status CopyRunner::exportImages(DocumentHandle document, EmbeddedImagesRequest r
 Status CopyRunner::estimate(DocumentHandle document, RewriteOptions options, Progress progress, EstimateDone done)
 {
     if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};
-    Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document);
+    Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document, stamp());
     if (!snapshot) return snapshot.error();
     std::shared_ptr<RewriteSource> source(std::move(snapshot).value());
     RAWPAGE_LOG_INFO(LogSubsystem::Save) << "estimate: started -- images" << options.optimize.images.enabled << "fonts"
