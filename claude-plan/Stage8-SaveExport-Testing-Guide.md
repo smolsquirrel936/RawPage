@@ -32,8 +32,9 @@
 > unsaved edit's copy keeps the old date -- the date's rule decided by the user the same day). **All four fixed the same day
 > at the user's word (A-134 … A-138; 27 planted faults, 25 red at once, P6 red once A-135 gained a check, S5 green and the flag it planted out removed): I-35 closed, I-32 … I-34 fixed, and
 > closed 2026-12-13 when the user judged the look, the size and the wheel on the real desktop.** **M-02 signed off by the user 2026-12-12**, its
-> *Fast Web View: No* on the smallest copy Acrobat's size and not the writer (M-02's record). M-03, M-05, M-07 and M-08, 8a's
-> other walks, not walked. **CI over both (run 48979316337) raised I-36** (S3: A-71's snapshot band exported nothing
+> *Fast Web View: No* on the smallest copy Acrobat's size and not the writer (M-02's record). **M-03 signed off by the user
+> 2026-12-13**, on the generated scan and a presentation of the user's (no real scan; P-7 is optional), its step 2 reworded
+> to the modal dialog. M-05, M-07 and M-08, 8a's other walks, not walked. **CI over both (run 48979316337) raised I-36** (S3: A-71's snapshot band exported nothing
 > once on CI's runner, 0 of 20 here, its cause not recorded by the case), open.
 > **138 automated** (A-01 … A-138) and **11 manual** (M-01 … M-11).
 >
@@ -1431,15 +1432,36 @@ Three things about the state you will be walking, so a planned absence is not re
   (`08dcd2b`, A-134 … A-137); `layers (optimized).pdf` made again at 21:16 on that build says *RawPage 0.1.0* and the
   second it was made.
 
-**M-03 · A 200 MB scan made smaller** ☐
+**M-03 · A 200 MB scan made smaller** ✅ *signed off by the user 2026-12-13*
 - **Goal** The roadmap's emphasis: whether what is left is still worth reading.
 - **Pre** T9. `make-scan.py`'s file **and a real scan of yours** in `tests\manual\M-03`.
 - **Steps**
   1. Look at the audit; does it say what you would have guessed?
-  2. Estimate with each profile; keep working in another tab meanwhile; cancel once.
+  2. Estimate with each profile; stop one estimate with *Stop*. **The dialog is modal and stays in front while it
+     estimates, so no other tab can be reached then**: work in another tab while a copy is WRITTEN instead -- *Reduce Size*,
+     or *Save As…* with no fresh estimate, shows the non-modal *Writing the copy…* window, whose *Cancel* stops it.
   3. Save *Standard* and *Smallest*; read a page of each at 100 % and 200 % beside the original.
 - **Expect** The estimate is the size you get; the window never stalls; *Standard* reads as the original does at 100 %; *Smallest* is visibly softer and still legible.
 - **If it fails** Note the page and the profile; a page that no longer reads at *Standard* is S2.
+- **Walked 2026-12-13 by the user** on the release build of `3441af6` (ninja had no work), in `tests\manual\M-03`, its
+  chords swept first with `RegisterHotKey` -- `Ctrl+O`, `Ctrl+Tab`, `Ctrl+1`, `Ctrl+M`, `Ctrl+=`, `Ctrl+-`, `Ctrl+0`,
+  `Ctrl+W` free, the sweep's control (`Ctrl+Shift+F12`, taken by the sweep itself first) reported held (1409). **Every step
+  as expected, the user's word**, walked twice, the second time with a file of the user's. **`scan-200.pdf`** (`make-scan.py
+  --megabytes 200`: 62 pages, 202,712,571 bytes, 47 grey and 15 colour JPEGs at 2480 × 3508): the audit in 0.5 s; estimates
+  *Lossless* 202,700,530 bytes (0.5 s), *Standard* 27,615,902 (13.1 and 13.4 s), *Smallest* 8,355,954 (8.2 and 8.5 s); a
+  *Standard* estimate stopped by *Stop* 11.8 s in (`error.rewrite.cancelled`). The copies saved were each made again rather
+  than written from the estimate (`copy: made for`), each its estimate's size: *Standard* 27,615,902 -- A-60's, before I-35's
+  fix gave a copy its own `/Producer`, was 27,615,854 -- with its pictures at 1240 × 1754 (150 ppi), *Smallest* 8,355,954 at 794 × 1123 (96 ppi), every
+  picture still JPEG; *Reduce Size* after *Smallest* was saved wrote a file SHA-256-identical to it, and before, with the
+  setting M-02's saves left (*Lossless*), 202,700,530 bytes in 0.6 s. **The user's file:** a 22-page Canva presentation, 55,568,536
+  bytes, PDF 1.4, 119 pictures (96 Flate, 23 JPEG) -- **not a scan** (P-7 is optional): estimates *Smallest* 30,374,813 (18.0 s),
+  *Lossless* 54,794,659 (9.2 s), *Standard* 41,497,234 (20.4 s); *Standard* saved from its estimate (`copy: wrote the
+  estimate`, 55 ms), the other two made again, each its estimate's size. **Refused as it should be:** twice a copy aimed at
+  `scan-200 (optimized).pdf` while a tab held it (`error.rewrite.targetOpen`), nothing written. **Read back with pypdf:** every
+  copy 62 or 22 pages, PDF 1.7 or 1.5, `/Producer` *RawPage 0.1.0*. **Deviation:** step 2 had asked for work in another tab
+  WHILE an estimate ran, which the modal dialog does not allow (`ui/shell/MainWindowOptimize.cpp`, `dialog.exec()`); the
+  user confirmed it and the step was reworded to the build the same day. The copies' *Cancel* was not pressed (no `copy:
+  cancel asked` in the log) -- the cancel walked is the dialog's *Stop*; A-60 graded the copy's cancel (90 ms).
 
 **M-04 · A PDF/A copy** ☐
 - **Goal** What an archive's reader says of it, and whether the report is one you could act on.
