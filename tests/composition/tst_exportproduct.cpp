@@ -16,6 +16,7 @@
 #include "core/settings/Settings.h"
 #include "ui/dialogs/ExportDialog.h"
 #include "ui/shell/Catalog.h"
+#include "ui/shell/MessageBar.h"
 #include "ui/shell/DocumentWindow.h"
 #include "ui/shell/MainWindow.h"
 #include "ui/shell/StatusBar.h"
@@ -112,6 +113,7 @@ TEST_CASE("export through the window: every page a file, the settings written ba
     const core::Status declined = product.window->exportPictures(document);
     REQUIRE_FALSE(declined);
     CHECK(declined.error().code == core::ErrorCode::Cancelled);
+    CHECK_FALSE(product.window->messageBar()->isShowing(ui::MessageBar::Kind::CopyFailed));   // I-37: the person's own no is not painted red
     CHECK_FALSE(product.window->isExporting());
     CHECK(digestOf(QDir(out).filePath(QStringLiteral("mixed-page-sizes-1.bmp"))) == before);
     ui::MainWindow::setExportAnswerForTesting(grey, true, std::nullopt);
@@ -132,6 +134,7 @@ TEST_CASE("export through the window: every page a file, the settings written ba
     CHECK(QDir(cancelled).entryList(QDir::Files).size() == static_cast<int>(stopped.written.size()));
     CHECK(product.window->statusBar()->message()->text()
           == ui::catalog::translate(ui::catalog::key::ExportsCancelled).arg(static_cast<int>(stopped.written.size())).arg(QDir::toNativeSeparators(cancelled)));
+    CHECK_FALSE(product.window->messageBar()->isShowing(ui::MessageBar::Kind::CopyFailed));   // I-37: nor is a cancel
 }
 
 TEST_CASE("export through the window: the snapshot's band is the selection, drawn as one picture", "[exportproduct][A-71]")
@@ -214,12 +217,18 @@ TEST_CASE("export through the window: a document that does not permit copying re
     REQUIRE(QDir().mkpath(out));
     ui::MainWindow::setExportAnswerForTesting(choice(out), std::nullopt, out);
 
+    // Stage 8 guide I-37 (A-139): each refusal told in the red banner at the top as well as on the status bar.
+    ui::MessageBar* bar = product.window->messageBar();
+    const QString told = ui::catalog::translate(ui::catalog::key::ExportsRefused).arg(refused);
     const core::Status pictures = product.window->exportPictures(product.document());
     REQUIRE_FALSE(pictures);
     CHECK(QLatin1String(pictures.error().messageKey) == QLatin1String("error.export.copyForbidden"));
+    CHECK(bar->textFor(ui::MessageBar::Kind::CopyFailed) == told);
+    bar->dismiss(ui::MessageBar::Kind::CopyFailed);
     const core::Status images = product.window->exportImages(product.document());
     REQUIRE_FALSE(images);
     CHECK(QLatin1String(images.error().messageKey) == QLatin1String("error.export.copyForbidden"));
+    CHECK(bar->textFor(ui::MessageBar::Kind::CopyFailed) == told);
     CHECK(QDir(out).entryList(QDir::Files).isEmpty());
 
     // Stage 5's snapshot: nothing asked for, and said.
@@ -242,4 +251,11 @@ TEST_CASE("export through the window: a document that does not permit copying re
     product.open("ordinary/mixed-page-sizes.pdf");
     CHECK(product.view->copyPermitted());
     CHECK(product.view->takeSnapshot(QRect(40, 60, 200, 120)));
+
+    // I-37: an export that IS written takes the red banner down (the last action's slot).
+    REQUIRE(bar->isShowing(ui::MessageBar::Kind::CopyFailed));
+    REQUIRE(product.window->exportPictures(product.document()));
+    waitUntil([&] { return !product.window->isExporting(); });
+    CHECK_FALSE(product.window->lastPictureOutcome()->failed);
+    CHECK_FALSE(bar->isShowing(ui::MessageBar::Kind::CopyFailed));
 }

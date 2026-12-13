@@ -929,6 +929,14 @@ private:
     core::Status writeCopy(DocumentWindow* document, const QString& target, const core::RewriteOptions& options,
                            const std::optional<core::CopyEstimate>& estimate);
     void finishCopy(core::Result<core::CopiedDocument> copied, const QString& title);
+    // WHAT A COPY, AN EXPORT OR A PRINT ENDED IN, told (Stage 8 guide I-37): every one of them -- the optimizer and
+    // *Reduce Size*, the conforming copy, the picture and image exports, printing -- reports through these two, so none
+    // says a failure on the status bar alone. `tellCopyFailed`: the status bar AND the red `MessageBar::Kind::CopyFailed`
+    // banner, in the last action's slot; never for the person's own cancel (`error.code == Cancelled`), which is said on
+    // the status bar only. `tellCopyDone`: the status bar, and the red banner of an earlier failure taken down.
+    void tellCopyFailed(const QString& text, const core::Error& error);
+    void tellCopyFailed(const QString& text);   // a refusal that is no `core::Error` (a PDF/X copy's colours, D8-19)
+    void tellCopyDone(const QString& text);
     // S8 T11: a conforming copy made in memory -- written when it claims, else asked about (`conformingCopy`).
     void finishConformingCopy(QPointer<DocumentWindow> tab, const QString& path, const core::RewriteOptions& options,
                               core::Result<core::CopyEstimate> made);

@@ -39,13 +39,24 @@ const char* MessageBar::kindName(Kind kind) noexcept
     case Kind::RecoveryUnavailable: return "RecoveryUnavailable";
     case Kind::Recovered: return "Recovered";
     case Kind::CopyWritten: return "CopyWritten";
+    case Kind::CopyFailed: return "CopyFailed";
     }
     return "Unknown";
 }
 
 bool MessageBar::isWindowScoped(Kind kind) noexcept
 {
-    return kind == Kind::OpenFailed || kind == Kind::CopyWritten;   // S8 T9
+    return isActionOutcome(kind);   // S8 T9; I-37
+}
+
+bool MessageBar::isActionOutcome(Kind kind) noexcept
+{
+    return kind == Kind::OpenFailed || kind == Kind::CopyWritten || kind == Kind::CopyFailed;
+}
+
+int MessageBar::displayRank(Kind kind) noexcept
+{
+    return isActionOutcome(kind) ? 0 : 1 + static_cast<int>(kind);
 }
 
 MessageBar::MessageBar(QWidget* parent)
@@ -73,8 +84,10 @@ MessageBar::~MessageBar() = default;
 void MessageBar::showMessage(Message message)
 {
     // ONE BANNER PER KIND. Replacing rather than stacking, because the second report of the same
-    // condition is the same condition.
-    dismiss(message.kind);
+    // condition is the same condition. And ONE for the last action (I-37): the latest outcome replaces
+    // whichever outcome was shown, success or failure alike.
+    if (isActionOutcome(message.kind)) removeWhere([](Kind kind) { return isActionOutcome(kind); });
+    else dismiss(message.kind);
 
     auto* banner = new QWidget(this);
     banner->setObjectName(QString::fromLatin1("messageBanner.")
@@ -143,7 +156,8 @@ void MessageBar::setFailureColors(const QColor& background, const QColor& text)
 void MessageBar::paintBanner(QWidget* banner, Kind kind) const
 {
     // A save that failed is a refusal of what the user asked for, like an open that failed (Stage 3 T10).
-    const bool failure = kind == Kind::OpenFailed || kind == Kind::SaveFailed;
+    // And a copy that was not written (I-37).
+    const bool failure = kind == Kind::OpenFailed || kind == Kind::SaveFailed || kind == Kind::CopyFailed;
 
     // WINDOW AND WINDOWTEXT ONLY. The label honours `WindowText`; the Details button and the close
     // glyph are painted by the native style from the colour scheme and ignore the palette
@@ -160,9 +174,9 @@ void MessageBar::rebuildOrder()
 {
     // WORST FIRST, by the enumerator's own order -- see the header on why `Kind` is ordered by
     // consequence. A document that is both protected and repaired says both, and the one that
-    // changes what a save does is on top.
+    // changes what a save does is on top. The last action's slot above them all (`displayRank`, I-37).
     std::stable_sort(entries_.begin(), entries_.end(), [](const Entry& a, const Entry& b) {
-        return static_cast<int>(a.kind) < static_cast<int>(b.kind);
+        return displayRank(a.kind) < displayRank(b.kind);
     });
 
     for (const Entry& entry : entries_) {

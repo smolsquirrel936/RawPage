@@ -33,6 +33,7 @@
 #include "pdf/cos/filters/Filter.h"
 #include "ui/dialogs/PrintDialog.h"
 #include "ui/shell/Catalog.h"
+#include "ui/shell/MessageBar.h"
 #include "ui/shell/DocumentWindow.h"
 #include "ui/shell/MainWindow.h"
 #include "ui/shell/StatusBar.h"
@@ -601,4 +602,6 @@ TEST_CASE("print through the window: a file that forbids printing is refused by 
     CHECK_FALSE(QFileInfo::exists(file));
     CHECK(product.window->statusBar()->message()->text()
           == ui::catalog::translate(ui::catalog::key::PrintingRefused).arg(ui::catalog::translateError(QStringLiteral("error.print.forbidden"), QString())));
+    // Stage 8 guide I-37 (A-139): and in the red banner at the top, the same words.
+    CHECK(product.window->messageBar()->textFor(ui::MessageBar::Kind::CopyFailed) == product.window->statusBar()->message()->text());
 }

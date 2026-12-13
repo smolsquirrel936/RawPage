@@ -352,6 +352,67 @@ TEST_CASE("the message bar stacks kinds worst-first and dismisses one at a time"
     CHECK_FALSE(bar.isVisible());
 }
 
+// Stage 8 guide I-37 (A-139): the last action's slot -- OpenFailed, CopyWritten and CopyFailed share ONE banner at the top,
+// the latest replacing the others, success or failure alike; the document's conditions stack beneath it untouched.
+TEST_CASE("the last action holds one banner at the top, and a copy not written is red", "[chrome][I-37][A-139]")
+{
+    using Kind = ui::MessageBar::Kind;
+    ui::MessageBar bar;
+    const QColor tint(0xff, 0xee, 0xaa);
+    const QColor red(0xee, 0x22, 0x22);
+    bar.setColors(tint, Qt::black);
+    bar.setFailureColors(red, Qt::white);
+    bar.resize(600, 300);
+
+    const auto show = [&bar](Kind kind, const char* text) { bar.showMessage({kind, QLatin1String(text), {}, {}}); };
+    const auto order = [&bar] {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QStringList names;
+        for (int i = 0; i < bar.layout()->count(); ++i)
+            if (QWidget* widget = bar.layout()->itemAt(i)->widget()) names << widget->objectName().section(QLatin1Char('.'), 1);
+        return names;
+    };
+
+    // Conditions first, so the slot is seen to go ABOVE them and leave them be.
+    show(Kind::RecoveryUnavailable, "edits in memory only");
+    show(Kind::Repaired, "repaired");
+    show(Kind::CopyWritten, "wrote smaller.pdf");
+    CHECK(order() == QStringList{QStringLiteral("CopyWritten"), QStringLiteral("Repaired"), QStringLiteral("RecoveryUnavailable")});
+
+    // A FAILED COPY REPLACES the copy written, and stays on top.
+    show(Kind::CopyFailed, "the copy was not written: a tab holds it");
+    CHECK_FALSE(bar.isShowing(Kind::CopyWritten));
+    CHECK(order() == QStringList{QStringLiteral("CopyFailed"), QStringLiteral("Repaired"), QStringLiteral("RecoveryUnavailable")});
+    CHECK(bar.textFor(Kind::CopyFailed) == QStringLiteral("the copy was not written: a tab holds it"));
+
+    // RED, where a copy written is the condition tint -- both halves (convention 22).
+    bar.layout()->activate();
+    QWidget* failed = bar.findChild<QWidget*>(QStringLiteral("messageBanner.CopyFailed"));
+    QWidget* repaired = bar.findChild<QWidget*>(QStringLiteral("messageBanner.Repaired"));
+    REQUIRE(failed != nullptr);
+    REQUIRE(repaired != nullptr);
+    CHECK(failed->grab().toImage().pixelColor(2, 2) == red);
+    CHECK(repaired->grab().toImage().pixelColor(2, 2) == tint);
+
+    // An open refused after it replaces it in turn; a copy written after that replaces the open's.
+    show(Kind::OpenFailed, "broken.pdf could not be opened");
+    CHECK_FALSE(bar.isShowing(Kind::CopyFailed));
+    CHECK(order().front() == QStringLiteral("OpenFailed"));
+    show(Kind::CopyWritten, "wrote again.pdf");
+    CHECK_FALSE(bar.isShowing(Kind::OpenFailed));
+    CHECK(order() == QStringList{QStringLiteral("CopyWritten"), QStringLiteral("Repaired"), QStringLiteral("RecoveryUnavailable")});
+
+    // The slot is WINDOW-scoped: a tab switch takes the conditions and leaves it; a condition shown again replaces
+    // only itself and never the slot.
+    show(Kind::CopyFailed, "not written");
+    bar.clearDocumentConditions();
+    CHECK(order() == QStringList{QStringLiteral("CopyFailed")});
+    show(Kind::Signed, "signed");
+    show(Kind::Signed, "signed, again");
+    CHECK(order() == QStringList{QStringLiteral("CopyFailed"), QStringLiteral("Signed")});
+    CHECK(bar.messageCount() == 2);
+}
+
 // =============================================================================================
 // Stage 2 issues I-31 and I-32 -- a file that could not be opened says so where a person looks.
 // =============================================================================================

@@ -81,15 +81,31 @@ public:
         RecoveryUnavailable,  // edits are kept in memory only -- shown ONCE per document (A-80)
         Recovered,            // S3 T11 -- recovered after a crash: unsaved, perhaps untitled, perhaps stopped at step k
         // Stage 8 T9 (D8-2) -- a COPY was written and the tab stayed where it was: the bar offers the new file. WINDOW-
-        // scoped like `OpenFailed`, because it is news about an action rather than a condition of the document in front,
-        // and last, because nothing about it changes what a save does.
+        // scoped like `OpenFailed`, because it is news about an action rather than a condition of the document in front.
+        // Declared last, because nothing about it changes what a save does -- and SHOWN in the last action's slot at the
+        // top since Stage 8 guide I-37 (`displayRank`), where it replaces and is replaced by `OpenFailed` and `CopyFailed`.
         CopyWritten,
+        // Stage 8 guide I-37 -- a copy, an export or a print that was REFUSED or FAILED: what was asked for was not
+        // written. Painted in the failure colours, as `OpenFailed` is; a person's own cancel is not one. Appended
+        // rather than placed by consequence, because a document keeps its conditions by this enum's VALUE
+        // (`DocumentWindow::setCondition`): the order shown is `displayRank`'s, not the declaration's.
+        CopyFailed,
     };
 
     static const char* kindName(Kind kind) noexcept;
 
     // True for a kind that belongs to the WINDOW rather than to the document in front of it.
     static bool isWindowScoped(Kind kind) noexcept;
+
+    // THE LAST ACTION'S SLOT (Stage 8 guide I-37, the user's rule of 2026-12-13): `OpenFailed`, `CopyWritten` and
+    // `CopyFailed` are news about something a person just DID, and only the latest of it matters -- so they share one
+    // banner, at the TOP of the bar, and showing any of them removes whichever of the three was there. The document's
+    // CONDITIONS are not news and never share it: a repaired file's forced Save As, or recovery being unavailable (shown
+    // once per document), must not be pushed off the screen by a copy written. They stack beneath it, one per kind.
+    static bool isActionOutcome(Kind kind) noexcept;
+
+    // The order banners are shown in, smallest first: the last action's slot, then the conditions by consequence.
+    static int displayRank(Kind kind) noexcept;
 
     explicit MessageBar(QWidget* parent = nullptr);
     ~MessageBar() override;

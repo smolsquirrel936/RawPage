@@ -118,7 +118,7 @@ core::Status MainWindow::exportPictures(DocumentWindow* document)
 {
     const auto refuse = [this](const core::Error& error) {
         RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "export: refused --" << error.messageKey << error.context;
-        if (status_) status_->setMessage(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context)));
+        tellCopyFailed(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context)), error);
         return core::Status(error);
     };
     if (!document || !document->handle().isValid() || document->pageCount() <= 0)
@@ -200,16 +200,16 @@ core::Status MainWindow::exportPictures(DocumentWindow* document)
             if (!self) return;
             if (self->exportProgress_) self->exportProgress_->close();
             const int written = static_cast<int>(outcome.written.size());
-            QString text;
             if (outcome.failed)
-                text = catalog::translate(catalog::key::ExportsStopped)
-                           .arg(written)
-                           .arg(catalog::translateError(QString(outcome.failed->messageKey), outcome.failed->context));
-            else if (outcome.cancelled)
-                text = catalog::translate(catalog::key::ExportsCancelled).arg(written).arg(QDir::toNativeSeparators(where));
-            else
-                text = catalog::translate(catalog::key::ExportsDone).arg(written).arg(QDir::toNativeSeparators(where));
-            if (self->status_) self->status_->setMessage(text);
+                self->tellCopyFailed(catalog::translate(catalog::key::ExportsStopped)
+                                         .arg(written)
+                                         .arg(catalog::translateError(QString(outcome.failed->messageKey), outcome.failed->context)),
+                                     *outcome.failed);
+            else if (outcome.cancelled) {
+                if (self->status_)
+                    self->status_->setMessage(catalog::translate(catalog::key::ExportsCancelled).arg(written).arg(QDir::toNativeSeparators(where)));
+            } else
+                self->tellCopyDone(catalog::translate(catalog::key::ExportsDone).arg(written).arg(QDir::toNativeSeparators(where)));
             self->lastPictureOutcome_ = std::move(outcome);
         });
     if (!started) return refuse(started.error());
@@ -237,7 +237,7 @@ core::Status MainWindow::exportImages(DocumentWindow* document)
 {
     const auto refuse = [this](const core::Error& error) {
         RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "images: refused --" << error.messageKey << error.context;
-        if (status_) status_->setMessage(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context)));
+        tellCopyFailed(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context)), error);
         return core::Status(error);
     };
     if (!document || !document->handle().isValid())
@@ -285,9 +285,9 @@ core::Status MainWindow::runImagesExport(DocumentWindow* document, core::Embedde
                     (void)self->runImagesExport(tab, std::move(again));
                     return;
                 }
-                if (self->status_)
-                    self->status_->setMessage(catalog::translate(catalog::key::ExportsRefused)
-                                                  .arg(catalog::translateError(QString(made.error().messageKey), made.error().context)));
+                self->tellCopyFailed(catalog::translate(catalog::key::ExportsRefused)
+                                         .arg(catalog::translateError(QString(made.error().messageKey), made.error().context)),
+                                     made.error());
                 return;
             }
             const core::EmbeddedImagesReport& report = made.value();
@@ -296,14 +296,18 @@ core::Status MainWindow::runImagesExport(DocumentWindow* document, core::Embedde
             QString text = report.cancelled ? catalog::translate(catalog::key::ExportsImagesCancelled).arg(written).arg(QDir::toNativeSeparators(asked.folder))
                                             : catalog::translate(catalog::key::ExportsImagesDone).arg(written).arg(QDir::toNativeSeparators(asked.folder)).arg(left);
             if (!report.complete) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsImagesIncomplete);
-            if (self->status_) self->status_->setMessage(text);
+            if (report.cancelled) {
+                if (self->status_) self->status_->setMessage(text);
+            } else {
+                self->tellCopyDone(text);
+            }
             self->lastImagesReport_ = report;
         });
     if (!started) {
         RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "images: refused --" << started.error().messageKey << started.error().context;
-        if (status_)
-            status_->setMessage(catalog::translate(catalog::key::ExportsRefused)
-                                    .arg(catalog::translateError(QString(started.error().messageKey), started.error().context)));
+        tellCopyFailed(catalog::translate(catalog::key::ExportsRefused)
+                           .arg(catalog::translateError(QString(started.error().messageKey), started.error().context)),
+                       started.error());
         return started;
     }
     auto* window = new QProgressDialog(catalog::translate(catalog::key::ExportsImagesTitle), catalog::translate(catalog::key::OptimizeCancel), 0, 1, this);

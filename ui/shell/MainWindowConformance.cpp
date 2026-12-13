@@ -181,8 +181,9 @@ core::Status MainWindow::conformingCopy(DocumentWindow* document)
         if (self) self->finishConformingCopy(tab, target, options, std::move(made));
     };
     if (const core::Status started = copyRunner().estimate(document->handle(), options, progress, done); !started) {
-        if (status_) status_->setMessage(catalog::translate(catalog::key::ConformanceCopyRefused)
-                                             .arg(catalog::translateError(QString(started.error().messageKey), started.error().context)));
+        tellCopyFailed(catalog::translate(catalog::key::ConformanceCopyRefused)
+                           .arg(catalog::translateError(QString(started.error().messageKey), started.error().context)),
+                       started.error());
         return started;
     }
     // Non-modal, as the optimizer's: its Cancel stops the copy at its next step, and nothing is written.
@@ -212,8 +213,9 @@ void MainWindow::finishConformingCopy(QPointer<DocumentWindow> tab, const QStrin
     }
     if (!made) {
         RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "conformance: the copy was not made --" << made.error().messageKey << made.error().context;
-        if (status_) status_->setMessage(catalog::translate(catalog::key::ConformanceCopyRefused)
-                                             .arg(catalog::translateError(QString(made.error().messageKey), made.error().context)));
+        tellCopyFailed(catalog::translate(catalog::key::ConformanceCopyRefused)
+                           .arg(catalog::translateError(QString(made.error().messageKey), made.error().context)),
+                       made.error());
         return;
     }
     const core::RewriteReport& report = made.value().copy->report;
@@ -246,7 +248,7 @@ void MainWindow::finishConformingCopy(QPointer<DocumentWindow> tab, const QStrin
     // A PDF/X copy with a colour to rewrite is REFUSED with the list (D8-19): nothing is offered to keep.
     if (colour && !core::isPdfA(target)) {
         const QString told = catalog::translate(catalog::key::ConformanceCopyColour).arg(titleOf(target));
-        if (status_) status_->setMessage(told);
+        tellCopyFailed(told);
         if (aPersonCanRead()) {
             auto* box = new QMessageBox(QMessageBox::Warning, catalog::translate(catalog::key::ConformanceCopyTitle), told, QMessageBox::Ok, this);
             box->setObjectName(QStringLiteral("conformanceRefused"));

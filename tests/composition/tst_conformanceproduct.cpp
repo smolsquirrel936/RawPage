@@ -18,6 +18,7 @@
 #include "pdf/ops/ConformanceChecker.h"
 #include "ui/dialogs/ConformanceCopyDialog.h"
 #include "ui/dialogs/ConformanceReportDialog.h"
+#include "ui/shell/Catalog.h"
 #include "ui/shell/MessageBar.h"
 #include "ui/shell/DocumentWindow.h"
 #include "ui/shell/MainWindow.h"
@@ -192,6 +193,7 @@ TEST_CASE("conformance copy through the window: claimed and written, unclaimed k
     CHECK_FALSE(product.window->lastConformanceReport()->claimed);
     CHECK(product.window->lastConformanceReport()->conformance->count(QStringLiteral("optionalContent")) == 1);
     CHECK_FALSE(QFileInfo::exists(target));
+    CHECK_FALSE(product.window->messageBar()->isShowing(ui::MessageBar::Kind::CopyFailed));   // I-37: not kept is the person's answer, not a failure
 
     // NOT CLAIMED, KEPT AS AN ORDINARY PDF: written, and claiming nothing at all.
     make(ConformanceTarget::PdfA1b, true, "ordinary.pdf");
@@ -210,4 +212,17 @@ TEST_CASE("conformance copy through the window: claimed and written, unclaimed k
     make(ConformanceTarget::PdfX1a, true, "refused.pdf");
     CHECK(product.window->lastConformanceReport()->conformance->count(QStringLiteral("colourNotCmyk")) >= 1);
     CHECK_FALSE(QFileInfo::exists(target));
+    // Stage 8 guide I-37 (A-139): refused, and told in the red banner at the top.
+    CHECK(product.window->messageBar()->textFor(ui::MessageBar::Kind::CopyFailed)
+          == ui::catalog::translate(ui::catalog::key::ConformanceCopyColour).arg(QStringLiteral("PDF/X-1a")));
+
+    // And a copy aimed at the file the first tab holds -- written or kept, it reaches the copy's own path -- refused, in
+    // red too, and that file untouched.
+    target = own;
+    ui::MainWindow::setConformanceAnswerForTesting(ui::ConformanceCopyDialog::Choice{ConformanceTarget::PdfA2b, 150}, true);
+    REQUIRE(product.window->conformingCopy(product.document()));
+    waitUntil([&] { return !product.window->isCopying(); });
+    product.settle();
+    CHECK(product.window->messageBar()->textFor(ui::MessageBar::Kind::CopyFailed).contains(QStringLiteral("good-a2b.pdf")));
+    CHECK(digestOf(own) == file);
 }

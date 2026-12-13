@@ -21,13 +21,18 @@
 #include "ui/shell/MainWindow.h"
 #include "ui/shell/MessageBar.h"
 #include "ui/shell/StatusBar.h"
+#include "ui/shell/ThemeManager.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QLabel>
+#include <QLayout>
+#include <QPixmap>
 #include <QPushButton>
 #include <QTableWidget>
 
@@ -246,6 +251,70 @@ TEST_CASE("Reduce Size writes the setting's profile with no dialog, falls back t
     REQUIRE(actions.dispatch(ActionId::SaveReduceSize, core::KeyContext::Viewer));
     CHECK_FALSE(product.window->isCopying());
     CHECK(stateOf(document) == before);
+}
+
+// Stage 8 guide I-37 (A-139), raised by the user at M-03: a copy aimed at a file a tab holds was refused on the status
+// bar ALONE. Now the red banner, in the last action's slot -- and a person's own cancel is not painted, and a copy
+// written takes it down. WHAT IT DOES NOT COVER (convention 19): a copy failing AFTER it started for a reason other than
+// a cancel (`finishCopy`'s failure) is not induced here -- both ends call the same `tellCopyFailed`; the colour on the
+// real desktop's style is the unit case's and M-03's.
+TEST_CASE("a copy that is not written says so in red at the top; a cancel does not; a copy written takes it down",
+          "[optimizeproduct][I-37][A-139]")
+{
+    Answers answers;
+    Product product;
+    product.open("export/dead-weight.pdf");
+    ui::DocumentWindow* document = product.document();
+    product.open("ordinary/text-letter.pdf");
+    ui::DocumentWindow* other = product.document();
+    for (int i = 0; i < product.window->documentCount(); ++i)
+        if (product.window->documentAt(i) == document) product.window->activateDocument(i);
+    REQUIRE(product.document() == document);
+    core::ActionRegistry& actions = product.root->services().actions;
+    ui::MessageBar* bar = product.window->messageBar();
+    product.root->services().settings.set(core::keys::documents::optimizeProfile, QStringLiteral(":lossless"));
+
+    QString target = QDir(product.scratch.path()).filePath(QStringLiteral("first.pdf"));
+    ui::MainWindow::setSaveAsAnswerForTesting([&](const QString&) -> std::optional<QString> { return target; });
+    REQUIRE(actions.dispatch(ActionId::SaveReduceSize, core::KeyContext::Viewer));
+    waitUntil([&] { return !product.window->isCopying(); });
+    REQUIRE(bar->isShowing(ui::MessageBar::Kind::CopyWritten));
+
+    // REFUSED -- the file another tab holds, M-03's walk: red, on top, replacing the copy written.
+    target = other->path();
+    REQUIRE(actions.dispatch(ActionId::SaveReduceSize, core::KeyContext::Viewer));
+    CHECK_FALSE(product.window->isCopying());
+    REQUIRE(bar->isShowing(ui::MessageBar::Kind::CopyFailed));
+    CHECK_FALSE(bar->isShowing(ui::MessageBar::Kind::CopyWritten));
+    const QString said = bar->textFor(ui::MessageBar::Kind::CopyFailed);
+    CHECK(said.contains(QStringLiteral("text-letter.pdf")));
+    CHECK(said == product.window->statusBar()->message()->text());   // the status bar still says it too
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    REQUIRE(bar->layout()->count() >= 1);
+    QWidget* top = bar->layout()->itemAt(0)->widget();
+    REQUIRE(top != nullptr);
+    CHECK(top->objectName() == QStringLiteral("messageBanner.CopyFailed"));
+    CHECK(top->grab().toImage().pixelColor(2, 2) == product.window->theme()->color(ui::ThemeToken::ErrorBackground));
+
+    // A CANCEL is the person's own: the status bar says it, nothing is painted red.
+    bar->dismiss(ui::MessageBar::Kind::CopyFailed);
+    target = QDir(product.scratch.path()).filePath(QStringLiteral("cancelled.pdf"));
+    REQUIRE(actions.dispatch(ActionId::SaveReduceSize, core::KeyContext::Viewer));
+    product.window->cancelCopy();
+    waitUntil([&] { return !product.window->isCopying(); });
+    CHECK_FALSE(QFileInfo::exists(target));
+    CHECK_FALSE(bar->isShowing(ui::MessageBar::Kind::CopyFailed));
+
+    // Refused again, then a copy WRITTEN: the red banner goes, the bar offers the new file.
+    target = document->path();   // its own file
+    REQUIRE(actions.dispatch(ActionId::SaveReduceSize, core::KeyContext::Viewer));
+    REQUIRE(bar->isShowing(ui::MessageBar::Kind::CopyFailed));
+    target = QDir(product.scratch.path()).filePath(QStringLiteral("second.pdf"));
+    REQUIRE(actions.dispatch(ActionId::SaveReduceSize, core::KeyContext::Viewer));
+    waitUntil([&] { return !product.window->isCopying(); });
+    CHECK(QFileInfo::exists(target));
+    CHECK_FALSE(bar->isShowing(ui::MessageBar::Kind::CopyFailed));
+    CHECK(bar->isShowing(ui::MessageBar::Kind::CopyWritten));
 }
 
 // ==========================================================================================

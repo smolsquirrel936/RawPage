@@ -140,7 +140,7 @@ core::Status MainWindow::printDocument(DocumentWindow* document)
 {
     const auto refuse = [this](const core::Error& error) {
         RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "print: refused --" << error.messageKey << error.context;
-        if (status_) status_->setMessage(catalog::translate(catalog::key::PrintingRefused).arg(catalog::translateError(QString(error.messageKey), error.context)));
+        tellCopyFailed(catalog::translate(catalog::key::PrintingRefused).arg(catalog::translateError(QString(error.messageKey), error.context)), error);
         return core::Status(error);
     };
     if (!document || !document->handle().isValid() || document->pageCount() <= 0)
@@ -214,16 +214,15 @@ core::Status MainWindow::printDocument(DocumentWindow* document)
         [self, where](PrintOutcome outcome) {
             if (!self) return;
             if (self->printProgress_) self->printProgress_->close();
-            QString text;
             if (outcome.failed)
-                text = catalog::translate(catalog::key::PrintingStopped)
-                           .arg(outcome.sidesDone)
-                           .arg(catalog::translateError(QString(outcome.failed->messageKey), outcome.failed->context));
-            else if (outcome.cancelled)
-                text = catalog::translate(catalog::key::PrintingCancelled).arg(outcome.sidesDone);
-            else
-                text = catalog::translate(catalog::key::PrintingDone).arg(outcome.sidesDone).arg(where);
-            if (self->status_) self->status_->setMessage(text);
+                self->tellCopyFailed(catalog::translate(catalog::key::PrintingStopped)
+                                         .arg(outcome.sidesDone)
+                                         .arg(catalog::translateError(QString(outcome.failed->messageKey), outcome.failed->context)),
+                                     *outcome.failed);
+            else if (outcome.cancelled) {
+                if (self->status_) self->status_->setMessage(catalog::translate(catalog::key::PrintingCancelled).arg(outcome.sidesDone));
+            } else
+                self->tellCopyDone(catalog::translate(catalog::key::PrintingDone).arg(outcome.sidesDone).arg(where));
             self->lastPrintOutcome_ = std::move(outcome);
             // The printer let go: the job is spooled, or aborted. Called through the pump, so the runner may go.
             self->printJob_.reset();

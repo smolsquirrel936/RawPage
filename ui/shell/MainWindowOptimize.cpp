@@ -61,6 +61,27 @@ QString sizeText(qint64 bytes)
 
 } // namespace
 
+void MainWindow::tellCopyFailed(const QString& text, const core::Error& error)
+{
+    if (error.code == core::ErrorCode::Cancelled) {
+        if (status_) status_->setMessage(text);   // the person's own cancel: said, not painted red
+        return;
+    }
+    tellCopyFailed(text);
+}
+
+void MainWindow::tellCopyFailed(const QString& text)
+{
+    if (status_) status_->setMessage(text);
+    if (messageBar_) messageBar_->showMessage({MessageBar::Kind::CopyFailed, text, {}, {}});
+}
+
+void MainWindow::tellCopyDone(const QString& text)
+{
+    if (status_) status_->setMessage(text);
+    if (messageBar_) messageBar_->dismiss(MessageBar::Kind::CopyFailed);
+}
+
 core::CopyRunner& MainWindow::copyRunner()
 {
     if (!copyRunner_) copyRunner_ = std::make_unique<core::CopyRunner>(services_.backend, services_.platform.durableFiles.get());
@@ -167,7 +188,7 @@ core::Status MainWindow::writeCopy(DocumentWindow* document, const QString& targ
 {
     const auto refuse = [this](const core::Error& error) {
         RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "copy refused --" << error.messageKey << error.context;
-        if (status_) status_->setMessage(catalog::translate(catalog::key::OptimizeRefused).arg(catalog::translateError(QString(error.messageKey), error.context)));
+        tellCopyFailed(catalog::translate(catalog::key::OptimizeRefused).arg(catalog::translateError(QString(error.messageKey), error.context)), error);
         copyNote_.clear();
         return core::Status(error);
     };
@@ -227,15 +248,16 @@ void MainWindow::finishCopy(core::Result<core::CopiedDocument> copied, const QSt
     const QString note = std::exchange(copyNote_, QString());
     if (!copied) {
         RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "copy ended --" << copied.error().messageKey << copied.error().context;
-        if (status_) status_->setMessage(catalog::translate(catalog::key::OptimizeRefused)
-                                             .arg(catalog::translateError(QString(copied.error().messageKey), copied.error().context)));
+        tellCopyFailed(catalog::translate(catalog::key::OptimizeRefused)
+                           .arg(catalog::translateError(QString(copied.error().messageKey), copied.error().context)),
+                       copied.error());
         return;
     }
     const core::CopiedDocument& made = copied.value();
     QString told = catalog::translate(catalog::key::OptimizeDone)
                        .arg(QFileInfo(made.path).fileName(), sizeText(made.report.bytes), title);
     if (!note.isEmpty()) told += QLatin1Char(' ') + note;
-    if (status_) status_->setMessage(told);
+    tellCopyDone(told);
     lastCopyPath_ = made.path;
 
     // THE BAR OFFERS THE NEW FILE (D8-2): opened as any file is, in a tab of its own.
