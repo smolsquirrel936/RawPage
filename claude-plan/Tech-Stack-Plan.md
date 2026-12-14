@@ -948,7 +948,8 @@ edited row's tile cost more than the 100 ms between strokes it never finished. *
 §3.1's 100 and 250**, where it stood at Stage 6: what is left is the annotated page's tile cost, `DW-4`'s first cause.
 
 **What this does NOT claim.** One rig; our own generated corpus (D2-11); the bench's request pattern and a consumer that only counts rows,
-not an encoder or a printer -- that reading is T13's and T20's (the guide's A-103); whether reading beside an export feels immediate is M-08's.
+not an encoder or a printer -- that reading is T13's and T20's (the guide's A-103); whether reading beside an export feels immediate is M-08's -- **judged so by the user, 2026-12-14** (scrolling, zooming
+and searching `pages-900.pdf` while all of `text-900.pdf` exported to PNG at 600 dpi; the guide's M-08).
 
 **A6, measured on the build machine (2026-08-18), Stage 0 task T12.** A prebuilt PDFium DLL
 links from `g++` and works. Pinned: **PDFium 153.0.8009.0**, `pdfium-win-x64.tgz` from release
