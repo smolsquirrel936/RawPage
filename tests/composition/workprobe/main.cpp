@@ -125,6 +125,14 @@ int main(int argc, char** argv)
             return refused("stopped: " + QString(outcome->failed->messageKey).toStdString() + " " + outcome->failed->context.toStdString());
         return outcome->cancelled ? refused("cancelled") : 0;
     };
+    const auto refusedBy = [&refused](const core::Status& started) {
+        return refused("refused: " + QString(started.error().messageKey).toStdString() + " " + started.error().context.toStdString());
+    };
+    // Still busy after waitUntil's two minutes; said, as every other way a run ends short (Stage 8 guide I-40).
+    const auto stuck = [] {
+        say("failed still running after 120 s");
+        return 6;
+    };
 
     // One run into `folder`, `k` naming it; 0 when it finished as asked.
     const auto run = [&](const QDir& folder, int k) -> int {
@@ -132,7 +140,7 @@ int main(int argc, char** argv)
         if (mode == QLatin1String("copy")) {
             copyTarget = folder.filePath(QStringLiteral("copy-%1.pdf").arg(k));
             if (!root.services().actions.dispatch(core::ActionId::SaveReduceSize, core::KeyContext::Viewer)) return refused("not dispatched");
-            if (!waitUntil([&] { return !window.isCopying(); })) return 6;
+            if (!waitUntil([&] { return !window.isCopying(); })) return stuck();
             if (window.lastCopyPath() != copyTarget) return refused("the last copy is " + window.lastCopyPath().toStdString());
             return QFileInfo::exists(copyTarget) ? 0 : refused("no file under the copy's name");
         }
@@ -146,9 +154,8 @@ int main(int argc, char** argv)
             choice.folder = into;
             choice.namePattern = QStringLiteral("{name}-{page}");
             ui::MainWindow::setExportAnswerForTesting(choice, std::nullopt, std::nullopt);
-            if (const core::Status started = window.exportPictures(tab); !started)
-                return refused("refused: " + QString(started.error().messageKey).toStdString());
-            if (!waitUntil([&] { return !window.isExporting(); })) return 6;
+            if (const core::Status started = window.exportPictures(tab); !started) return refusedBy(started);
+            if (!waitUntil([&] { return !window.isExporting(); })) return stuck();
             return stopped(window.lastPictureOutcome());
         }
         ui::PrintDialog::Choice choice;
@@ -156,9 +163,8 @@ int main(int argc, char** argv)
         choice.outputDpi = 150;
         choice.outputPaper = core::PdfSize{612.0, 792.0};
         ui::MainWindow::setPrintAnswerForTesting(choice);
-        if (const core::Status started = window.printDocument(tab); !started)
-            return refused("refused: " + QString(started.error().messageKey).toStdString());
-        if (!waitUntil([&] { return !window.isPrinting(); })) return 6;
+        if (const core::Status started = window.printDocument(tab); !started) return refusedBy(started);
+        if (!waitUntil([&] { return !window.isPrinting(); })) return stuck();
         return stopped(window.lastPrintOutcome());
     };
 

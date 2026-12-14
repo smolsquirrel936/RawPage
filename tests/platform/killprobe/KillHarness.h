@@ -72,13 +72,34 @@ inline bool hasWritten(QProcess& probe, const QByteArray& line)
 // that line rather than from `ready`: a floor on how FAR the probe got -- a step number the case must see replayed
 // -- is then reached on a runner of any speed, where a delay from `ready` alone reaches it only on a fast one
 // (Stage 7 guide I-22: CI's runner replayed at most 4 steps in 400 ms, this machine 10).
+//
+// A probe works until it is killed, so one that ENDED BY ITSELF -- it failed, it was refused, it crashed -- is a red, said
+// with its exit code and every line it wrote. Before Stage 8 guide I-40 (CI run 49315527401) one that ended before the
+// kill failed `waitForFinished` with no word of why (Qt answers false for a process it has already seen end), and one
+// that ended DURING the sleep, unseen, was graded as killed: a crash in the product read as a kill. `QProcess::kill()`
+// ends the process with Qt's own code, 0xf291 (`qprocess_win.cpp`), so any other code is the probe's.
+inline constexpr int kKilledExitCode = 0xf291;
+
 inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteArray& anchor = {}, int anchorMs = 10000)
 {
-    while (!anchor.isEmpty() && !hasWritten(probe, anchor))
-        REQUIRE(probe.waitForReadyRead(anchorMs));
+    const auto endedByItself = [&probe](const char* when) {
+        FAIL("the probe ended by itself " << when << ", code " << probe.exitCode() << " (0x"
+                                          << QString::number(static_cast<uint>(probe.exitCode()), 16).toStdString()
+                                          << "), having written:\n" << probe.readAllStandardOutput().toStdString());
+    };
+    while (!anchor.isEmpty() && !hasWritten(probe, anchor)) {
+        const bool more = probe.waitForReadyRead(anchorMs);
+        if (probe.state() != QProcess::Running) endedByItself("before its anchor");
+        REQUIRE(more);
+    }
+    if (probe.state() != QProcess::Running) endedByItself("before the kill");
     sleepOffTheTick(afterUs);
     probe.kill();                                            // TerminateProcess
-    REQUIRE(probe.waitForFinished(10000));
+    INFO("the probe's state " << probe.state() << ", error " << probe.error() << ": " << probe.errorString().toStdString());
+    const bool finished = probe.waitForFinished(10000);
+    if (!finished && probe.state() != QProcess::Running) endedByItself("before the kill");
+    REQUIRE(finished);
+    if (probe.exitCode() != kKilledExitCode) endedByItself("while the harness slept");
     QByteArray all = probe.readAllStandardOutput();
     QList<QByteArray> lines = all.split('\n');
     while (!lines.isEmpty() && lines.last().trimmed().isEmpty())
