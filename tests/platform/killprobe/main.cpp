@@ -19,6 +19,9 @@
 //       move, a delete and a 200 KiB attachment, the last a SIDE FILE (D6-23). Stage 6 T15, guide A-107.
 //   rawpage_killprobe annotsaves <document> <dwell ms>
 //       `saves`, but each save follows one step of that cycle. Stage 6 T15, guide A-107.
+//   rawpage_killprobe stage8 <document> <recovery root> <dwell ms>
+//       `commands`, but each step is Stage 8's cycle of `Stage8Steps.h` -- a metadata edit, a highlight, a flatten of its
+//       page. Stage 8 guide A-110, 2026-12-14.
 //   rawpage_killprobe rewrite <document> <recovery root> <dwell ms> <target>
 //       `pages`, but after the cycle's first `kPageCycle` steps a SAVE AS THAT REWRITES to <target> (D7-25), and only
 //       then `ready` -- so every kill lands after the rewrite, on a journal that now names <target>. Stage 7 T6, guide
@@ -41,6 +44,7 @@
 #include "core/cmd/RecoveryJournal.h"
 #include "core/cmd/commands/PageCommands.h"
 #include "tests/platform/killprobe/PageSteps.h"
+#include "tests/platform/killprobe/Stage8Steps.h"
 #include "core/doc/Document.h"
 #include "core/doc/SaveCoordinator.h"
 #include "platform/win/WinDurableFiles.h"
@@ -103,15 +107,18 @@ int main(int argc, char** argv)
 
     const bool annotating = mode == QLatin1String("annotations") || mode == QLatin1String("annotsaves");
     const bool paging = mode == QLatin1String("pages");
-    // Step `k` of what this mode edits: a rotation, the annotation cycle (A-107), or the page cycle (S7 A-28).
+    const bool stage8 = mode == QLatin1String("stage8");
+    // Step `k` of what this mode edits: a rotation, the annotation cycle (A-107), the page cycle (S7 A-28), or Stage 8's
+    // two commands (S8 A-110).
     const auto stepFor = [&](int k, int rotatePage) -> std::unique_ptr<core::Command> {
         if (annotating) return tests::killsteps::step(k, journal.document());
         if (paging) return tests::killsteps::pageStep(k, journal.document());
+        if (stage8) return tests::killsteps::stage8Step(k, journal.document());
         return std::make_unique<core::RotatePageCommand>(rotatePage, 90);
     };
 
     const bool rewriting = mode == QLatin1String("rewrite");
-    if ((mode == QLatin1String("commands") || mode == QLatin1String("annotations") || paging || rewriting) && args.size() >= 5) {
+    if ((mode == QLatin1String("commands") || mode == QLatin1String("annotations") || paging || stage8 || rewriting) && args.size() >= 5) {
         const int dwellMs = args.at(4).toInt();
         auto recovery = core::RecoveryJournal::open(args.at(3), documentPath, journal.document().id(), &durableFiles);
         if (!recovery->isRecoverable())

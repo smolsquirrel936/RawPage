@@ -6,6 +6,9 @@
 // (`core::parsePageRanges`), refused in place where it does not parse. What the view's layers hide is handed in by the shell
 // (`IDocumentBackend::annotationsOffScreen`, guide I-01's rule) and travels in the command, so a replay bakes the same.
 // What a flatten bakes, leaves and refuses is the command's (`core/doc/Flatten`); this dialog decides none of it.
+//
+// ITS TWO BOXES OPEN ON `targets` -- the shell's `documents/flattenTargets` (D8-33, declared after Stage 8 guide M-05) --
+// and `targets()` is what they say when OK is pressed, which the shell writes back. The dialog reads no setting itself.
 
 #ifndef RAWPAGE_UI_DIALOGS_FLATTENDIALOG_H
 #define RAWPAGE_UI_DIALOGS_FLATTENDIALOG_H
@@ -13,10 +16,12 @@
 #include "core/Result.h"
 #include "core/cmd/Command.h"
 #include "core/doc/Flatten.h"
+#include "core/doc/FlattenTargets.h"
 
 #include <QDialog>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QCheckBox;
@@ -30,7 +35,8 @@ class FlattenDialog : public QDialog {
     Q_OBJECT
 
 public:
-    FlattenDialog(int currentPage, int pageCount, std::vector<core::AnnotationId> hiddenByLayer, QWidget* parent = nullptr);
+    FlattenDialog(int currentPage, int pageCount, std::vector<core::AnnotationId> hiddenByLayer,
+                  core::FlattenTargets targets = core::FlattenTargets::Both, QWidget* parent = nullptr);
     ~FlattenDialog() override;
 
     QRadioButton* allPages() const { return all_; }
@@ -49,6 +55,8 @@ public:
     // What OK does, callable without `exec()`: accepts with the command, or says why in place and stays open.
     bool tryAccept();
     std::unique_ptr<core::Command> takeCommand();
+    // What the two boxes say -- comments, fields or both; none when neither is ticked, which OK refuses.
+    std::optional<core::FlattenTargets> targets() const;
 
     static bool canAsk();
 

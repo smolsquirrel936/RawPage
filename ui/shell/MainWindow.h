@@ -98,6 +98,7 @@ namespace rawpage::ui {
 class ActionFactory;
 class DocumentTabBar;
 class DocumentWindow;
+class FlattenDialog;
 class FullScreenController;
 class AnnotationOverlay;
 class BookmarksPane;
@@ -697,7 +698,11 @@ public:
     static bool canRevert(const DocumentWindow* document);
     // FLATTEN (Stage 8 T6, D8-11): the dialog, handed what the view's layers hide; its command run on `document`, and what
     // it baked, removed and refused said on the status bar -- the replies whose words left the document among it.
+    // `flattenDocument` is `flattenDialogFor` -- the dialog, its boxes opened on `documents/flattenTargets` (D8-33) -- then
+    // `exec()`, then `acceptFlatten`: what the boxes say written back to that key, and the dialog's command run.
     core::Status flattenDocument(DocumentWindow* document);
+    std::unique_ptr<FlattenDialog> flattenDialogFor(DocumentWindow* document);
+    core::Status acceptFlatten(DocumentWindow* document, FlattenDialog& dialog);
     core::Status runFlattenCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
     // OPTIMIZING (Stage 8 T9, D8-2, D8-17; `ui/shell/MainWindowOptimize.cpp`). A COPY, never a command: the tab stays
     // where it is. `optimizeDocument`: the dialog, then `saveOptimizedCopy` with its choice -- the file's name asked

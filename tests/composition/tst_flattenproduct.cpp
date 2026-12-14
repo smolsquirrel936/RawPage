@@ -15,10 +15,12 @@
 #include "core/cmd/commands/FlattenCommands.h"
 #include "core/doc/AnnotationStore.h"
 #include "core/doc/Document.h"
+#include "core/settings/Settings.h"
 #include "ui/dialogs/FlattenDialog.h"
 #include "ui/shell/DocumentWindow.h"
 #include "ui/shell/MainWindow.h"
 
+#include <QCheckBox>
 #include <QDir>
 
 #include <vector>
@@ -53,7 +55,7 @@ TEST_CASE("a flatten through its dialog: the screen shows what the saved file dr
         const std::vector<core::AnnotationId> hidden = product.window->hiddenByLayer(document);
         if (QString::fromLatin1(fixture).contains(QStringLiteral("annots")))
             CHECK(std::find(hidden.begin(), hidden.end(), core::AnnotationId::ofObject(21)) != hidden.end());
-        ui::FlattenDialog dialog(0, pages, hidden, product.window.get());
+        ui::FlattenDialog dialog(0, pages, hidden, core::FlattenTargets::Both, product.window.get());
         REQUIRE(dialog.tryAccept());
         REQUIRE(product.window->runFlattenCommand(document, dialog.takeCommand()));
         CHECK(document->isDirty());
@@ -70,4 +72,44 @@ TEST_CASE("a flatten through its dialog: the screen shows what the saved file dr
             CHECK(shown[i] == saved[i]);
         }
     }
+}
+
+// Stage 8 guide A-140's shell half (`Stage8-SaveExport-Testing-Guide.md` §5.8): the window opens the dialog on
+// `documents/flattenTargets` and writes back what was ticked when OK is pressed -- the path `save.flatten` takes, `exec()`
+// apart. WHAT IT DOES NOT COVER (convention 19): `exec()` and the OK button reaching `tryAccept` (A-44's bound, above);
+// a Preferences page showing the row is the generated page's, `tests/ui/tst_recoverydialog.cpp` naming every Documents row.
+TEST_CASE("a flatten's dialog opens on documents/flattenTargets and OK writes back what was ticked", "[flattenproduct][A-140]")
+{
+    Product product;
+    product.open("export/flatten-annots.pdf");
+    ui::DocumentWindow* document = product.document();
+    core::Settings& settings = product.root->services().settings;
+    REQUIRE(settings.get(core::keys::documents::flattenTargets) == core::FlattenTargets::Both);
+
+    // Opened on the setting.
+    settings.set(core::keys::documents::flattenTargets, core::FlattenTargets::Fields);
+    {
+        const std::unique_ptr<ui::FlattenDialog> dialog = product.window->flattenDialogFor(document);
+        CHECK_FALSE(dialog->comments()->isChecked());
+        CHECK(dialog->fields()->isChecked());
+
+        // OK refused -- nothing ticked -- is not remembered, and runs nothing.
+        dialog->fields()->setChecked(false);
+        REQUIRE_FALSE(dialog->tryAccept());
+        CHECK_FALSE(product.window->acceptFlatten(document, *dialog));
+        CHECK(settings.get(core::keys::documents::flattenTargets) == core::FlattenTargets::Fields);
+        CHECK(document->journal()->historySize() == 0);
+
+        // Comments alone, OK: remembered, and the command is the one the boxes asked for.
+        dialog->comments()->setChecked(true);
+        REQUIRE(dialog->tryAccept());
+        REQUIRE(product.window->acceptFlatten(document, *dialog));
+        CHECK(settings.get(core::keys::documents::flattenTargets) == core::FlattenTargets::Comments);
+        CHECK(document->journal()->historySize() == 1);
+    }
+
+    // The next one opens on what the last OK said.
+    const std::unique_ptr<ui::FlattenDialog> again = product.window->flattenDialogFor(document);
+    CHECK(again->comments()->isChecked());
+    CHECK_FALSE(again->fields()->isChecked());
 }

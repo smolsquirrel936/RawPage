@@ -1,0 +1,165 @@
+// rawpage_workprobe -- the PRODUCT'S OWN COMPOSITION doing slow work forever, so a harness can TerminateProcess it while a
+// copy, an export or a print runs and check what survived. Stage 8 guide case A-110 (`Stage8-SaveExport-Testing-Guide.md`
+// §5.22), built 2026-12-14 on the user's answer to T13's first question; `tests/composition/tst_workkill.cpp` runs it.
+//
+// A HELPER EXECUTABLE, NOT A TEST TARGET, as `rawpage_killprobe` is -- but where that probe drives the first-party layers
+// alone, this one is `app::CompositionRoot` and a `ui::MainWindow` (offscreen) with the real engine, so the work is the
+// shipped runners' -- `core::CopyRunner` behind *Reduce Size*, `core::ExportRunner` behind the picture export,
+// `ui/print/PrinterJob` behind *Print* -- each reached the way a person reaches it, with a case's answer in place of the
+// dialog. It installs no crash handler and flushes nothing on the way out.
+//
+//   rawpage_workprobe copy|export|print <document> <scratch>
+//
+// Every root -- settings, session, recovery -- is in <scratch>. The probe opens <document>, turns its first page by 90 (one
+// UNSAVED command, journalled and flushed before it goes on), does the work once into <scratch>/ref as the harness's
+// reference, and then over and over into <scratch>/out:
+//   copy     *Reduce Size* at *Standard* to out/copy-<k>.pdf
+//   export   every page as a PNG at 72 dpi into out/<k>/, named `{name}-{page}`
+//   print    every page at 150 dpi into out/print-<k>.pdf -- a PDF in place of a printer, `PrintDialog::Choice::outputFile`,
+//            a case's way that is never offered: the printer is the spooler's, which no case reaches
+//
+// THE PROTOCOL, one line per event on stdout, each flushed: `edited`, `ref <ms>` (how long the reference took), `ready
+// <pid>`, then `start <k>` and `done <k>` around each run -- and, in a copy's run, `writing <k>` once the copy's file is
+// open and empty, before a byte goes in.
+//
+// THE DWELL, as `rawpage_killprobe`'s: a copy's bytes go to disk in ONE call, so the instant at which a file written in
+// place would be under its name and not whole is microseconds wide, and no random kill finds it (the first form of
+// A-110's copy case passed with the copy written in place, planted). So the copy writer's test-only observer
+// (`pdf::ops::DocumentRewriter::setOpenedObserverForTesting`) sleeps 40 ms there; the product code is unchanged, and the
+// sleep holds a real phase open. Exit codes: 2 usage, 3 the document did not open, 4 the edit
+// was refused, 5 a run failed, 6 a run never ended (120 s).
+
+#include "app/CompositionRoot.h"
+#include "core/cmd/ActionRegistry.h"
+#include "core/cmd/CommandJournal.h"
+#include "core/cmd/commands/PageCommands.h"
+#include "core/settings/Settings.h"
+#include "pdf/ops/DocumentRewriter.h"
+#include "ui/dialogs/ExportDialog.h"
+#include "ui/dialogs/PrintDialog.h"
+#include "ui/shell/DocumentWindow.h"
+#include "ui/shell/MainWindow.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFileInfo>
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <string>
+#include <thread>
+
+using namespace rawpage;
+
+namespace {
+
+void say(const std::string& line)
+{
+    std::fputs((line + "\n").c_str(), stdout);
+    std::fflush(stdout);
+}
+
+bool waitUntil(const std::function<bool()>& done)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (!done() && timer.elapsed() < 120000) QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+    return done();
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication application(argc, argv);
+    const QStringList args = QCoreApplication::arguments();
+    if (args.size() < 4) return 2;
+    const QString mode = args.at(1);
+    const QString document = args.at(2);
+    const QDir scratch(args.at(3));
+    if (mode != QLatin1String("copy") && mode != QLatin1String("export") && mode != QLatin1String("print")) return 2;
+
+    app::CompositionRoot::Options options;
+    options.settingsPath = scratch.filePath(QStringLiteral("settings.ini"));
+    options.sessionPath = scratch.filePath(QStringLiteral("session.json"));
+    options.recoveryRoot = scratch.filePath(QStringLiteral("recovery"));
+    options.loginName = QStringLiteral("workprobe-login");
+    app::CompositionRoot root(std::move(options));
+    ui::MainWindow window(root.services());
+    window.resize(1100, 1000);
+    window.show();
+    QCoreApplication::processEvents();
+
+    window.openFiles({document});
+    QCoreApplication::processEvents();
+    ui::DocumentWindow* tab = window.currentDocument();
+    if (tab == nullptr || tab->journal() == nullptr) return 3;
+    if (!tab->journal()->run(std::make_unique<core::RotatePageCommand>(0, 90))) return 4;
+    say("edited");
+
+    root.services().settings.set(core::keys::documents::optimizeProfile, QStringLiteral(":standard"));
+    static std::atomic<int> running{0};
+    if (mode == QLatin1String("copy")) {
+        pdf::ops::DocumentRewriter::setOpenedObserverForTesting([](const QString&) {
+            say("writing " + std::to_string(running.load()));
+            std::this_thread::sleep_for(std::chrono::milliseconds(40));   // the file open and empty: the dwell
+        });
+    }
+    QString copyTarget;
+    ui::MainWindow::setSaveAsAnswerForTesting([&copyTarget](const QString&) -> std::optional<QString> { return copyTarget; });
+
+    // One run into `folder`, `k` naming it; true when it finished as asked.
+    const auto run = [&](const QDir& folder, int k) -> int {
+        running = k;
+        if (mode == QLatin1String("copy")) {
+            copyTarget = folder.filePath(QStringLiteral("copy-%1.pdf").arg(k));
+            if (!root.services().actions.dispatch(core::ActionId::SaveReduceSize, core::KeyContext::Viewer)) return 5;
+            if (!waitUntil([&] { return !window.isCopying(); })) return 6;
+            return window.lastCopyPath() == copyTarget && QFileInfo::exists(copyTarget) ? 0 : 5;
+        }
+        if (mode == QLatin1String("export")) {
+            const QString into = folder.filePath(QString::number(k));
+            if (!QDir().mkpath(into)) return 5;
+            ui::ExportDialog::Choice choice;
+            choice.pages = ui::ExportDialog::Pages::All;
+            choice.encoding.format = core::ImageFormat::Png;
+            choice.encoding.dpi = 72;
+            choice.folder = into;
+            choice.namePattern = QStringLiteral("{name}-{page}");
+            ui::MainWindow::setExportAnswerForTesting(choice, std::nullopt, std::nullopt);
+            if (!window.exportPictures(tab)) return 5;
+            if (!waitUntil([&] { return !window.isExporting(); })) return 6;
+            const auto& outcome = window.lastPictureOutcome();
+            return outcome && !outcome->failed && !outcome->cancelled ? 0 : 5;
+        }
+        ui::PrintDialog::Choice choice;
+        choice.outputFile = folder.filePath(QStringLiteral("print-%1.pdf").arg(k));
+        choice.outputDpi = 150;
+        choice.outputPaper = core::PdfSize{612.0, 792.0};
+        ui::MainWindow::setPrintAnswerForTesting(choice);
+        if (!window.printDocument(tab)) return 5;
+        if (!waitUntil([&] { return !window.isPrinting(); })) return 6;
+        const auto& outcome = window.lastPrintOutcome();
+        return outcome && !outcome->failed && !outcome->cancelled ? 0 : 5;
+    };
+
+    const QDir reference(scratch.filePath(QStringLiteral("ref")));
+    const QDir out(scratch.filePath(QStringLiteral("out")));
+    if (!QDir().mkpath(reference.path()) || !QDir().mkpath(out.path())) return 5;
+    QElapsedTimer timer;
+    timer.start();
+    if (const int failed = run(reference, 0); failed != 0) return failed;
+    say("ref " + std::to_string(timer.elapsed()));
+    say("ready " + std::to_string(QCoreApplication::applicationPid()));
+    for (int k = 1; k < 1000000; ++k) {
+        say("start " + std::to_string(k));
+        if (const int failed = run(out, k); failed != 0) return failed;
+        say("done " + std::to_string(k));
+    }
+    return 0;
+}

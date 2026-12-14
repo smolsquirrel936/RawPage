@@ -41,6 +41,23 @@ DocumentRewriter::WriteFault& faultSlot()
     return fault;
 }
 
+DocumentRewriter::OpenedObserver& openedSlot()
+{
+    static DocumentRewriter::OpenedObserver observer;
+    return observer;
+}
+
+// The observer called outside the lock, so it may sleep without holding up a fault being set.
+void openedForTesting(const QString& path)
+{
+    DocumentRewriter::OpenedObserver observer;
+    {
+        const std::lock_guard<std::mutex> guard(faultMutex());
+        observer = openedSlot();
+    }
+    if (observer) observer(path);
+}
+
 core::Error cancelled()
 {
     return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.rewrite.cancelled"), QString()};
@@ -110,6 +127,12 @@ void DocumentRewriter::setWriteFaultForTesting(WriteFault fault)
 {
     const std::lock_guard<std::mutex> guard(faultMutex());
     faultSlot() = std::move(fault);
+}
+
+void DocumentRewriter::setOpenedObserverForTesting(OpenedObserver observer)
+{
+    const std::lock_guard<std::mutex> guard(faultMutex());
+    openedSlot() = std::move(observer);
 }
 
 core::Result<DocumentRewriter::Made> DocumentRewriter::make(std::string_view source, const core::RewriteOptions& options,
@@ -522,6 +545,7 @@ core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::Re
     {
         QFile file(temporaryPath);
         if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) return writeFailed;
+        openedForTesting(temporaryPath);
         const bool whole = file.write(bytes.data(), static_cast<qint64>(bytes.size())) == static_cast<qint64>(bytes.size());
         file.close();
         if (!whole || file.error() != QFileDevice::NoError) {
@@ -575,6 +599,7 @@ core::Result<core::RewriteReport> DocumentRewriter::Source::put(const core::Buil
     {
         QFile file(temporaryPath);
         if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) return writeFailed;
+        openedForTesting(temporaryPath);
         const auto size = static_cast<qint64>(copy.bytes.size());
         const bool whole = file.write(copy.bytes.data(), size) == size;
         file.close();

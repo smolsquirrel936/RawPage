@@ -5636,6 +5636,22 @@
         <translation>PDF/X-4</translation>
     </message>
     <message>
+        <source>prefs.setting.documents.flattenTargets</source>
+        <translation>平面化開啟時預設勾選</translation>
+    </message>
+    <message>
+        <source>prefs.choice.flattenTargets.both</source>
+        <translation>註解與表單欄位</translation>
+    </message>
+    <message>
+        <source>prefs.choice.flattenTargets.comments</source>
+        <translation>註解</translation>
+    </message>
+    <message>
+        <source>prefs.choice.flattenTargets.fields</source>
+        <translation>表單欄位</translation>
+    </message>
+    <message>
         <source>prefs.group.convertfromPDF</source>
         <translation>從 PDF 轉換</translation>
     </message>

@@ -38,6 +38,7 @@
 #include "core/doc/PaperSize.h"
 #include "core/doc/PdfVersionTarget.h"
 #include "core/doc/ConformanceTarget.h"
+#include "core/doc/FlattenTargets.h"
 #include "core/export/ImageExport.h"   // S8 T12: `convertFrom/exportFormat` and `/exportColourSpace` name its enums
 #include "core/doc/SaveMode.h"
 #include "core/text/CompareSensitivity.h"
@@ -462,6 +463,20 @@ template <> struct SettingsCodec<ConformanceTarget> {
     static ConformanceTarget fromDefault(ConformanceTarget value) { return value; }
 };
 
+// The S8 enum declared after M-05 -- `documents/flattenTargets` (D8-33). The token is `core/doc/FlattenTargets.h`'s name.
+template <> struct SettingsCodec<FlattenTargets> {
+    static QVariant toVariant(FlattenTargets value)
+    {
+        const std::string_view name = flattenTargetsName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<FlattenTargets> fromVariant(const QVariant& variant)
+    {
+        return flattenTargetsFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static FlattenTargets fromDefault(FlattenTargets value) { return value; }
+};
+
 // The S8 T12 enums -- `convertFrom/exportFormat`, `convertFrom/exportColourSpace` (D8-22, D8-33). The tokens are
 // `core/export/ImageExport.h`'s names.
 template <> struct SettingsCodec<ImageFormat> {
@@ -824,6 +839,20 @@ template <> struct SettingsEditorTraits<ConformanceTarget> {
         for (const ConformanceTarget value : kConformanceTargets) {
             const std::string token(conformanceTargetName(value));
             out.push_back(SettingsChoice{token, "prefs.choice.conformanceTarget." + token});
+        }
+        return out;
+    }
+};
+
+// `prefs.choice.flattenTargets.both`, `.comments`, `.fields`.
+template <> struct SettingsEditorTraits<FlattenTargets> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (const FlattenTargets value : kFlattenTargets) {
+            const std::string token(flattenTargetsName(value));
+            out.push_back(SettingsChoice{token, "prefs.choice.flattenTargets." + token});
         }
         return out;
     }

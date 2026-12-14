@@ -366,6 +366,13 @@ RAWPAGE_SETTING(documents, linearizeOnSave, bool,
 RAWPAGE_SETTING(documents, conformanceTarget, ConformanceTarget,
                 "documents/conformanceTarget", ConformanceTarget::PdfA2b, Documents, true)
 
+// WHAT A FLATTEN BAKES -- D8-33's tenth key, declared 2026-12-14 (Stage 8 guide M-05 found it in the plan's list and in no
+// table): `both` (the default), `comments` or `fields` (`core/doc/FlattenTargets.h`). The Flatten dialog's two boxes open
+// on it, and the shell writes back what the person ticked when they press OK (`ui/shell/MainWindowMetadata`). The pages,
+// the reading and *also remove hidden* are not remembered (D8-11).
+RAWPAGE_SETTING(documents, flattenTargets, FlattenTargets,
+                "documents/flattenTargets", FlattenTargets::Both, Documents, true)
+
 // --- Convert from PDF ---------------------------------------------------------------------------
 // PICTURES OF PAGES -- Stage 8 T12 (`Stage8-SaveExport-Plan.md` D8-22, D8-33; guide A-70, M-08): what the export dialog
 // offers first, and what a run with nobody to ask uses. The dialog writes back what the person chose. `exportFormat` is

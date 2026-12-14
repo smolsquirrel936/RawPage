@@ -187,9 +187,24 @@ core::Status MainWindow::flattenDocument(DocumentWindow* document)
 {
     if (document == nullptr || document->journal() == nullptr) return refusal("error.command.noSink");
     if (!FlattenDialog::canAsk()) return refusal("error.revert.nobodyToAsk");
-    const int current = document->view() ? document->view()->controller().currentPage() : 0;
-    FlattenDialog dialog(current, document->pageCount(), hiddenByLayer(document), this);
-    if (dialog.exec() != QDialog::Accepted) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.revert.cancelled"), QString()};
+    const std::unique_ptr<FlattenDialog> dialog = flattenDialogFor(document);
+    if (dialog->exec() != QDialog::Accepted) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.revert.cancelled"), QString()};
+    return acceptFlatten(document, *dialog);
+}
+
+std::unique_ptr<FlattenDialog> MainWindow::flattenDialogFor(DocumentWindow* document)
+{
+    const int current = document && document->view() ? document->view()->controller().currentPage() : 0;
+    return std::make_unique<FlattenDialog>(current, document ? document->pageCount() : 0, hiddenByLayer(document),
+                                           services_.settings.get(core::keys::documents::flattenTargets), this);
+}
+
+core::Status MainWindow::acceptFlatten(DocumentWindow* document, FlattenDialog& dialog)
+{
+    // Remembered when OK is pressed, whatever the command then meets -- a flatten refused for having nothing to bake still
+    // asked for what the person ticked. A dialog OK refused has no targets and no command, and is not remembered.
+    if (const std::optional<core::FlattenTargets> targets = dialog.targets(); targets && dialog.result() == QDialog::Accepted)
+        services_.settings.set(core::keys::documents::flattenTargets, *targets);
     return runFlattenCommand(document, dialog.takeCommand());
 }
 

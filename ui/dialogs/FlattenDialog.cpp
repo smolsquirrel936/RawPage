@@ -17,7 +17,8 @@
 
 namespace rawpage::ui {
 
-FlattenDialog::FlattenDialog(int currentPage, int pageCount, std::vector<core::AnnotationId> hiddenByLayer, QWidget* parent)
+FlattenDialog::FlattenDialog(int currentPage, int pageCount, std::vector<core::AnnotationId> hiddenByLayer,
+                             core::FlattenTargets targets, QWidget* parent)
     : QDialog(parent), currentPage_(currentPage), pageCount_(pageCount), hiddenByLayer_(std::move(hiddenByLayer))
 {
     setObjectName(QStringLiteral("flattenDialog"));
@@ -47,8 +48,8 @@ FlattenDialog::FlattenDialog(int currentPage, int pageCount, std::vector<core::A
     comments_ = new QCheckBox(catalog::translate(catalog::key::FlattenComments), this);
     fields_ = new QCheckBox(catalog::translate(catalog::key::FlattenFields), this);
     removeHidden_ = new QCheckBox(catalog::translate(catalog::key::FlattenRemoveHidden), this);
-    comments_->setChecked(true);
-    fields_->setChecked(true);
+    comments_->setChecked(core::flattensComments(targets));
+    fields_->setChecked(core::flattensFields(targets));
     layout->addWidget(comments_);
     layout->addWidget(fields_);
     layout->addWidget(removeHidden_);
@@ -103,6 +104,11 @@ bool FlattenDialog::tryAccept()
 std::unique_ptr<core::Command> FlattenDialog::takeCommand()
 {
     return std::move(command_);
+}
+
+std::optional<core::FlattenTargets> FlattenDialog::targets() const
+{
+    return core::flattenTargetsOf(comments_->isChecked(), fields_->isChecked());
 }
 
 bool FlattenDialog::canAsk()

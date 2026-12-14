@@ -5636,6 +5636,22 @@
         <translation>PDF/X-4</translation>
     </message>
     <message>
+        <source>prefs.setting.documents.flattenTargets</source>
+        <translation>Ticked when Flatten opens</translation>
+    </message>
+    <message>
+        <source>prefs.choice.flattenTargets.both</source>
+        <translation>Comments and form fields</translation>
+    </message>
+    <message>
+        <source>prefs.choice.flattenTargets.comments</source>
+        <translation>Comments</translation>
+    </message>
+    <message>
+        <source>prefs.choice.flattenTargets.fields</source>
+        <translation>Form fields</translation>
+    </message>
+    <message>
         <source>prefs.group.convertfromPDF</source>
         <translation>Convert from PDF</translation>
     </message>

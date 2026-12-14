@@ -18,6 +18,7 @@
 #include "core/settings/SettingsSchema.h"
 
 #include <QDir>
+#include <QFile>
 #include <QTemporaryDir>
 
 #include <string>
@@ -51,7 +52,9 @@ TEST_CASE("the two Stage 3 keys are declared in the Documents group and only Sta
                                                 "documents/optimizeProfile", "documents/targetPdfVersion",
                                                 "documents/linearizeOnSave",
                                                 // Stage 8 T10 (D8-18, D8-33): the standard the conformance report opens on.
-                                                "documents/conformanceTarget", "documents/batesStart",
+                                                "documents/conformanceTarget",
+                                                // D8-33's tenth, declared 2026-12-14 after Stage 8 guide M-05.
+                                                "documents/flattenTargets", "documents/batesStart",
                                                 "documents/batesDigits", "documents/batesPrefix", "documents/batesSuffix",
                                                 "documents/compareSensitivity", "documents/compareIgnoreHeaderFooter",
                                                 "documents/compareIgnorePageNumbers", "documents/compareIgnoreWhitespace"});
@@ -122,4 +125,61 @@ TEST_CASE("the recovery root is the setting when it is absolute, then the compos
     core::setLogSink({});
     REQUIRE(warnings.size() == 2);
     CHECK(warnings.front().find("documents/recoveryDir") != std::string::npos);
+}
+
+// Stage 8 guide A-140 (`Stage8-SaveExport-Testing-Guide.md` §5.8): `documents/flattenTargets`, D8-33's tenth key, declared
+// 2026-12-14 after M-05 found it in the plan's list and in no table. WHAT IT DOES NOT COVER (convention 19): that the Flatten
+// dialog opens on it and the shell writes it back -- `tests/ui/tst_flattendialog.cpp` and
+// `tests/composition/tst_flattenproduct.cpp`.
+TEST_CASE("documents/flattenTargets defaults to both and is kept by name", "[settings][A-140]")
+{
+    QTemporaryDir directory;
+    const QString ini = QDir(directory.path()).filePath(QStringLiteral("settings.ini"));
+    {
+        core::Settings settings(ini);
+        CHECK(settings.get(keys::documents::flattenTargets) == core::FlattenTargets::Both);
+        settings.set(keys::documents::flattenTargets, core::FlattenTargets::Fields);
+        REQUIRE(settings.sync());
+    }
+    QFile file(ini);
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    CHECK(file.readAll().contains("flattenTargets=fields"));
+    file.close();
+    {
+        core::Settings reloaded(ini);
+        CHECK(reloaded.get(keys::documents::flattenTargets) == core::FlattenTargets::Fields);
+        reloaded.set(keys::documents::flattenTargets, core::FlattenTargets::Comments);
+        REQUIRE(reloaded.sync());
+    }
+    CHECK(core::Settings(ini).get(keys::documents::flattenTargets) == core::FlattenTargets::Comments);
+
+    // A token no build wrote -- `none`, which is not a value -- reads as the default, never as nothing ticked.
+    {
+        QFile edited(ini);
+        REQUIRE(edited.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        edited.write("[documents]\nflattenTargets=none\n");
+    }
+    CHECK(core::Settings(ini).get(keys::documents::flattenTargets) == core::FlattenTargets::Both);
+
+    // The Preferences row: a choice of the three, each with its own catalog key.
+    const core::SettingsKeyInfo* info = core::SettingsSchema::findKey(QStringLiteral("documents/flattenTargets"));
+    REQUIRE(info != nullptr);
+    CHECK(info->group == SettingsGroup::Documents);
+    CHECK(info->editor == core::SettingsEditor::Choice);
+    std::vector<std::string> tokens, labels;
+    for (const core::SettingsChoice& choice : info->choices) {
+        tokens.push_back(choice.token);
+        labels.push_back(choice.labelKey);
+    }
+    CHECK(tokens == std::vector<std::string>{"both", "comments", "fields"});
+    CHECK(labels == std::vector<std::string>{"prefs.choice.flattenTargets.both", "prefs.choice.flattenTargets.comments",
+                                             "prefs.choice.flattenTargets.fields"});
+
+    // Two ticks to targets, and back: nothing ticked has none.
+    CHECK(core::flattenTargetsOf(true, true) == core::FlattenTargets::Both);
+    CHECK(core::flattenTargetsOf(true, false) == core::FlattenTargets::Comments);
+    CHECK(core::flattenTargetsOf(false, true) == core::FlattenTargets::Fields);
+    CHECK_FALSE(core::flattenTargetsOf(false, false).has_value());
+    for (const core::FlattenTargets each : core::kFlattenTargets)
+        CHECK(core::flattenTargetsOf(core::flattensComments(each), core::flattensFields(each)) == each);
 }

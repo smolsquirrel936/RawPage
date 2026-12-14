@@ -674,6 +674,8 @@ TEST_CASE("the Documents page's recovery folder redirects the next journal and t
                                           QStringLiteral("documents/linearizeOnSave"),
                                           // Stage 8 T10 (D8-18, D8-33): the standard the conformance report opens on.
                                           QStringLiteral("documents/conformanceTarget"),
+                                          // D8-33's tenth, declared 2026-12-14 after Stage 8 guide M-05.
+                                          QStringLiteral("documents/flattenTargets"),
                                           QStringLiteral("documents/batesStart"),
                                           QStringLiteral("documents/batesDigits"), QStringLiteral("documents/batesPrefix"),
                                           QStringLiteral("documents/batesSuffix"),

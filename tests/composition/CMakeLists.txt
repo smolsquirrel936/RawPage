@@ -134,6 +134,9 @@ add_executable(rawpage_composition_tests
     # Stage 6 guide I-35 -- a REAL console Ctrl+C, sent by rawpage_ctrlcprobe (below) to itself in a console of its own:
     # the windows close, a refused close leaves the process for the next one, a second while the first waits ends it.
     tst_consoleinterrupt.cpp
+    # Stage 8 guide A-110 -- TerminateProcess while a copy, an export or a print runs in rawpage_workprobe (below), the
+    # product's composition: the source unchanged, the unsaved edit replayed, no half a file under a final name.
+    tst_workkill.cpp
     ${CMAKE_SOURCE_DIR}/tests/bench/HeapCensus.cpp
 
     ${CMAKE_SOURCE_DIR}/app/Application.cpp
@@ -150,6 +153,7 @@ target_compile_definitions(rawpage_composition_tests PRIVATE
     RAWPAGE_GOLDEN_MANIFEST="${CMAKE_SOURCE_DIR}/golden/manifest.json"
     RAWPAGE_KILLPROBE_PATH="$<TARGET_FILE:rawpage_killprobe>"
     RAWPAGE_CTRLCPROBE_PATH="$<TARGET_FILE:rawpage_ctrlcprobe>"
+    RAWPAGE_WORKPROBE_PATH="$<TARGET_FILE:rawpage_workprobe>"
     RAWPAGE_VERSION="${PROJECT_VERSION}")
 
 target_link_libraries(rawpage_composition_tests PRIVATE
@@ -167,7 +171,7 @@ set_target_properties(rawpage_composition_tests PROPERTIES AUTOMOC ON)
 
 # The catalogs and the ribbon beside the binary, as rawpage.exe has them; the probe, because A-74 runs it.
 add_dependencies(rawpage_composition_tests rawpage_translations rawpage_resources rawpage_killprobe
-    rawpage_ctrlcprobe)
+    rawpage_ctrlcprobe rawpage_workprobe)
 
 rawpage_common_flags(rawpage_composition_tests)
 
@@ -179,6 +183,23 @@ target_include_directories(rawpage_ctrlcprobe PRIVATE "${CMAKE_SOURCE_DIR}")
 target_link_libraries(rawpage_ctrlcprobe PRIVATE rawpage_core)
 rawpage_link_qt(rawpage_ctrlcprobe Widgets)
 rawpage_common_flags(rawpage_ctrlcprobe)
+
+# rawpage_workprobe -- Stage 8 guide A-110: a HELPER EXECUTABLE, not a test target, as rawpage_killprobe is. The product's
+# composition -- app/ compiled in, as above -- copying, exporting or printing forever, offscreen, so tst_workkill can kill it
+# while the work runs.
+add_executable(rawpage_workprobe workprobe/main.cpp
+    ${CMAKE_SOURCE_DIR}/app/Application.cpp
+    ${CMAKE_SOURCE_DIR}/app/CompositionRoot.cpp
+    ${CMAKE_SOURCE_DIR}/app/CrashHandler.cpp
+    ${CMAKE_SOURCE_DIR}/app/LogFile.cpp
+    ${CMAKE_SOURCE_DIR}/app/RecoveryPrompt.cpp)
+target_include_directories(rawpage_workprobe PRIVATE "${CMAKE_SOURCE_DIR}")
+target_compile_definitions(rawpage_workprobe PRIVATE RAWPAGE_VERSION="${PROJECT_VERSION}")
+target_link_libraries(rawpage_workprobe PRIVATE rawpage_core rawpage_cos rawpage_ops rawpage_pdfium rawpage_platform rawpage_ui
+    shell32)
+set_target_properties(rawpage_workprobe PROPERTIES AUTOMOC ON)
+add_dependencies(rawpage_workprobe rawpage_translations rawpage_resources)
+rawpage_common_flags(rawpage_workprobe)
 
 include(Catch)
 catch_discover_tests(rawpage_composition_tests

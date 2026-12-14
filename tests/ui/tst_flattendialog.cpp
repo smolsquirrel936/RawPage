@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/cmd/commands/FlattenCommands.h"
+#include "core/doc/FlattenTargets.h"
 #include "ui/dialogs/FlattenDialog.h"
 
 #include <QCheckBox>
@@ -87,4 +88,41 @@ TEST_CASE("flatten.dialog a range that does not parse, or nothing chosen, is ref
     CHECK(dialog.takeCommand() == nullptr);
     dialog.fields()->setChecked(true);
     CHECK(dialog.tryAccept());
+}
+
+// Stage 8 guide A-140's dialog half: the boxes open on the targets the shell hands in (`documents/flattenTargets`), and
+// `targets()` says what they say. The setting itself is not read here -- the dialog reads none; the shell's half is
+// `tests/composition/tst_flattenproduct.cpp`'s.
+TEST_CASE("flatten.dialog opens on the targets it is given and says what is ticked", "[flatten][A-140]")
+{
+    SECTION("both, the default")
+    {
+        FlattenDialog dialog(0, 10, {});
+        CHECK(dialog.comments()->isChecked());
+        CHECK(dialog.fields()->isChecked());
+        CHECK(dialog.targets() == core::FlattenTargets::Both);
+    }
+    SECTION("comments alone")
+    {
+        FlattenDialog dialog(0, 10, {}, core::FlattenTargets::Comments);
+        CHECK(dialog.comments()->isChecked());
+        CHECK_FALSE(dialog.fields()->isChecked());
+        CHECK(dialog.targets() == core::FlattenTargets::Comments);
+        REQUIRE(dialog.tryAccept());
+        const std::unique_ptr<core::Command> command = dialog.takeCommand();
+        CHECK(optionsOf(command).comments);
+        CHECK_FALSE(optionsOf(command).fields);
+    }
+    SECTION("fields alone, then changed by the person")
+    {
+        FlattenDialog dialog(0, 10, {}, core::FlattenTargets::Fields);
+        CHECK_FALSE(dialog.comments()->isChecked());
+        CHECK(dialog.fields()->isChecked());
+        dialog.comments()->setChecked(true);
+        CHECK(dialog.targets() == core::FlattenTargets::Both);
+        dialog.comments()->setChecked(false);
+        dialog.fields()->setChecked(false);
+        CHECK_FALSE(dialog.targets().has_value());
+        CHECK_FALSE(dialog.tryAccept());
+    }
 }

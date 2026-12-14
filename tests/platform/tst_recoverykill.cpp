@@ -15,7 +15,7 @@
 // tick like the probe's own dwells, so every kill arrived as a dwell ended: 1 kill in 4 reached the
 // window before the flush rather than 1 in 2, the floor below tripped by chance (about 0.4 % of runs), and
 // a kill almost never reached the inside of a save's replace -- which is why A-69 had never seen a killed
-// replace leave NO FILE at the target (I-31, A-106). `sleepOffTheTick` is the fix for both.
+// replace leave NO FILE at the target (I-31, A-106). `sleepOffTheTick` (`killprobe/KillHarness.h`) is the fix for both.
 //
 // WHAT THIS DOES NOT COVER (convention 19): a power loss -- the OS survives every kill here, so the file
 // cache is flushed by Windows whether or not FlushFileBuffers ran; a kill in the OS's own write path; and
@@ -25,7 +25,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "tests/platform/killprobe/AnnotationSteps.h"
+#include "tests/platform/killprobe/KillHarness.h"
 #include "tests/platform/killprobe/PageSteps.h"
+#include "tests/platform/killprobe/Stage8Steps.h"
 #include "pdf/ops/RevisionWriter.h"
 #include "tests/unit/CosBackend.h"
 
@@ -75,74 +77,16 @@ std::wstring wide(const QString& path)
     return std::wstring(reinterpret_cast<const wchar_t*>(native.utf16()), static_cast<std::size_t>(native.size()));
 }
 
-// Starts the probe and waits for its "ready" line. The seed of the run's delays is printed so a failure
-// can be re-run with the same instants.
+// Starts the probe and waits for its "ready" line. The harness's helpers -- the off-tick sleep (S4 guide I-30), the kill,
+// the anchor (S7 guide I-22) -- are `tests/platform/killprobe/KillHarness.h`, shared since 2026-12-14 with the kills of
+// Stage 8 guide A-110's composed probe.
 std::unique_ptr<QProcess> startProbe(const QStringList& arguments)
 {
-    auto probe = std::make_unique<QProcess>();
-    probe->setProcessChannelMode(QProcess::SeparateChannels);
-    probe->start(QStringLiteral(RAWPAGE_KILLPROBE_PATH), arguments);
-    REQUIRE(probe->waitForStarted(10000));
-    QByteArray seen;
-    while (!seen.contains("ready ")) {
-        REQUIRE(probe->waitForReadyRead(10000));
-        seen += probe->peek(1 << 20);
-        if (probe->state() != QProcess::Running)
-            FAIL("the probe exited before it was ready: " << probe->readAllStandardError().toStdString());
-    }
-    return probe;
+    return tests::killharness::startProbe(QStringLiteral(RAWPAGE_KILLPROBE_PATH), arguments);
 }
 
-// Sleeps `us` microseconds OFF the system timer tick. `QThread::msleep` is `Sleep`, which wakes only on
-// Windows' default 15.6 ms tick -- and so do the probe's dwells, so a kill after an msleep was PHASE-LOCKED
-// to the probe: it arrived as a dwell ended, and a random delay chose which tick rather than which instant
-// (S4 guide I-30). A high-resolution waitable timer (Windows 10 1803+) wakes within about a millisecond of
-// the time asked for, whatever the tick.
-void sleepOffTheTick(qint64 us)
-{
-    const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
-    REQUIRE(timer != nullptr);
-    LARGE_INTEGER due;
-    due.QuadPart = -us * 10;                                 // relative, in 100 ns units
-    REQUIRE(SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE));
-    WaitForSingleObject(timer, INFINITE);
-    CloseHandle(timer);
-}
-
-// Whether the probe has written `line` whole -- read with `peek`, so `killProbe` still collects every line.
-bool hasWritten(QProcess& probe, const QByteArray& line)
-{
-    for (const QByteArray& seen : probe.peek(1 << 20).split('\n'))
-        if (seen.trimmed() == line) return true;
-    return false;
-}
-
-// Kills it and returns every line it managed to write. With an `anchor`, the delay runs from the probe's writing
-// that line rather than from `ready`: a floor on how FAR the probe got -- a step number the case must see replayed
-// -- is then reached on a runner of any speed, where a delay from `ready` alone reaches it only on a fast one
-// (Stage 7 guide I-22: CI's runner replayed at most 4 steps in 400 ms, this machine 10).
-QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteArray& anchor = {})
-{
-    while (!anchor.isEmpty() && !hasWritten(probe, anchor))
-        REQUIRE(probe.waitForReadyRead(10000));
-    sleepOffTheTick(afterUs);
-    probe.kill();                                            // TerminateProcess
-    REQUIRE(probe.waitForFinished(10000));
-    QByteArray all = probe.readAllStandardOutput();
-    QList<QByteArray> lines = all.split('\n');
-    while (!lines.isEmpty() && lines.last().trimmed().isEmpty())
-        lines.removeLast();
-    for (QByteArray& line : lines)
-        line = line.trimmed();
-    return lines;
-}
-
-int numberAfter(const QByteArray& line, const QByteArray& word)
-{
-    if (!line.startsWith(word + ' '))
-        return -1;
-    return line.mid(word.size() + 1).split(' ').first().toInt();
-}
+using tests::killharness::killProbe;
+using tests::killharness::numberAfter;
 
 } // namespace
 
@@ -737,4 +681,104 @@ TEST_CASE("recovery.kill_annotsaves: twenty kills during saves of annotation edi
         std::cout << " " << where << ": " << count << ";";
     std::cout << " most saves acknowledged: " << mostSaves << std::endl;
     CHECK(landed["between writing the temporary file and the replace"] >= 1);
+}
+
+// ==========================================================================================
+// Stage 8 guide A-110 -- kills during Stage 8's two commands: a metadata edit and a flatten, recovered and the same file
+// ==========================================================================================
+
+TEST_CASE("recovery.kill_stage8: twenty kills during metadata edits and flattens recover every acknowledged one and the same file",
+          "[recovery][kill][S8-A-110]")
+{
+    // `rawpage_killprobe stage8`: `Stage8Steps.h`'s cycle -- EditMetadata, a highlight, FlattenContent of its page -- graded
+    // as A-28's page cycle is: the replayed MODEL by `modelHash` and the FILE a save would write by the composed update's
+    // BYTES (the Info dictionary and packet, the baked page content, the listing without the highlight), each against the
+    // same steps run here on a pristine copy. WHAT IT DOES NOT COVER (convention 19): that the baked page DRAWS as the
+    // highlight did -- `render.flatten`'s (A-40); and the product's composition, which `ui.composition.recovery.kill_work`
+    // (`tests/composition/tst_workkill.cpp`) kills while a copy, an export or a print runs.
+    const quint32 seed = QRandomGenerator::global()->generate();
+    QRandomGenerator random(seed);
+    std::cout << "kill_stage8: seed " << seed << std::endl;
+    const QString fixture = QStringLiteral("ordinary/text-a4.pdf");
+
+    std::map<std::string, int> landed;
+    std::map<int, int> lastKind;   // the kind of the last step replayed, (steps - 1) % 3, over the runs
+    int mostSteps = 0;
+    for (int run = 1; run <= kRuns; ++run) {
+        INFO("run " << run << " of " << kRuns << ", seed " << seed);
+        QTemporaryDir dir;
+        REQUIRE(dir.isValid());
+        const QString document = dir.filePath(QStringLiteral("doc.pdf"));
+        REQUIRE(QFile::copy(QString::fromStdString(RAWPAGE_CORPUS_DIR "/") + fixture, document));
+        const QString root = dir.filePath(QStringLiteral("recovery"));
+        const std::string original = shaOf(document);
+
+        auto probe = startProbe({QStringLiteral("stage8"), document, root, QString::number(kDwellMs)});
+        // An anchored run is killed after the first flatten's line is WRITTEN, so it replays both commands.
+        const QByteArray anchor = run % kAnchoredEvery == 0
+                                      ? QByteArray("flushing ") + QByteArray::number(tests::killsteps::kStage8Cycle)
+                                      : QByteArray();
+        const QList<QByteArray> lines = killProbe(*probe, 20000 + static_cast<qint64>(random.bounded(380000)), anchor);
+        REQUIRE_FALSE(lines.isEmpty());
+        int acknowledged = 0;
+        for (const QByteArray& line : lines)
+            acknowledged = std::max(acknowledged, numberAfter(line, "ack"));
+        const QByteArray last = lines.last();
+        const std::string where = last.startsWith("writing") ? "between apply and the flush"
+                                  : last.startsWith("flushing") ? "inside the flush"
+                                  : last.startsWith("apply") ? "inside apply"
+                                                             : "between commands";
+        ++landed[where];
+        CHECK(shaOf(document) == original);   // a command never writes the file
+
+        const auto candidates = core::RecoveryJournal::discover(root);
+        REQUIRE(candidates.size() == 1);
+        CHECK(candidates.front().sourceMatches);
+
+        tests::CosBackend backend;
+        auto handle = backend.open(document, nullptr);
+        REQUIRE(handle);
+        core::Document fresh;
+        REQUIRE(fresh.hydrate(backend, handle.value()));
+        core::CommandJournal journal(std::move(fresh), backend.mutationSink(handle.value()));
+        auto report = core::RecoveryJournal::replay(candidates.front().directory, journal);
+        REQUIRE(report);
+        const int steps = report.value().stepsApplied;
+        INFO("killed " << where << " after ack " << acknowledged << "; replayed " << steps);
+        CHECK_FALSE(report.value().stoppedAtStep.has_value());
+        CHECK(steps >= acknowledged);
+        CHECK(steps <= acknowledged + 1);
+        mostSteps = std::max(mostSteps, steps);
+        if (steps > 0) ++lastKind[(steps - 1) % tests::killsteps::kStage8Cycle];
+
+        // The same steps, here, on a pristine copy.
+        const QString copy = dir.filePath(QStringLiteral("expected.pdf"));
+        REQUIRE(QFile::copy(QString::fromStdString(RAWPAGE_CORPUS_DIR "/") + fixture, copy));
+        tests::CosBackend expectedBackend;
+        auto expectedHandle = expectedBackend.open(copy, nullptr);
+        REQUIRE(expectedHandle);
+        core::Document pristine;
+        REQUIRE(pristine.hydrate(expectedBackend, expectedHandle.value()));
+        core::CommandJournal expected(std::move(pristine), expectedBackend.mutationSink(expectedHandle.value()));
+        for (int k = 1; k <= steps; ++k) REQUIRE(expected.run(tests::killsteps::stage8Step(k, expected.document())));
+        CHECK(journal.document().modelHash().toHex().toStdString() == expected.document().modelHash().toHex().toStdString());
+
+        auto replayed = pdf::ops::RevisionWriter::compose(*backend.sinkFor(handle.value()), false);
+        auto planned = pdf::ops::RevisionWriter::compose(*expectedBackend.sinkFor(expectedHandle.value()), false);
+        REQUIRE(replayed);
+        REQUIRE(planned);
+        // As SHA-256 hex: CLAUDE.md's reporter trap on two QByteArrays.
+        CHECK(QCryptographicHash::hash(replayed.value().bytes, QCryptographicHash::Sha256).toHex().toStdString()
+              == QCryptographicHash::hash(planned.value().bytes, QCryptographicHash::Sha256).toHex().toStdString());
+    }
+
+    std::cout << "kill_stage8: where the " << kRuns << " kills landed --";
+    for (const auto& [where, count] : landed)
+        std::cout << " " << where << ": " << count << ";";
+    std::cout << " last step replayed a metadata edit " << lastKind[0] << ", a highlight " << lastKind[1] << ", a flatten "
+              << lastKind[2] << " time(s); most steps replayed: " << mostSteps << std::endl;
+    // UNMEASURED IS A FAILURE, as A-68's: the windows reached, and both commands among what was recovered.
+    CHECK(landed["inside the flush"] >= 1);
+    CHECK(landed["between apply and the flush"] >= 1);
+    CHECK(mostSteps >= tests::killsteps::kStage8Cycle);
 }

@@ -47,9 +47,12 @@
 // WHAT IT DOES NOT DO: replace the target. That is `core/doc/CopyRunner`'s, through `platform::IDurableFiles`, as a
 // save's is (D3-4): `pdf/ops/` names no platform (§5.1).
 //
-// THE TEST SEAM. `setWriteFaultForTesting` corrupts the written bytes after they are made and before they are written,
-// so a case can watch the verify refuse a file on disk (guide A-29). Process-wide, empty in the product, and every case
-// that sets it clears it.
+// THE TEST SEAMS. `setWriteFaultForTesting` corrupts the written bytes after they are made and before they are written,
+// so a case can watch the verify refuse a file on disk (guide A-29). `setOpenedObserverForTesting` is called with the path
+// once a copy's file is OPEN AND EMPTY -- in `Source::write` and `Source::put`, before a byte goes in -- so a kill harness
+// can hold the one instant at which a file written in place would be under its name and not whole (guide A-110: the
+// bytes go in one call, and without a hold a random kill never lands there). Process-wide, empty in the product, and
+// every case that sets one clears it.
 //
 // PORTABLE, in `rawpage_ops`: no engine and no platform -- the whole pipeline runs under `portable-asan`, and
 // `fuzz_rewrite` drives `make` and `verify` (D8-32).
@@ -137,6 +140,8 @@ public:
 
     using WriteFault = std::function<void(std::string& bytes)>;
     static void setWriteFaultForTesting(WriteFault fault);
+    using OpenedObserver = std::function<void(const QString& path)>;
+    static void setOpenedObserverForTesting(OpenedObserver observer);
 
 private:
     // One pass of steps 1 and 2. `identifying`: the second, over a conforming copy already written and checked, whose
