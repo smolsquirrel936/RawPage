@@ -749,6 +749,8 @@ public:
     // images through this window's `core::CopyRunner`, one run at a time with a copy. Neither changes the document.
     core::Status exportPictures(DocumentWindow* document);
     core::Status exportImages(DocumentWindow* document);
+    // True from a started run until its outcome is in `lastPictureOutcome` -- not only while the runner holds it: the runner
+    // lets its run go and THEN queues the outcome through the pump (Stage 8 guide I-38).
     bool isExporting() const;
     void cancelExport();
     // A case's answers (convention 16): the dialog's choice, whether to replace files a folder holds, and the folder the
@@ -1008,6 +1010,7 @@ private:
     // what the last of each kind of export answered.
     std::unique_ptr<core::ExportRunner> exportRunner_;
     QPointer<QWidget> exportProgress_;
+    bool exportOutcomePending_ = false;   // a run started whose outcome has not come back (`isExporting`)
     std::optional<core::PictureOutcome> lastPictureOutcome_;
     std::optional<core::EmbeddedImagesReport> lastImagesReport_;
     // S8 T13: the print in progress, if any -- its printer, sheets and runner -- the window that shows it, and what the

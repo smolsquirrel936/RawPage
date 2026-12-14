@@ -9,9 +9,12 @@
 //   * THE SOURCE FILE is byte for byte what was copied in -- no copy, export or print writes it;
 //   * THE JOURNAL is offered (the process is gone) and replays the one unsaved turn, and the model is the one that turn
 //     makes on a fresh reading of the file -- work that is not a command leaves the journal as it was;
-//   * NO HALF A FILE UNDER A FINAL NAME: a copy under its name is the size of the reference copy and differs from it in at
-//     most 64 bytes -- the date a copy of an unsaved document carries and the `/ID` (D8-9; 30 bytes, measured) -- and ends
-//     in `%%EOF`; a picture under its name is the reference picture of that name byte for byte. A part file -- a copy's
+//   * NO HALF A FILE UNDER A FINAL NAME: a copy under its name is WHOLE BY ITS OWN STRUCTURE -- within 64 bytes of the
+//     reference copy's length, ending in `%%EOF`, its `startxref` naming an object or an `xref` inside it -- and, when it is
+//     the reference's length, differs from it in at most 64 bytes (the `/ID` and the date, 30 measured). NOT THE SAME
+//     LENGTH: a copy of an unsaved document is dated (D8-9), and *Standard* packs the date into a Flate-compressed object
+//     stream, whose length moves with the date's digits -- 2,695 … 2,700 bytes over an hour of seconds (Stage 8 guide
+//     I-39, the debug suite's red of 2026-12-14). A picture under its name is the reference picture of that name byte for byte. A part file -- a copy's
 //     `.<name>.rawpage-<pid>.tmp`, a picture's `<name>.rawpage-part` -- may be left behind by a kill, and is counted.
 // EACH CASE MUST PROVE IT REACHED THE INSTANTS IT CLAIMS (A-68's rule): a kill while a run was going, and, for a copy and
 // an export, a kill that left that run's output not yet under its name -- and, for a copy, a kill INSIDE THE WRITE: the
@@ -41,6 +44,7 @@
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <string>
@@ -53,7 +57,8 @@ namespace {
 
 constexpr int kRuns = 12;
 constexpr int kAnchoredEvery = 3;     // every third copy run is killed inside the write's hold
-constexpr int kMostBytesApart = 64;   // a copy of an unsaved document against another: its date and `/ID`, 30 measured
+constexpr int kMostBytesApart = 64;   // a copy of an unsaved document against another: its date and `/ID`, 30 measured;
+                                      // and its LENGTH, by the date compressed (the header): 5 bytes measured
 
 QByteArray bytesOf(const QString& path)
 {
@@ -124,12 +129,25 @@ void checkCopies(const QDir& probe, int started, int done, Tally& tally)
         if (k == started) startedLeftOut = false;
         ++finals;
         const QByteArray bytes = bytesOf(out.filePath(name));
-        REQUIRE(bytes.size() == reference.size());
-        int apart = 0;
-        for (qsizetype i = 0; i < bytes.size(); ++i)
-            if (bytes[i] != reference[i]) ++apart;
-        CHECK(apart <= kMostBytesApart);
+        INFO(bytes.size() << " bytes, the reference " << reference.size());
+        REQUIRE(std::abs(bytes.size() - reference.size()) <= kMostBytesApart);
         CHECK(bytes.right(16).contains("%%EOF"));
+        // Its own cross-reference: what `startxref` names is in THIS file and begins an object or a table -- a file cut
+        // short has no trailer of its own to name it.
+        const qsizetype mark = bytes.lastIndexOf("startxref");
+        REQUIRE(mark >= 0);
+        bool parsed = false;
+        const qsizetype at = bytes.mid(mark + 9, 24).trimmed().split('\n').front().trimmed().toLongLong(&parsed);
+        REQUIRE(parsed);
+        REQUIRE(at >= 0);
+        REQUIRE(at < mark);
+        CHECK(QRegularExpression(QStringLiteral("^(xref|\\d+ \\d+ obj)")).match(QString::fromLatin1(bytes.mid(at, 32))).hasMatch());
+        if (bytes.size() == reference.size()) {
+            int apart = 0;
+            for (qsizetype i = 0; i < bytes.size(); ++i)
+                if (bytes[i] != reference[i]) ++apart;
+            CHECK(apart <= kMostBytesApart);
+        }
     }
     CHECK(finals >= done);           // every copy the probe said was done is there
     CHECK(finals <= done + 1);       // and at most the one it was killed after renaming

@@ -137,6 +137,40 @@ TEST_CASE("export through the window: every page a file, the settings written ba
     CHECK_FALSE(product.window->messageBar()->isShowing(ui::MessageBar::Kind::CopyFailed));   // I-37: nor is a cancel
 }
 
+// Stage 8 guide I-38 (and I-36's mechanism): the runner lets its run go and then queues the outcome through the pump, so a
+// window that asked the runner alone said it was not exporting for a pump's turn with no outcome yet -- the first run's
+// outcome missing, a later run's the run before it. Pumped ONE PASS AT A TIME, so the turn between the two is a turn this
+// loop looks in; `waitUntil`'s 20 ms passes usually ran both, and CI's runner once did not.
+TEST_CASE("export through the window: not exporting means the run's outcome is in", "[exportproduct][A-71][I-38]")
+{
+    Answers reset;
+    Product product;
+    product.open("ordinary/mixed-page-sizes.pdf");
+    const auto runAndLook = [&](const QString& folder, const QString& pattern) {
+        INFO("pattern " << pattern.toStdString());
+        ui::ExportDialog::Choice asked = choice(folder);
+        asked.namePattern = pattern;
+        ui::MainWindow::setExportAnswerForTesting(asked, std::nullopt, std::nullopt);
+        REQUIRE(product.window->exportPictures(product.document()));
+        QElapsedTimer timer;
+        timer.start();
+        while (product.window->isExporting() && timer.elapsed() < 120000) QCoreApplication::processEvents();
+        REQUIRE_FALSE(product.window->isExporting());
+        REQUIRE(product.window->lastPictureOutcome().has_value());
+        const core::PictureOutcome& outcome = *product.window->lastPictureOutcome();
+        CHECK_FALSE(outcome.failed.has_value());
+        CHECK(outcome.pagesDrawn == 4);
+        REQUIRE(outcome.written.size() == 4);
+        CHECK(outcome.written.front() == QString(pattern).replace(QStringLiteral("{page}"), QStringLiteral("1")) + QStringLiteral(".png"));
+    };
+    const QString first = QDir(product.scratch.path()).filePath(QStringLiteral("first"));
+    const QString second = QDir(product.scratch.path()).filePath(QStringLiteral("second"));
+    REQUIRE(QDir().mkpath(first));
+    REQUIRE(QDir().mkpath(second));
+    runAndLook(first, QStringLiteral("one-{page}"));    // no outcome before it: a missing one is seen
+    runAndLook(second, QStringLiteral("two-{page}"));   // one before it: the last run's is seen
+}
+
 TEST_CASE("export through the window: the snapshot's band is the selection, drawn as one picture", "[exportproduct][A-71]")
 {
     Answers reset;

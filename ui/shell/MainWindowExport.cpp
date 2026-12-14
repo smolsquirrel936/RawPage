@@ -106,7 +106,11 @@ void MainWindow::setExportAnswerForTesting(std::optional<ExportDialog::Choice> c
 
 bool MainWindow::isExporting() const
 {
-    return exportRunner_ && exportRunner_->isRunning();
+    // Not the runner's word alone: `ExportRunner::finish` lets its run go and then queues `done` through the pump, so for a
+    // pump's turn the runner was free and the outcome not yet here -- a caller waiting on this read no outcome, or the
+    // last run's, and a second export started then had its progress window closed by the first's `done` (Stage 8 guide
+    // I-38, CI run 49275619509; I-36's mechanism).
+    return exportOutcomePending_ || (exportRunner_ && exportRunner_->isRunning());
 }
 
 void MainWindow::cancelExport()
@@ -211,8 +215,10 @@ core::Status MainWindow::exportPictures(DocumentWindow* document)
             } else
                 self->tellCopyDone(catalog::translate(catalog::key::ExportsDone).arg(written).arg(QDir::toNativeSeparators(where)));
             self->lastPictureOutcome_ = std::move(outcome);
+            self->exportOutcomePending_ = false;   // after the outcome, as the print's job after its (`isExporting`)
         });
     if (!started) return refuse(started.error());
+    exportOutcomePending_ = true;
     // The document closed takes the run with it: its pages would never all be drawn.
     const core::DocumentHandle handle = document->handle();
     connect(document, &QObject::destroyed, this, [this, handle] {

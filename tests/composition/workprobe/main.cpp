@@ -113,18 +113,32 @@ int main(int argc, char** argv)
     QString copyTarget;
     ui::MainWindow::setSaveAsAnswerForTesting([&copyTarget](const QString&) -> std::optional<QString> { return copyTarget; });
 
-    // One run into `folder`, `k` naming it; true when it finished as asked.
+    // A run that did not finish as asked says why before the probe exits: the case prints what the probe said, and its
+    // standard error -- the product's log -- is thrown away (Stage 8 guide I-38: CI's first red read only "code 5").
+    const auto refused = [](const std::string& why) {
+        say("failed " + why);
+        return 5;
+    };
+    const auto stopped = [&refused](const auto& outcome) {
+        if (!outcome) return refused("with no outcome");
+        if (outcome->failed)
+            return refused("stopped: " + QString(outcome->failed->messageKey).toStdString() + " " + outcome->failed->context.toStdString());
+        return outcome->cancelled ? refused("cancelled") : 0;
+    };
+
+    // One run into `folder`, `k` naming it; 0 when it finished as asked.
     const auto run = [&](const QDir& folder, int k) -> int {
         running = k;
         if (mode == QLatin1String("copy")) {
             copyTarget = folder.filePath(QStringLiteral("copy-%1.pdf").arg(k));
-            if (!root.services().actions.dispatch(core::ActionId::SaveReduceSize, core::KeyContext::Viewer)) return 5;
+            if (!root.services().actions.dispatch(core::ActionId::SaveReduceSize, core::KeyContext::Viewer)) return refused("not dispatched");
             if (!waitUntil([&] { return !window.isCopying(); })) return 6;
-            return window.lastCopyPath() == copyTarget && QFileInfo::exists(copyTarget) ? 0 : 5;
+            if (window.lastCopyPath() != copyTarget) return refused("the last copy is " + window.lastCopyPath().toStdString());
+            return QFileInfo::exists(copyTarget) ? 0 : refused("no file under the copy's name");
         }
         if (mode == QLatin1String("export")) {
             const QString into = folder.filePath(QString::number(k));
-            if (!QDir().mkpath(into)) return 5;
+            if (!QDir().mkpath(into)) return refused("no folder " + into.toStdString());
             ui::ExportDialog::Choice choice;
             choice.pages = ui::ExportDialog::Pages::All;
             choice.encoding.format = core::ImageFormat::Png;
@@ -132,25 +146,25 @@ int main(int argc, char** argv)
             choice.folder = into;
             choice.namePattern = QStringLiteral("{name}-{page}");
             ui::MainWindow::setExportAnswerForTesting(choice, std::nullopt, std::nullopt);
-            if (!window.exportPictures(tab)) return 5;
+            if (const core::Status started = window.exportPictures(tab); !started)
+                return refused("refused: " + QString(started.error().messageKey).toStdString());
             if (!waitUntil([&] { return !window.isExporting(); })) return 6;
-            const auto& outcome = window.lastPictureOutcome();
-            return outcome && !outcome->failed && !outcome->cancelled ? 0 : 5;
+            return stopped(window.lastPictureOutcome());
         }
         ui::PrintDialog::Choice choice;
         choice.outputFile = folder.filePath(QStringLiteral("print-%1.pdf").arg(k));
         choice.outputDpi = 150;
         choice.outputPaper = core::PdfSize{612.0, 792.0};
         ui::MainWindow::setPrintAnswerForTesting(choice);
-        if (!window.printDocument(tab)) return 5;
+        if (const core::Status started = window.printDocument(tab); !started)
+            return refused("refused: " + QString(started.error().messageKey).toStdString());
         if (!waitUntil([&] { return !window.isPrinting(); })) return 6;
-        const auto& outcome = window.lastPrintOutcome();
-        return outcome && !outcome->failed && !outcome->cancelled ? 0 : 5;
+        return stopped(window.lastPrintOutcome());
     };
 
     const QDir reference(scratch.filePath(QStringLiteral("ref")));
     const QDir out(scratch.filePath(QStringLiteral("out")));
-    if (!QDir().mkpath(reference.path()) || !QDir().mkpath(out.path())) return 5;
+    if (!QDir().mkpath(reference.path()) || !QDir().mkpath(out.path())) return refused("no folders under " + scratch.path().toStdString());
     QElapsedTimer timer;
     timer.start();
     if (const int failed = run(reference, 0); failed != 0) return failed;
