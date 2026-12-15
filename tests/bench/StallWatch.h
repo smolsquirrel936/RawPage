@@ -24,6 +24,8 @@
 #ifndef RAWPAGE_TESTS_BENCH_STALLWATCH_H
 #define RAWPAGE_TESTS_BENCH_STALLWATCH_H
 
+#include "tests/support/NtProcessList.h"
+
 #include <windows.h>
 
 #include <algorithm>
@@ -103,24 +105,6 @@ public:
         return stalls_;
     }
 
-    static const char* stateName(long state)
-    {
-        static const char* const names[] = {"Initialized", "Ready", "Running", "Standby", "Terminated", "Waiting", "Transition",
-                                            "DeferredReady", "GateWait", "WaitingForProcessInSwap"};
-        return state >= 0 && state < 10 ? names[state] : "?";
-    }
-    static const char* waitReasonName(long reason)
-    {
-        static const char* const names[] = {
-            "Executive", "FreePage", "PageIn", "PoolAllocation", "DelayExecution", "Suspended", "UserRequest", "WrExecutive",
-            "WrFreePage", "WrPageIn", "WrPoolAllocation", "WrDelayExecution", "WrSuspended", "WrUserRequest", "WrEventPair",
-            "WrQueue", "WrLpcReceive", "WrLpcReply", "WrVirtualMemory", "WrPageOut", "WrRendezvous", "WrKeyedEvent",
-            "WrTerminated", "WrProcessInSwap", "WrCpuRateControl", "WrCalloutStack", "WrKernel", "WrResource", "WrPushLock",
-            "WrMutex", "WrQuantumEnd", "WrDispatchInt", "WrPreempted", "WrYieldExecution", "WrFastMutex", "WrGuardedMutex",
-            "WrRundown", "WrAlertByThreadId", "WrDeferredPreempt", "WrPhysicalFault"};
-        return reason >= 0 && reason < static_cast<long>(sizeof(names) / sizeof(names[0])) ? names[reason] : "?";
-    }
-
     // Every stall, its samples and their stacks, indented under a bench column.
     static void print(const std::vector<Stall>& stalls, int most = 4)
     {
@@ -133,7 +117,7 @@ public:
             std::printf("      STALL      engine job %.1f ms (%s), baseline at %.0f ms:\n", stall.ms, stall.key.c_str(), stall.baselineAtMs);
             for (const Sample& sample : stall.samples) {
                 std::printf("        at %4.0f ms: %s/%s, %+ld context switch(es), %+ld hard fault(s), %.2f Mcycles since it began; stack:",
-                            sample.atMs, stateName(sample.state), sample.state == 5 ? waitReasonName(sample.waitReason) : "-",
+                            sample.atMs, tests::nt::stateName(sample.state), sample.state == 5 ? tests::nt::waitReasonName(sample.waitReason) : "-",
                             sample.contextSwitches, sample.hardFaults, sample.megacycles);
                 for (const std::string& frame : sample.stack) std::printf(" %s", frame.c_str());
                 std::printf("\n");
@@ -142,30 +126,6 @@ public:
     }
 
 private:
-    // The system's process list, x64 layout (ntdll's SYSTEM_PROCESS_INFORMATION and SYSTEM_THREAD_INFORMATION).
-    struct ThreadInfo {
-        LARGE_INTEGER kernelTime, userTime, createTime;
-        ULONG waitTime;
-        PVOID startAddress;
-        HANDLE uniqueProcess, uniqueThread;
-        LONG priority, basePriority;
-        ULONG contextSwitches, threadState, waitReason;
-    };
-    struct ProcessInfo {
-        ULONG nextEntryOffset, numberOfThreads;
-        LARGE_INTEGER workingSetPrivateSize;
-        ULONG hardFaultCount, numberOfThreadsHighWatermark;
-        ULONGLONG cycleTime;
-        LARGE_INTEGER createTime, userTime, kernelTime;
-        USHORT nameLength, nameMaximumLength;
-        PWSTR nameBuffer;
-        LONG basePriority;
-        HANDLE uniqueProcessId;
-        BYTE rest[0x100 - 0x58];   // to the threads, at 0x100
-    };
-    static_assert(sizeof(ThreadInfo) == 0x50, "SYSTEM_THREAD_INFORMATION is 0x50 bytes on x64");
-    static_assert(sizeof(ProcessInfo) == 0x100, "the threads follow SYSTEM_PROCESS_INFORMATION at 0x100 on x64");
-
     struct Snapshot {
         bool found = false;
         long state = -1, waitReason = -1, contextSwitches = 0, hardFaults = 0;
@@ -173,25 +133,23 @@ private:
 
     Snapshot snapshot(DWORD tid)
     {
-        using Query = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
-        static const auto query = reinterpret_cast<Query>(
-            reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation")));
+        const tests::nt::QuerySystemInformation query = tests::nt::querySystemInformation();
         Snapshot out;
         if (query == nullptr) return out;
         ULONG needed = 0;
-        LONG status = query(5, buffer_.data(), static_cast<ULONG>(buffer_.size()), &needed);
-        if (status == static_cast<LONG>(0xC0000004)) {   // STATUS_INFO_LENGTH_MISMATCH
+        LONG status = query(tests::nt::kSystemProcessInformation, buffer_.data(), static_cast<ULONG>(buffer_.size()), &needed);
+        if (status == tests::nt::kInfoLengthMismatch) {
             buffer_.resize(static_cast<std::size_t>(needed) * 2);
-            status = query(5, buffer_.data(), static_cast<ULONG>(buffer_.size()), &needed);
+            status = query(tests::nt::kSystemProcessInformation, buffer_.data(), static_cast<ULONG>(buffer_.size()), &needed);
         }
         if (status < 0) return out;
         const auto self = static_cast<std::uintptr_t>(GetCurrentProcessId());
         std::size_t at = 0;
         for (;;) {
-            const auto* process = reinterpret_cast<const ProcessInfo*>(buffer_.data() + at);
+            const auto* process = reinterpret_cast<const tests::nt::ProcessInfo*>(buffer_.data() + at);
             if (reinterpret_cast<std::uintptr_t>(process->uniqueProcessId) == self) {
                 out.hardFaults = static_cast<long>(process->hardFaultCount);
-                const auto* threads = reinterpret_cast<const ThreadInfo*>(buffer_.data() + at + sizeof(ProcessInfo));
+                const auto* threads = reinterpret_cast<const tests::nt::ThreadInfo*>(buffer_.data() + at + sizeof(tests::nt::ProcessInfo));
                 for (ULONG i = 0; i < process->numberOfThreads; ++i) {
                     if (reinterpret_cast<std::uintptr_t>(threads[i].uniqueThread) != tid) continue;
                     out.found = true;

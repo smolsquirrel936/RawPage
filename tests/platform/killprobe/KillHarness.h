@@ -11,12 +11,15 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QList>
 #include <QProcess>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+
+#include "tests/platform/killprobe/StuckProcess.h"
 
 #include <windows.h>
 
@@ -126,7 +129,17 @@ inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteA
     const bool finished = probe.waitForFinished(10000);
     if (!finished && probe.state() != QProcess::Running) endedByItself("before the kill");
     INFO(standardErrorTail(probe));
-    REQUIRE(finished);
+    // ALIVE 10 s after its kill (Stage 8 guide I-40, CI run 49528150160): what its threads were doing, `TerminateProcess`
+    // asked again, and whether it ends at all in a minute more -- `StuckProcess.h` says why each.
+    if (!finished) {
+        const std::string stuck = describeStuckProcess(static_cast<DWORD>(probe.processId()));
+        QElapsedTimer later;
+        later.start();
+        const bool endedLater = probe.state() != QProcess::Running || probe.waitForFinished(60000);
+        FAIL(stuck << "  then: " << (endedLater ? "ended " : "still running ") << later.elapsed() << " ms on"
+                   << (endedLater ? ", code 0x" + QString::number(static_cast<uint>(probe.exitCode()), 16).toStdString()
+                                  : std::string()));
+    }
     if (probe.exitCode() != kKilledExitCode) endedByItself("while the harness slept");
     QByteArray all = probe.readAllStandardOutput();
     QList<QByteArray> lines = all.split('\n');
