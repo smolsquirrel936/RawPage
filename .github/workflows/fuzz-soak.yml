@@ -99,7 +99,7 @@ jobs:
       - name: Install build tools, clang and QtCore
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang qt6-base-dev
+          sudo apt-get install -y ninja-build clang qt6-base-dev gdb   # gdb: the watchdog's stacks (Stage 8 guide I-31)
 
       - name: Export VCPKG_ROOT
         run: echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
@@ -181,18 +181,23 @@ jobs:
       #
       # `set -o pipefail` so tee cannot swallow the fuzzer's exit code.
       #
-      # `timeout`: the soak plus ten minutes, then SIGABRT, then SIGKILL 30 s on. A hang that -timeout
-      # does not catch must end the STEP, not the job: the job's limit skips every later step, the log's
-      # upload among them, and GitHub then keeps no log of the job either -- run 48857835188's
-      # fuzz_assembly ran 40 minutes past its 600 s and left nothing to read (Stage 8 guide I-31).
-      # SIGABRT, not SIGTERM, because libFuzzer answers an abort as a crash -- the stack in the log and
-      # the input it was running written to soak/artifacts/crash-* -- and a TERM only as "interrupted".
-      # Exit 124 or 137 is that hang, and the summary then shows no final stats.
+      # THE WATCHDOG (tests/fuzz/soak-watchdog.sh): the soak plus ten minutes, then every thread's stack
+      # by gdb -- into the log and soak/artifacts/stacks.txt -- then SIGABRT, then SIGKILL 30 s on. A hang
+      # that -timeout does not catch must end the STEP, not the job: the job's limit skips every later
+      # step, the log's upload among them, and GitHub then keeps no log of the job either -- run
+      # 48857835188's fuzz_assembly ran 40 minutes past its 600 s and left nothing to read (Stage 8 guide
+      # I-31). SIGABRT, not SIGTERM, because libFuzzer answers an abort as a crash -- the stack in the log
+      # and the input it was running written to soak/artifacts/crash-* -- and a TERM only as
+      # "interrupted". The STACKS FIRST because a SIGABRT proves nothing when libFuzzer's own timeout
+      # handler is what hangs: it allocates inside a signal handler, and the abort's handler then finds
+      # the crash state taken and returns (the watchdog's header). Before the watchdog the bound was a bare
+      # `timeout` (I-31's first change, b8565f1), which never fired. Exit 124 is that hang, and the
+      # summary then shows no final stats.
       - name: Soak ${{ matrix.target }} for ${{ env.SOAK_SECONDS }} s
         run: |
           set -o pipefail
           mkdir -p soak/corpus soak/artifacts
-          timeout --signal=ABRT --kill-after=30 $(( SOAK_SECONDS + 600 )) \
+          bash tests/fuzz/soak-watchdog.sh $(( SOAK_SECONDS + 600 )) soak/artifacts/stacks.txt \
             ./build/portable-fuzz/bin/${{ matrix.target }} soak/corpus ${{ matrix.seeds }} \
               -max_total_time="$SOAK_SECONDS" \
               -timeout=30 \

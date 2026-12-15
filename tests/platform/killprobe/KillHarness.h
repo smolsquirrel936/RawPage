@@ -11,26 +11,52 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QByteArray>
+#include <QFile>
 #include <QList>
 #include <QProcess>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 
 #include <windows.h>
 
+#include <algorithm>
 #include <memory>
+#include <string>
 
 namespace rawpage::tests::killharness {
 
-// Starts `program` and waits for its "ready" line. With `discardStandardError` its standard error is thrown away: a probe
+// The property naming the file a probe's standard error goes to, read by `killProbe` when the probe ends by itself.
+inline constexpr char kStandardErrorFileProperty[] = "rawpage.killharness.stderrFile";
+
+// The last `lines` lines of the probe's standard-error file, if it has one -- what the product logged before it ended.
+inline std::string standardErrorTail(const QProcess& probe, int lines = 40)
+{
+    const QString path = probe.property(kStandardErrorFileProperty).toString();
+    if (path.isEmpty()) return {};
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return "(its log " + path.toStdString() + " could not be read)\n";
+    QList<QByteArray> all = file.readAll().split('\n');
+    while (!all.isEmpty() && all.last().trimmed().isEmpty()) all.removeLast();
+    std::string tail = "the last " + std::to_string(std::min<qsizetype>(lines, all.size())) + " line(s) of its log:\n";
+    for (qsizetype i = std::max<qsizetype>(0, all.size() - lines); i < all.size(); ++i) tail += all[i].trimmed().toStdString() + "\n";
+    return tail;
+}
+
+// Starts `program` and waits for its "ready" line. With a `standardErrorFile` its standard error goes to that file: a probe
 // that composes the product logs there, and a pipe nobody reads fills and stops the probe in the middle of what it was
-// asked to do. Kept, it is what a probe that exits before it is ready is reported with.
-inline std::unique_ptr<QProcess> startProbe(const QString& program, const QStringList& arguments, bool discardStandardError = false,
+// asked to do. Until Stage 8 guide I-40 it was thrown away, and a probe that ended by itself took the product's own word
+// of why with it; that file's tail is now part of the report. With none, the pipe is kept, and is what a probe that exits
+// before it is ready is reported with.
+inline std::unique_ptr<QProcess> startProbe(const QString& program, const QStringList& arguments, const QString& standardErrorFile = {},
                                             int readyMs = 10000)
 {
     auto probe = std::make_unique<QProcess>();
     probe->setProcessChannelMode(QProcess::SeparateChannels);
-    if (discardStandardError) probe->setStandardErrorFile(QProcess::nullDevice());
+    if (!standardErrorFile.isEmpty()) {
+        probe->setStandardErrorFile(standardErrorFile);
+        probe->setProperty(kStandardErrorFileProperty, standardErrorFile);
+    }
     probe->start(program, arguments);
     REQUIRE(probe->waitForStarted(10000));
     QByteArray seen;
@@ -39,7 +65,7 @@ inline std::unique_ptr<QProcess> startProbe(const QString& program, const QStrin
         seen = probe->peek(1 << 20);
         if (probe->state() != QProcess::Running)
             FAIL("the probe exited before it was ready, code " << probe->exitCode() << ": " << seen.toStdString()
-                                                               << probe->readAllStandardError().toStdString());
+                                                               << probe->readAllStandardError().toStdString() << standardErrorTail(*probe));
         REQUIRE(more);
     }
     return probe;
@@ -85,7 +111,8 @@ inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteA
     const auto endedByItself = [&probe](const char* when) {
         FAIL("the probe ended by itself " << when << ", code " << probe.exitCode() << " (0x"
                                           << QString::number(static_cast<uint>(probe.exitCode()), 16).toStdString()
-                                          << "), having written:\n" << probe.readAllStandardOutput().toStdString());
+                                          << "), having written:\n" << probe.readAllStandardOutput().toStdString()
+                                          << standardErrorTail(probe));
     };
     while (!anchor.isEmpty() && !hasWritten(probe, anchor)) {
         const bool more = probe.waitForReadyRead(anchorMs);
@@ -98,6 +125,7 @@ inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteA
     INFO("the probe's state " << probe.state() << ", error " << probe.error() << ": " << probe.errorString().toStdString());
     const bool finished = probe.waitForFinished(10000);
     if (!finished && probe.state() != QProcess::Running) endedByItself("before the kill");
+    INFO(standardErrorTail(probe));
     REQUIRE(finished);
     if (probe.exitCode() != kKilledExitCode) endedByItself("while the harness slept");
     QByteArray all = probe.readAllStandardOutput();
@@ -106,6 +134,14 @@ inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteA
         lines.removeLast();
     for (QByteArray& line : lines)
         line = line.trimmed();
+    // A probe that SAID it failed -- a run refused or stopped, a crash, an abort -- failed, however it ended: a crash that
+    // Windows' error reporting holds open, or an abort's message box, keeps the process ALIVE until the kill, which then
+    // ends it with the kill's own code (Stage 8 guide I-40's second controls: a crash and an abort in print run 1 each read
+    // twelve kills "while a run was going" until this check).
+    for (const QByteArray& line : lines)
+        if (line.startsWith("failed"))
+            FAIL("the probe said it failed before the kill: " << line.toStdString() << "\nhaving written:\n"
+                                                              << all.toStdString() << standardErrorTail(probe));
     return lines;
 }
 

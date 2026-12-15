@@ -10,11 +10,12 @@
 //   * THE JOURNAL is offered (the process is gone) and replays the one unsaved turn, and the model is the one that turn
 //     makes on a fresh reading of the file -- work that is not a command leaves the journal as it was;
 //   * NO HALF A FILE UNDER A FINAL NAME: a copy under its name is WHOLE BY ITS OWN STRUCTURE -- within 64 bytes of the
-//     reference copy's length, ending in `%%EOF`, its `startxref` naming an object or an `xref` inside it -- and, when it is
-//     the reference's length, differs from it in at most 64 bytes (the `/ID` and the date, 30 measured). NOT THE SAME
-//     LENGTH: a copy of an unsaved document is dated (D8-9), and *Standard* packs the date into a Flate-compressed object
+//     reference copy's length, ending in `%%EOF`, its `startxref` naming an object or an `xref` inside it -- and READ
+//     BACK through our reader to the reference copy's model (`Document::modelHash`, which leaves the dates out). NOT ITS
+//     BYTES: a copy of an unsaved document is dated (D8-9), and *Standard* packs the date into a Flate-compressed object
 //     stream, whose length moves with the date's digits -- 2,695 … 2,700 bytes over an hour of seconds (Stage 8 guide
-//     I-39, the debug suite's red of 2026-12-14). A picture under its name is the reference picture of that name byte for byte. A part file -- a copy's
+//     I-39, the debug suite's red of 2026-12-14) -- and whose every byte after a changed digit can change: a whole copy of
+//     the reference's length read 4,639 bytes apart from it (I-41, the release suite's red of 2026-12-15). A picture under its name is the reference picture of that name byte for byte. A part file -- a copy's
 //     `.<name>.rawpage-<pid>.tmp`, a picture's `<name>.rawpage-part` -- may be left behind by a kill, and is counted.
 // EACH CASE MUST PROVE IT REACHED THE INSTANTS IT CLAIMS (A-68's rule): a kill while a run was going, and, for a copy and
 // an export, a kill that left that run's output not yet under its name -- and, for a copy, a kill INSIDE THE WRITE: the
@@ -57,8 +58,8 @@ namespace {
 
 constexpr int kRuns = 12;
 constexpr int kAnchoredEvery = 3;     // every third copy run is killed inside the write's hold
-constexpr int kMostBytesApart = 64;   // a copy of an unsaved document against another: its date and `/ID`, 30 measured;
-                                      // and its LENGTH, by the date compressed (the header): 5 bytes measured
+constexpr int kMostBytesApart = 64;   // a copy of an unsaved document against another: its LENGTH, which the date compressed
+                                      // moves (the header) -- 5 bytes measured
 
 QByteArray bytesOf(const QString& path)
 {
@@ -101,6 +102,17 @@ void checkJournal(const QString& root, const QString& document)
     CHECK(journal.document().modelHash().toHex().toStdString() == expected.document().modelHash().toHex().toStdString());
 }
 
+// A copy read back through our own reader: the model it hydrates to, as hex -- empty if it does not open or hydrate.
+std::string modelHashOf(const QString& path)
+{
+    tests::CosBackend backend;
+    auto handle = backend.open(path, nullptr);
+    if (!handle) return {};
+    core::Document document;
+    if (!document.hydrate(backend, handle.value())) return {};
+    return document.modelHash().toHex().toStdString();
+}
+
 struct Tally {
     std::map<std::string, int> landed;   // where each kill fell
     int unfinishedLeftOut = 0;           // kills that left the run they stopped with no output, or less of it, under its name
@@ -111,6 +123,8 @@ struct Tally {
 void checkCopies(const QDir& probe, int started, int done, Tally& tally)
 {
     const QByteArray reference = bytesOf(probe.filePath(QStringLiteral("ref/copy-0.pdf")));
+    const std::string referenceModel = modelHashOf(probe.filePath(QStringLiteral("ref/copy-0.pdf")));
+    REQUIRE_FALSE(referenceModel.empty());   // the reference itself reads back
     const QDir out(probe.filePath(QStringLiteral("out")));
     const QRegularExpression finalName(QStringLiteral("^copy-(\\d+)\\.pdf$"));
     const QRegularExpression partName(QStringLiteral("^\\.copy-\\d+\\.pdf\\.rawpage-\\d+\\.tmp$"));
@@ -142,12 +156,11 @@ void checkCopies(const QDir& probe, int started, int done, Tally& tally)
         REQUIRE(at >= 0);
         REQUIRE(at < mark);
         CHECK(QRegularExpression(QStringLiteral("^(xref|\\d+ \\d+ obj)")).match(QString::fromLatin1(bytes.mid(at, 32))).hasMatch());
-        if (bytes.size() == reference.size()) {
-            int apart = 0;
-            for (qsizetype i = 0; i < bytes.size(); ++i)
-                if (bytes[i] != reference[i]) ++apart;
-            CHECK(apart <= kMostBytesApart);
-        }
+        // READ BACK, AS A DOCUMENT: the copy opens through our reader and holds the reference copy's model -- pages, labels,
+        // annotations, metadata but its dates (`Document::modelHash`). Until Stage 8 guide I-41 a copy the reference's LENGTH
+        // was held to 64 bytes apart from it, and the date sits in a Flate-compressed object stream: a date differing in an
+        // earlier digit changed every compressed byte after it, and a whole copy read 4,639 bytes apart.
+        CHECK(modelHashOf(out.filePath(name)) == referenceModel);
     }
     CHECK(finals >= done);           // every copy the probe said was done is there
     CHECK(finals <= done + 1);       // and at most the one it was killed after renaming
@@ -200,8 +213,9 @@ void killWhileWorking(const char* mode, const char* fixture)
         const QDir probeDir(dir.filePath(QStringLiteral("probe")));
         REQUIRE(QDir().mkpath(probeDir.path()));
 
+        // Its log -- the product's -- to a file beside its scratch, whose tail is printed if it ends by itself (Stage 8 guide I-40).
         auto probe = tests::killharness::startProbe(QStringLiteral(RAWPAGE_WORKPROBE_PATH), {which, document, probeDir.path()},
-                                                    true, 120000);
+                                                    dir.filePath(QStringLiteral("probe.log")), 120000);
         qint64 referenceMs = 0;
         for (const QByteArray& line : probe->peek(1 << 20).split('\n'))
             if (numberAfter(line.trimmed(), "ref") >= 0) referenceMs = numberAfter(line.trimmed(), "ref");

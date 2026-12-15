@@ -149,6 +149,7 @@
 #include "pdf/BackendFactory.h"
 #include "pdf/DocumentBackendImpl.h"
 #include "pdf/render/PdfiumInit.h"
+#include "tests/bench/StallWatch.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -854,15 +855,20 @@ std::string textKey(core::DocumentHandle document, int page)
     return "text:" + std::to_string(document.id) + "/" + std::to_string(page);
 }
 
+// Phase 9's column sets it for its run: what the engine thread was doing in a job that stalled (Stage 8 guide I-14).
+bench::StallWatch* g_stallWatch = nullptr;
+
 class TimingRasterizer final : public core::IPageRasterizer {
 public:
     TimingRasterizer(core::IDocumentBackend& backend, ServiceLog& log) : inner_(backend), log_(log) {}
     core::Result<core::RasterImage> raster(const RenderRequest& request) override
     {
         const double cpu = threadCpuMs();
+        if (g_stallWatch != nullptr) g_stallWatch->begin();
         const Clock::time_point start = Clock::now();
         core::Result<core::RasterImage> result = inner_.raster(request);
         const double ms = millisSince(start);
+        if (g_stallWatch != nullptr) g_stallWatch->end(scaledTileKey(request), ms);
         log_.add({start, ms, false, scaledTileKey(request), threadCpuMs() - cpu});
         return result;
     }
@@ -2376,6 +2382,7 @@ struct Stage8Outcome {
     double slowestMs = 0.0, slowestCpuMs = 0.0;
     std::string slowestKey;
     int stalled = 0;                   // jobs over 50 ms
+    std::vector<bench::StallWatch::Stall> stalls;   // what the engine thread was doing in each (Stage 8 guide I-14)
     long long unseen = 0;              // viewport tiles never delivered
     bool exportFailed = false;
     core::render::RenderScheduler::Stats schedulerStats;
@@ -2390,6 +2397,8 @@ Stage8Outcome runStage8Column(core::IDocumentBackend& backend, const OpenDocumen
 {
     Stage8Outcome outcome;
     ServiceLog log;
+    bench::StallWatch watch;
+    g_stallWatch = &watch;
     {
         core::render::RenderCache cache;
         core::render::RenderScheduler scheduler(
@@ -2528,6 +2537,8 @@ Stage8Outcome runStage8Column(core::IDocumentBackend& backend, const OpenDocumen
         }
         if (sum == 1) std::printf("\n");   // the sum is read, so the rows are
     }
+    g_stallWatch = nullptr;   // the scheduler, and its engine thread, are gone
+    outcome.stalls = watch.stalls();
     return outcome;
 }
 
@@ -2614,6 +2625,7 @@ int runStage8Workload(core::IDocumentBackend& backend, const OpenFn& open, const
                         both.longestStopMs);
             std::printf("      slowest    engine job %.1f ms, its thread running %.1f of them (%s); %d job(s) over 50 ms\n", both.slowestMs,
                         both.slowestCpuMs, both.slowestKey.c_str(), both.stalled);
+            bench::StallWatch::print(both.stalls);
             const bool kept = both.cacheStats.insertions == both.viewportRendered;
             keptOut = keptOut && kept;
             inversions += both.schedulerStats.startedWhileMoreUrgentWaited;

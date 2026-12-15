@@ -28,8 +28,16 @@
 // (`pdf::ops::DocumentRewriter::setOpenedObserverForTesting`) sleeps 40 ms there; the product code is unchanged, and the
 // sleep holds a real phase open. Exit codes: 2 usage, 3 the document did not open, 4 the edit
 // was refused, 5 a run failed, 6 a run never ended (120 s).
+//
+// A CRASH SAYS WHERE (Stage 8 guide I-40). CI run 49315527401's print probe ended within milliseconds of `start 1`, and
+// nothing it said survived. A print -- into a file too -- goes through `QPrinter`, whose constructor opens the DEFAULT
+// printer's native engine and loads that printer's driver into this process (measured 2026-12-15: `WINSPOOL.DRV`,
+// `PrintConfig.dll`, `mxdwdrv.dll`, `prntvpt.dll` for *Microsoft Print to PDF*) -- the runner's code, not ours. So an
+// unhandled exception writes `failed crashed <code> at <module>+<offset>` before the process dies as it would have, and
+// an abort `failed aborted`: the harness prints every line, and the next such red names the module it died in.
 
 #include "app/CompositionRoot.h"
+#include "core/Log.h"
 #include "core/cmd/ActionRegistry.h"
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/PageCommands.h"
@@ -45,9 +53,15 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 
+#include <windows.h>
+
 #include <atomic>
 #include <chrono>
+#include <csignal>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <string>
@@ -63,6 +77,47 @@ void say(const std::string& line)
     std::fflush(stdout);
 }
 
+// Straight to the handle, not through stdio, whose lock a crash may hold. Every `say` flushed, so nothing is behind it.
+void sayRaw(const char* line)
+{
+    DWORD written = 0;
+    WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), line, static_cast<DWORD>(std::strlen(line)), &written, nullptr);
+}
+
+LPTOP_LEVEL_EXCEPTION_FILTER previousFilter = nullptr;
+
+LONG WINAPI sayCrash(EXCEPTION_POINTERS* info)
+{
+    const DWORD code = info->ExceptionRecord->ExceptionCode;
+    const auto at = reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress);
+    HMODULE module = nullptr;
+    char name[MAX_PATH] = "?";
+    std::uintptr_t offset = at;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(info->ExceptionRecord->ExceptionAddress), &module)) {
+        wchar_t path[MAX_PATH] = L"";
+        const DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
+        const wchar_t* base = path;
+        for (DWORD i = 0; i < length; ++i)
+            if (path[i] == L'\\' || path[i] == L'/') base = path + i + 1;
+        WideCharToMultiByte(CP_UTF8, 0, base, -1, name, sizeof name, nullptr, nullptr);
+        offset = at - reinterpret_cast<std::uintptr_t>(module);
+    }
+    char line[MAX_PATH + 96];
+    std::snprintf(line, sizeof line, "failed crashed 0x%08lx at %s+0x%llx\n", static_cast<unsigned long>(code), name,
+                  static_cast<unsigned long long>(offset));
+    sayRaw(line);
+    return previousFilter != nullptr ? previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+
+// Said, and ended at once: the runtime's abort would put up a message box first, and the process would wait on it, alive,
+// until the harness's kill -- which then graded it as killed (Stage 8 guide I-40's control P3).
+void sayAbort(int)
+{
+    sayRaw("failed aborted\n");
+    _exit(3);
+}
+
 bool waitUntil(const std::function<bool()>& done)
 {
     QElapsedTimer timer;
@@ -75,6 +130,11 @@ bool waitUntil(const std::function<bool()>& done)
 
 int main(int argc, char** argv)
 {
+    // No error box for a crash: Windows' error reporting would hold a crashed probe open until the harness's kill (Stage 8
+    // guide I-40's control P1), and the harness would read the kill's code.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    previousFilter = SetUnhandledExceptionFilter(&sayCrash);
+    std::signal(SIGABRT, &sayAbort);
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication application(argc, argv);
     const QStringList args = QCoreApplication::arguments();
@@ -89,6 +149,12 @@ int main(int argc, char** argv)
     options.sessionPath = scratch.filePath(QStringLiteral("session.json"));
     options.recoveryRoot = scratch.filePath(QStringLiteral("recovery"));
     options.loginName = QStringLiteral("workprobe-login");
+    // The product's log to standard error, which the harness keeps in a file and prints the tail of when the probe ends by
+    // itself (Stage 8 guide I-40). With no sink the product logs nothing: core/Log.h's default.
+    options.baseSink = [](const core::LogRecordData& record) {
+        std::fprintf(stderr, "%d %s\n", static_cast<int>(record.level), record.message.toUtf8().constData());
+        std::fflush(stderr);
+    };
     app::CompositionRoot root(std::move(options));
     ui::MainWindow window(root.services());
     window.resize(1100, 1000);
@@ -113,8 +179,8 @@ int main(int argc, char** argv)
     QString copyTarget;
     ui::MainWindow::setSaveAsAnswerForTesting([&copyTarget](const QString&) -> std::optional<QString> { return copyTarget; });
 
-    // A run that did not finish as asked says why before the probe exits: the case prints what the probe said, and its
-    // standard error -- the product's log -- is thrown away (Stage 8 guide I-38: CI's first red read only "code 5").
+    // A run that did not finish as asked says why before the probe exits: the case prints what the probe said (Stage 8
+    // guide I-38: CI's first red read only "code 5"), and since I-40 the tail of its standard error, the product's log.
     const auto refused = [](const std::string& why) {
         say("failed " + why);
         return 5;
