@@ -24,6 +24,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <iostream>
 #include <memory>
 #include <string>
 
@@ -108,6 +109,10 @@ inline bool hasWritten(QProcess& probe, const QByteArray& line)
 // that ended DURING the sleep, unseen, was graded as killed: a crash in the product read as a kill. `QProcess::kill()`
 // ends the process with Qt's own code, 0xf291 (`qprocess_win.cpp`), so any other code is the probe's.
 inline constexpr int kKilledExitCode = 0xf291;
+// A killed probe is waited on this long before it is described, and graded killed only if it has ended by the second
+// (Stage 8 guide I-40: CI's runner once took between 10 and 12 s to end a probe whose kill had taken).
+inline constexpr int kKillEndsWithinMs = 10000;
+inline constexpr qint64 kKillEndsByMs = 60000;
 
 inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteArray& anchor = {}, int anchorMs = 10000)
 {
@@ -124,21 +129,41 @@ inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteA
     }
     if (probe.state() != QProcess::Running) endedByItself("before the kill");
     sleepOffTheTick(afterUs);
+    QElapsedTimer sinceKill;
+    sinceKill.start();
     probe.kill();                                            // TerminateProcess
     INFO("the probe's state " << probe.state() << ", error " << probe.error() << ": " << probe.errorString().toStdString());
-    const bool finished = probe.waitForFinished(10000);
+    const bool finished = probe.waitForFinished(kKillEndsWithinMs);
     if (!finished && probe.state() != QProcess::Running) endedByItself("before the kill");
     INFO(standardErrorTail(probe));
-    // ALIVE 10 s after its kill (Stage 8 guide I-40, CI run 49528150160): what its threads were doing, `TerminateProcess`
-    // asked again, and whether it ends at all in a minute more -- `StuckProcess.h` says why each.
+    // ALIVE 10 s after its kill (Stage 8 guide I-40): what its threads were doing, `TerminateProcess` asked again, and whether
+    // it ends by 60 s after the kill -- `StuckProcess.h` says why each. CI run 49613461329 read it: the kill HAD taken, one
+    // thread left, Ready and never given a processor on a loaded runner, the probe ending with the kill's code within 12 s.
+    // So a slow end is graded killed when it is ONE: the second `TerminateProcess` refused because the process was already
+    // ending (a second that succeeds ends a probe the first never reached, with the same code), the kill's exit code, and an
+    // end by 60 s. Anything else is a red with the whole report. A slow end that passes is said on lines starting
+    // `kill-harness slow end |`, which `ci.yml`'s step after the suite prints out of `LastTest.log` -- ctest shows a PASSING
+    // case's output nowhere else.
     if (!finished) {
-        const std::string stuck = describeStuckProcess(static_cast<DWORD>(probe.processId()));
-        QElapsedTimer later;
-        later.start();
-        const bool endedLater = probe.state() != QProcess::Running || probe.waitForFinished(60000);
-        FAIL(stuck << "  then: " << (endedLater ? "ended " : "still running ") << later.elapsed() << " ms on"
-                   << (endedLater ? ", code 0x" + QString::number(static_cast<uint>(probe.exitCode()), 16).toStdString()
-                                  : std::string()));
+        const StuckProcess stuck = describeStuckProcess(static_cast<DWORD>(probe.processId()));
+        const qint64 left = std::max<qint64>(0, kKillEndsByMs - sinceKill.elapsed());
+        const bool endedLater = probe.state() != QProcess::Running || probe.waitForFinished(static_cast<int>(left));
+        const qint64 endedBy = sinceKill.elapsed();   // an upper bound: seen after the report, whose own wait may have seen it
+        const std::string then = std::string("  then: ") + (endedLater ? "ended by " : "still running ") + std::to_string(endedBy)
+                                 + " ms after the kill"
+                                 + (endedLater ? ", code 0x" + QString::number(static_cast<uint>(probe.exitCode()), 16).toStdString()
+                                               : std::string());
+        if (!endedLater || !stuck.alreadyEnding || probe.exitCode() != kKilledExitCode)
+            FAIL(stuck.text << then
+                            << (stuck.alreadyEnding ? "" : "\n  the second TerminateProcess was not refused: the kill had not taken"));
+        std::string said = stuck.text + then + "\n";
+        for (std::size_t at = 0; at < said.size();) {
+            const std::size_t end = said.find('\n', at);
+            std::cout << "kill-harness slow end | " << said.substr(at, end - at) << "\n";
+            at = end + 1;
+        }
+        std::cout << std::flush;
+        WARN("the probe ended " << endedBy << " ms after its kill at most, graded killed (Stage 8 guide I-40)");
     }
     if (probe.exitCode() != kKilledExitCode) endedByItself("while the harness slept");
     QByteArray all = probe.readAllStandardOutput();

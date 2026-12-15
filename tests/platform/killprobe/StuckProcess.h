@@ -14,6 +14,13 @@
 //     process already being ended, success means the first call never took -- and the exit code it then reads.
 // dbghelp is loaded lazily, as `app/CrashHandler.cpp` does, so no test target links it.
 //
+// FIRST READ ON CI, run 49613461329 (2026-12-15): the probe down to ONE thread, Ready -- runnable, not given a processor --
+// with 0 ms of CPU, and `TerminateProcess` refused again with ERROR_ACCESS_DENIED: the kill had taken and the end waited on
+// a processor, and the probe ended with the kill's code within the 2 s that follow. So each thread now says its PRIORITY
+// (base and current) and how long it has been in its state, and the result says whether the process was ALREADY ENDING
+// -- which the harness needs to grade a slow end as a kill: a second `TerminateProcess` that SUCCEEDS ends a probe the
+// first never reached, with the same exit code, and must not pass for one.
+//
 // WHAT IT CANNOT SAY: the KERNEL stack -- which driver holds a thread -- needs a kernel debugger or a trace; the user-mode
 // stack says what call went in. A thread already gone from user mode may refuse its context; that is said, with its error.
 
@@ -105,11 +112,28 @@ inline std::string frameName(const Dbghelp& dbghelp, HANDLE process, DWORD64 add
 
 } // namespace stuck
 
-// Everything above, for the process `pid`, as text for a FAIL message.
-inline std::string describeStuckProcess(DWORD pid, int mostFrames = 24)
+struct StuckProcess {
+    std::string text;            // everything said, for a FAIL or a WARN
+    bool alreadyEnding = false;  // the second TerminateProcess refused with ERROR_ACCESS_DENIED: the first had taken
+};
+
+// The kernel's tick count, read from the page every process shares (KUSER_SHARED_DATA: TickCountQuad at 0x320, its
+// multiplier at 0x004) -- the clock `SYSTEM_THREAD_INFORMATION.WaitTime` is stamped in when a thread changes state.
+inline double msSinceTick(ULONG stamp)
+{
+    const auto* shared = reinterpret_cast<const volatile unsigned char*>(0x7FFE0000);
+    const ULONG multiplier = *reinterpret_cast<const volatile ULONG*>(shared + 0x004);
+    const ULONG now = *reinterpret_cast<const volatile ULONG*>(shared + 0x320);
+    return static_cast<double>(static_cast<ULONG>(now - stamp)) * multiplier / (1u << 24);
+}
+
+// Everything above, for the process `pid`.
+inline StuckProcess describeStuckProcess(DWORD pid, int mostFrames = 24)
 {
     using stuck::format;
-    std::string out = format("the probe, pid %lu, outlived its kill:\n", static_cast<unsigned long>(pid));
+    StuckProcess result;
+    std::string& out = result.text;
+    out = format("the probe, pid %lu, outlived its kill:\n", static_cast<unsigned long>(pid));
 
     // 1. The threads as the scheduler sees them, before anything touches them.
     std::vector<DWORD> tids;
@@ -134,10 +158,13 @@ inline std::string describeStuckProcess(DWORD pid, int mostFrames = 24)
                     const nt::ThreadInfo& thread = threads[i];
                     const auto tid = static_cast<DWORD>(reinterpret_cast<std::uintptr_t>(thread.uniqueThread));
                     tids.push_back(tid);
-                    out += format("  thread %lu: %s/%s, %.0f ms kernel, %.0f ms user, %lu context switch(es)\n",
+                    out += format("  thread %lu: %s/%s for %.0f ms, priority %ld (base %ld), %.0f ms kernel, %.0f ms user, "
+                                  "%lu context switch(es)\n",
                                   static_cast<unsigned long>(tid), nt::stateName(static_cast<long>(thread.threadState)),
                                   thread.threadState == 5 ? nt::waitReasonName(static_cast<long>(thread.waitReason)) : "-",
-                                  thread.kernelTime.QuadPart / 1e4, thread.userTime.QuadPart / 1e4, thread.contextSwitches);
+                                  msSinceTick(thread.waitTime), static_cast<long>(thread.priority),
+                                  static_cast<long>(thread.basePriority), thread.kernelTime.QuadPart / 1e4,
+                                  thread.userTime.QuadPart / 1e4, thread.contextSwitches);
                 }
                 break;
             }
@@ -149,7 +176,10 @@ inline std::string describeStuckProcess(DWORD pid, int mostFrames = 24)
 
     // 2. Each thread's user-mode stack.
     HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
-    if (process == nullptr) return out + format("  OpenProcess failed, error %lu\n", GetLastError());
+    if (process == nullptr) {
+        out += format("  OpenProcess failed, error %lu\n", GetLastError());
+        return result;
+    }
     static const stuck::Dbghelp dbghelp;
     if (!dbghelp.usable()) {
         out += "  dbghelp not usable: no stacks\n";
@@ -198,6 +228,7 @@ inline std::string describeStuckProcess(DWORD pid, int mostFrames = 24)
     // 3. TerminateProcess again, and what it says.
     const BOOL terminated = TerminateProcess(process, 0xf291);
     const DWORD terminateError = terminated ? 0 : GetLastError();
+    result.alreadyEnding = !terminated && terminateError == ERROR_ACCESS_DENIED;
     const DWORD waited = WaitForSingleObject(process, 2000);
     DWORD code = 0;
     GetExitCodeProcess(process, &code);
@@ -205,7 +236,7 @@ inline std::string describeStuckProcess(DWORD pid, int mostFrames = 24)
                   terminated ? "succeeded" : "failed", static_cast<unsigned long>(terminateError),
                   waited == WAIT_OBJECT_0 ? "ended" : "still alive", static_cast<unsigned long>(code));
     CloseHandle(process);
-    return out;
+    return result;
 }
 
 } // namespace rawpage::tests::killharness

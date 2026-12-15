@@ -393,6 +393,18 @@ jobs:
       - name: Test
         run: ctest --preset x64-release
 
+      # Stage 8 guide I-40: a killed probe that took past 10 s to end, and was graded killed because its kill had taken,
+      # says so on lines starting `kill-harness slow end |` (tests/platform/killprobe/KillHarness.h). A passing case's
+      # output reaches no log but LastTest.log, so this prints them -- also after a red suite, when they matter most.
+      - name: I-40 -- killed probes slow to end
+        if: always()
+        shell: pwsh
+        run: |
+          $log = 'build/x64-release/Testing/Temporary/LastTest.log'
+          if (-not (Test-Path $log)) { 'no LastTest.log: the suite did not run'; exit 0 }
+          $slow = @(Select-String -Path $log -Pattern 'kill-harness slow end \|' | ForEach-Object { $_.Line })
+          if ($slow.Count -eq 0) { 'no killed probe took past 10 s to end' } else { $slow }
+
       # Stage 3 guide case A-15 on this runner's validator (RAWPAGE_OPENSSL), surfaced for the reason
       # the gates job gives: the passing line above names neither the OpenSSL nor the controls.
       - name: A-15 -- the signed corpus, controls first
