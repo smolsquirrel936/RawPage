@@ -88,6 +88,7 @@ add_executable(rawpage_ui_tests
     # S7 T10 -- the merge dialog, merge.documents off the UI thread, cancel, and the untitled read-only result (S7 guide
     # A-70's and A-72's widget halves; the settings that start the dialog, A-66 and A-68).
     tst_mergedialog.cpp
+    tst_plainrows.cpp             # S8 guide I-43 -- a table's chosen row without the accent bar, and no table left out (A-142)
 
     # Stage 3 T11 -- the recovery prompt at launch (guide cases A-67's untitled half, A-82's prompt half).
     # app/RecoveryPrompt.cpp is COMPILED IN rather than linked, as tests/unit compiles three app/ units:

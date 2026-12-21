@@ -63,6 +63,9 @@ public:
     void showReports(core::Result<core::ConformanceReports> reports);
     void setTarget(core::ConformanceTarget target);
     core::ConformanceTarget target() const noexcept { return target_; }
+    // One violation in one line, `<rule>: <context> -- Page <n>`, each part only where there is one: what a conforming
+    // copy lists as left. The rule's words hold no placeholder (Stage 8 guide I-42).
+    static QString lineFor(const core::ConformanceViolation& violation);
     // The report shown, as text: what *Copy Report* puts on the clipboard.
     QString reportText() const;
     // Chooses row `row` of the table, as a click does.

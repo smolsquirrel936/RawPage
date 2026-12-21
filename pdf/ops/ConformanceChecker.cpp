@@ -14,6 +14,8 @@
 #include "pdf/ops/MetadataOps.h"
 #include "pdf/ops/PageOps.h"
 
+#include <QRegularExpression>
+
 #include <algorithm>
 #include <cmath>
 #include <deque>
@@ -122,6 +124,52 @@ const std::map<QString, ListedSchema>& predefinedProperties()
         {QStringLiteral("http://www.aiim.org/pdfa/ns/id/"), {names({"part", "conformance", "amd"}), {}}},
     };
     return schemas;
+}
+
+// Stage 8 guide I-45: HOW each listed property's value is written, and of what -- measured against veraPDF 1.30.4 on
+// 2026-12-22, every property in six forms with six values at 1b and 2b. A date is held to XMP's own grammar, which is
+// stricter than veraPDF (it takes `1`, and nothing at all).
+enum class ValueType { Text, Date, Integer, Boolean, MimeType, Fields };
+struct ValueShape {
+    core::XmpPacket::ValueForm form;
+    ValueType type;
+};
+const std::map<std::pair<QString, QString>, ValueShape>& valueShapes()
+{
+    using Form = core::XmpPacket::ValueForm;
+    static const std::map<std::pair<QString, QString>, ValueShape> shapes = [] {
+        std::map<std::pair<QString, QString>, ValueShape> out;
+        const auto put = [&out](const char* ns, Form form, ValueType type, std::initializer_list<const char*> names) {
+            for (const char* name : names) out[{QLatin1String(ns), QLatin1String(name)}] = {form, type};
+        };
+        const char* dc = "http://purl.org/dc/elements/1.1/";
+        put(dc, Form::Bag, ValueType::Text, {"contributor", "language", "publisher", "relation", "subject", "type"});
+        put(dc, Form::Seq, ValueType::Text, {"creator"});
+        put(dc, Form::Seq, ValueType::Date, {"date"});
+        put(dc, Form::Alt, ValueType::Text, {"description", "rights", "title"});
+        put(dc, Form::Simple, ValueType::Text, {"coverage", "identifier", "source"});
+        put(dc, Form::Simple, ValueType::MimeType, {"format"});
+        const char* xmp = "http://ns.adobe.com/xap/1.0/";
+        put(xmp, Form::Bag, ValueType::Text, {"Advisory", "Identifier"});
+        put(xmp, Form::Simple, ValueType::Text, {"BaseURL", "CreatorTool", "Label", "Nickname"});
+        put(xmp, Form::Simple, ValueType::Date, {"CreateDate", "MetadataDate", "ModifyDate"});
+        put(xmp, Form::Simple, ValueType::Integer, {"Rating"});
+        put(xmp, Form::Alt, ValueType::Fields, {"Thumbnails"});
+        const char* rights = "http://ns.adobe.com/xap/1.0/rights/";
+        put(rights, Form::Simple, ValueType::Text, {"Certificate", "WebStatement"});
+        put(rights, Form::Simple, ValueType::Boolean, {"Marked"});
+        put(rights, Form::Bag, ValueType::Text, {"Owner"});
+        put(rights, Form::Alt, ValueType::Text, {"UsageTerms"});
+        put("http://ns.adobe.com/pdf/1.3/", Form::Simple, ValueType::Text, {"Keywords", "PDFVersion", "Producer"});
+        const char* mm = "http://ns.adobe.com/xap/1.0/mm/";
+        put(mm, Form::Simple, ValueType::Text, {"DocumentID", "InstanceID", "LastURL", "ManageTo", "ManageUI", "Manager",
+                                                "ManagerVariant", "RenditionClass", "RenditionParams", "VersionID"});
+        put(mm, Form::Simple, ValueType::Integer, {"SaveID"});
+        put(mm, Form::Seq, ValueType::Fields, {"History", "Versions"});
+        put(mm, Form::Other, ValueType::Fields, {"DerivedFrom", "ManagedFrom", "RenditionOf"});
+        return out;
+    }();
+    return shapes;
 }
 
 // The JP2 file's boxes (ISO 15444-1 Annex I), each as its type and its contents; nothing past a box that does not fit.
@@ -1063,6 +1111,15 @@ void Check::metadata()
                     if (!ConformanceChecker::xmpPropertyAdmitted(ns, local, target)) breaks |= core::conformanceTargetBit(target);
                 if (breaks != 0) add(ConformanceRule::XmpSchema, breaks, packetObject, ns + QLatin1Char(' ') + local, -1);
             }
+            // ...each value written in the form, and of the type, its schema gives it (6.7.9, -2 6.6.2.3.1; guide I-45).
+            for (const core::XmpPacket::PropertyValue& value : packet.propertyValues()) {
+                if (std::find(described.begin(), described.end(), value.namespaceUri) != described.end()) continue;
+                unsigned breaks = 0;
+                for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b})
+                    if (ConformanceChecker::xmpPropertyAdmitted(value.namespaceUri, value.localName, target)) breaks |= core::conformanceTargetBit(target);
+                if (breaks != 0 && !ConformanceChecker::xmpValueFits(value))
+                    add(ConformanceRule::XmpSchema, breaks, packetObject, value.namespaceUri + QLatin1Char(' ') + value.localName, -1);
+            }
             // Part 1: every Info entry has its XMP counterpart, and they agree (dates as instants).
             for (int f = 0; f < core::Metadata::kFieldCount; ++f) {
                 const auto field = static_cast<core::Metadata::Field>(f);
@@ -1197,6 +1254,36 @@ bool ConformanceChecker::xmpPropertyAdmitted(const QString& namespaceUri, const 
 bool ConformanceChecker::xmpSchemaPredefined(const QString& namespaceUri)
 {
     return predefinedProperties().count(namespaceUri) != 0 || predefinedSchemas().count(namespaceUri) != 0;
+}
+
+std::optional<core::XmpPacket::ValueForm> ConformanceChecker::xmpPropertyForm(const QString& namespaceUri, const QString& localName)
+{
+    const auto shape = valueShapes().find({namespaceUri, localName});
+    if (shape == valueShapes().end()) return std::nullopt;
+    return shape->second.form;
+}
+
+bool ConformanceChecker::xmpValueFits(const core::XmpPacket::PropertyValue& value)
+{
+    const auto shape = valueShapes().find({value.namespaceUri, value.localName});
+    if (shape == valueShapes().end()) return true;
+    if (value.form != shape->second.form) return false;
+    if (shape->second.type == ValueType::Fields) return !value.plain || value.items.empty();   // text where fields are asked for
+    if (!value.plain) return false;
+    static const QRegularExpression kDate(QStringLiteral("^\\d{4}(-\\d\\d(-\\d\\d(T\\d\\d:\\d\\d(:\\d\\d(\\.\\d+)?)?(Z|[+-]\\d\\d:\\d\\d)?)?)?)?$"));
+    static const QRegularExpression kInteger(QStringLiteral("^[+-]?\\d+$"));
+    static const QRegularExpression kMime(QStringLiteral("^[-\\w+.]+/[-\\w+.]+$"));
+    return std::all_of(value.items.begin(), value.items.end(), [&](const QString& item) {
+        switch (shape->second.type) {
+        case ValueType::Date: return kDate.match(item).hasMatch();
+        case ValueType::Integer: return kInteger.match(item).hasMatch();
+        case ValueType::Boolean: return item == QLatin1String("True") || item == QLatin1String("False");
+        case ValueType::MimeType: return kMime.match(item).hasMatch();
+        case ValueType::Text:
+        case ValueType::Fields: break;
+        }
+        return true;
+    });
 }
 
 std::optional<long long> ConformanceChecker::pageTreeFault(cos::XrefTable& table)

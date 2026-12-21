@@ -3,6 +3,7 @@
 #include "ui/dialogs/PlainRows.h"
 
 #include <QPainter>
+#include <QTableView>
 
 namespace rawpage::ui {
 
@@ -30,6 +31,14 @@ void PlainRowStyle::drawPrimitive(PrimitiveElement element, const QStyleOption* 
         }
     }
     QProxyStyle::drawPrimitive(element, option, painter, widget);
+}
+
+void showPlainRows(QTableView& table)
+{
+    auto* style = new PlainRowStyle;
+    style->setParent(&table);   // a widget's style is not owned by it
+    table.setStyle(style);
+    table.setItemDelegate(new PlainRowDelegate(&table));
 }
 
 } // namespace rawpage::ui

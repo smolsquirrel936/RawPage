@@ -24,8 +24,8 @@
 //     the operators no reader knows, the rendering intents named;
 //   * the XMP PACKET (`core/doc/XmpPacket`) and the document information, as `core/doc/Metadata` reads them.
 //
-// THE CATALOG KEYS are `conformance.rule.<id>` -- its argument, `%1`, is the violation's context -- and
-// `conformance.unchecked.<id>`. Written out rather than derived because `tools/i18n-lint` reads this file as text.
+// THE CATALOG KEYS are `conformance.rule.<id>` -- words with NO placeholder: the violation's context is shown beside
+// them, never inside (Stage 8 guide I-42, A-141) -- and `conformance.unchecked.<id>`. Written out rather than derived because `tools/i18n-lint` reads this file as text.
 //
 // UNCHECKED ROWS are what each target REQUIRES and this checker does not read. A report lists them for its target as
 // *not checked* (D8-18): never as passed. A requirement that is not a level-B one -- structure, Unicode, every level A
@@ -112,7 +112,8 @@ RAWPAGE_CONFORMANCE_RULE(InfoMatchesXmp,        "infoMatchesXmp",        A1,    
 // Since guide I-26, by PROPERTY in the schemas a conforming copy meets -- `pdf:Trapped` is in no predefined Adobe PDF
 // schema -- and by namespace in the rest (the checker's `predefinedProperties`).
 // Added when T11's copies -- whose packets this pipeline edits by span, every unknown schema kept (D8-8) -- met a case
-// T10's corpus had not: the `xmpSchemas` row below stays for what this does not read (value types, a schema's own form).
+// T10's corpus had not: the `xmpSchemas` row below stays for what this does not read (a schema's own form, a value made
+// of fields). Since guide I-45, a listed property's VALUE too: a list where its schema asks for one, a date a date.
 RAWPAGE_CONFORMANCE_RULE(XmpSchema,             "xmpSchema",             AALL,      "6.7.8",  "6.6.2.3",    "conformance.rule.xmpSchema")
 
 // ---- PDF/X's own -------------------------------------------------------------------------------------------------------

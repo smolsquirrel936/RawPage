@@ -31,6 +31,14 @@
 //     not read as a date is taken out of the Info dictionary (`changed date`): it can agree with nothing. In a PDF/A
 //     copy, a property of a predefined schema that the schema does not define -- `pdf:Trapped` -- is taken out
 //     (`removed metadata Trapped`; guide I-26), unless an extension schema in the packet describes its namespace.
+//     A predefined property written as plain text where its schema asks for a list is written as that list of one
+//     (`changed metadata language`; guide I-45) -- `dc:language="en"`, as Canva writes it.
+//   * WHAT A FILE SAYS OF PDF/UA (PDF/A; guide I-44): `pdfuaid:part`, `amd`, `corr` and `rev`, a schema no part of PDF/A
+//     defines, DESCRIBED in the packet where nothing describes it (`added metadata PDF/UA description`), so the label is
+//     kept. Only properties of ISO 14289's own, written as the type the description gives them; any other is left for
+//     the check. **In a copy with a page drawn as a picture the label is TAKEN OUT instead** (`removed claim PDF/UA`):
+//     that page's content carries no tag any more, so the label would be false. Whether the label was true of the
+//     source is not judged.
 //   * THE OUTPUT INTENT (PDF/A): a `GTS_PDFA1` intent. One the document has is kept; one sharing the profile of the
 //     document's own intent where it has another (`intent shared`), so every intent names the SAME profile; else the
 //     generated sRGB profile (`intent sRGB`, D8-34, `pdf/ops/SrgbProfile.inc`). A document that paints with DeviceCMYK
@@ -63,7 +71,7 @@
 // intent of no known name, an unknown operator, PostScript, an external stream, a font no face could be found for or
 // whose face's widths differ, a TrueType font's encoding, a code a font draws with no glyph, JPEG 2000 data, an
 // annotation with no appearance, `/CA` in part 1, a device colour the intent does not match, a packet property of a
-// schema neither predefined nor described, and every colour PDF/X-1a forbids (D8-19: *"refused with the list"*).
+// schema neither predefined nor described (but PDF/UA's), and every colour PDF/X-1a forbids (D8-19: *"refused with the list"*).
 //
 // `identify` writes the claim: `pdfaid:part` and `pdfaid:conformance B` (PDF/A); `/GTS_PDFXVersion (PDF/X-1a:2003)` in
 // the Info dictionary (X-1a, ISO 15930-4's form); `pdfxid:GTS_PDFXVersion` and the Info key (X-4).
@@ -91,9 +99,10 @@ namespace rawpage::pdf::ops {
 
 class ConformanceRepair {
 public:
-    // The repairs `target` asks for, into `delta` (which must be empty), each stated in `entries`.
+    // The repairs `target` asks for, into `delta` (which must be empty), each stated in `entries`. `pagesDrawn`: a page of
+    // this copy was drawn as a picture (`FlattenOps::flattenTransparentPages`, run before).
     static core::Status run(cos::XrefTable& table, core::ConformanceTarget target, cos::ObjectDelta& delta,
-                            std::vector<core::RewriteEntry>& entries);
+                            std::vector<core::RewriteEntry>& entries, bool pagesDrawn = false);
 
     // The claim, into `delta` (which must be empty). Refused by key where the packet cannot take it
     // (`error.xmp.notEditable`) -- the copy then claims nothing.
@@ -105,7 +114,7 @@ public:
 
     // THE TEST SEAM (guide A-66): a repair named here is not made -- `metadata`, `intent`, `actions`, `annotations`,
     // `attachments`, `images`, `pageGroup`, `trapped`, `trimBox`, `xmpIdentifiers`, and guide I-26's `pageTree`,
-    // `pageResources`, `optionalContent`, `fieldAppearance`, `xmpProperties`. Process-wide, empty in the product; every
+    // `pageResources`, `optionalContent`, `fieldAppearance`, `xmpProperties`, guide I-44's `pdfUa` and I-45's `xmpValues`. Process-wide, empty in the product; every
     // case that sets it clears it.
     static void setSkippedForTesting(std::vector<std::string> repairs);
 };

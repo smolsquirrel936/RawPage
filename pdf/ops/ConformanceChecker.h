@@ -68,6 +68,7 @@
 
 #include "core/Result.h"
 #include "core/doc/Conformance.h"
+#include "core/doc/XmpPacket.h"
 
 #include <QString>
 
@@ -129,6 +130,11 @@ public:
     //     exactly one of them the best fidelity), `method` (not 1, 2 or 3), `enumCs` (CIEJab).
     static bool xmpPropertyAdmitted(const QString& namespaceUri, const QString& localName, core::ConformanceTarget target);
     static bool xmpSchemaPredefined(const QString& namespaceUri);   // whatever its properties
+    // Guide I-45: the form a predefined property's value is written in -- none for a property not listed -- and whether
+    // `value` is written so, each plain item of its type: a date, a whole number, True or False, a MIME type. A value made
+    // of fields (`xmpMM:History`'s events) is held to HAVING fields; which, and of what, is not read.
+    static std::optional<core::XmpPacket::ValueForm> xmpPropertyForm(const QString& namespaceUri, const QString& localName);
+    static bool xmpValueFits(const core::XmpPacket::PropertyValue& value);
     static std::optional<long long> pageTreeFault(cos::XrefTable& table);
     static QString jpxFault(std::string_view data);
 };

@@ -134,6 +134,41 @@ public:
     // made is not the copy's.
     Result<QByteArray> withoutSimpleProperties(const std::vector<std::pair<QString, QString>>& properties) const;
 
+    // Stage 8 guide I-45: every property the packet states, WITH THE FORM its value is written in -- once for each time it is
+    // stated -- which PDF/A holds a predefined property to (`dc:language` a list, `dc:title` an alternative, a date a date).
+    // `items` are the value's text, or the list's items'; `plain` is false where any of them has fields of its own.
+    enum class ValueForm : std::uint8_t { Simple, Bag, Seq, Alt, Other };
+    struct PropertyValue {
+        QString namespaceUri;
+        QString localName;
+        ValueForm form = ValueForm::Other;
+        bool plain = true;
+        std::vector<QString> items;
+    };
+    std::vector<PropertyValue> propertyValues() const;
+    // A property written as simple text, written again as the `Bag`, `Seq` or `Alt` its schema asks for, holding that text
+    // as its one item. Read back: that form, that item, and every `XmpField` what it said -- or `error.xmp.notEditable`.
+    Result<QByteArray> withSimpleAsList(const QString& namespaceUri, const QString& prefix, const QString& localName, ValueForm form) const;
+
+    // Stage 8 guide I-44: a schema DESCRIBED, as PDF/A asks of every schema it does not define (ISO 19005-1 6.7.8, -2
+    // 6.6.2.3): its title, namespace, prefix and each property's name, type, category and words, as one more item of the
+    // packet's `pdfaExtension:schemas` -- or, where it has none, that property in a description of its own before
+    // `</rdf:RDF>`. Every other byte as it was. Read back: the namespace among `describedNamespaces`, every property and
+    // every `XmpField` what it was -- or `error.xmp.notEditable`, as for an extension schema written in no `rdf:Bag`.
+    struct SchemaDescription {
+        struct Property {
+            QString name;
+            QString valueType;     // `Integer`, `Text`
+            QString category;      // `internal`, `external`
+            QString description;
+        };
+        QString title;
+        QString namespaceUri;
+        QString prefix;
+        std::vector<Property> properties;
+    };
+    Result<QByteArray> withSchemaDescribed(const SchemaDescription& schema) const;
+
     // Stage 8 T11: a NEW packet -- UTF-8, one `rdf:Description`, the `xpacket` wrapper PDF/A asks for (no `bytes` or
     // `encoding` attribute) -- holding `values`. For a document that has none; parses as `Parsed`.
     static Result<QByteArray> fresh(const std::vector<std::pair<XmpField, QString>>& values);
@@ -178,6 +213,7 @@ private:
     };
 
     void fail(QLatin1String key, qsizetype line);
+    std::optional<QString> textWithoutSimple(const std::vector<std::pair<QString, QString>>& properties) const;
     void scan();
     QString canonical(XmpField field, const QString& escaped, bool declare, const QString& prefix) const;
     QString prefixFor(XmpField field) const;

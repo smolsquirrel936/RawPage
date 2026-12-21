@@ -11,6 +11,8 @@
 #include "ui/shell/Catalog.h"
 
 #include <QApplication>
+#include <QCoreApplication>
+#include <QDir>
 #include <QClipboard>
 #include <QComboBox>
 #include <QLabel>
@@ -18,6 +20,7 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QTranslator>
 
 #include <memory>
 #include <optional>
@@ -220,4 +223,63 @@ TEST_CASE("conformancedialog a refused check is said in place, Check Again asks 
     }
     late(reports());   // the dialog is gone: nothing to reach, nothing to crash
     SUCCEED();
+}
+
+// Stage 8 guide I-42, found at M-04: four rules' words ended in `%1`, the copy's list filled it and the report's table did
+// not, so the table and *Copy Report* showed `%1`. The cases above never showed one of the four. EVERY rule of the table
+// here, read from `ConformanceRules.def` (convention 17), in both shipped locales.
+TEST_CASE("conformancedialog no rule shows a placeholder and what is left names its context", "[conformancedialog][I-42][A-141]")
+{
+    const std::vector<QString> keys{
+#define RAWPAGE_CONFORMANCE_RULE(Enumerator, Id, Targets, ClauseA1, ClauseA23, Key) QStringLiteral(Key),
+#define RAWPAGE_CONFORMANCE_UNCHECKED(Enumerator, Id, Targets, ClauseA1, ClauseA23, Key)
+#include "pdf/ops/ConformanceRules.def"
+    };
+    REQUIRE(keys.size() >= 50);
+    core::ConformanceReports every;
+    for (const ConformanceTarget target : core::kConformanceTargets) {
+        core::ConformanceReport report;
+        report.target = target;
+        for (const QString& key : keys) {
+            const QString rule = key.section(QLatin1Char('.'), -1);
+            report.violations.push_back({rule, key, QStringLiteral("6.1"), 7, 1, std::nullopt, QStringLiteral("the-context")});
+            report.omitted[rule] = 3;
+        }
+        every.reports.push_back(report);
+    }
+
+    for (const char* locale : {"en", "zh_TW"}) {
+        CAPTURE(locale);
+        QTranslator catalog;
+        REQUIRE(catalog.load(QDir(QCoreApplication::applicationDirPath())
+                                 .filePath(QStringLiteral("i18n/rawpage_%1.qm").arg(QLatin1String(locale)))));
+        REQUIRE(QCoreApplication::installTranslator(&catalog));
+        {
+            FakeRunner fake;
+            ConformanceReportDialog dialog(ConformanceTarget::PdfA2b, fake.runner());
+            layOut(dialog);
+            auto done = std::move(fake.pending);
+            done(every);
+            REQUIRE(dialog.table()->rowCount() == static_cast<int>(2 * keys.size()));
+            QStringList withPlaceholder;
+            for (int row = 0; row < dialog.table()->rowCount(); ++row) {
+                const QString words = dialog.table()->item(row, 0)->text();
+                if (words.contains(QLatin1Char('%')) || words.startsWith(QStringLiteral("conformance."))) withPlaceholder << words;
+            }
+            INFO(withPlaceholder.join(QLatin1Char('\n')).toStdString());
+            CHECK(withPlaceholder.isEmpty());
+            CHECK_FALSE(dialog.reportText().contains(QStringLiteral("%1")));
+            // What a copy lists as left: the words, the context, the page -- each only where there is one.
+            const QString words = ui::catalog::translate(QStringLiteral("conformance.rule.xmpSchema"));
+            const QString page = ui::catalog::translate(ui::catalog::key::ConformanceColumnPage);
+            core::ConformanceViolation v = every.reports.front().violations.front();
+            v.key = QStringLiteral("conformance.rule.xmpSchema");
+            CHECK(ConformanceReportDialog::lineFor(v) == words + QStringLiteral(": the-context -- ") + page + QStringLiteral(" 2"));
+            v.page = -1;
+            CHECK(ConformanceReportDialog::lineFor(v) == words + QStringLiteral(": the-context"));
+            v.context.clear();
+            CHECK(ConformanceReportDialog::lineFor(v) == words);
+        }
+        QCoreApplication::removeTranslator(&catalog);
+    }
 }

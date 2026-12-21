@@ -851,13 +851,10 @@ Result<QByteArray> XmpPacket::withSimpleProperties(const std::vector<SimplePrope
     return out;
 }
 
-Result<QByteArray> XmpPacket::withoutSimpleProperties(const std::vector<std::pair<QString, QString>>& properties) const
+// The packet's text with each of `properties` taken out, wherever it is written as text alone; none in another form.
+std::optional<QString> XmpPacket::textWithoutSimple(const std::vector<std::pair<QString, QString>>& properties) const
 {
-    const Error refused{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), QStringLiteral("readBack")};
-    if (state_ != State::Parsed)
-        return Error{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), problem_ ? QString(problem_->messageKey) : QString()};
     QString text = text_;
-    bool changed = false;
     for (const auto& [namespaceUri, localName] : properties) {
         // Every prefix bound to the namespace; each element or attribute of that name, taken out. Up to 16 rounds: a
         // packet that says a thing sixteen times is refused below rather than read for ever.
@@ -901,11 +898,21 @@ Result<QByteArray> XmpPacket::withoutSimpleProperties(const std::vector<std::pai
                     removed = true;
                 }
             }
-            if (!removed) return refused;
-            changed = true;
+            if (!removed) return std::nullopt;
         }
     }
-    if (!changed) return bytes_;
+    return text;
+}
+
+Result<QByteArray> XmpPacket::withoutSimpleProperties(const std::vector<std::pair<QString, QString>>& properties) const
+{
+    const Error refused{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), QStringLiteral("readBack")};
+    if (state_ != State::Parsed)
+        return Error{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), problem_ ? QString(problem_->messageKey) : QString()};
+    const std::optional<QString> without = textWithoutSimple(properties);
+    if (!without) return refused;
+    const QString& text = *without;
+    if (text == text_) return bytes_;
     QStringEncoder encoder(encoding_ == Encoding::Utf8 ? QStringConverter::Utf8
                            : encoding_ == Encoding::Utf16BE ? QStringConverter::Utf16BE : QStringConverter::Utf16LE);
     QByteArray out = encoder.encode(text);
@@ -914,6 +921,234 @@ Result<QByteArray> XmpPacket::withoutSimpleProperties(const std::vector<std::pai
     if (!again.isParsed()) return refused;
     for (const auto& [namespaceUri, localName] : properties)
         if (again.simpleProperty(namespaceUri, localName)) return refused;
+    for (int f = 0; f < kXmpFieldCount; ++f) {
+        if (again.value(static_cast<XmpField>(f)) != value(static_cast<XmpField>(f))) return refused;
+    }
+    return out;
+}
+
+std::vector<XmpPacket::PropertyValue> XmpPacket::propertyValues() const
+{
+    std::vector<PropertyValue> out;
+    if (state_ != State::Parsed) return out;
+    const qsizetype skip = (!text_.isEmpty() && text_.at(0) == QChar(0xFEFF)) ? 1 : 0;
+    QXmlStreamReader xml(QStringView(text_).mid(skip).toString());
+    xml.setNamespaceProcessing(true);
+    xml.setEntityExpansionLimit(0);
+    const auto rdf = [&xml](const char* name) { return xml.namespaceUri() == kRdf && xml.name() == QLatin1String(name); };
+    // An element's text; false where it holds elements, or attributes that give it fields (all but `xml:lang`).
+    const auto plainText = [&xml](QString& text) {
+        bool plain = true;
+        for (const QXmlStreamAttribute& attribute : xml.attributes()) {
+            if (attribute.namespaceUri() == kXml) continue;
+            if (attribute.namespaceUri() == kRdf && attribute.name() == QLatin1String("resource")) text = attribute.value().toString();
+            else plain = false;
+        }
+        int depth = 1;
+        while (depth > 0 && !xml.atEnd()) {
+            const QXmlStreamReader::TokenType type = xml.readNext();
+            if (type == QXmlStreamReader::StartElement) {
+                ++depth;
+                plain = false;
+            } else if (type == QXmlStreamReader::EndElement) {
+                --depth;
+            } else if (type == QXmlStreamReader::Characters && depth == 1) {
+                text += xml.text().toString();
+            }
+        }
+        return plain;
+    };
+    const auto property = [&] {
+        PropertyValue value{xml.namespaceUri().toString(), xml.name().toString(), ValueForm::Simple, true, {}};
+        QString direct;
+        bool fields = false;
+        for (const QXmlStreamAttribute& attribute : xml.attributes()) {
+            if (attribute.namespaceUri() == kXml) continue;
+            if (attribute.namespaceUri() == kRdf && attribute.name() == QLatin1String("resource")) direct = attribute.value().toString();
+            else fields = true;
+        }
+        int containers = 0;
+        for (bool open = true; open && !xml.atEnd();) {
+            const QXmlStreamReader::TokenType type = xml.readNext();
+            if (type == QXmlStreamReader::EndElement) {
+                open = false;
+            } else if (type == QXmlStreamReader::Characters) {
+                direct += xml.text().toString();
+            } else if (type == QXmlStreamReader::StartElement) {
+                ++containers;
+                value.form = rdf("Bag") ? ValueForm::Bag : rdf("Seq") ? ValueForm::Seq : rdf("Alt") ? ValueForm::Alt : ValueForm::Other;
+                if (value.form == ValueForm::Other) {
+                    xml.skipCurrentElement();
+                    continue;
+                }
+                for (bool inside = true; inside && !xml.atEnd();) {
+                    const QXmlStreamReader::TokenType item = xml.readNext();
+                    if (item == QXmlStreamReader::EndElement) inside = false;
+                    if (item != QXmlStreamReader::StartElement) continue;
+                    if (!rdf("li")) value.plain = false;
+                    QString text;
+                    if (!plainText(text)) value.plain = false;
+                    value.items.push_back(text);
+                }
+            }
+        }
+        if (fields || containers > 1 || (containers == 1 && !direct.trimmed().isEmpty())) value.form = ValueForm::Other;
+        if (value.form == ValueForm::Simple) value.items = {direct};
+        if (value.form == ValueForm::Other) value.plain = false;
+        out.push_back(std::move(value));
+    };
+    // `rdf:RDF`, each description under it, each property of one -- `properties`' walk.
+    while (!xml.atEnd()) {
+        if (xml.readNext() != QXmlStreamReader::StartElement || !rdf("RDF")) continue;
+        while (!xml.atEnd() && xml.readNext() != QXmlStreamReader::EndElement) {
+            if (!xml.isStartElement()) continue;
+            if (!rdf("Description")) {
+                xml.skipCurrentElement();
+                continue;
+            }
+            for (const QXmlStreamAttribute& attribute : xml.attributes()) {
+                const QString ns = attribute.namespaceUri().toString();
+                if (ns.isEmpty() || ns == kRdf || ns == kXml) continue;
+                out.push_back({ns, attribute.name().toString(), ValueForm::Simple, true, {attribute.value().toString()}});
+            }
+            while (!xml.atEnd() && xml.readNext() != QXmlStreamReader::EndElement)
+                if (xml.isStartElement()) property();
+        }
+    }
+    return out;
+}
+
+Result<QByteArray> XmpPacket::withSimpleAsList(const QString& namespaceUri, const QString& prefix, const QString& localName, ValueForm form) const
+{
+    const Error refused{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), QStringLiteral("readBack")};
+    if (state_ != State::Parsed)
+        return Error{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), problem_ ? QString(problem_->messageKey) : QString()};
+    const std::optional<QString> said = simpleProperty(namespaceUri, localName);
+    const char* list = form == ValueForm::Bag ? "Bag" : form == ValueForm::Seq ? "Seq" : form == ValueForm::Alt ? "Alt" : nullptr;
+    if (!said || !writable(*said) || list == nullptr) return refused;
+    const std::optional<QString> without = textWithoutSimple({{namespaceUri, localName}});
+    if (!without) return refused;
+    const auto encoded = [this](const QString& text) {
+        QStringEncoder encoder(encoding_ == Encoding::Utf8 ? QStringConverter::Utf8
+                               : encoding_ == Encoding::Utf16BE ? QStringConverter::Utf16BE : QStringConverter::Utf16LE);
+        return QByteArray(encoder.encode(text));
+    };
+    const Insertion where = parse(encoded(*without)).insertion_;
+    if (where.endTag < 0) return refused;
+    QString xml = QStringLiteral("<%1:%2 xmlns:%1=\"%3\" xmlns:rdf=\"%4\"><rdf:%5><rdf:li%6>%7</rdf:li></rdf:%5></%1:%2>")
+                      .arg(prefix, localName, namespaceUri, kRdf, QLatin1String(list),
+                           form == ValueForm::Alt ? QStringLiteral(" xml:lang=\"x-default\"") : QString(), escapeText(*said));
+    if (!where.intoDescription) xml = QStringLiteral("<rdf:Description xmlns:rdf=\"%1\" rdf:about=\"\">%2</rdf:Description>").arg(kRdf, xml);
+    QString text = *without;
+    text.insert(where.endTag, xml);
+    const QByteArray out = encoded(text);
+
+    // READ BACK.
+    const XmpPacket again = parse(out);
+    if (!again.isParsed()) return refused;
+    int found = 0;
+    for (const PropertyValue& value : again.propertyValues()) {
+        if (value.namespaceUri != namespaceUri || value.localName != localName) continue;
+        ++found;
+        if (value.form != form || value.items != std::vector<QString>{*said}) return refused;
+    }
+    if (found != 1) return refused;
+    for (int f = 0; f < kXmpFieldCount; ++f) {
+        if (again.value(static_cast<XmpField>(f)) != value(static_cast<XmpField>(f))) return refused;
+    }
+    return out;
+}
+
+Result<QByteArray> XmpPacket::withSchemaDescribed(const SchemaDescription& schema) const
+{
+    const Error refused{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), QStringLiteral("readBack")};
+    if (state_ != State::Parsed)
+        return Error{ErrorCode::Unsupported, QLatin1String("error.xmp.notEditable"), problem_ ? QString(problem_->messageKey) : QString()};
+    static const QString kExtension = QStringLiteral("http://www.aiim.org/pdfa/ns/extension/");
+
+    // WHERE IT GOES: the end tag of the first `pdfaExtension:schemas`' `rdf:Bag`, or of `rdf:RDF`. An end tag is found from
+    // where it ENDS, as `scan` finds it.
+    const qsizetype skip = (!text_.isEmpty() && text_.at(0) == QChar(0xFEFF)) ? 1 : 0;
+    QXmlStreamReader xml(QStringView(text_).mid(skip).toString());
+    xml.setNamespaceProcessing(true);
+    xml.setEntityExpansionLimit(0);
+    int depth = 0;
+    int rdfDepth = -1;
+    int schemasDepth = -1;
+    int bagDepth = -1;
+    bool hasSchemas = false;
+    qsizetype rdfEnd = -1;
+    qsizetype bagEnd = -1;
+    while (!xml.atEnd()) {
+        const QXmlStreamReader::TokenType type = xml.readNext();
+        const qsizetype end = skip + static_cast<qsizetype>(xml.characterOffset());
+        if (type == QXmlStreamReader::StartElement) {
+            ++depth;
+            const bool selfClosing = end >= 2 && text_.at(end - 2) == QLatin1Char('/');
+            if (rdfDepth < 0 && xml.namespaceUri() == kRdf && xml.name() == QLatin1String("RDF")) {
+                rdfDepth = depth;
+            } else if (!hasSchemas && xml.namespaceUri() == kExtension && xml.name() == QLatin1String("schemas")) {
+                hasSchemas = true;
+                schemasDepth = depth;
+            } else if (schemasDepth > 0 && bagDepth < 0 && depth == schemasDepth + 1 && xml.namespaceUri() == kRdf
+                       && xml.name() == QLatin1String("Bag") && !selfClosing) {
+                bagDepth = depth;
+            }
+        } else if (type == QXmlStreamReader::EndElement) {
+            if (depth == bagDepth && bagEnd < 0) bagEnd = text_.lastIndexOf(QLatin1String("</"), end - 1);
+            if (depth == rdfDepth && rdfEnd < 0) rdfEnd = text_.lastIndexOf(QLatin1String("</"), end - 1);
+            if (depth == schemasDepth) schemasDepth = -1;
+            --depth;
+        }
+    }
+    const qsizetype at = hasSchemas ? bagEnd : rdfEnd;
+    if (at < 0) return refused;
+
+    // THE ITEM, every prefix it uses declared on itself: PDF/A asks for these prefixes by name.
+    QString properties;
+    for (const SchemaDescription::Property& property : schema.properties) {
+        for (const QString* part : {&property.name, &property.valueType, &property.category, &property.description})
+            if (!writable(*part)) return Error{ErrorCode::InvalidArgument, QLatin1String("error.xmp.invalidCharacter"), property.name};
+        properties += QStringLiteral("      <rdf:li rdf:parseType=\"Resource\">\n"
+                                     "       <pdfaProperty:name>%1</pdfaProperty:name>\n"
+                                     "       <pdfaProperty:valueType>%2</pdfaProperty:valueType>\n"
+                                     "       <pdfaProperty:category>%3</pdfaProperty:category>\n"
+                                     "       <pdfaProperty:description>%4</pdfaProperty:description>\n"
+                                     "      </rdf:li>\n")
+                          .arg(escapeText(property.name), escapeText(property.valueType), escapeText(property.category),
+                               escapeText(property.description));
+    }
+    for (const QString* part : {&schema.title, &schema.namespaceUri, &schema.prefix})
+        if (!writable(*part)) return Error{ErrorCode::InvalidArgument, QLatin1String("error.xmp.invalidCharacter"), schema.prefix};
+    QString item = QStringLiteral("<rdf:li xmlns:rdf=\"%1\" xmlns:pdfaSchema=\"http://www.aiim.org/pdfa/ns/schema#\""
+                                  " xmlns:pdfaProperty=\"http://www.aiim.org/pdfa/ns/property#\" rdf:parseType=\"Resource\">\n"
+                                  "     <pdfaSchema:schema>%2</pdfaSchema:schema>\n"
+                                  "     <pdfaSchema:namespaceURI>%3</pdfaSchema:namespaceURI>\n"
+                                  "     <pdfaSchema:prefix>%4</pdfaSchema:prefix>\n"
+                                  "     <pdfaSchema:property><rdf:Seq>\n")
+                       .arg(kRdf, escapeText(schema.title), escapeText(schema.namespaceUri), escapeText(schema.prefix));
+    item += properties + QStringLiteral("     </rdf:Seq></pdfaSchema:property>\n    </rdf:li>\n");
+    if (!hasSchemas) {
+        item = QStringLiteral("<rdf:Description xmlns:rdf=\"%1\" rdf:about=\"\" xmlns:pdfaExtension=\"%2\">\n"
+                              "   <pdfaExtension:schemas><rdf:Bag>\n    ")
+                   .arg(kRdf, kExtension)
+               + item + QStringLiteral("   </rdf:Bag></pdfaExtension:schemas>\n  </rdf:Description>\n");
+    }
+    QString text = text_;
+    text.insert(at, item);
+    QStringEncoder encoder(encoding_ == Encoding::Utf8 ? QStringConverter::Utf8
+                           : encoding_ == Encoding::Utf16BE ? QStringConverter::Utf16BE : QStringConverter::Utf16LE);
+    const QByteArray out = encoder.encode(text);
+    if (encoder.hasError()) return Error{ErrorCode::InvalidArgument, QLatin1String("error.xmp.invalidCharacter"), QString()};
+
+    // READ BACK.
+    const XmpPacket again = parse(out);
+    if (!again.isParsed()) return refused;
+    const std::vector<QString> described = again.describedNamespaces();
+    if (std::find(described.begin(), described.end(), schema.namespaceUri) == described.end()) return refused;
+    const std::vector<std::pair<QString, QString>> now = again.properties();
+    for (const auto& property : this->properties())
+        if (std::find(now.begin(), now.end(), property) == now.end()) return refused;
     for (int f = 0; f < kXmpFieldCount; ++f) {
         if (again.value(static_cast<XmpField>(f)) != value(static_cast<XmpField>(f))) return refused;
     }

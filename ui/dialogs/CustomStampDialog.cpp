@@ -206,10 +206,7 @@ CustomStampDialog::CustomStampDialog(const QStringList& categories, QWidget* par
     names_->verticalHeader()->hide();
     names_->setSelectionBehavior(QAbstractItemView::SelectRows);
     names_->setSelectionMode(QAbstractItemView::SingleSelection);
-    auto* rowStyle = new PlainRowStyle;
-    rowStyle->setParent(names_);   // a widget's style is not owned by it
-    names_->setStyle(rowStyle);
-    names_->setItemDelegate(new PlainRowDelegate(names_));
+    showPlainRows(*names_);
     names_->setItemDelegateForColumn(1, new NameDelegate(names_));
     names_->hide();
     fileColumn->addWidget(names_, 1);

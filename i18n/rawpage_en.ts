@@ -9757,11 +9757,11 @@
     </message>
     <message>
         <source>conformance.rule.jpx</source>
-        <translation>A JPEG 2000 image that PDF/A-1 does not admit, or whose data PDF/A-2 and -3 do not: %1</translation>
+        <translation>A JPEG 2000 image that PDF/A-1 does not admit, or whose data PDF/A-2 and -3 do not</translation>
     </message>
     <message>
         <source>conformance.rule.xmpSchema</source>
-        <translation>Metadata of a schema neither predefined nor described: %1</translation>
+        <translation>Metadata not as a predefined or described schema defines it</translation>
     </message>
     <message>
         <source>conformance.rule.pageTree</source>
@@ -9769,7 +9769,7 @@
     </message>
     <message>
         <source>conformance.rule.optionalContentConfig</source>
-        <translation>A layer configuration has no name, has /AS, or does not order every layer: %1</translation>
+        <translation>A layer configuration has no name, has /AS, or does not order every layer</translation>
     </message>
     <message>
         <source>conformance.rule.pageResources</source>
@@ -9777,7 +9777,7 @@
     </message>
     <message>
         <source>conformance.rule.fontGlyphs</source>
-        <translation>An embedded font has no glyph for a character it draws: %1</translation>
+        <translation>An embedded font has no glyph for a character it draws</translation>
     </message>
     <message>
         <source>conformance.rule.fieldAppearance</source>
@@ -9973,7 +9973,7 @@
     </message>
     <message>
         <source>conformance.unchecked.xmpSchemas</source>
-        <translation>XMP: the packet header and extension schemas</translation>
+        <translation>XMP: the packet header, extension schemas, and values made of fields</translation>
     </message>
     <message>
         <source>conformance.unchecked.annotationColours</source>

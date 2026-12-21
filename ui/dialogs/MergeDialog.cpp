@@ -1,4 +1,5 @@
 #include "ui/dialogs/MergeDialog.h"
+#include "ui/dialogs/PlainRows.h"
 
 #include "core/doc/PageRanges.h"
 #include "ui/shell/Catalog.h"
@@ -88,6 +89,7 @@ MergeDialog::MergeDialog(const core::MergeOptions& defaults, Counter counter, QW
     table_->horizontalHeader()->setSectionResizeMode(RangeColumn, QHeaderView::ResizeToContents);
     table_->horizontalHeader()->setSectionResizeMode(CountColumn, QHeaderView::ResizeToContents);
     table_->setMinimumSize(560, 240);
+    showPlainRows(*table_);   // Stage 8 guide I-43
     listRow->addWidget(table_, 1);
     auto* buttons = new QVBoxLayout();
     add_ = new QPushButton(catalog::translate(catalog::key::MergeAdd), this);

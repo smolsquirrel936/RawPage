@@ -1,4 +1,5 @@
 #include "ui/dialogs/DocumentPropertiesDialog.h"
+#include "ui/dialogs/PlainRows.h"
 
 #include "core/cmd/commands/MetadataCommands.h"
 #include "ui/shell/Catalog.h"
@@ -237,6 +238,7 @@ QWidget* DocumentPropertiesDialog::buildCustom()
     custom_->setHorizontalHeaderLabels({catalog::translate(catalog::key::PropertiesCustomKey),
                                         catalog::translate(catalog::key::PropertiesCustomValue)});
     custom_->horizontalHeader()->setStretchLastSection(true);
+    showPlainRows(*custom_);   // Stage 8 guide I-43
     for (int row = 0; row < static_cast<int>(properties_.info.custom.size()); ++row) {
         const core::InfoEntry& entry = properties_.info.custom[static_cast<std::size_t>(row)];
         custom_->setItem(row, 0, new QTableWidgetItem(entry.key));

@@ -1,4 +1,5 @@
 #include "ui/dialogs/ShortcutsPage.h"
+#include "ui/dialogs/PlainRows.h"
 
 #include "core/Log.h"
 #include "core/cmd/KeyBindingStore.h"
@@ -74,6 +75,7 @@ ShortcutsPage::ShortcutsPage(core::Settings& settings,
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    showPlainRows(*table_);   // Stage 8 guide I-43
     column->addWidget(table_, 1);
 
     // --- The editor ----------------------------------------------------------------------------

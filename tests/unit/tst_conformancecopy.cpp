@@ -161,6 +161,68 @@ core::Result<core::BuiltCopy> copyOf(const std::string& bytes, ConformanceTarget
     return source.value()->build(conforming(target), {});
 }
 
+// `fixture` with `xml` written into its packet before the end tag `before` -- an update appended, as a save appends one.
+std::string withPacketXml(const std::string& fixture, const QByteArray& xml, const QByteArray& before)
+{
+    const std::string source = read(fixture);
+    auto opened = pdf::cos::openWithRepair(source);
+    REQUIRE(opened.hasValue());
+    pdf::cos::XrefTable& table = opened.value().table;
+    const pdf::ops::MetadataOps::Reading reading = pdf::ops::MetadataOps::read(table);
+    REQUIRE(reading.packetNumber > 0);
+    QByteArray packet = reading.metadata.xmp.bytes();
+    const qsizetype at = packet.indexOf(before);
+    REQUIRE(at > 0);
+    packet.insert(at, xml);
+    pdf::cos::ObjectDelta delta(table);
+    pdf::cos::IncrementalWriter::protectOriginal(table, delta);
+    delta.replace(reading.packetNumber,
+                  pdf::cos::CosObject::makeStream(std::vector<pdf::cos::CosObject::Entry>{{"Type", pdf::cos::CosObject::makeName("Metadata")},
+                                                                                         {"Subtype", pdf::cos::CosObject::makeName("XML")}},
+                                                  pdf::cos::CosStreamData{}),
+                  bytesOf(packet));
+    auto update = pdf::cos::IncrementalWriter::append(source, table, delta);
+    REQUIRE(update.hasValue());
+    return source + update.value().bytes;
+}
+
+// Stage 8 guide I-44: files that say they are PDF/UA and describe no such schema -- as an element with an amendment, as an
+// attribute (Canva's form, the file it was found on), and beside a schema the packet does describe.
+const QByteArray kUaElements = QByteArrayLiteral(
+    "<pdfuaid:part xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\">1</pdfuaid:part>"
+    "<pdfuaid:amd xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\">2014</pdfuaid:amd>");
+const QByteArray kUaAttribute = QByteArrayLiteral(
+    "<rdf:Description rdf:about=\"\" xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\" pdfuaid:part=\"1\"/>");
+const QByteArray kUaBesideDescribed = QByteArrayLiteral(
+    "<rdf:Description rdf:about=\"\" xmlns:zoo=\"http://example.org/ns/zoo/1.0/\" xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\">"
+    "<zoo:Animal>Lynx</zoo:Animal><pdfuaid:part>1</pdfuaid:part></rdf:Description>"
+    "<rdf:Description rdf:about=\"\" xmlns:pdfaExtension=\"http://www.aiim.org/pdfa/ns/extension/\""
+    " xmlns:pdfaSchema=\"http://www.aiim.org/pdfa/ns/schema#\" xmlns:pdfaProperty=\"http://www.aiim.org/pdfa/ns/property#\">"
+    "<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType=\"Resource\"><pdfaSchema:schema>Zoo</pdfaSchema:schema>"
+    "<pdfaSchema:namespaceURI>http://example.org/ns/zoo/1.0/</pdfaSchema:namespaceURI><pdfaSchema:prefix>zoo</pdfaSchema:prefix>"
+    "<pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType=\"Resource\"><pdfaProperty:name>Animal</pdfaProperty:name>"
+    "<pdfaProperty:valueType>Text</pdfaProperty:valueType><pdfaProperty:category>external</pdfaProperty:category>"
+    "<pdfaProperty:description>An animal</pdfaProperty:description></rdf:li></rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag>"
+    "</pdfaExtension:schemas></rdf:Description>");
+
+// Guide I-45: the whole of Canva's description -- everything an attribute, its language no list, `pdf:Trapped` beside it.
+const QByteArray kUaCanva = QByteArrayLiteral(
+    "<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\""
+    " xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\" dc:language=\"zh-TW\" pdf:Trapped=\"False\" pdfuaid:part=\"1\"/>");
+
+std::map<std::string, std::string> madeSources()
+{
+    std::map<std::string, std::string> made;
+    for (const char* good : {"good-a1b", "good-a2b"}) {
+        const std::string fixture = std::string("export/conform/") + good + ".pdf";
+        made[std::string("made/ua-elements-") + good + ".pdf"] = withPacketXml(fixture, kUaElements, "</rdf:Description>");
+        made[std::string("made/ua-attribute-") + good + ".pdf"] = withPacketXml(fixture, kUaAttribute, "</rdf:RDF>");
+        made[std::string("made/ua-canva-") + good + ".pdf"] = withPacketXml(fixture, kUaCanva, "</rdf:RDF>");
+        made[std::string("made/ua-beside-described-") + good + ".pdf"] = withPacketXml(fixture, kUaBesideDescribed, "</rdf:RDF>");
+    }
+    return made;
+}
+
 std::string levelName(ConformanceTarget target) { return std::string(core::conformanceTargetName(target)); }
 
 } // namespace
@@ -173,8 +235,12 @@ TEST_CASE("conformance copy every corpus file to 1b 2b and 3b claims exactly whe
     std::vector<std::string> failures;
     std::map<std::string, std::map<std::string, int>> reasons;   // level -> rule -> files it kept from a claim
     std::map<std::string, int> claimed, unclaimed, refused;
-    for (const std::string& relative : everyCorpusPdf()) {
-        const std::string bytes = read(relative);
+    // The corpus, and guide I-44's and I-45's eight files made here, so that veraPDF judges those copies too.
+    const std::map<std::string, std::string> made = madeSources();
+    std::vector<std::string> files = everyCorpusPdf();
+    for (const auto& [name, bytes] : made) files.push_back(name);
+    for (const std::string& relative : files) {
+        const std::string bytes = made.count(relative) != 0 ? made.at(relative) : read(relative);
         for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b}) {
             const std::string level = levelName(target);
             auto copy = copyOf(bytes, target);
@@ -903,4 +969,209 @@ TEST_CASE("conformance a code a simple font draws with no glyph is refused and t
     auto sibling = copyOf(read("ordinary/cjk-embedded.pdf"), ConformanceTarget::PdfA2b);
     REQUIRE(sibling.hasValue());
     CHECK(sibling.value().report.claimed);
+}
+
+// Stage 8 guide I-44, the user's request at M-04: a presentation that says it is PDF/UA could be no PDF/A for that alone.
+TEST_CASE("conformance copy describes what a file says of PDF UA and drops it where a page is drawn as a picture", "[conformancecopy][S8-I-44][A-143]")
+{
+    struct Reset {
+        ~Reset() { ConformanceRepair::setSkippedForTesting({}); }
+    } reset;
+    const QString ua = QStringLiteral("http://www.aiim.org/pdfua/ns/id/");
+    const auto packetOf = [](const std::string& bytes) {
+        auto opened = pdf::cos::openWithRepair(bytes);
+        REQUIRE(opened.hasValue());
+        return pdf::ops::MetadataOps::read(opened.value().table).metadata.xmp;
+    };
+    const auto timesDescribed = [&](const core::XmpPacket& packet) {
+        const std::vector<QString> all = packet.describedNamespaces();
+        return std::count(all.begin(), all.end(), ua);
+    };
+    for (const auto& [name, bytes] : madeSources()) {
+        for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b}) {
+            INFO(name << " " << levelName(target));
+            ConformanceRepair::setSkippedForTesting({});
+            auto copy = copyOf(bytes, target);
+            REQUIRE(copy.hasValue());
+            CHECK(copy.value().report.claimed);
+            const core::XmpPacket packet = packetOf(copy.value().bytes);
+            // `good-a2b.pdf`'s page is transparent, so part 1 draws it as a picture: the label goes. Everywhere else it stays.
+            const bool drawn = noted(copy.value(), "conformance.pageFlattened", QString());
+            CHECK(drawn == (target == ConformanceTarget::PdfA1b && name.find("good-a2b") != std::string::npos));
+            CHECK(packet.simpleProperty(ua, QStringLiteral("part")).has_value() == !drawn);
+            CHECK(noted(copy.value(), "conformance.removed", QStringLiteral("claim PDF/UA")) == drawn);
+            CHECK(noted(copy.value(), "conformance.added", QStringLiteral("metadata PDF/UA description")) == !drawn);
+            CHECK(timesDescribed(packet) == (drawn ? 0 : 1));
+            // What was described beside it still is.
+            if (name.find("beside") != std::string::npos) {
+                const std::vector<QString> all = packet.describedNamespaces();
+                CHECK(std::count(all.begin(), all.end(), QStringLiteral("http://example.org/ns/zoo/1.0/")) == 1);
+            }
+            // The CONTROL (A-66's way): without the repair, nothing claimed and the schema left -- where the label stays.
+            if (!drawn) {
+                ConformanceRepair::setSkippedForTesting({"pdfUa"});
+                auto left = copyOf(bytes, target);
+                REQUIRE(left.hasValue());
+                CHECK_FALSE(left.value().report.claimed);
+                CHECK(rulesLeft(*left.value().report.conformance).count("xmpSchema") == 1);
+            }
+            // A copy of the copy describes it no second time.
+            ConformanceRepair::setSkippedForTesting({});
+            auto again = copyOf(copy.value().bytes, target);
+            REQUIRE(again.hasValue());
+            CHECK(again.value().report.claimed);
+            CHECK(timesDescribed(packetOf(again.value().bytes)) == (drawn ? 0 : 1));
+        }
+    }
+    // WHEN IT SHOULD NOT (convention 22): a part that is no number, a property ISO 14289 does not have, one with children --
+    // a description would be false of each, so none is written and nothing is claimed.
+    for (const char* odd : {"<u:part xmlns:u=\"http://www.aiim.org/pdfua/ns/id/\">one</u:part>",
+                            "<u:colour xmlns:u=\"http://www.aiim.org/pdfua/ns/id/\">1</u:colour>",
+                            "<u:part xmlns:u=\"http://www.aiim.org/pdfua/ns/id/\"><rdf:Alt><rdf:li>1</rdf:li></rdf:Alt></u:part>"}) {
+        INFO(odd);
+        auto copy = copyOf(withPacketXml("export/conform/good-a1b.pdf", odd, "</rdf:Description>"), ConformanceTarget::PdfA2b);
+        REQUIRE(copy.hasValue());
+        CHECK_FALSE(copy.value().report.claimed);
+        CHECK(rulesLeft(*copy.value().report.conformance).count("xmpSchema") == 1);
+        CHECK_FALSE(noted(copy.value(), "conformance.added", QStringLiteral("metadata PDF/UA")));
+    }
+}
+
+TEST_CASE("conformance xmp a schema is described in the packet's own list or a new one and nothing else moves", "[conformancecopy][xmp][S8-I-44][A-143]")
+{
+    const core::XmpPacket::SchemaDescription schema{QStringLiteral("A <schema> & more"), QStringLiteral("http://example.org/ns/one/"), QStringLiteral("one"),
+                                                    {{QStringLiteral("Thing"), QStringLiteral("Text"), QStringLiteral("external"), QStringLiteral("a thing")}}};
+    const auto packetWith = [](const QByteArray& inside) {
+        return QByteArray("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><r:RDF xmlns:r=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+                          "<r:Description r:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" dc:format=\"application/pdf\"/>")
+               + inside + "</r:RDF></x:xmpmeta>";
+    };
+    const QByteArray list = "<r:Description r:about=\"\" xmlns:pdfaExtension=\"http://www.aiim.org/pdfa/ns/extension/\"><pdfaExtension:schemas>";
+    // None, and one with an empty-but-open list: described once, and with the insertion taken out every byte is what it was.
+    for (const QByteArray& inside : {QByteArray(), QByteArray(list + "<r:Bag> </r:Bag></pdfaExtension:schemas></r:Description>")}) {
+        const QByteArray source = packetWith(inside);
+        auto described = core::XmpPacket::parse(source).withSchemaDescribed(schema);
+        REQUIRE(described.hasValue());
+        const QByteArray& out = described.value();
+        CHECK(core::XmpPacket::parse(out).describedNamespaces() == std::vector<QString>{schema.namespaceUri});
+        qsizetype same = 0;
+        while (same < source.size() && source.at(same) == out.at(same)) ++same;
+        CHECK(out.right(source.size() - same) == source.mid(same));
+        CHECK(out.count("pdfaExtension:schemas>") == 2);   // one list, opened and closed
+    }
+    // A list in a form this does not add to, and a packet not parsed: refused, nothing written.
+    for (const QByteArray& source : {packetWith(list + "<r:Bag/></pdfaExtension:schemas></r:Description>"), QByteArray("not a packet")}) {
+        auto refused = core::XmpPacket::parse(source).withSchemaDescribed(schema);
+        REQUIRE_FALSE(refused.hasValue());
+        CHECK(QLatin1String(refused.error().messageKey) == QLatin1String("error.xmp.notEditable"));
+    }
+}
+
+// Stage 8 guide I-45: a value not written as its schema has it. Found by veraPDF on the user's own file once I-44's repair
+// let it claim: a copy with no fault left that this checker knew, and not PDF/A.
+TEST_CASE("conformance copy writes a language in plain text as the list its schema asks for and claims nothing over a value it cannot", "[conformancecopy][S8-I-45][A-144]")
+{
+    struct Reset {
+        ~Reset() { ConformanceRepair::setSkippedForTesting({}); }
+    } reset;
+    using Form = core::XmpPacket::ValueForm;
+    const QString dc = QStringLiteral("http://purl.org/dc/elements/1.1/");
+    const std::string canva = madeSources().at("made/ua-canva-good-a1b.pdf");
+    for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b}) {
+        INFO(levelName(target));
+        ConformanceRepair::setSkippedForTesting({});
+        auto copy = copyOf(canva, target);
+        REQUIRE(copy.hasValue());
+        CHECK(copy.value().report.claimed);
+        CHECK(noted(copy.value(), "conformance.changed", QStringLiteral("metadata language")));
+        auto opened = pdf::cos::openWithRepair(copy.value().bytes);
+        REQUIRE(opened.hasValue());
+        int languages = 0;
+        for (const auto& value : pdf::ops::MetadataOps::read(opened.value().table).metadata.xmp.propertyValues()) {
+            if (value.namespaceUri != dc || value.localName != QLatin1String("language")) continue;
+            ++languages;
+            CHECK(value.form == Form::Bag);
+            CHECK(value.items == std::vector<QString>{QStringLiteral("zh-TW")});
+        }
+        CHECK(languages == 1);
+        // The control: without the repair the value is seen, and nothing is claimed.
+        ConformanceRepair::setSkippedForTesting({"xmpValues"});
+        auto left = copyOf(canva, target);
+        REQUIRE(left.hasValue());
+        CHECK_FALSE(left.value().report.claimed);
+        CHECK(rulesLeft(*left.value().report.conformance).count("xmpSchema") == 1);
+    }
+    ConformanceRepair::setSkippedForTesting({});
+    // What no repair answers -- a date that is none, a list of the wrong kind, a flag no Boolean: left, and nothing claimed.
+    for (const char* odd : {"<d:date xmlns:d=\"http://purl.org/dc/elements/1.1/\">last spring</d:date>",
+                            "<d:language xmlns:d=\"http://purl.org/dc/elements/1.1/\"><rdf:Seq><rdf:li>en</rdf:li></rdf:Seq></d:language>",
+                            "<r:Marked xmlns:r=\"http://ns.adobe.com/xap/1.0/rights/\">yes</r:Marked>"}) {
+        INFO(odd);
+        auto copy = copyOf(withPacketXml("export/conform/good-a1b.pdf", odd, "</rdf:Description>"), ConformanceTarget::PdfA2b);
+        REQUIRE(copy.hasValue());
+        CHECK_FALSE(copy.value().report.claimed);
+        CHECK(rulesLeft(*copy.value().report.conformance).count("xmpSchema") == 1);
+        // ...and as it was: a date that is none is not made a list of one, for nothing.
+        CHECK_FALSE(noted(copy.value(), "conformance.changed", QStringLiteral("metadata date")));
+    }
+}
+
+TEST_CASE("conformance xmp values are read with their form and held to what each property is", "[conformancecopy][xmp][S8-I-45][A-144]")
+{
+    using Form = core::XmpPacket::ValueForm;
+    const auto packetWith = [](const QByteArray& description) {
+        return QByteArray("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">")
+               + description + "</rdf:RDF></x:xmpmeta>";
+    };
+    const QByteArray open = "<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\""
+                            " xmlns:xmpRights=\"http://ns.adobe.com/xap/1.0/rights/\" xmlns:xmpMM=\"http://ns.adobe.com/xap/1.0/mm/\"";
+    struct Row {
+        const char* property;
+        Form form;
+        bool fits;
+    };
+    for (const Row& row : std::vector<Row>{
+             {"<dc:language>en</dc:language>", Form::Simple, false},
+             {"<dc:language><rdf:Bag><rdf:li>en</rdf:li></rdf:Bag></dc:language>", Form::Bag, true},
+             {"<dc:creator><rdf:Seq><rdf:li>A</rdf:li><rdf:li>B</rdf:li></rdf:Seq></dc:creator>", Form::Seq, true},
+             {"<dc:creator><rdf:Bag><rdf:li>A</rdf:li></rdf:Bag></dc:creator>", Form::Bag, false},
+             {"<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">T</rdf:li></rdf:Alt></dc:title>", Form::Alt, true},
+             {"<dc:subject><rdf:Bag><rdf:li rdf:parseType=\"Resource\"><dc:x>1</dc:x></rdf:li></rdf:Bag></dc:subject>", Form::Bag, false},
+             {"<dc:date><rdf:Seq><rdf:li>2026-12-22</rdf:li></rdf:Seq></dc:date>", Form::Seq, true},
+             {"<dc:format>application/pdf</dc:format>", Form::Simple, true},
+             {"<dc:format>a PDF</dc:format>", Form::Simple, false},
+             {"<xmp:CreateDate>2026-12-22T04:25:39+08:00</xmp:CreateDate>", Form::Simple, true},
+             {"<xmp:CreateDate>22 December</xmp:CreateDate>", Form::Simple, false},
+             {"<xmp:Rating>4</xmp:Rating>", Form::Simple, true},
+             {"<xmp:Rating>good</xmp:Rating>", Form::Simple, false},
+             {"<xmp:BaseURL rdf:resource=\"http://example.org/\"/>", Form::Simple, true},
+             {"<xmpRights:Marked>True</xmpRights:Marked>", Form::Simple, true},
+             {"<xmpRights:Marked>true</xmpRights:Marked>", Form::Simple, false},
+             {"<xmpMM:DerivedFrom rdf:parseType=\"Resource\"><dc:x>1</dc:x></xmpMM:DerivedFrom>", Form::Other, true},
+             {"<xmpMM:History><rdf:Seq><rdf:li rdf:parseType=\"Resource\"><dc:x>1</dc:x></rdf:li></rdf:Seq></xmpMM:History>", Form::Seq, true},
+             {"<xmpMM:History><rdf:Seq><rdf:li>saved</rdf:li></rdf:Seq></xmpMM:History>", Form::Seq, false},
+             {"<xmpMM:History>saved</xmpMM:History>", Form::Simple, false}}) {
+        INFO(row.property);
+        const std::vector<core::XmpPacket::PropertyValue> values =
+            core::XmpPacket::parse(packetWith(open + ">" + row.property + "</rdf:Description>")).propertyValues();
+        REQUIRE(values.size() == 1);
+        CHECK(values.front().form == row.form);
+        CHECK(ConformanceChecker::xmpValueFits(values.front()) == row.fits);
+    }
+    // An attribute, in a description with no end tag and in one with: written as the list, the title still what it was.
+    for (const char* close : {"/>", "><xmp:Nickname>N</xmp:Nickname></rdf:Description>"}) {
+        INFO(close);
+        const core::XmpPacket packet = core::XmpPacket::parse(packetWith(open + " dc:title=\"One &amp; two\" dc:source=\"s\"" + close));
+        REQUIRE(packet.isParsed());
+        const QString dc = QStringLiteral("http://purl.org/dc/elements/1.1/");
+        auto listed = packet.withSimpleAsList(dc, QStringLiteral("dc"), QStringLiteral("title"), Form::Alt);
+        REQUIRE(listed.hasValue());
+        const core::XmpPacket after = core::XmpPacket::parse(listed.value());
+        CHECK(after.value(core::XmpField::Title) == std::optional<QString>(QStringLiteral("One & two")));
+        CHECK(after.simpleProperty(dc, QStringLiteral("source")) == std::optional<QString>(QStringLiteral("s")));
+        for (const core::XmpPacket::PropertyValue& value : after.propertyValues())
+            if (value.localName == QLatin1String("title")) CHECK(value.form == Form::Alt);
+        // One that is a list already is not written again.
+        CHECK_FALSE(after.withSimpleAsList(dc, QStringLiteral("dc"), QStringLiteral("title"), Form::Alt).hasValue());
+    }
 }

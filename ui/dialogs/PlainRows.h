@@ -2,6 +2,10 @@
 // I-46 (the custom-stamp dialog's file list, a table), moved here from `CustomStampDialog.cpp` for Stage 7 guide I-37
 // (the Bates dialog's document list, a list).
 //
+// EVERY TABLE WHOSE ROWS CAN BE CHOSEN CALLS `showPlainRows` (convention 27, `Implementation-Plan.md` section 1.5; Stage 8
+// guide I-43): the bar is the style's default, so a table that does nothing has it. `ui.plainrows` reads the sources
+// and refuses a table that neither calls it nor turns selection off.
+//
 // WHERE THE BAR IS PAINTED decides which of the two a view needs -- measured on the `windows` platform, Qt 6.11.1:
 //   * a LIST (`QListView`, `QListWidget`) paints each item through its delegate alone, and the windows11 style draws
 //     the bar inside the item's own panel (`CE_ItemViewItem` -> `PE_PanelItemViewItem`), at the item's left: the
@@ -19,6 +23,8 @@
 #include <QProxyStyle>
 #include <QStyledItemDelegate>
 
+class QTableView;
+
 namespace rawpage::ui {
 
 class PlainRowDelegate : public QStyledItemDelegate {
@@ -35,6 +41,9 @@ public:
     void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
                        const QWidget* widget) const override;
 };
+
+// Both of them on a table, for all its columns; a column with a delegate of its own derives it from `PlainRowDelegate`.
+void showPlainRows(QTableView& table);
 
 } // namespace rawpage::ui
 

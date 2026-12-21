@@ -237,9 +237,7 @@ void MainWindow::finishConformingCopy(QPointer<DocumentWindow> tab, const QStrin
             if (violation.rule == QLatin1String("identification")) continue;
             ++count;
             colour = colour || violation.rule == QLatin1String("colourNotCmyk") || violation.rule == QLatin1String("deviceColourMismatch");
-            QString line = catalog::translate(violation.key).arg(violation.context);
-            if (violation.page >= 0) line += QStringLiteral(" -- ") + catalog::translate(catalog::key::ConformanceColumnPage) + QLatin1Char(' ') + QString::number(violation.page + 1);
-            left << line;
+            left << ConformanceReportDialog::lineFor(violation);
         }
         for (const auto& [rule, n] : report.conformance->omitted) count += n;
     }

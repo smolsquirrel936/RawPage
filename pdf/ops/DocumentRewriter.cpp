@@ -20,6 +20,7 @@
 
 #include <QFile>
 
+#include <algorithm>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -317,6 +318,7 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::makeOnce(std::string_view
 
     // --- Stage 8 T11: a conforming copy's own passes (D8-12, D8-19) -- or, the second time, only its claim ----------
     if (target && !identifying) {
+        bool pagesDrawn = false;
         // A page whose transparency part 1 forbids becomes a picture of itself. Not for X-1a, which forbids it too: the
         // picture is RGB, which X-1a forbids as well, so the copy is refused either way and keeps its vectors.
         if (*target == core::ConformanceTarget::PdfA1b) {
@@ -326,12 +328,13 @@ core::Result<DocumentRewriter::Made> DocumentRewriter::makeOnce(std::string_view
                                                                        delta, entries, stop);
                 !ran)
                 return ran.error();
+            pagesDrawn = std::any_of(entries.begin(), entries.end(), [](const core::RewriteEntry& entry) { return entry.key == QLatin1String("conformance.pageFlattened"); });
             made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
             if (core::Status composed = compose(delta); !composed) return composed.error();
         }
         cos::ObjectDelta delta(opened->table);
         std::vector<core::RewriteEntry> entries;
-        if (core::Status ran = ConformanceRepair::run(opened->table, *target, delta, entries); !ran) return ran.error();
+        if (core::Status ran = ConformanceRepair::run(opened->table, *target, delta, entries, pagesDrawn); !ran) return ran.error();
         made.report.entries.insert(made.report.entries.end(), entries.begin(), entries.end());
         if (core::Status composed = compose(delta); !composed) return composed.error();
     } else if (target && identifying) {

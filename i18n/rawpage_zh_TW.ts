@@ -9757,11 +9757,11 @@
     </message>
     <message>
         <source>conformance.rule.jpx</source>
-        <translation>JPEG 2000 影像，PDF/A-1 不允許，或其資料不為 PDF/A-2、-3 所允許：%1</translation>
+        <translation>JPEG 2000 影像，PDF/A-1 不允許，或其資料不為 PDF/A-2、-3 所允許</translation>
     </message>
     <message>
         <source>conformance.rule.xmpSchema</source>
-        <translation>中繼資料使用了既未預先定義、也未說明的結構描述：%1</translation>
+        <translation>中繼資料不符合預先定義或已說明的結構描述</translation>
     </message>
     <message>
         <source>conformance.rule.pageTree</source>
@@ -9769,7 +9769,7 @@
     </message>
     <message>
         <source>conformance.rule.optionalContentConfig</source>
-        <translation>圖層設定沒有名稱、含有 /AS，或未排列所有圖層：%1</translation>
+        <translation>圖層設定沒有名稱、含有 /AS，或未排列所有圖層</translation>
     </message>
     <message>
         <source>conformance.rule.pageResources</source>
@@ -9777,7 +9777,7 @@
     </message>
     <message>
         <source>conformance.rule.fontGlyphs</source>
-        <translation>內嵌字型缺少其所繪字元的字符：%1</translation>
+        <translation>內嵌字型缺少其所繪字元的字符</translation>
     </message>
     <message>
         <source>conformance.rule.fieldAppearance</source>
@@ -9973,7 +9973,7 @@
     </message>
     <message>
         <source>conformance.unchecked.xmpSchemas</source>
-        <translation>XMP：封包標頭與擴充結構描述</translation>
+        <translation>XMP：封包標頭、擴充結構描述，以及由欄位組成的值</translation>
     </message>
     <message>
         <source>conformance.unchecked.annotationColours</source>

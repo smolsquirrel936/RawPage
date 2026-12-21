@@ -34,6 +34,7 @@ const unsigned char kSrgb[] = {
 
 const QString kPdfaId = QStringLiteral("http://www.aiim.org/pdfa/ns/id/");
 const QString kPdfxId = QStringLiteral("http://www.npes.org/pdfx/ns/id/");
+const QString kPdfUaId = QStringLiteral("http://www.aiim.org/pdfua/ns/id/");
 const QString kPdf = QStringLiteral("http://ns.adobe.com/pdf/1.3/");
 const QString kXmpMM = QStringLiteral("http://ns.adobe.com/xap/1.0/mm/");
 
@@ -184,7 +185,7 @@ private:
 
 class Repair {
 public:
-    Repair(Editor& editor, ConformanceTarget target) : e_(editor), target_(target) {}
+    Repair(Editor& editor, ConformanceTarget target, bool pagesDrawn) : e_(editor), target_(target), pagesDrawn_(pagesDrawn) {}
 
     core::Status run()
     {
@@ -1106,6 +1107,45 @@ private:
         e_.note("conformance.added", info, QStringLiteral("trapped False"));
     }
 
+    // Guide I-44: what the packet says of PDF/UA (the header) -- described, or taken out where a page was drawn as a picture.
+    void pdfUa(QByteArray& written, long long packetNumber, const std::vector<std::pair<core::XmpField, QString>>& values)
+    {
+        const core::XmpPacket now = core::XmpPacket::parse(written);
+        std::vector<std::pair<QString, QString>> said;
+        for (const auto& property : now.properties())
+            if (property.first == kPdfUaId) said.push_back(property);
+        if (said.empty()) return;
+        if (pagesDrawn_) {
+            auto without = now.withoutSimpleProperties(said);
+            // In a form the span edit will not take out: the packet written new, as for any other claim (`unclaimPacket`).
+            written = without ? std::move(without).value() : withFields(core::XmpPacket::fresh({}).valueOr(QByteArray()), values);
+            e_.note("conformance.removed", packetNumber, QStringLiteral("claim PDF/UA"));
+            return;
+        }
+        const std::vector<QString> described = now.describedNamespaces();
+        if (skipped("pdfUa") || std::find(described.begin(), described.end(), kPdfUaId) != described.end()) return;
+        core::XmpPacket::SchemaDescription schema{QStringLiteral("PDF/UA identification schema"), kPdfUaId, QStringLiteral("pdfuaid"), {}};
+        for (const auto& [ns, local] : said) {
+            const bool number = local == QLatin1String("part") || local == QLatin1String("rev");
+            const bool text = local == QLatin1String("amd") || local == QLatin1String("corr");
+            if (!number && !text) return;   // no property of ISO 14289's: left for the check
+            // Of the type it will be described as: a simple value (one the span edit could take out), and a number a number.
+            if (!now.withoutSimpleProperties({{ns, local}})) return;
+            const QString value = now.simpleProperty(ns, local).value_or(QString());
+            if (number && (value.isEmpty() || !std::all_of(value.begin(), value.end(), [](QChar c) { return c >= QLatin1Char('0') && c <= QLatin1Char('9'); })))
+                return;
+            const QString words = local == QLatin1String("part") ? QStringLiteral("The part of ISO 14289 the document conforms to")
+                                  : local == QLatin1String("rev") ? QStringLiteral("The year of the revision of ISO 14289")
+                                  : local == QLatin1String("amd") ? QStringLiteral("The amendment of ISO 14289")
+                                                                  : QStringLiteral("The corrigendum of ISO 14289");
+            schema.properties.push_back({local, number ? QStringLiteral("Integer") : QStringLiteral("Text"), QStringLiteral("internal"), words});
+        }
+        auto more = now.withSchemaDescribed(schema);
+        if (!more) return;   // left for the check
+        written = std::move(more).value();
+        e_.note("conformance.added", packetNumber, QStringLiteral("metadata PDF/UA description"));
+    }
+
     // --- Metadata ------------------------------------------------------------------------------
     // Never refuses the copy: what cannot be written is left for the check to report.
     core::Status metadata()
@@ -1164,6 +1204,28 @@ private:
                 }
             }
         }
+        // Guide I-45: a predefined property written as plain text where its schema asks for a list -- Canva's `dc:language` --
+        // written as that list of one. Any other value not as its schema has it is kept, and the check says so.
+        if (core::isPdfA(target_) && !skipped("xmpValues")) {
+            const core::XmpPacket stated = core::XmpPacket::parse(written);
+            const std::vector<QString> described = stated.describedNamespaces();
+            for (const core::XmpPacket::PropertyValue& value : stated.propertyValues()) {
+                if (std::find(described.begin(), described.end(), value.namespaceUri) != described.end()) continue;
+                const auto form = ConformanceChecker::xmpPropertyForm(value.namespaceUri, value.localName);
+                if (!form || value.form != core::XmpPacket::ValueForm::Simple || *form == value.form) continue;
+                core::XmpPacket::PropertyValue listed = value;
+                listed.form = *form;
+                if (!ConformanceChecker::xmpValueFits(listed)) continue;
+                const QString prefix = value.namespaceUri.contains(QLatin1String("purl.org")) ? QStringLiteral("dc")
+                                       : value.namespaceUri.contains(QLatin1String("/rights/")) ? QStringLiteral("xmpRights")
+                                       : value.namespaceUri.contains(QLatin1String("/mm/")) ? QStringLiteral("xmpMM") : QStringLiteral("xmp");
+                auto next = core::XmpPacket::parse(written).withSimpleAsList(value.namespaceUri, prefix, value.localName, *form);
+                if (!next) continue;
+                written = std::move(next).value();
+                e_.note("conformance.changed", reading.packetNumber, QStringLiteral("metadata %1").arg(value.localName));
+            }
+        }
+        if (core::isPdfA(target_)) pdfUa(written, reading.packetNumber, values);
         if (target_ == ConformanceTarget::PdfX4 && !skipped("xmpIdentifiers")) {
             const core::XmpPacket now = core::XmpPacket::parse(written);
             // A document's identity: the trailer's first `/ID` element, as a UUID's digits -- the same document, the same id.
@@ -1204,6 +1266,7 @@ private:
 
     Editor& e_;
     ConformanceTarget target_;
+    bool pagesDrawn_ = false;
     long long root_ = -1;
     long long infoMade_ = -1;
     long long emptyForm_ = -1;   // the one empty appearance every sizeless widget is given
@@ -1224,13 +1287,13 @@ void ConformanceRepair::setSkippedForTesting(std::vector<std::string> repairs)
 }
 
 core::Status ConformanceRepair::run(cos::XrefTable& table, ConformanceTarget target, cos::ObjectDelta& delta,
-                                    std::vector<core::RewriteEntry>& entries)
+                                    std::vector<core::RewriteEntry>& entries, bool pagesDrawn)
 {
     if (!delta.isEmpty())
         return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.rewrite.verifyFailed"), QStringLiteral("repair: delta")};
     delta.reserveNumbersThrough(cos::IncrementalWriter::largestReference(table));
     Editor editor(table, delta, entries);
-    return Repair(editor, target).run();
+    return Repair(editor, target, pagesDrawn).run();
 }
 
 core::Status ConformanceRepair::identify(cos::XrefTable& table, ConformanceTarget target, cos::ObjectDelta& delta,

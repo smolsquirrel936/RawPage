@@ -1,6 +1,7 @@
 // ui/dialogs/ConformanceReportDialog -- implementation. Stage 8 T10, D8-18. The header says what it shows and why.
 
 #include "ui/dialogs/ConformanceReportDialog.h"
+#include "ui/dialogs/PlainRows.h"
 
 #include "ui/shell/Catalog.h"
 
@@ -83,6 +84,7 @@ ConformanceReportDialog::ConformanceReportDialog(core::ConformanceTarget target,
     table_->verticalHeader()->hide();
     table_->horizontalHeader()->setSectionResizeMode(Rule, QHeaderView::Stretch);
     table_->setMinimumSize(640, 240);
+    showPlainRows(*table_);   // no accent bar over each cell's first letter (Stage 8 guide I-43)
     layout->addWidget(table_, 3);
 
     auto* uncheckedLabel = new QLabel(catalog::translate(catalog::key::ConformanceNotChecked), this);
@@ -234,6 +236,15 @@ void ConformanceReportDialog::rowChosen(int row)
 void ConformanceReportDialog::chooseRow(int row)
 {
     table_->setCurrentCell(row, 0);
+}
+
+QString ConformanceReportDialog::lineFor(const core::ConformanceViolation& violation)
+{
+    QString line = catalog::translate(violation.key);
+    if (!violation.context.isEmpty()) line += QStringLiteral(": ") + violation.context;
+    if (violation.page >= 0)
+        line += QStringLiteral(" -- ") + catalog::translate(catalog::key::ConformanceColumnPage) + QLatin1Char(' ') + pageText(violation.page);
+    return line;
 }
 
 QString ConformanceReportDialog::reportText() const
