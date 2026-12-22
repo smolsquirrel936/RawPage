@@ -179,6 +179,10 @@ public:
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "imageFileWriter");
     }
+    core::Result<qint64> writeFlowFiles(const core::FlowFiles&, const QString&, bool) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "writeFlowFiles");
+    }
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>&, const core::MergeOptions&,
                                                   const core::MergeProgress&) override
     {

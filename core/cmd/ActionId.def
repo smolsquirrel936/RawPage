@@ -266,6 +266,8 @@ RAWPAGE_ACTION(ExportXml,              "export.xml",              Global, "actio
 // Stage 8 T12 (D8-23): the IMAGES THE DOCUMENT HOLDS, exported as they are -- a JPEG byte for byte, the rest decoded at its
 // own size. Minted here (the plan's §4); `export.image` stays pictures OF PAGES (D8-22).
 RAWPAGE_ACTION(ExportImages,           "export.images",           Global, "action.export.images")
+// Stage 8 T14 (D8-26): RTF out, minted here (the plan's §4) -- `Features.md` §2.5 lists it, and no surface named it until now.
+RAWPAGE_ACTION(ExportRtf,              "export.rtf",              Global, "action.export.rtf")
 
 RAWPAGE_ACTION(ConvertBatch,           "convert.batch",           Global, "action.convert.batch")
 RAWPAGE_ACTION(ConvertProfiles,        "convert.profiles",        Global, "action.convert.profiles")

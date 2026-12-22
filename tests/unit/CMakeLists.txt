@@ -163,6 +163,8 @@ add_executable(rawpage_tests
                                   #   permission bits read (A-71, A-73, A-74 headless halves)
     tst_printplan.cpp             # Stage 8 T13 -- the print plan against hand tables: pages, sheets, sides, copies, scaling,
                                   #   orientation, the printable area and imposition at print time (A-76)
+    tst_flowdocument.cpp          # Stage 8 T14 -- core/export/FlowDocument and its text, HTML and RTF writers (D8-26, A-83 ... A-86):
+                                  #   headings, lists, ruled spans, placeholders, no script, seven-bit RTF, both text modes
     tst_exportops.cpp             # Stage 8 T12 -- a document's own images as they are, against the corpus labels' hashes (A-72)
                                   #   and what is not checked said, our verdicts written for veraPDF (S8 guide A-61 ... A-63)
     tst_fonts.cpp                 # Stage 8 T8  -- fonts: each face cut to its label's glyphs, what stays whole and why,

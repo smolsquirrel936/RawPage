@@ -531,6 +531,11 @@ core::Result<core::EmbeddedImagesReport> DocumentRewriter::Source::exportImages(
     return ExportOps::exportImages(view(), request, engine_.images, progress);
 }
 
+core::Result<core::FlowPictures> DocumentRewriter::Source::flowPictures(const std::vector<int>& pages)
+{
+    return ExportOps::flowPictures(view(), pages, engine_.images);
+}
+
 core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,
                                                                   const core::RewriteProgress& progress)
 {

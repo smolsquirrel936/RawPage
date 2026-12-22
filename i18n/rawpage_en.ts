@@ -1615,6 +1615,10 @@
         <source>action.export.images</source>
         <translation>Document Images</translation>
     </message>
+    <message>
+        <source>action.export.rtf</source>
+        <translation>RTF</translation>
+    </message>
 </context>
 <context>
     <name>shell</name>
@@ -5666,6 +5670,10 @@
     <message>
         <source>prefs.setting.convertFrom.exportColourSpace</source>
         <translation>Picture colour</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.textLayoutPreserving</source>
+        <translation>Plain text keeps the page's layout</translation>
     </message>
     <message>
         <source>prefs.choice.imageFormat.png</source>
@@ -10149,6 +10157,90 @@
     <message>
         <source>exports.imagesIncomplete</source>
         <translation>A page could not be read to its end, so an image on it may be missing.</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleText</source>
+        <translation>Export to Text</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleHtml</source>
+        <translation>Export to HTML</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleRtf</source>
+        <translation>Export to RTF</translation>
+    </message>
+    <message>
+        <source>exports.file</source>
+        <translation>File:</translation>
+    </message>
+    <message>
+        <source>exports.chooseFile</source>
+        <translation>Save the Export As</translation>
+    </message>
+    <message>
+        <source>exports.noFile</source>
+        <translation>Choose the file to write.</translation>
+    </message>
+    <message>
+        <source>exports.filterText</source>
+        <translation>Text files (*.txt)</translation>
+    </message>
+    <message>
+        <source>exports.filterHtml</source>
+        <translation>HTML files (*.html *.htm)</translation>
+    </message>
+    <message>
+        <source>exports.filterRtf</source>
+        <translation>Rich Text files (*.rtf)</translation>
+    </message>
+    <message>
+        <source>exports.textMode</source>
+        <translation>Text:</translation>
+    </message>
+    <message>
+        <source>exports.textReading</source>
+        <translation>In reading order, a paragraph a line</translation>
+    </message>
+    <message>
+        <source>exports.textLayout</source>
+        <translation>With the page's layout kept by spaces</translation>
+    </message>
+    <message>
+        <source>exports.pictures</source>
+        <translation>Pictures:</translation>
+    </message>
+    <message>
+        <source>exports.picturesInside</source>
+        <translation>Inside the file</translation>
+    </message>
+    <message>
+        <source>exports.picturesBeside</source>
+        <translation>In a folder beside it (%1)</translation>
+    </message>
+    <message>
+        <source>exports.flowReading</source>
+        <translation>Reading the text of %1 page(s)…</translation>
+    </message>
+    <message>
+        <source>exports.flowWorking</source>
+        <translation>Writing the export…</translation>
+    </message>
+    <message>
+        <source>exports.flowDone</source>
+        <translation>Exported %2 page(s) to %1.</translation>
+    </message>
+    <message>
+        <source>exports.flowPicturesRefused</source>
+        <translation>Its pictures were left out: %1</translation>
+    </message>
+    <message>
+        <source>exports.flowPicturesLeft</source>
+        <translation>%1 picture(s) could not be read.</translation>
+    </message>
+    <message>
+        <source>exports.flowUnmapped</source>
+        <translation>%1 character(s) could not be read as text and are marked with a placeholder.</translation>
     </message>
 </context>
 <context>

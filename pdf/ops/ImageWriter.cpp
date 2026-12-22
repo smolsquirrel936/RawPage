@@ -2,6 +2,7 @@
 
 #include "core/backend.h"
 
+#include <QBuffer>
 #include <QFile>
 #include <QFileInfo>
 
@@ -278,7 +279,7 @@ private:
 struct PngState {
     png_structp png = nullptr;
     png_infop info = nullptr;
-    QFile* file = nullptr;
+    QIODevice* file = nullptr;   // a file, or a buffer for `pngBytes`
     char message[256] = {};
 };
 
@@ -724,7 +725,7 @@ bool pngWhole(PngState& state, int width, int height, int colour, int depth, con
     return true;
 }
 
-core::Status writePng(QFile& file, const ImageWriter::Samples& samples, const QString& path)
+core::Status writePng(QIODevice& file, const ImageWriter::Samples& samples, const QString& path)
 {
     PngState state;
     state.file = &file;
@@ -785,6 +786,49 @@ std::size_t ImageWriter::rowBytes(const Samples& samples) noexcept
     case Samples::Kind::Bits: return (width + 7) / 8;
     }
     return width;
+}
+
+core::Result<std::string> ImageWriter::pngBytes(const Samples& given)
+{
+    if (given.width <= 0 || given.height <= 0 || given.data.size() < rowBytes(given) * static_cast<std::size_t>(given.height))
+        return badRows("samples not as large as the image");
+    const auto count = static_cast<std::size_t>(given.width) * static_cast<std::size_t>(given.height);
+    Samples converted;
+    const Samples* samples = &given;
+    if (given.kind == Samples::Kind::Bits) {
+        // One bit, 1 white, MSB first: grey.
+        converted.kind = Samples::Kind::Grey;
+        converted.width = given.width;
+        converted.height = given.height;
+        converted.data.resize(count);
+        const std::size_t stride = rowBytes(given);
+        for (int y = 0; y < given.height; ++y)
+            for (int x = 0; x < given.width; ++x) {
+                const unsigned char byte = given.data[static_cast<std::size_t>(y) * stride + static_cast<std::size_t>(x) / 8];
+                converted.data[static_cast<std::size_t>(y) * static_cast<std::size_t>(given.width) + static_cast<std::size_t>(x)]
+                    = (byte & (0x80u >> (x % 8))) != 0 ? 255 : 0;
+            }
+        samples = &converted;
+    } else if (given.kind == Samples::Kind::Cmyk) {
+        // Ink to light by the naive formula, ISO 32000-1 10.3.5: a picture to look at, not a proof.
+        converted.kind = Samples::Kind::Rgb;
+        converted.width = given.width;
+        converted.height = given.height;
+        converted.data.resize(count * 3);
+        for (std::size_t i = 0; i < count; ++i) {
+            const int k = given.data[i * 4 + 3];
+            for (int c = 0; c < 3; ++c)
+                converted.data[i * 3 + static_cast<std::size_t>(c)]
+                    = static_cast<unsigned char>(255 - std::min(255, given.data[i * 4 + static_cast<std::size_t>(c)] + k));
+        }
+        samples = &converted;
+    }
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    const core::Status written = writePng(buffer, *samples, QStringLiteral("png"));
+    if (!written) return written.error();
+    return bytes.toStdString();
 }
 
 core::Result<qint64> ImageWriter::writeSamples(const QString& path, const Samples& samples, bool overwrite)

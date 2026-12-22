@@ -1615,6 +1615,10 @@
         <source>action.export.images</source>
         <translation>文件影像</translation>
     </message>
+    <message>
+        <source>action.export.rtf</source>
+        <translation>匯出為 RTF</translation>
+    </message>
 </context>
 <context>
     <name>shell</name>
@@ -5666,6 +5670,10 @@
     <message>
         <source>prefs.setting.convertFrom.exportColourSpace</source>
         <translation>圖片色彩</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.textLayoutPreserving</source>
+        <translation>純文字保留頁面版面</translation>
     </message>
     <message>
         <source>prefs.choice.imageFormat.png</source>
@@ -10149,6 +10157,90 @@
     <message>
         <source>exports.imagesIncomplete</source>
         <translation>有頁面無法完整讀取，其上的影像可能遺漏。</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleText</source>
+        <translation>匯出為純文字</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleHtml</source>
+        <translation>匯出為 HTML</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleRtf</source>
+        <translation>匯出為 RTF</translation>
+    </message>
+    <message>
+        <source>exports.file</source>
+        <translation>檔案：</translation>
+    </message>
+    <message>
+        <source>exports.chooseFile</source>
+        <translation>另存匯出檔案</translation>
+    </message>
+    <message>
+        <source>exports.noFile</source>
+        <translation>請選擇要寫入的檔案。</translation>
+    </message>
+    <message>
+        <source>exports.filterText</source>
+        <translation>文字檔 (*.txt)</translation>
+    </message>
+    <message>
+        <source>exports.filterHtml</source>
+        <translation>HTML 檔 (*.html *.htm)</translation>
+    </message>
+    <message>
+        <source>exports.filterRtf</source>
+        <translation>RTF 檔 (*.rtf)</translation>
+    </message>
+    <message>
+        <source>exports.textMode</source>
+        <translation>文字：</translation>
+    </message>
+    <message>
+        <source>exports.textReading</source>
+        <translation>依閱讀順序，每段一行</translation>
+    </message>
+    <message>
+        <source>exports.textLayout</source>
+        <translation>以空白保留頁面版面</translation>
+    </message>
+    <message>
+        <source>exports.pictures</source>
+        <translation>圖片：</translation>
+    </message>
+    <message>
+        <source>exports.picturesInside</source>
+        <translation>內嵌於檔案中</translation>
+    </message>
+    <message>
+        <source>exports.picturesBeside</source>
+        <translation>放在旁邊的資料夾中 (%1)</translation>
+    </message>
+    <message>
+        <source>exports.flowReading</source>
+        <translation>正在讀取 %1 頁的文字…</translation>
+    </message>
+    <message>
+        <source>exports.flowWorking</source>
+        <translation>正在寫入匯出檔案…</translation>
+    </message>
+    <message>
+        <source>exports.flowDone</source>
+        <translation>已將 %2 頁匯出至 %1。</translation>
+    </message>
+    <message>
+        <source>exports.flowPicturesRefused</source>
+        <translation>其圖片未匯出：%1</translation>
+    </message>
+    <message>
+        <source>exports.flowPicturesLeft</source>
+        <translation>有 %1 張圖片無法讀取。</translation>
+    </message>
+    <message>
+        <source>exports.flowUnmapped</source>
+        <translation>有 %1 個字元無法讀取為文字，已以替代符號標示。</translation>
     </message>
 </context>
 <context>

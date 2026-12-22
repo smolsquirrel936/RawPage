@@ -42,6 +42,7 @@
 #include "core/WorkerThread.h"
 #include "core/backend.h"
 #include "core/doc/Rewrite.h"
+#include "core/export/FlowExport.h"
 #include "platform/platform.h"
 
 #include <QDateTime>
@@ -81,6 +82,7 @@ public:
     using EstimateDone = std::function<void(Result<CopyEstimate>)>;
     using CheckDone = std::function<void(Result<ConformanceReports>)>;
     using ImagesDone = std::function<void(Result<EmbeddedImagesReport>)>;
+    using FlowDone = std::function<void(Result<FlowExportReport>)>;
 
     // `durableFiles` may be null, and every copy is then refused by key, as every save is.
     CopyRunner(IDocumentBackend& backend, platform::IDurableFiles* durableFiles);
@@ -119,6 +121,14 @@ public:
     // `error.pdf.encrypted`); `progress` posted back between images; `cancel` answers the images finished so far with
     // `cancelled` set. `done` exactly once, posted back. The permission to copy is the caller's to ask first (D8-25).
     Status exportImages(DocumentHandle document, EmbeddedImagesRequest request, Progress progress, ImagesDone done);
+
+    // ---- Stage 8 T14 (D8-26): TEXT, HTML OR RTF OUT -- `FlowExport::run` on the worker: the pages' text, read before by
+    // the caller on the engine thread, built into a flow document with the pictures the document as a save would write
+    // it draws, written, and put at `request.path` by the backend (`writeFlowFiles`). One run at a time with the others,
+    // refused at once by `error.rewrite.busy` beside one. A document no snapshot is taken of (an encrypted one) is still
+    // exported, without its pictures, and the report says so. `done` exactly once, posted back. The permission to copy
+    // is the caller's to ask first (D8-25).
+    Status exportFlow(DocumentHandle document, FlowExportRequest request, FlowDone done);
 
     bool isRunning() const noexcept { return running_; }
     void cancel() noexcept { cancelled_->store(true); }

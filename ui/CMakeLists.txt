@@ -386,6 +386,8 @@ add_library(rawpage_ui STATIC
     # Stage 8 T12 (D8-22): what a picture export draws and how it writes it.
     dialogs/ExportDialog.h
     dialogs/ExportDialog.cpp
+    dialogs/TextExportDialog.h
+    dialogs/TextExportDialog.cpp
     # Stage 8 T13 (D8-24, D8-25): what to print, on what, how -- and the plan previewed by drawing it.
     dialogs/PrintDialog.h
     dialogs/PrintDialog.cpp

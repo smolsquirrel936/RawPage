@@ -23,6 +23,7 @@
 #include "core/Result.h"
 #include "core/doc/Conformance.h"
 #include "core/doc/SpaceAudit.h"
+#include "core/export/FlowDocument.h"
 #include "core/export/ImageExport.h"
 #include "core/text/PageTextModel.h"
 
@@ -330,6 +331,12 @@ public:
     // `request.folder` (`pdf/ops/ExportOps` says what each becomes and how it is named). The refusals and the cancel are
     // `ExportOps::exportImages`'. Any thread, once at a time, as `write`.
     virtual Result<EmbeddedImagesReport> exportImages(const EmbeddedImagesRequest& request, const EmbeddedImagesProgress& progress) = 0;
+
+    // Stage 8 T14 (D8-26): the PICTURES pages `pages` (0-based, ascending) draw, as a save would write the source -- each
+    // placement where it stands and the bytes of a file of its image (`pdf/ops/ExportOps::flowPictures` says which).
+    // Refused only for a source whose pages cannot be found (`error.export.unreadable`). Any thread, once at a time, as
+    // `write`.
+    virtual Result<FlowPictures> flowPictures(const std::vector<int>& pages) = 0;
 };
 
 } // namespace rawpage::core

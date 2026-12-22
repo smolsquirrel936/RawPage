@@ -12,6 +12,7 @@
 #include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/AttachmentFiles.h"
 #include "pdf/ops/DocumentAssembler.h"
+#include "pdf/ops/ExportOps.h"
 #include "pdf/ops/ImageWriter.h"
 #include "pdf/ops/DocumentRewriter.h"
 #include "pdf/ops/FontSubsetter.h"
@@ -992,6 +993,11 @@ core::Result<std::unique_ptr<core::ImageFileWriter>> DocumentBackendImpl::imageF
                                                                                          const core::ImageEncoding& encoding, bool overwrite)
 {
     return ops::ImageWriter::open(path, encoding, overwrite);
+}
+
+core::Result<qint64> DocumentBackendImpl::writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite)
+{
+    return ops::ExportOps::writeFlowFiles(files, path, overwrite);
 }
 
 core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteSource(core::DocumentHandle document,

@@ -37,6 +37,9 @@ add_executable(rawpage_render_tests
     tst_exportengine.cpp          # Stage 8 T12 -- pictures out through the engine: each file the page it names and no
                                   #   other, a region, an unsaved turn, a multi-page TIFF, JBIG2 and a spot colour by the
                                   #   engine, cancel, copy not allowed, 900 pages' live heap (A-70 ... A-75); A-70's files
+    tst_flowexport.cpp            # Stage 8 T14 -- text, HTML and RTF out through the engine (A-83 ... A-86, D8-26): a picture at
+                                  #   its own pixels, an encrypted file's text without pictures, an existing file refused; and
+                                  #   the hidden `[A-83-files]`, every format of every labelled page for the scorer
     tst_flattenengine.cpp         # Stage 8 T6 -- every annotated and form fixture flattened, on screen and as printed,
                                   #   saved and redrawn by PDFium against the page unflattened: 0 pixels (A-40)
     tst_metadataengine.cpp        # Stage 8 T5 -- the Info dictionary as PDFium reads it against the first-party reading over
@@ -199,7 +202,10 @@ target_compile_definitions(rawpage_render_tests PRIVATE
     RAWPAGE_A4_SAVEAS_DIR="${CMAKE_BINARY_DIR}/a4-product-saveas"
     # Stage 8 T12 (guide A-70): the pictures the product exports, and the pages drawn whole beside them, for Pillow to read
     # back (`render.export.readback`). The BUILD tree: measurements, regenerated every run.
-    RAWPAGE_EXPORT_READBACK_DIR="${CMAKE_BINARY_DIR}/export-readback")
+    RAWPAGE_EXPORT_READBACK_DIR="${CMAKE_BINARY_DIR}/export-readback"
+    # Stage 8 T14 (guide A-83 ... A-86): every format of every labelled page, for tools/export-fidelity/score.py
+    # (`render.flowexport.score`). The BUILD tree: measurements, regenerated every run.
+    RAWPAGE_FLOW_EXPORT_DIR="${CMAKE_BINARY_DIR}/flow-export")
 
 target_include_directories(rawpage_render_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 
@@ -301,6 +307,21 @@ add_test(NAME render.export.readback
             "-DPYTHON=${Python3_EXECUTABLE}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/RunExportReadback.cmake")
 set_tests_properties(render.export.readback PROPERTIES RUN_SERIAL TRUE
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+
+# --- A-83 (Stage 8 T14): the product's text, HTML and RTF scored against the labels ------------------------------------
+# tst_flowexport's hidden `[A-83-files]` exports every labelled corpus file through the shipped builder and writers into
+# the build tree; tools/export-fidelity/score.py reads each file back and scores it on the guide's §3.2 rows. A figure
+# below its bar is recorded in scores.json, not failed (A-83); a structural check that fails, fails it. RUN_SERIAL: it
+# writes one fixed build-tree folder (CLAUDE.md -> Traps).
+add_test(NAME render.flowexport.score
+    COMMAND ${CMAKE_COMMAND}
+            "-DTEST_BINARY=$<TARGET_FILE:rawpage_render_tests>"
+            "-DOUT_DIR=${CMAKE_BINARY_DIR}/flow-export"
+            "-DSCORER=${CMAKE_SOURCE_DIR}/tools/export-fidelity/score.py"
+            "-DPYTHON=${Python3_EXECUTABLE}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/RunFlowExportScore.cmake")
+set_tests_properties(render.flowexport.score PROPERTIES RUN_SERIAL TRUE
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 
 include(Catch)

@@ -1,0 +1,36 @@
+# Stage 8 T14, guide case A-83 (claude-plan/Stage8-SaveExport-Testing-Guide.md §5.16): the product exports, the scorer grades.
+#
+# tst_flowexport's hidden case `[A-83-files]` exports every labelled corpus file -- Stage 5's ten and Stage 8's three --
+# through the shipped builder and writers into OUT_DIR, each as its flow dump, plain text both ways, HTML both ways and
+# RTF, with a manifest; then tools/export-fidelity/score.py, the standard library only and sharing no line with the
+# writers, reads each FILE back and scores it against its label on the guide's §3.2 rows, writing OUT_DIR/scores.json.
+# A figure below its bar is RECORDED, not failed (A-83); a structural check that fails -- an unbalanced RTF, a script in
+# HTML, a layout column out of line -- fails the test. A missing Python fails it, never skips it.
+#
+# Required: -DTEST_BINARY=<rawpage_render_tests> -DOUT_DIR=<dir> -DSCORER=<score.py> -DPYTHON=<python>
+
+foreach(required TEST_BINARY OUT_DIR SCORER PYTHON)
+    if(NOT DEFINED ${required} OR "${${required}}" STREQUAL "")
+        message(FATAL_ERROR "RunFlowExportScore.cmake: ${required} is required (a Python 3 interpreter was not found at configure?)")
+    endif()
+endforeach()
+
+# THE JUDGE FIRST (convention 7): its planted faults -- a block dropped, two swapped, a span lost, a run's weight, a
+# column moved, a script let through -- each of which it must find.
+execute_process(COMMAND "${PYTHON}" "${SCORER}" --self-test RESULT_VARIABLE judged)
+if(NOT judged EQUAL 0)
+    message(FATAL_ERROR "score.py --self-test under ${PYTHON}: exit ${judged} -- the scorer does not find what it must; nothing was scored")
+endif()
+
+file(REMOVE_RECURSE "${OUT_DIR}")
+execute_process(COMMAND "${TEST_BINARY}" "[A-83-files]" RESULT_VARIABLE rc)
+if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "the export case that writes A-83's files failed (exit ${rc}); nothing was scored")
+endif()
+if(NOT EXISTS "${OUT_DIR}/manifest.json")
+    message(FATAL_ERROR "the export case wrote no ${OUT_DIR}/manifest.json; nothing was scored")
+endif()
+execute_process(COMMAND "${PYTHON}" "${SCORER}" "${OUT_DIR}" RESULT_VARIABLE scored)
+if(NOT scored EQUAL 0)
+    message(FATAL_ERROR "score.py: exit ${scored} -- see its lines above")
+endif()

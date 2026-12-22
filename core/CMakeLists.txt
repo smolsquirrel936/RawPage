@@ -207,6 +207,18 @@ add_library(rawpage_core STATIC
     export/ExportPlan.cpp
     export/ExportRunner.h
     export/ExportRunner.cpp
+    # Stage 8 T14 (D8-26) -- the document as a person reads it, the one model every text-bearing export is written from,
+    # and the three formats written from it here: plain text, HTML and RTF.
+    export/FlowDocument.h
+    export/FlowDocument.cpp
+    export/TextWriter.h
+    export/TextWriter.cpp
+    export/HtmlWriter.h
+    export/HtmlWriter.cpp
+    export/RtfWriter.h
+    export/RtfWriter.cpp
+    export/FlowExport.h
+    export/FlowExport.cpp
     # Stage 8 T13 (D8-24) -- printing as a PLAN: which page goes where on which side of which sheet, in what order, how
     # many times -- the print dialog's preview and the printer both drawing the one plan.
     print/PrintPlan.h

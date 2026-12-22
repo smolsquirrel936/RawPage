@@ -61,6 +61,7 @@
 #include "ui/dialogs/MergeDialog.h"
 #include "ui/dialogs/ConformanceCopyDialog.h"
 #include "ui/dialogs/ExportDialog.h"
+#include "ui/dialogs/TextExportDialog.h"   // S8 T14
 #include "core/export/ExportRunner.h"
 #include "ui/dialogs/PrintDialog.h"   // S8 T13
 #include "ui/print/PagePrinter.h"     // S8 T13
@@ -759,6 +760,16 @@ public:
                                           std::optional<QString> imagesFolder);
     const std::optional<core::PictureOutcome>& lastPictureOutcome() const { return lastPictureOutcome_; }
     const std::optional<core::EmbeddedImagesReport>& lastImagesReport() const { return lastImagesReport_; }
+    // TEXT, HTML AND RTF OUT (Stage 8 T14, D8-26, D8-25; `ui/shell/MainWindowExport.cpp` says the order). Copy not allowed
+    // refuses it by key; `TextExportDialog` (or a case's answer) chooses; the pages' text is read on the render thread, a
+    // command meanwhile refusing it; the window's `core::CopyRunner` builds, writes and puts the file in place, a name there
+    // asked about. It changes nothing in the document.
+    core::Status exportFlow(DocumentWindow* document, core::FlowFormat format);
+    // True from a started export -- its pages being read, or its file being written -- until its outcome is in.
+    bool isExportingFlow() const;
+    // A case's answers (convention 16): the dialog's choice and whether to replace a file there. Unset: a person is asked.
+    static void setFlowExportAnswerForTesting(std::optional<TextExportDialog::Choice> choice, std::optional<bool> replace);
+    const std::optional<core::FlowExportReport>& lastFlowReport() const { return lastFlowReport_; }
     // PRINTING (Stage 8 T13, D8-24, D8-25; `ui/shell/MainWindowPrint.cpp` says the order). Print not allowed refuses it by
     // key; `PrintDialog` (or a case's answer) chooses and previews the plan; `ui/print/PagePrinter` draws it side by side
     // in bands onto the printer, a non-modal window's Cancel aborting the job within a band; the status bar says how many
@@ -928,6 +939,7 @@ private:
     void registerExportActions();       // S8 T12 -- `ui/shell/MainWindowExport.cpp`
     void registerPrintActions();        // S8 T13 -- `ui/shell/MainWindowPrint.cpp`
     core::Status runImagesExport(DocumentWindow* document, core::EmbeddedImagesRequest request);   // S8 T12
+    core::Status runFlowExport(DocumentWindow* document, core::FlowExportRequest request);         // S8 T14
     // S8 T9: the copy's runner, made on first use; the files other tabs hold; where a copy is proposed and asked for.
     core::CopyRunner& copyRunner();
     std::vector<QString> pathsHeldByTabs() const;
@@ -1013,6 +1025,10 @@ private:
     bool exportOutcomePending_ = false;   // a run started whose outcome has not come back (`isExporting`)
     std::optional<core::PictureOutcome> lastPictureOutcome_;
     std::optional<core::EmbeddedImagesReport> lastImagesReport_;
+    // S8 T14: a text, HTML or RTF export reading its pages, or writing; and what the last one answered.
+    bool flowReading_ = false;
+    bool flowPending_ = false;
+    std::optional<core::FlowExportReport> lastFlowReport_;
     // S8 T13: the print in progress, if any -- its printer, sheets and runner -- the window that shows it, and what the
     // last print answered.
     std::unique_ptr<PrinterJob> printJob_;

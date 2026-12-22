@@ -39,9 +39,11 @@
 
 #include "core/Result.h"
 #include "core/doc/Rewrite.h"
+#include "core/export/FlowDocument.h"
 #include "core/export/ImageExport.h"
 
 #include <string_view>
+#include <vector>
 
 namespace rawpage::pdf::ops {
 
@@ -56,6 +58,23 @@ public:
     static core::Result<core::EmbeddedImagesReport> exportImages(std::string_view file, const core::EmbeddedImagesRequest& request,
                                                                  const core::EngineImageDecoder& engine,
                                                                  const core::EmbeddedImagesProgress& progress = {});
+
+    // Stage 8 T14 (D8-26): the pictures pages `pages` of `file` draw, for a flow document (`core/export/FlowDocument`).
+    // Each PLACEMENT is one picture -- an image drawn twice is in the flow twice -- at its box on the page (the unit
+    // square through its matrix, before the page's /Rotate) and its own size in samples. The bytes are a JPEG's as the
+    // document holds it, where the image above would be COPIED as `.jpg`; else a PNG of its samples, decoded as above or
+    // drawn by the engine, a one-bit image as grey and a CMYK one as RGB (`ImageWriter::pngBytes`). A placement whose
+    // image is LEFT above is counted in `left`, and so is one past the walker's `kMaxPlacements` of an image. Refused:
+    // what the reader cannot open (`error.export.unreadable`); an encrypted file (`error.pdf.encrypted`).
+    static core::Result<core::FlowPictures> flowPictures(std::string_view file, const std::vector<int>& pages,
+                                                         const core::EngineImageDecoder& engine);
+
+    // Stage 8 T14: a writer's files (`core::FlowFiles`) put at `path`, and its pictures in the folder beside it. Every
+    // name is checked BEFORE anything is written: `path`, or one of the folder's names, already there and `overwrite`
+    // false refuses by `error.export.exists` (the name). Each file written to a part file and renamed; a failure is
+    // `error.export.writeFailed` (the path), the files written before it left as they are -- the pictures first, the
+    // document last, so a document never points at a picture not yet there. Answers the bytes written.
+    static core::Result<qint64> writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite);
 };
 
 } // namespace rawpage::pdf::ops

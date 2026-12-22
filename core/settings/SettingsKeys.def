@@ -387,6 +387,11 @@ RAWPAGE_SETTING_RANGED(convertFrom, exportDpi, int,
                        "convertFrom/exportDpi", 150, ConvertFromPdf, true, 72, 600)
 RAWPAGE_SETTING(convertFrom, exportColourSpace, ImageColour,
                 "convertFrom/exportColourSpace", ImageColour::Rgb, ConvertFromPdf, true)
+// PLAIN TEXT'S ONE SWITCH -- Stage 8 T14 (D8-26; guide A-84): `false` (the default) writes the text in reading order, a
+// paragraph a line; `true` keeps the page's columns by spaces, a page a form feed (`core/export/TextWriter`). The text
+// export's dialog opens on it, and the shell writes back what the person chose.
+RAWPAGE_SETTING(convertFrom, textLayoutPreserving, bool,
+                "convertFrom/textLayoutPreserving", false, ConvertFromPdf, true)
 
 // THE BATES NUMBERING THE BATES DIALOG OFFERS FIRST -- Stage 7 T14 (D7-14, D7-22, guide A-92, A-93): the first number, how
 // many digits it is padded to, and the text before and after it (`core::BatesFormat`). The dialog's choice is the run's;

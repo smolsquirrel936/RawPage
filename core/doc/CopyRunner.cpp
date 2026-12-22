@@ -215,6 +215,41 @@ Status CopyRunner::exportImages(DocumentHandle document, EmbeddedImagesRequest r
     return Status{};
 }
 
+Status CopyRunner::exportFlow(DocumentHandle document, FlowExportRequest request, FlowDone done)
+{
+    if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};
+    std::shared_ptr<RewriteSource> source;
+    QString refusal;
+    if (request.format != FlowFormat::Text) {
+        Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document);
+        if (snapshot) source = std::shared_ptr<RewriteSource>(std::move(snapshot).value());
+        else refusal = QString(snapshot.error().messageKey);
+    }
+    RAWPAGE_LOG_INFO(LogSubsystem::Save) << "flow export: started --" << static_cast<int>(request.format) << "of"
+                                         << static_cast<int>(request.pages.size()) << "page(s) into" << request.path
+                                         << (request.overwrite ? "(replacing)" : "") << (refusal.isEmpty() ? "" : "-- no pictures:") << refusal;
+    IDocumentBackend* backend = &backend_;
+    launch<FlowExportReport>(
+        [source, refusal, backend, request = std::move(request)](const RewriteProgress&, const std::atomic<bool>&) mutable {
+            return FlowExport::run(std::move(request), source.get(), refusal,
+                                   [backend](const FlowFiles& files, const QString& path, bool overwrite) {
+                                       return backend->writeFlowFiles(files, path, overwrite);
+                                   });
+        },
+        {}, std::move(done), [](const Result<FlowExportReport>& answer) {
+            if (!answer) {
+                RAWPAGE_LOG_INFO(LogSubsystem::Save) << "flow export: refused --" << answer.error().messageKey << answer.error().context;
+                return;
+            }
+            const FlowExportReport& report = answer.value();
+            RAWPAGE_LOG_INFO(LogSubsystem::Save) << "flow export:" << report.bytes << "bytes," << report.blocks << "block(s),"
+                                                 << report.pictures << "picture(s)," << report.picturesLeft << "left,"
+                                                 << report.unmapped << "placeholder(s)," << report.furnitureLeftOut
+                                                 << "furniture block(s) left out";
+        });
+    return Status{};
+}
+
 Status CopyRunner::estimate(DocumentHandle document, RewriteOptions options, Progress progress, EstimateDone done)
 {
     if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};

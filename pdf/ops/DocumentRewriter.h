@@ -127,6 +127,8 @@ public:
         // Stage 8 T12 (D8-23): this source as a save would write it, its own images exported (`ExportOps`).
         core::Result<core::EmbeddedImagesReport> exportImages(const core::EmbeddedImagesRequest& request,
                                                               const core::EmbeddedImagesProgress& progress) override;
+        // Stage 8 T14 (D8-26): this source as a save would write it, the pictures its pages draw (`ExportOps`).
+        core::Result<core::FlowPictures> flowPictures(const std::vector<int>& pages) override;
 
     private:
         Source() = default;

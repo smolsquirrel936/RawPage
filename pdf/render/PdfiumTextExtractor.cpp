@@ -9,6 +9,7 @@
 #include <fpdfview.h>
 
 #include <algorithm>
+#include <cmath>
 #include <mutex>
 #include <unordered_map>
 #include <utility>
@@ -162,6 +163,77 @@ bool PdfiumTextExtractor::readPage(void* enginePage, core::text::PageTextModel& 
     for (int i = 0; i < objects && rules < kMaxRules; ++i) {
         FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, i);
         if (object == nullptr || FPDFPageObj_GetType(object) != FPDF_PAGEOBJ_PATH) continue;
+        // Stage 8 T14 (D8-26): A STROKED PATH OF MANY SUBPATHS -- a table whose every cell is one `re` in one path,
+        // as `corpus/export/report.pdf` and `invoice.pdf` draw theirs -- is as many rules as it has straight edges
+        // across or down; its bounds alone are the whole table, which is thin in no direction. A path of ONE subpath
+        // is read by its bounds as before, so a page whose rules are each their own path reads as it did at Stage 5.
+        const int segments = FPDFPath_CountSegments(object);
+        int fill = 0;
+        FPDF_BOOL stroke = 0;
+        int subpaths = 0;
+        for (int s = 0; s < segments; ++s)
+            if (FPDFPathSegment_GetType(FPDFPath_GetPathSegment(object, s)) == FPDF_SEGMENT_MOVETO) ++subpaths;
+        FS_MATRIX matrix{1, 0, 0, 1, 0, 0};
+        if (subpaths > 1 && FPDFPath_GetDrawMode(object, &fill, &stroke) && stroke != 0 && FPDFPageObj_GetMatrix(object, &matrix)) {
+            const auto place = [&matrix](float x, float y) {
+                return std::pair<double, double>{matrix.a * x + matrix.c * y + matrix.e, matrix.b * x + matrix.d * y + matrix.f};
+            };
+            // Each straight edge across (y; x from, to) or down (x; y from, to) -- then those on one line that touch made
+            // one, so two cells' shared side is one rule and a row's rule runs the table's width where no span breaks it.
+            struct Edge {
+                double at, from, to;
+            };
+            std::vector<Edge> across, down;
+            std::pair<double, double> start{0, 0}, at{0, 0};
+            const auto edge = [&](std::pair<double, double> a, std::pair<double, double> b) {
+                if (std::abs(a.second - b.second) < 0.01)
+                    across.push_back(Edge{a.second, std::min(a.first, b.first), std::max(a.first, b.first)});
+                else if (std::abs(a.first - b.first) < 0.01)
+                    down.push_back(Edge{a.first, std::min(a.second, b.second), std::max(a.second, b.second)});
+            };
+            for (int s = 0; s < segments; ++s) {
+                FPDF_PATHSEGMENT segment = FPDFPath_GetPathSegment(object, s);
+                float x = 0.0F, y = 0.0F;
+                if (segment == nullptr || !FPDFPathSegment_GetPoint(segment, &x, &y)) continue;
+                const std::pair<double, double> point = place(x, y);
+                const int type = FPDFPathSegment_GetType(segment);
+                if (type == FPDF_SEGMENT_MOVETO) {
+                    start = at = point;
+                    continue;
+                }
+                if (type == FPDF_SEGMENT_LINETO) edge(at, point);
+                at = point;
+                if (FPDFPathSegment_GetClose(segment)) {
+                    edge(at, start);
+                    at = start;
+                }
+            }
+            const auto joined = [](std::vector<Edge> edges) {
+                std::sort(edges.begin(), edges.end(), [](const Edge& a, const Edge& b) {
+                    return std::make_pair(a.at, a.from) < std::make_pair(b.at, b.from);
+                });
+                std::vector<Edge> out;
+                for (const Edge& e : edges)
+                    if (!out.empty() && std::abs(out.back().at - e.at) < 0.01 && e.from <= out.back().to + 0.01)
+                        out.back().to = std::max(out.back().to, e.to);
+                    else
+                        out.push_back(e);
+                return out;
+            };
+            for (const Edge& e : joined(std::move(across))) {
+                if (rules >= kMaxRules) break;
+                const std::size_t before = model.rules().size();
+                model.addRule(rectFrom(e.from, e.at, e.to, e.at));
+                if (model.rules().size() > before) ++rules;
+            }
+            for (const Edge& e : joined(std::move(down))) {
+                if (rules >= kMaxRules) break;
+                const std::size_t before = model.rules().size();
+                model.addRule(rectFrom(e.at, e.from, e.at, e.to));
+                if (model.rules().size() > before) ++rules;
+            }
+            continue;
+        }
         float left = 0.0F, bottom = 0.0F, right = 0.0F, top = 0.0F;
         if (!FPDFPageObj_GetBounds(object, &left, &bottom, &right, &top)) continue;
         const std::size_t before = model.rules().size();

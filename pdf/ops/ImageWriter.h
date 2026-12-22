@@ -34,6 +34,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace rawpage::pdf::ops {
@@ -66,6 +67,9 @@ public:
     static bool writesTiff(Samples::Kind kind) noexcept { return kind == Samples::Kind::Cmyk || kind == Samples::Kind::Bits; }
     static std::size_t rowBytes(const Samples& samples) noexcept;
     static core::Result<qint64> writeSamples(const QString& path, const Samples& samples, bool overwrite);
+    // A PNG file's bytes, in memory (Stage 8 T14, a flow document's pictures): one-bit samples as grey, CMYK as RGB by
+    // ISO 32000-1's naive formula -- every other kind as it is.
+    static core::Result<std::string> pngBytes(const Samples& samples);
 };
 
 } // namespace rawpage::pdf::ops

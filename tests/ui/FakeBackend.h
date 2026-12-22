@@ -626,6 +626,25 @@ public:
         ++picturesMade;
         return std::unique_ptr<core::ImageFileWriter>(new FakePictureWriter(*this, path, encoding, overwrite, picturesMade == failWriteAt));
     }
+
+    // S8 T14: a text, HTML or RTF export RECORDED, nothing written -- its path, its bytes and its pictures' names.
+    // `flowWriteFails` refuses by that key; a path in `flowExisting` is there already.
+    struct FlowWrite {
+        QString path;
+        core::FlowFiles files;
+        bool overwrite = false;
+    };
+    std::vector<FlowWrite> flowWrites;
+    const char* flowWriteFails = nullptr;   // a key of static storage, as `core::Error` holds one
+    std::set<QString> flowExisting;
+    core::Result<qint64> writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite) override
+    {
+        if (flowWriteFails != nullptr) return core::Error{core::ErrorCode::IoFailure, QLatin1String(flowWriteFails), path};
+        if (!overwrite && flowExisting.count(path) != 0U)
+            return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), QFileInfo(path).fileName()};
+        flowWrites.push_back(FlowWrite{path, files, overwrite});
+        return static_cast<qint64>(files.main.size());
+    }
     const core::DocumentId* documentId(core::DocumentHandle handle) const override
     {
         const std::lock_guard<std::recursive_mutex> state(stateMutex);

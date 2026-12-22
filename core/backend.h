@@ -861,6 +861,11 @@ public:
     // Refused by key: `path` exists and `overwrite` is false (`error.export.exists`); the file cannot be made
     // (`error.export.writeFailed`). Any thread.
     virtual Result<std::unique_ptr<ImageFileWriter>> imageFileWriter(const QString& path, const ImageEncoding& encoding, bool overwrite) = 0;
+    // A TEXT, HTML OR RTF FILE -- Stage 8 T14 (D8-26; `core/export/FlowDocument.h`): what a writer made put at `path`,
+    // and its pictures in the folder beside it, by `pdf/ops/ExportOps::writeFlowFiles` -- every name checked before
+    // anything is written (`error.export.exists`), each file through a part file (`error.export.writeFailed`). Answers
+    // the bytes written. No document. Any thread.
+    virtual Result<qint64> writeFlowFiles(const FlowFiles& files, const QString& path, bool overwrite) = 0;
 
     // MANY FILES MADE ONE -- Stage 7 T10 (`Stage7-Assembly-Plan.md` D7-16, `core/doc/Merge.h`). Each input read from its
     // path through the first-party reader, its pages copied with their comments, links, outline, form fields and

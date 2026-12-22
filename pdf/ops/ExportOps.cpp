@@ -143,7 +143,81 @@ public:
         return report_;
     }
 
+    // Stage 8 T14 (D8-26): each placement on pages `wanted` a picture -- the header's `flowPictures`.
+    core::Result<core::FlowPictures> pictures(const std::vector<int>& wanted)
+    {
+        const core::Result<PageWalk> pages = PageOps::walk(table_);
+        if (!pages) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.unreadable"), QString(pages.error().messageKey)};
+        ContentWalker walker(table_);
+        const std::set<int> asked(wanted.begin(), wanted.end());
+        int index = 0;
+        for (const PageEntry& page : pages.value().pages) {
+            if (asked.count(index) != 0U) walker.page(page.number, index);
+            ++index;
+        }
+        core::FlowPictures out;
+        for (const auto& [key, image] : walker.use().images) {
+            std::vector<const ImagePlacement*> here;
+            for (const ImagePlacement& placement : image.placements)
+                if (asked.count(placement.page) != 0U) here.push_back(&placement);
+            if (here.empty()) continue;
+            if (image.drawn > static_cast<long long>(image.placements.size()))
+                out.left += static_cast<int>(std::min<long long>(image.drawn - static_cast<long long>(image.placements.size()), 1 << 20));
+            const std::optional<std::pair<std::string, QString>> file = pictureFile(key, image);
+            if (!file) {
+                out.left += static_cast<int>(here.size());
+                continue;
+            }
+            for (const ImagePlacement* placement : here) {
+                core::FlowPicture picture;
+                picture.page = placement->page;
+                picture.box = boxOf(*placement);
+                picture.width = static_cast<int>(image.width);
+                picture.height = static_cast<int>(image.height);
+                picture.bytes = file->first;
+                picture.mime = file->second;
+                out.pictures.push_back(std::move(picture));
+            }
+        }
+        // Page by page, and down each page as it reads.
+        std::stable_sort(out.pictures.begin(), out.pictures.end(), [](const core::FlowPicture& a, const core::FlowPicture& b) {
+            if (a.page != b.page) return a.page < b.page;
+            if (std::abs(a.box.top() - b.box.top()) > 0.5) return a.box.top() > b.box.top();
+            return a.box.left() < b.box.left();
+        });
+        return out;
+    }
+
 private:
+    static core::PdfRect boxOf(const ImagePlacement& placement)
+    {
+        const auto& m = placement.matrix;
+        const double xs[4] = {m[4], m[0] + m[4], m[2] + m[4], m[0] + m[2] + m[4]};
+        const double ys[4] = {m[5], m[1] + m[5], m[3] + m[5], m[1] + m[3] + m[5]};
+        const double left = *std::min_element(xs, xs + 4), right = *std::max_element(xs, xs + 4);
+        const double bottom = *std::min_element(ys, ys + 4), top = *std::max_element(ys, ys + 4);
+        return core::PdfRect{{left, bottom}, {right - left, top - bottom}};
+    }
+
+    // A file of one image: its JPEG as held, or a PNG of its samples -- nothing when it is left.
+    std::optional<std::pair<std::string, QString>> pictureFile(const UseKey& key, const ImageUse& image)
+    {
+        const Plan plan = decide(key, image);
+        if (plan.image.how == core::EmbeddedImageHow::Left) return std::nullopt;
+        if (plan.image.how == core::EmbeddedImageHow::Copied && plan.suffix == QLatin1String(".jpg")) {
+            std::string bytes = rawData(key, image);
+            if (bytes.empty()) return std::nullopt;
+            return std::make_pair(std::move(bytes), QStringLiteral("image/jpeg"));
+        }
+        std::optional<Samples> pixels;
+        if (plan.image.how != core::EmbeddedImageHow::Engine) pixels = samples(key, image);
+        if (!pixels && !image.isInline) pixels = fromEngine(key, plan.oneBit);
+        if (!pixels) return std::nullopt;
+        auto png = ImageWriter::pngBytes(*pixels);
+        if (!png) return std::nullopt;
+        return std::make_pair(std::move(png).value(), QStringLiteral("image/png"));
+    }
+
     struct Plan {
         UseKey key;
         core::EmbeddedImage image;
@@ -532,7 +606,61 @@ private:
     core::EmbeddedImagesReport report_;
 };
 
+// One file through a part file, a file already there replaced only when `overwrite`.
+core::Status putFile(const QString& target, const std::string& bytes, bool overwrite)
+{
+    const QString part = ImageWriter::partName(target);
+    QFile file(part);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), target};
+    const bool whole = file.write(bytes.data(), static_cast<qint64>(bytes.size())) == static_cast<qint64>(bytes.size());
+    file.close();
+    if (!whole || file.error() != QFileDevice::NoError || (QFileInfo::exists(target) && (!overwrite || !QFile::remove(target)))
+        || !QFile::rename(part, target)) {
+        QFile::remove(part);
+        return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), target};
+    }
+    return {};
+}
+
 } // namespace
+
+core::Result<core::FlowPictures> ExportOps::flowPictures(std::string_view file, const std::vector<int>& pages,
+                                                         const core::EngineImageDecoder& engine)
+{
+    auto opened = cos::openWithRepair(file);
+    if (!opened) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.unreadable"), QString(opened.error().messageKey)};
+    cos::XrefTable& table = opened.value().table;
+    if (table.isEncrypted()) return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.pdf.encrypted"), QString()};
+    const core::EmbeddedImagesRequest request;
+    const core::EmbeddedImagesProgress progress;
+    Exporter exporter(table, request, engine, progress);
+    return exporter.pictures(pages);
+}
+
+core::Result<qint64> ExportOps::writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite)
+{
+    const QFileInfo target(path);
+    if (!target.absoluteDir().exists()) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), path};
+    if (!overwrite && target.exists()) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), target.fileName()};
+    const QDir folder(target.absoluteDir().filePath(files.folder));
+    if (!files.beside.empty()) {
+        if (files.folder.isEmpty()) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.writeFailed"), path};
+        if (!overwrite)
+            for (const auto& [name, bytes] : files.beside)
+                if (QFileInfo::exists(folder.filePath(name)))
+                    return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), files.folder + QLatin1Char('/') + name};
+        if (!folder.exists() && !QDir().mkpath(folder.absolutePath()))
+            return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), folder.absolutePath()};
+    }
+    qint64 written = 0;
+    for (const auto& [name, bytes] : files.beside) {
+        if (core::Status put = putFile(folder.filePath(name), bytes, overwrite); !put) return put.error();
+        written += static_cast<qint64>(bytes.size());
+    }
+    if (core::Status put = putFile(target.absoluteFilePath(), files.main, overwrite); !put) return put.error();
+    return written + static_cast<qint64>(files.main.size());
+}
 
 core::Result<core::EmbeddedImagesReport> ExportOps::exportImages(std::string_view file, const core::EmbeddedImagesRequest& request,
                                                                  const core::EngineImageDecoder& engine,

@@ -16,21 +16,35 @@
 // The images the document holds: the same refusal, a folder, then `core::CopyRunner::exportImages` on the window's copy
 // runner -- one run at a time with a copy -- refused before anything is written when the folder holds one of the names,
 // and then asked about and run again replacing them.
+//
+// TEXT, HTML AND RTF (Stage 8 T14, D8-26; guide A-83 ... A-86): the same refusal; `TextExportDialog` (or a case's answer);
+// the chosen pages' text, their tagged headings, read on the render thread through `core::PageWorkRunner` -- the links and
+// which elements are headings taken on this thread first, from the document's own models; a command run meanwhile refuses
+// the export (`error.pages.documentChanged`), because the text read is no longer the document's; then
+// `core::CopyRunner::exportFlow` on the window's copy runner, one run at a time with a copy, which builds the flow
+// document, writes it, and puts the file -- and HTML's folder beside it -- in place. A name there already wrote nothing:
+// the person is asked, and it runs again replacing it.
 
 #include "ui/shell/MainWindow.h"
 
 #include "core/Log.h"
 #include "core/cmd/ActionRegistry.h"
 #include "core/cmd/CommandJournal.h"
+#include "core/doc/Annotation.h"
+#include "core/doc/AnnotationStore.h"
 #include "core/doc/CopyRunner.h"
 #include "core/doc/Document.h"
 #include "core/doc/Page.h"
 #include "core/doc/PageTree.h"
+#include "core/doc/PageWorkRunner.h"
+#include "core/doc/TagTree.h"
 #include "core/doc/Permissions.h"
 #include "core/export/ExportPlan.h"
 #include "core/export/ExportRunner.h"
 #include "core/settings/Settings.h"
+#include "core/text/PageTextModel.h"
 #include "ui/dialogs/ExportDialog.h"
+#include "ui/dialogs/TextExportDialog.h"
 #include "ui/panes/ThumbnailsPane.h"
 #include "ui/shell/Catalog.h"
 #include "ui/shell/DocumentWindow.h"
@@ -47,6 +61,9 @@
 #include <QProgressDialog>
 #include <QStandardPaths>
 
+#include <map>
+#include <mutex>
+
 namespace rawpage::ui {
 
 using core::ActionId;
@@ -59,6 +76,7 @@ struct ExportAnswers {
     std::optional<ExportDialog::Choice> choice;
     std::optional<bool> replace;
     std::optional<QString> imagesFolder;
+    std::optional<TextExportDialog::Choice> flow;
 };
 ExportAnswers& answers()
 {
@@ -101,7 +119,12 @@ bool askReplace(QWidget* parent, const std::vector<QString>& names)
 void MainWindow::setExportAnswerForTesting(std::optional<ExportDialog::Choice> choice, std::optional<bool> replace,
                                            std::optional<QString> imagesFolder)
 {
-    answers() = ExportAnswers{std::move(choice), replace, std::move(imagesFolder)};
+    answers() = ExportAnswers{std::move(choice), replace, std::move(imagesFolder), std::nullopt};
+}
+
+void MainWindow::setFlowExportAnswerForTesting(std::optional<TextExportDialog::Choice> choice, std::optional<bool> replace)
+{
+    answers() = ExportAnswers{std::nullopt, replace, std::nullopt, std::move(choice)};
 }
 
 bool MainWindow::isExporting() const
@@ -330,6 +353,181 @@ core::Status MainWindow::runImagesExport(DocumentWindow* document, core::Embedde
     return {};
 }
 
+bool MainWindow::isExportingFlow() const
+{
+    return flowReading_ || flowPending_;
+}
+
+core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat format)
+{
+    const auto refuse = [this](const core::Error& error) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "flow export: refused --" << error.messageKey << error.context;
+        tellCopyFailed(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context)), error);
+        return core::Status(error);
+    };
+    if (!document || !document->handle().isValid() || document->pageCount() <= 0 || document->journal() == nullptr)
+        return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.command.noSink"), QString()});
+    if (isCopying() || isExportingFlow()) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()});
+    if (pageWork_ && pageWork_->isRunning()) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.pages.busy"), QString()});
+    // D8-25, before anything is asked.
+    if (const core::Permissions* permissions = services_.backend.permissions(document->handle()); permissions != nullptr)
+        if (core::Status allowed = permissions->mayExport(); !allowed) return refuse(allowed.error());
+
+    // What to read, and where it goes.
+    TextExportDialog::Offer offer;
+    offer.format = format;
+    offer.pageCount = document->pageCount();
+    offer.currentPage = document->view() ? std::clamp(document->view()->controller().currentPage(), 0, offer.pageCount - 1) : 0;
+    offer.path = QDir(folderOfDocument(*document)).filePath(stemOfDocument(*document) + TextExportDialog::extensionOf(format));
+    offer.layoutPreserving = services_.settings.get(core::keys::convertFrom::textLayoutPreserving);
+    QPointer<DocumentWindow> tab(document);
+    std::optional<TextExportDialog::Choice> choice = answers().flow;
+    if (!choice) {
+        if (!TextExportDialog::canAsk()) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.revert.nobodyToAsk"), QString()});
+        TextExportDialog dialog(offer, this);
+        if (dialog.exec() != QDialog::Accepted || !tab) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
+        choice = dialog.choice();
+    }
+    if (format == core::FlowFormat::Text) services_.settings.set(core::keys::convertFrom::textLayoutPreserving, choice->layoutPreserving);
+    core::Result<std::vector<int>> pages = TextExportDialog::pagesOf(*choice, offer);
+    if (!pages) return refuse(pages.error());
+    if (choice->path.isEmpty()) return refuse(core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.writeFailed"), QString()});
+    if (!QFileInfo(choice->path).absoluteDir().exists())
+        return refuse(core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), choice->path});
+
+    core::FlowExportRequest request;
+    request.format = format;
+    request.textMode = choice->layoutPreserving ? core::TextWriter::Mode::Layout : core::TextWriter::Mode::ReadingOrder;
+    request.pictures = choice->picturesBeside ? core::HtmlWriter::Pictures::Beside : core::HtmlWriter::Pictures::Inside;
+    request.path = choice->path;
+    request.title = stemOfDocument(*document);
+
+    // ON THIS THREAD, from the document's own models: each page's box and links, and which elements are its headings
+    // (the role map followed, an unsaved retype counted) -- the worker reads copies, never the models.
+    const core::Document& model = document->journal()->document();
+    auto hints = std::make_shared<std::map<int, std::vector<core::TagHeading>>>();
+    for (const int page : pages.value()) {
+        core::FlowPage flowPage;
+        flowPage.page = page;
+        if (const core::Page* each = model.pages().at(page)) flowPage.box = each->cropBox();
+        for (const std::size_t at : model.annotations().onPage(page)) {
+            const core::Annotation& annotation = model.annotations().at(at);
+            if (annotation.subtype == core::AnnotationSubtype::Link && annotation.action.kind == core::OutlineAction::Kind::Uri)
+                flowPage.links.push_back(core::FlowLink{annotation.rect, annotation.action.uri});
+        }
+        hints->emplace(page, model.tags().headingsOn(page));
+        request.pages.push_back(std::move(flowPage));
+    }
+
+    // EVERY PAGE READ ON THE RENDER THREAD (CLAUDE.md: the UI thread never parses): its text and its tagged headings.
+    struct Read {
+        std::mutex mutex;
+        std::map<int, std::shared_ptr<const core::text::PageTextModel>> models;
+        std::map<int, std::vector<core::FlowHeadingHint>> headings;
+    };
+    auto read = std::make_shared<Read>();
+    core::IDocumentBackend* backend = &services_.backend;
+    const core::DocumentHandle handle = document->handle();
+    const core::Revision revision = document->revision();
+    if (!pageWork_) pageWork_ = std::make_unique<core::PageWorkRunner>(services_.renderScheduler);
+    QPointer<MainWindow> self(this);
+    auto held = std::make_shared<core::FlowExportRequest>(std::move(request));
+    const core::Status started = pageWork_->start(
+        handle, pages.value(),
+        [backend, handle, read, hints](int page) {
+            std::vector<core::HeadingLine> lines;
+            const auto asked = hints->find(page);
+            if (asked != hints->end() && !asked->second.empty()) (void)backend->structureHeadings(handle, page, asked->second, lines);
+            auto text = std::make_shared<core::text::PageTextModel>(page);
+            bool readText = false;
+            if (core::ITextExtractor* extractor = backend->textExtractor(handle)) readText = static_cast<bool>(extractor->extractPage(handle, page, *text));
+            const std::lock_guard<std::mutex> guard(read->mutex);
+            if (readText) read->models[page] = std::move(text);
+            for (const core::HeadingLine& line : lines)
+                read->headings[page].push_back(core::FlowHeadingHint{line.level, core::PdfPoint{line.left, line.top}});
+        },
+        [self, tab, read, held, revision](core::Status done) {
+            if (!self) return;
+            self->flowReading_ = false;
+            const auto failed = [&](const core::Error& error) {
+                RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "flow export: refused --" << error.messageKey << error.context;
+                self->tellCopyFailed(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context)),
+                                     error);
+            };
+            if (!tab) return;
+            if (!done) return failed(done.error());
+            // A COMMAND IN BETWEEN: the text read is no longer the document's.
+            if (tab->revision() != revision) return failed(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.pages.documentChanged"), QString()});
+            {
+                const std::lock_guard<std::mutex> guard(read->mutex);
+                for (core::FlowPage& page : held->pages) {
+                    if (auto text = read->models.find(page.page); text != read->models.end()) page.model = text->second;
+                    if (auto headings = read->headings.find(page.page); headings != read->headings.end()) page.headings = headings->second;
+                }
+            }
+            (void)self->runFlowExport(tab, std::move(*held));
+        });
+    if (!started) return refuse(started.error());
+    flowReading_ = true;
+    connect(document, &QObject::destroyed, this, [this, handle] {
+        if (pageWork_ && pageWork_->isRunning() && pageWork_->runningFor() == handle) {
+            pageWork_->cancel();
+            flowReading_ = false;
+        }
+    }, Qt::SingleShotConnection);
+    if (status_) status_->setMessage(catalog::translate(catalog::key::ExportsFlowReading).arg(static_cast<int>(pages.value().size())));
+    return {};
+}
+
+core::Status MainWindow::runFlowExport(DocumentWindow* document, core::FlowExportRequest request)
+{
+    QPointer<MainWindow> self(this);
+    QPointer<DocumentWindow> tab(document);
+    auto asked = std::make_shared<const core::FlowExportRequest>(request);
+    const core::Status started = copyRunner().exportFlow(document->handle(), std::move(request), [self, tab, asked](core::Result<core::FlowExportReport> made) {
+        if (!self) return;
+        self->flowPending_ = false;
+        if (!made) {
+            // A name there already wrote nothing: asked, and run again replacing it -- and the person's own no said on the
+            // status bar, never painted red (Stage 8 guide I-37).
+            if (QLatin1String(made.error().messageKey) == QLatin1String("error.export.exists") && !asked->overwrite && tab) {
+                const bool someoneAsked = aPersonCanRead() || answers().replace.has_value();
+                if (askReplace(self, {made.error().context})) {
+                    core::FlowExportRequest again = *asked;
+                    again.overwrite = true;
+                    (void)self->runFlowExport(tab, std::move(again));
+                    return;
+                }
+                if (someoneAsked) {
+                    if (self->status_) self->status_->setMessage(catalog::translateError(QStringLiteral("error.export.cancelled"), QString()));
+                    return;
+                }
+            }
+            self->tellCopyFailed(catalog::translate(catalog::key::ExportsRefused)
+                                     .arg(catalog::translateError(QString(made.error().messageKey), made.error().context)),
+                                 made.error());
+            return;
+        }
+        const core::FlowExportReport& report = made.value();
+        QString text = catalog::translate(catalog::key::ExportsFlowDone).arg(QDir::toNativeSeparators(report.path)).arg(report.pages);
+        if (!report.picturesRefused.isEmpty())
+            text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowPicturesRefused).arg(catalog::translateError(report.picturesRefused, QString()));
+        if (report.picturesLeft > 0) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowPicturesLeft).arg(report.picturesLeft);
+        if (report.unmapped > 0) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowUnmapped).arg(report.unmapped);
+        self->tellCopyDone(text);
+        self->lastFlowReport_ = report;
+    });
+    if (!started) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "flow export: refused --" << started.error().messageKey << started.error().context;
+        tellCopyFailed(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(started.error().messageKey), started.error().context)),
+                       started.error());
+        return started;
+    }
+    flowPending_ = true;
+    if (status_) status_->setMessage(catalog::translate(catalog::key::ExportsFlowWorking));
+    return {};
+}
+
 void MainWindow::registerExportActions()
 {
     if (services_.actions.isRegistered(ActionId::ExportImage)) return;
@@ -364,6 +562,26 @@ void MainWindow::registerExportActions()
     images.unavailableKey = "shell.tooltip.needsDocument";
     if (const core::Result<void> r = services_.actions.register_(ActionId::ExportImages, std::move(images)); !r) {
         RAWPAGE_LOG_ERROR(LogSubsystem::Ui) << "export.images registration refused --" << r.error().messageKey;
+    }
+    // S8 T14: text, HTML and RTF -- one handler, its format.
+    const std::pair<ActionId, core::FlowFormat> flows[] = {{ActionId::ExportText, core::FlowFormat::Text},
+                                                           {ActionId::ExportHtml, core::FlowFormat::Html},
+                                                           {ActionId::ExportRtf, core::FlowFormat::Rtf}};
+    for (const auto& [id, format] : flows) {
+        core::ActionRegistry::Registration flow;
+        flow.handler = [current, format = format](KeyContext) {
+            if (DocumentWindow* document = current()) (void)activeShell()->exportFlow(document, format);
+        };
+        flow.enable = [current] {
+            const MainWindow* window = activeShell();
+            const DocumentWindow* document = current();
+            return document != nullptr && document->pageCount() > 0 && (TextExportDialog::canAsk() || answers().flow.has_value())
+                   && !(window && (window->isCopying() || window->isExportingFlow()));
+        };
+        flow.unavailableKey = "shell.tooltip.needsDocument";
+        if (const core::Result<void> r = services_.actions.register_(id, std::move(flow)); !r) {
+            RAWPAGE_LOG_ERROR(LogSubsystem::Ui) << "flow export registration refused --" << r.error().messageKey;
+        }
     }
 }
 

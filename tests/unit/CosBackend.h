@@ -42,6 +42,7 @@
 #include "pdf/ops/PageStamp.h"
 #include "pdf/ops/DocumentAssembler.h"
 #include "pdf/ops/DocumentRewriter.h"
+#include "pdf/ops/ExportOps.h"
 #include "pdf/ops/ImageWriter.h"
 #include "pdf/ops/DocumentMerger.h"
 #include "pdf/ops/LayerOps.h"
@@ -318,6 +319,10 @@ public:
                                                                          bool overwrite) override
     {
         return pdf::ops::ImageWriter::open(path, encoding, overwrite);
+    }
+    core::Result<qint64> writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite) override
+    {
+        return pdf::ops::ExportOps::writeFlowFiles(files, path, overwrite);
     }
     // Stage 8 guide I-35: and its stamp -- the date composed beside the unsaved update, the producer handed to the source.
     core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle handle, const core::CopyStamp& stamp = {}) override
