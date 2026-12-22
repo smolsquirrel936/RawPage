@@ -40,7 +40,7 @@
 > comments and fields in Acrobat and Firefox; `flatten-annots.pdf` added for its replies; `documents/flattenTargets` found
 > declared nowhere, not raised). **M-08 signed off by the user 2026-12-14** (reading `pages-900.pdf` while all of
 > `text-900.pdf` exported to PNG at 600 dpi, cancelled at 133 of 900 pictures, 133 in the folder). **M-04 signed off by the user 2026-12-22**
-> (a PDF/A copy; I-42 … I-50 raised on it, all nine closed by the user the same day). M-07, 8a's other walk, skipped by the user 2026-12-22 -- no printer to hand (P-3), left open for 8a's sign-off. **CI over both (run 48979316337) raised I-36** (S3: A-71's snapshot band exported nothing
+> (a PDF/A copy; I-42 … I-50 raised on it, all nine closed by the user the same day). M-07, 8a's other walk, skipped by the user 2026-12-22 -- no printer to hand (P-3), left open at 8a's sign-off. **Stage 8a (T1 … T13) SIGNED OFF by the user 2026-12-22** on §9 -- with item 3 unmet (M-07, until P-3), I-14, I-31 and I-40 (S3) open, and the decisions left to 8a accepted as built. **CI over both (run 48979316337) raised I-36** (S3: A-71's snapshot band exported nothing
 > once on CI's runner, 0 of 20 here, its cause not recorded by the case), open, its mechanism found 2026-12-14 with I-38's. **8a's questions answered by the user 2026-12-14:**
 > A-110's missing half BUILT -- Stage 8's two commands in the kill rotation and kills while a copy, an export or a print
 > runs, through the product's composition, both green, four planted faults red (one only after a hold on the copy's write
@@ -1788,16 +1788,40 @@ own (**Stage 8a**, after which Stages 9 and 10 may start), then to the rest (**S
    proposal re-read against its answer: all stand as written.
 2. ☐ Every automated case carries a result, recorded against it rather than summarized (Stage 1's
    I-32), the Linux halves read from the job's **log**, the by-hand halves (A-88, A-90, A-92, A-93) run on this machine.
-3. ☐ M-01 … M-11 walked and signed off **by you** (M-07 once P-3 is cleared). I do not mark a manual case. **For 8a:** M-01 … M-05 and M-08 signed off; **M-07 skipped by the user 2026-12-22 -- no printer to hand (P-3)**, left open at 8a's sign-off as Stage 7b left its M-04.
+   **8a ✅ 2026-12-22:** every case T1 … T13 own carries its result, and the whole-stage cases their 8a halves (§5.1, §5.2,
+   §5.22), the Linux halves from CI's logs; the 20 without one, A-83 … A-102, are 8b's (T14 … T19), the by-hand halves among them.
+3. ☐ M-01 … M-11 walked and signed off **by you** (M-07 once P-3 is cleared). I do not mark a manual case. **For 8a:** M-01 … M-05 and M-08 signed off; **M-07 skipped by the user 2026-12-22 -- no printer to hand (P-3)**, left open at 8a's sign-off as Stage 7b left its M-04. **At 8a's sign-off, 2026-12-22, the user left M-07 open**: 8a is signed off with this item unmet, and M-07 is walked when a printer is to hand.
 4. ☐ `checks` clean — `mutation-lint` naming 45 commands (A-08), **15** waivers (A-09), the licence closure with
    HarfBuzz in it (A-11).
+   **8a ✅ 2026-12-22:** `checks` exit 0 over the tree signed off -- `mutation-lint` 45 commands (A-08), `layer-lint` 1006 files,
+   11,628 includes, the same **15** escapes (A-09), `i18n-lint` clean, `license-audit` *"22 components"*, 2 warnings, the
+   closure with HarfBuzz in it as A-11's 8a half read it.
 5. ☐ `ctest` green on **both** presets and the `gates` preset, every earlier case present by name
    (A-105); the UI binary green whole (A-107).
+   **8a ✅ 2026-12-22:** A-105's and A-107's 8a halves (T13), and over the last change before the sign-off (I-50's, incremental
+   builds) `x64-release` 2625/2625 and `x64-debug` 2625/2625, six named skips each, 0 warnings in the debug build; `gates`
+   173/173. A-107 was green seven times of eight, its red **I-28**'s, accepted by the user and closed 2026-12-14.
 6. ☐ `portable-asan` clean over every Stage 8 suite (A-04); `portable-fuzz` and the soak clean on
    **eight** targets (A-23, A-31); `qpdf --check`, `--check-linearization` and veraPDF clean (A-24, A-27, A-65).
+   **8a ✅ 2026-12-22**, from logs: CI run 51051639557 on `82e369c`, green on every job -- ASan + UBSan 1455/1455 with no
+   sanitizer line (A-04's 8a half: CI run 49275619509); `portable-fuzz` eight targets 61 s each; `qpdf` *"3710 file(s), 0
+   failed, 66 inherited"*, linearization *"796 file(s), 0 failed"*; veraPDF *"510 copies judged; 0 claim what they are
+   not"* and A-63's 627 verdicts with the one stricter line (`bad-jpx.pdf` at 1b) -- and the soak 51052485612 on the same
+   commit, eight targets 600 s each with no finding and no hang.
 7. ☐ The golden suite green with every existing baseline unchanged (A-106).
+   **8a ✅ 2026-12-22:** A-106's 8a half (T13), and green in both runs above; `git diff 37f67bc -- golden/` modifies the four
+   index files alone, no baseline image changed or deleted.
 8. ☐ **A2 at Stage 8** recorded, bench and product (A-19, A-103); **R3 and O1** recorded with both engines' figures
    (A-89, A-93); **Stage 2's I-06** closed (A-50).
+   **8a ✅ 2026-12-22:** A2 at Stage 8 `go` on the bench (A-19, the user's decision 2026-12-04) and through the shipped print
+   path inside every bound (A-103's print half, T13); Stage 2's I-06 closed at T7 (A-50). R3 and O1 are 8b's (T15, T16), as is
+   A-103's export half (T20).
 9. ☐ No open S1 or S2 in §8.
+   **8a ✅ 2026-12-22:** none -- the last S1s, I-45 … I-47, I-49 and I-50, closed by the user 2026-12-22; open, all S3: I-14,
+   I-31 and I-40.
 10. ☐ `Architecture-FileMap.md` rows flipped with their files; the plan's §10 debt paid;
     `Implementation-Plan.md`'s Stage 8 block updated to reality, deviations included.
+    **8a ✅ 2026-12-22:** the rows flipped with their files task by task, the census re-counted by script 2026-12-14; the
+    plan's §10 debts owed by T1 … T13 paid -- flow L (export, T12, and print, T13) and `Shipped-Surface.md` among them; the
+    Stage 8 block carries every task, issue and deviation. **Stage 8a SIGNED OFF by the user 2026-12-22**, item 3
+    unmet (M-07), and D8-11, D8-12, D8-14, D8-15, D8-17, D8-18, D8-19 and D8-22 … D8-25 as built (`Stage8-SaveExport-Plan.md` §3) accepted.
