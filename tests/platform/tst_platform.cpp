@@ -86,17 +86,19 @@ TEST_CASE("an empty bundle reports every interface as unimplemented", "[platform
     CHECK(unimplementedInterfaces(empty).size() == kPlatformInterfaceCount);
 }
 
-// SIX AS OF STAGE 3 T7, and the number is in the name on purpose. This case is the census, and a
+// EIGHT AS OF STAGE 8 T15 (six at Stage 3 T7; the name said six through Stage 8 T13's seventh, `IPrinting`, which
+// added its line and not the name -- corrected with the eighth), and the number is in the name on purpose. This case is the census, and a
 // census whose title says "two" while its body says five is the shape of drift the T1 recount was
 // written to stop. Stage 1 wired `ISingleInstanceBus` and `IShellIntegration`; Stage 2 T12 added
 // `IDisplayTopology` and `IPowerSession` -- the two the render policy layer was waiting on -- and
 // T16 `IFontResolver`. Stage 3 T7 declares an EIGHTEENTH interface, `IDurableFiles` (D3-4), and
 // implements it in the same change -- Stage 3 guide case A-46, which is why "census" is in the name.
+// Stage 8 T13 adds `IPrinting` (D8-24) and T15 `IOfficeBridge` (D8-27).
 //
 // `IAcceleratedSurface` is NOT among them and the omission is deliberate rather than pending: the
 // Stage 2 guide's caveat table puts accelerated presentation at Stage 4, *if A2 says it is needed*,
 // and a null member is the vocabulary platform.h defines for "not built" (convention 6).
-TEST_CASE("census: the Windows bundle implements six of eighteen interfaces", "[platform][census]")
+TEST_CASE("census: the Windows bundle implements eight of eighteen interfaces", "[platform][census]")
 {
     REQUIRE(kPlatformInterfaceCount == 18);
 
@@ -114,14 +116,15 @@ TEST_CASE("census: the Windows bundle implements six of eighteen interfaces", "[
     CHECK(platform->fontResolver != nullptr);
     CHECK(platform->durableFiles != nullptr);
     CHECK(platform->printing != nullptr);   // Stage 8 T13 (D8-24): the seventh
+    CHECK(platform->officeBridge != nullptr);   // Stage 8 T15 (D8-27): the eighth, Word by COM
 
     // Still null, and asserted rather than assumed -- see the note above the case.
     CHECK(platform->acceleratedSurface == nullptr);
 
     const std::vector<std::string_view> missing = unimplementedInterfaces(*platform);
-    CHECK(missing.size() == kPlatformInterfaceCount - 7);
+    CHECK(missing.size() == kPlatformInterfaceCount - 8);
 
-    // Named, not just counted: a bundle that implemented seven DIFFERENT interfaces would satisfy a
+    // Named, not just counted: a bundle that implemented eight DIFFERENT interfaces would satisfy a
     // count and would mean the factory wired the wrong things.
     for (const std::string_view name : missing) {
         CHECK(name != "ISingleInstanceBus");
@@ -131,6 +134,7 @@ TEST_CASE("census: the Windows bundle implements six of eighteen interfaces", "[
         CHECK(name != "IFontResolver");
         CHECK(name != "IDurableFiles");
         CHECK(name != "IPrinting");
+        CHECK(name != "IOfficeBridge");
     }
     // The eighteenth name is the last, in the order of the `Platform` members.
     CHECK(platformInterfaceNames().back() == "IDurableFiles");

@@ -645,6 +645,20 @@ public:
         flowWrites.push_back(FlowWrite{path, files, overwrite});
         return static_cast<qint64>(files.main.size());
     }
+    // S8 T15: no copy is written -- the conversion is asked with made-up scratch names, and what it answered recorded.
+    // `converted` names each target put, as `flowWrites` does for the first-party writers.
+    std::vector<QString> converted;
+    core::Result<qint64> convertThroughOffice(core::RewriteSource&, const core::OfficeConversion& convert, const QString& path,
+                                              bool overwrite) override
+    {
+        if (!overwrite && flowExisting.count(path) != 0U)
+            return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), QFileInfo(path).fileName()};
+        const core::Result<QString> made = convert(QStringLiteral("scratch/document.pdf"),
+                                                   QStringLiteral("scratch/document.") + QFileInfo(path).suffix());
+        if (!made) return made.error();
+        converted.push_back(path);
+        return qint64{1234};
+    }
     const core::DocumentId* documentId(core::DocumentHandle handle) const override
     {
         const std::lock_guard<std::recursive_mutex> state(stateMutex);

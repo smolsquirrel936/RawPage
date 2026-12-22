@@ -324,6 +324,11 @@ public:
     {
         return pdf::ops::ExportOps::writeFlowFiles(files, path, overwrite);
     }
+    core::Result<qint64> convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert, const QString& path,
+                                              bool overwrite) override
+    {
+        return pdf::ops::ExportOps::convertThroughOffice(source, convert, path, overwrite);
+    }
     // Stage 8 guide I-35: and its stamp -- the date composed beside the unsaved update, the producer handed to the source.
     core::Result<std::unique_ptr<core::RewriteSource>> rewriteSource(core::DocumentHandle handle, const core::CopyStamp& stamp = {}) override
     {

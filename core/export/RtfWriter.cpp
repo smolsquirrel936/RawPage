@@ -14,54 +14,17 @@ int twips(double points)
     return static_cast<int>(std::lround(points * 20.0));
 }
 
-// What a list counts in: RTF's `\levelnfc` -- 0 decimal, 2 lower roman, 3 upper letter, 4 lower letter, 23 bullet.
-struct ListStyle {
-    int numbering = 23;
-    int start = 1;
-    QString suffix;      // `.` or `)` after the number
-    QString bullet;      // the bullet as written
-};
-
-int romanValue(const QString& text)
+// What a list counts in, as RTF's `\levelnfc` says it: 0 decimal, 2 lower roman, 3 upper letter, 4 lower letter, 23 bullet.
+int levelNfc(FlowListStyle::Numbering numbering)
 {
-    static const std::map<QChar, int> values{{QLatin1Char('i'), 1}, {QLatin1Char('v'), 5}, {QLatin1Char('x'), 10},
-                                             {QLatin1Char('l'), 50}, {QLatin1Char('c'), 100}};
-    int total = 0;
-    for (int i = 0; i < text.size(); ++i) {
-        const auto at = values.find(text.at(i));
-        if (at == values.end()) return 0;
-        const auto next = i + 1 < text.size() ? values.find(text.at(i + 1)) : values.end();
-        total += next != values.end() && next->second > at->second ? -at->second : at->second;
+    switch (numbering) {
+    case FlowListStyle::Numbering::Decimal: return 0;
+    case FlowListStyle::Numbering::LowerRoman: return 2;
+    case FlowListStyle::Numbering::UpperLetter: return 3;
+    case FlowListStyle::Numbering::LowerLetter: return 4;
+    case FlowListStyle::Numbering::Bullet: break;
     }
-    return total;
-}
-
-ListStyle styleOf(const FlowBlock& item)
-{
-    ListStyle style;
-    QString marker = item.marker.trimmed();
-    if (!item.ordered || marker.isEmpty()) {
-        style.bullet = marker.isEmpty() ? QString(QChar(0x2022)) : marker;
-        return style;
-    }
-    style.suffix = marker.right(1);
-    marker.chop(1);
-    bool number = false;
-    const int value = marker.toInt(&number);
-    if (number) {
-        style.numbering = 0;
-        style.start = std::max(1, value);
-    } else if (marker.size() == 1 && marker.at(0).isUpper()) {
-        style.numbering = 3;
-        style.start = marker.at(0).unicode() - 'A' + 1;
-    } else if (romanValue(marker) > 0 && (marker.size() > 1 || marker == QLatin1String("i"))) {
-        style.numbering = 2;
-        style.start = romanValue(marker);
-    } else {
-        style.numbering = 4;
-        style.start = marker.isEmpty() ? 1 : marker.at(0).unicode() - 'a' + 1;
-    }
-    return style;
+    return 23;
 }
 
 class Writer {
@@ -170,17 +133,18 @@ private:
                 inList = false;
                 continue;
             }
-            if (!inList) lists_.push_back(styleOf(block));
+            if (!inList) lists_.push_back(FlowListStyle::of(block));
             inList = true;
         }
     }
 
-    static std::string listDefinition(const ListStyle& style, int id)
+    static std::string listDefinition(const FlowListStyle& style, int id)
     {
-        const std::string n = std::to_string(style.numbering);
+        const int nfc = levelNfc(style.numbering);
+        const std::string n = std::to_string(nfc);
         std::string text;
         std::string numbers;
-        if (style.numbering == 23) {
+        if (nfc == 23) {
             text = "{\\leveltext\\'01" + RtfWriter::escaped(style.bullet.left(1)) + ";}";
             numbers = "{\\levelnumbers;}";
         } else {
@@ -280,7 +244,7 @@ private:
     const FlowDocument& flow_;
     std::vector<std::string> fonts_;
     std::map<QString, int> fontIndex_;
-    std::vector<ListStyle> lists_;
+    std::vector<FlowListStyle> lists_;
     double pageWidth_ = 595.276;
 };
 

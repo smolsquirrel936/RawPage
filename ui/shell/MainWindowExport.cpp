@@ -24,6 +24,12 @@
 // `core::CopyRunner::exportFlow` on the window's copy runner, one run at a time with a copy, which builds the flow
 // document, writes it, and puts the file -- and HTML's folder beside it -- in place. A name there already wrote nothing:
 // the person is asked, and it runs again replacing it.
+//
+// WORD (Stage 8 T15, D8-27; guide A-87 ... A-89): `export.word` the same way, written by `core/export/DocxWriter`; and Word
+// and RTF through Word's OWN conversion when the dialog's engine says so (`convertFrom/officeEngine`, written back) --
+// then no page is read here: `CopyRunner::exportFlow` hands the backend a call into `platform::IOfficeBridge`, the
+// backend writes a copy into a scratch folder of its own, Word converts the copy, and the backend puts Word's file where
+// the person asked. Word not installed disables the choice in the dialog, and refuses it here (`error.office.unavailable`).
 
 #include "ui/shell/MainWindow.h"
 
@@ -43,6 +49,7 @@
 #include "core/export/ExportRunner.h"
 #include "core/settings/Settings.h"
 #include "core/text/PageTextModel.h"
+#include "platform/platform.h"
 #include "ui/dialogs/ExportDialog.h"
 #include "ui/dialogs/TextExportDialog.h"
 #include "ui/panes/ThumbnailsPane.h"
@@ -380,6 +387,9 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     offer.currentPage = document->view() ? std::clamp(document->view()->controller().currentPage(), 0, offer.pageCount - 1) : 0;
     offer.path = QDir(folderOfDocument(*document)).filePath(stemOfDocument(*document) + TextExportDialog::extensionOf(format));
     offer.layoutPreserving = services_.settings.get(core::keys::convertFrom::textLayoutPreserving);
+    offer.engine = services_.settings.get(core::keys::convertFrom::officeEngine);
+    platform::IOfficeBridge* bridge = services_.platform.officeBridge.get();
+    offer.wordAvailable = bridge != nullptr && bridge->isAvailable(platform::IOfficeBridge::Application::Word);
     QPointer<DocumentWindow> tab(document);
     std::optional<TextExportDialog::Choice> choice = answers().flow;
     if (!choice) {
@@ -389,6 +399,8 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
         choice = dialog.choice();
     }
     if (format == core::FlowFormat::Text) services_.settings.set(core::keys::convertFrom::textLayoutPreserving, choice->layoutPreserving);
+    const bool office = format == core::FlowFormat::Docx || format == core::FlowFormat::Rtf;
+    if (office) services_.settings.set(core::keys::convertFrom::officeEngine, choice->engine);
     core::Result<std::vector<int>> pages = TextExportDialog::pagesOf(*choice, offer);
     if (!pages) return refuse(pages.error());
     if (choice->path.isEmpty()) return refuse(core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.writeFailed"), QString()});
@@ -401,6 +413,15 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     request.pictures = choice->picturesBeside ? core::HtmlWriter::Pictures::Beside : core::HtmlWriter::Pictures::Inside;
     request.path = choice->path;
     request.title = stemOfDocument(*document);
+
+    // WORD'S OWN CONVERSION (D8-27): the whole document, no page read here -- Word reads the copy it is handed.
+    if (office && choice->engine == core::OfficeEngine::OfficeBridge) {
+        if (!offer.wordAvailable) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.office.unavailable"), QString()});
+        request.office = [bridge](const QString& pdf, const QString& output) {
+            return bridge->convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output);
+        };
+        return runFlowExport(document, std::move(request));
+    }
 
     // ON THIS THREAD, from the document's own models: each page's box and links, and which elements are its headings
     // (the role map followed, an unsaved retype counted) -- the worker reads copies, never the models.
@@ -509,7 +530,10 @@ core::Status MainWindow::runFlowExport(DocumentWindow* document, core::FlowExpor
             return;
         }
         const core::FlowExportReport& report = made.value();
-        QString text = catalog::translate(catalog::key::ExportsFlowDone).arg(QDir::toNativeSeparators(report.path)).arg(report.pages);
+        QString text = catalog::translate(report.engine == core::OfficeEngine::OfficeBridge ? catalog::key::ExportsFlowDoneWord
+                                                                                            : catalog::key::ExportsFlowDone)
+                           .arg(QDir::toNativeSeparators(report.path))
+                           .arg(report.pages);
         if (!report.picturesRefused.isEmpty())
             text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowPicturesRefused).arg(catalog::translateError(report.picturesRefused, QString()));
         if (report.picturesLeft > 0) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowPicturesLeft).arg(report.picturesLeft);
@@ -524,7 +548,7 @@ core::Status MainWindow::runFlowExport(DocumentWindow* document, core::FlowExpor
         return started;
     }
     flowPending_ = true;
-    if (status_) status_->setMessage(catalog::translate(catalog::key::ExportsFlowWorking));
+    if (status_) status_->setMessage(catalog::translate(asked->office ? catalog::key::ExportsFlowWorkingWord : catalog::key::ExportsFlowWorking));
     return {};
 }
 
@@ -566,7 +590,8 @@ void MainWindow::registerExportActions()
     // S8 T14: text, HTML and RTF -- one handler, its format.
     const std::pair<ActionId, core::FlowFormat> flows[] = {{ActionId::ExportText, core::FlowFormat::Text},
                                                            {ActionId::ExportHtml, core::FlowFormat::Html},
-                                                           {ActionId::ExportRtf, core::FlowFormat::Rtf}};
+                                                           {ActionId::ExportRtf, core::FlowFormat::Rtf},
+                                                           {ActionId::ExportWord, core::FlowFormat::Docx}};
     for (const auto& [id, format] : flows) {
         core::ActionRegistry::Registration flow;
         flow.handler = [current, format = format](KeyContext) {

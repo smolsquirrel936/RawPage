@@ -40,6 +40,7 @@
 #include "core/doc/ConformanceTarget.h"
 #include "core/doc/FlattenTargets.h"
 #include "core/export/ImageExport.h"   // S8 T12: `convertFrom/exportFormat` and `/exportColourSpace` name its enums
+#include "core/export/OfficeEngine.h"  // S8 T15: `convertFrom/officeEngine`
 #include "core/doc/SaveMode.h"
 #include "core/text/CompareSensitivity.h"
 
@@ -477,6 +478,20 @@ template <> struct SettingsCodec<FlattenTargets> {
     static FlattenTargets fromDefault(FlattenTargets value) { return value; }
 };
 
+// The S8 T15 enum -- `convertFrom/officeEngine` (D8-27, D8-33). The token is `core/export/OfficeEngine.h`'s name.
+template <> struct SettingsCodec<OfficeEngine> {
+    static QVariant toVariant(OfficeEngine value)
+    {
+        const std::string_view name = officeEngineName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<OfficeEngine> fromVariant(const QVariant& variant)
+    {
+        return officeEngineFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static OfficeEngine fromDefault(OfficeEngine value) { return value; }
+};
+
 // The S8 T12 enums -- `convertFrom/exportFormat`, `convertFrom/exportColourSpace` (D8-22, D8-33). The tokens are
 // `core/export/ImageExport.h`'s names.
 template <> struct SettingsCodec<ImageFormat> {
@@ -839,6 +854,20 @@ template <> struct SettingsEditorTraits<ConformanceTarget> {
         for (const ConformanceTarget value : kConformanceTargets) {
             const std::string token(conformanceTargetName(value));
             out.push_back(SettingsChoice{token, "prefs.choice.conformanceTarget." + token});
+        }
+        return out;
+    }
+};
+
+// `prefs.choice.officeEngine.firstParty`, `.officeBridge`.
+template <> struct SettingsEditorTraits<OfficeEngine> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (const OfficeEngine value : kOfficeEngines) {
+            const std::string token(officeEngineName(value));
+            out.push_back(SettingsChoice{token, "prefs.choice.officeEngine." + token});
         }
         return out;
     }

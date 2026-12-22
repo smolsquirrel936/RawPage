@@ -1,9 +1,9 @@
-// core/export/FlowExport -- one TEXT, HTML OR RTF EXPORT, from pages read to a file written. Stage 8 T14
-// (`Stage8-SaveExport-Plan.md` D8-26; guide A-83 ... A-86).
+// core/export/FlowExport -- one TEXT, HTML, RTF OR WORD EXPORT, from pages read to a file written. Stage 8 T14
+// (`Stage8-SaveExport-Plan.md` D8-26; guide A-83 ... A-86); Word's first-party `.docx` at T15 (D8-27, A-87).
 //
 // THE RUN, ON A WORKER: the pictures the pages draw, from the document as a save would write it
 // (`RewriteSource::flowPictures`); the flow document built from the pages' text and those pictures (`FlowBuilder`); the
-// format written from it (`TextWriter`, `HtmlWriter`, `RtfWriter`); and the bytes put on disk by whoever may write a file
+// format written from it (`TextWriter`, `HtmlWriter`, `RtfWriter`, `DocxWriter`); and the bytes put on disk by whoever may write a file
 // (`IDocumentBackend::writeFlowFiles` -- `core/` writes none). The PAGES' TEXT is read before, on the engine thread, by
 // the caller -- the window through `PageWorkRunner`, a case from the engine -- because the text extractor is the
 // engine's, and so are its threads.
@@ -20,6 +20,7 @@
 #include "core/Result.h"
 #include "core/export/FlowDocument.h"
 #include "core/export/HtmlWriter.h"
+#include "core/export/OfficeEngine.h"
 #include "core/export/TextWriter.h"
 
 #include <QString>
@@ -31,7 +32,7 @@ namespace rawpage::core {
 
 class RewriteSource;
 
-enum class FlowFormat { Text, Html, Rtf };
+enum class FlowFormat { Text, Html, Rtf, Docx };
 
 struct FlowExportRequest {
     FlowFormat format = FlowFormat::Text;
@@ -41,6 +42,10 @@ struct FlowExportRequest {
     bool overwrite = false;
     QString title;                // the document's, for HTML's <title>
     std::vector<FlowPage> pages;  // their text read; their pictures empty -- `run` fills them
+    // Stage 8 T15 (D8-27): set for Word or RTF through Word's own conversion (`convertFrom/officeEngine` `officeBridge`)
+    // -- then the WHOLE document is converted, `pages` unread, by `IDocumentBackend::convertThroughOffice`
+    // (`CopyRunner::exportFlow`), and nothing here builds a flow.
+    OfficeConversion office;
 };
 
 struct FlowExportReport {
@@ -54,6 +59,7 @@ struct FlowExportReport {
     int unmapped = 0;
     int furnitureLeftOut = 0;
     int pagesUnread = 0;
+    OfficeEngine engine = OfficeEngine::FirstParty;   // which engine wrote it
 };
 
 class FlowExport {
@@ -65,8 +71,9 @@ public:
     static Result<FlowExportReport> run(FlowExportRequest request, RewriteSource* source, const QString& sourceRefusal,
                                         const WriteFiles& write);
 
-    // The bytes alone: what `run` writes, and what a case reads without a disk.
-    static FlowFiles render(const FlowDocument& flow, const FlowExportRequest& request);
+    // The bytes alone: what `run` writes, and what a case reads without a disk. Refused only as a package is
+    // (`OpcPackage::bytes`).
+    static Result<FlowFiles> render(const FlowDocument& flow, const FlowExportRequest& request);
 };
 
 } // namespace rawpage::core

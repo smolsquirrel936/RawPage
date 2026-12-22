@@ -183,6 +183,10 @@ public:
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "writeFlowFiles");
     }
+    core::Result<qint64> convertThroughOffice(core::RewriteSource&, const core::OfficeConversion&, const QString&, bool) override
+    {
+        return core::notImplementedError(core::BackendInterface::DocumentBackend, "convertThroughOffice");
+    }
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>&, const core::MergeOptions&,
                                                   const core::MergeProgress&) override
     {

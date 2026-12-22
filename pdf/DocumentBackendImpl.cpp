@@ -1000,6 +1000,12 @@ core::Result<qint64> DocumentBackendImpl::writeFlowFiles(const core::FlowFiles& 
     return ops::ExportOps::writeFlowFiles(files, path, overwrite);
 }
 
+core::Result<qint64> DocumentBackendImpl::convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert,
+                                                               const QString& path, bool overwrite)
+{
+    return ops::ExportOps::convertThroughOffice(source, convert, path, overwrite);
+}
+
 core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteSource(core::DocumentHandle document,
                                                                                     const core::CopyStamp& stamp)
 {

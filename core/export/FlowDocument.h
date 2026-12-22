@@ -49,10 +49,12 @@
 #define RAWPAGE_CORE_EXPORT_FLOWDOCUMENT_H
 
 #include "core/Geometry.h"
+#include "core/Result.h"
 
 #include <QByteArray>
 #include <QString>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -156,6 +158,18 @@ struct FlowBlock {
     QString text() const;        // the runs, or the cells a row at a time
 };
 
+// HOW A LIST COUNTS, read from its first item's marker -- one reading for every writer that writes a real list (RTF's
+// `\listtable`, Word's numbering part). A marker that does not count is a bullet, kept as written.
+struct FlowListStyle {
+    enum class Numbering { Bullet, Decimal, LowerRoman, UpperLetter, LowerLetter };
+    Numbering numbering = Numbering::Bullet;
+    int start = 1;
+    QString suffix;      // `.` or `)` after the number
+    QString bullet;      // the bullet as written
+
+    static FlowListStyle of(const FlowBlock& item);
+};
+
 // The page's lines where they stand, for plain text that keeps the layout (`TextWriter`'s second mode).
 struct FlowLine {
     QString text;                // in reading order, unmapped glyphs as placeholders
@@ -192,6 +206,11 @@ struct FlowFiles {
     QString folder;                                         // beside the file; empty when there is none
     std::vector<std::pair<QString, std::string>> beside;    // a name in the folder, and its bytes
 };
+
+// WORD'S OWN CONVERSION, as `core/` asks for it -- Stage 8 T15 (D8-27): a PDF on disk made into `output` (`.docx` or
+// `.rtf`) by whatever the caller holds -- the product's `platform::IOfficeBridge` -- answering `output` or why not. The
+// backend calls it with a copy of the document in a scratch folder (`IDocumentBackend::convertThroughOffice`).
+using OfficeConversion = std::function<Result<QString>(const QString& pdf, const QString& output)>;
 
 class FlowBuilder {
 public:

@@ -61,6 +61,11 @@ add_library(rawpage_platform STATIC
     # asked through winspool and an information context. It sends no job.
     win/WinPrinting.h
     win/WinPrinting.cpp
+
+    # Stage 8 T15 (D8-27) -- the eighth: Word's own conversion of a PDF, by late-bound COM, with a deadline. oleaut32 for
+    # the BSTRs and VARIANTs IDispatch takes; the process list is kernel32's.
+    win/WinOfficeBridge.h
+    win/WinOfficeBridge.cpp
 )
 
 target_include_directories(rawpage_platform PUBLIC "${CMAKE_SOURCE_DIR}")
@@ -78,6 +83,6 @@ target_link_libraries(rawpage_platform PUBLIC rawpage_core)
 # what makes a match usable by a rasterizer that is handed bytes (S2 T16). ole32 comes with it:
 # DWriteCreateFactory hands back COM interfaces.
 target_link_libraries(rawpage_platform PRIVATE shell32 advapi32 user32 shcore wtsapi32
-                                                dwrite ole32 winspool gdi32)
+                                                dwrite ole32 oleaut32 winspool gdi32)
 
 rawpage_common_flags(rawpage_platform)

@@ -119,6 +119,9 @@ TEST_CASE("flowexport writes A-83's files for the scorer", "[.][A-83-files]")
                                              "cjk-readable", "cjk-vertical", "search-classes", "text-900", "text-tounicode",
                                              "export-report", "export-invoice", "export-slides"};
     QJsonArray manifest;
+    QJsonObject word;
+    if (QFile recorded(QDir(QStringLiteral(RAWPAGE_WORD_EXPORT_DIR)).filePath(QStringLiteral("word.json"))); recorded.open(QIODevice::ReadOnly))
+        word = QJsonDocument::fromJson(recorded.readAll()).object();
     for (const std::string& name : labels) {
         const QJsonObject label = readLabel(name);
         const std::string file = label.value(QStringLiteral("file")).toString().toStdString();
@@ -177,6 +180,14 @@ TEST_CASE("flowexport writes A-83's files for the scorer", "[.][A-83-files]")
         write("htmlBeside", core::FlowFormat::Html, QStringLiteral("-beside.html"),
               [](core::FlowExportRequest& r) { r.pictures = core::HtmlWriter::Pictures::Beside; });
         write("rtf", core::FlowFormat::Rtf, QStringLiteral(".rtf"), [](core::FlowExportRequest&) {});
+        write("docx", core::FlowFormat::Docx, QStringLiteral(".docx"), [](core::FlowExportRequest&) {});
+        // Word's own, where "[A-88-word]" left them: named even where Word wrote nothing, which the scorer scores 0
+        // (§3.2's rule 1).
+        if (const auto made = word.find(stem); made != word.end()) {
+            const QJsonObject recorded = made.value().toObject();
+            entry.insert(QStringLiteral("wordDocx"), recorded.value(QStringLiteral("docx")).toString());
+            entry.insert(QStringLiteral("wordRtf"), recorded.value(QStringLiteral("rtf")).toString());
+        }
         manifest.append(entry);
     }
     QFile file(QDir(out).filePath(QStringLiteral("manifest.json")));

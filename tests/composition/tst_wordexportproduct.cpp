@@ -1,0 +1,313 @@
+// tst_wordexportproduct -- Stage 8 T15 (`Stage8-SaveExport-Plan.md` D8-27, D8-28): Word out through the product. The
+// window's `export.word` by RawPage's own writer; Word and RTF through Word's own conversion when the dialog's engine says
+// so, the engine written back to `convertFrom/officeEngine`; and -- in two HIDDEN cases run by hand on a machine with Word
+// (guide A-88) -- the real Word over the guide's §3.2 files, and a planted hang ended by the deadline.
+//
+// WHAT IT DOES NOT COVER (convention 19): the window's cases hand the product a STAND-IN for Word
+// (`platform::IOfficeBridge`, as the composition root would hand the real one), so they prove what the product asks and
+// what it does with the answer -- a copy in a scratch folder, never the person's file; the file put where asked; a
+// refusal said -- and nothing of Word. The real Word is the hidden cases' (`[A-88-word]`, `[A-88-hang]`), which `ctest`
+// does not run: a CI runner has no Word, and a Word started 26 times is not a suite's to start. What Word WROTE is scored
+// by `render.flowexport.score` from what `[A-88-word]` left in `build/<preset>/word-export`; whether Word opens OUR files
+// without a repair is A-90's, by hand.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "AnnotProduct.h"
+#include "core/cmd/ActionRegistry.h"
+#include "core/settings/Settings.h"
+#include "platform/platform.h"
+#include "platform/win/WinOfficeBridge.h"
+#include "tests/render/TextOracle.h"
+#include "ui/dialogs/TextExportDialog.h"
+#include "ui/shell/Catalog.h"
+#include "ui/shell/DocumentWindow.h"
+#include "ui/shell/MainWindow.h"
+#include "ui/shell/MessageBar.h"
+#include "ui/shell/StatusBar.h"
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+
+#include <windows.h>
+#include <tlhelp32.h>
+
+#include <mutex>
+#include <set>
+
+using namespace rawpage;
+using annot_product::Product;
+using core::ActionId;
+
+namespace {
+
+void waitUntil(const std::function<bool()>& done, int milliseconds = 120000)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (!done() && timer.elapsed() < milliseconds) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    REQUIRE(done());
+}
+
+QByteArray bytesOf(const QString& path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QString sha256(const QString& path)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(bytesOf(path), QCryptographicHash::Sha256).toHex());
+}
+
+ui::TextExportDialog::Choice choice(const QString& path, core::OfficeEngine engine)
+{
+    ui::TextExportDialog::Choice out;
+    out.pages = ui::TextExportDialog::Pages::All;
+    out.path = path;
+    out.engine = engine;
+    return out;
+}
+
+struct Answers {
+    ~Answers() { ui::MainWindow::setFlowExportAnswerForTesting(std::nullopt, std::nullopt); }
+};
+
+// What the product hands Word, and what Word answers -- recorded, from the copy runner's thread.
+struct StandInWord final : platform::IOfficeBridge {
+    bool available = true;
+    const char* fails = nullptr;   // a key of static storage
+    mutable std::mutex mutex;
+    std::vector<QString> pdfs;
+    std::vector<QByteArray> heads;
+    std::vector<bool> pdfExisted;
+
+    bool isAvailable(Application application) const override { return available && application == Application::Word; }
+    core::Result<QString> convertToPdf(const QString&, Application) override
+    {
+        return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.office.unavailable"), QString()};
+    }
+    core::Result<QString> convertFromPdf(const QString& pdf, Application, const QString& target) override
+    {
+        {
+            const std::lock_guard<std::mutex> lock(mutex);
+            pdfs.push_back(pdf);
+            heads.push_back(bytesOf(pdf).left(5));
+            pdfExisted.push_back(QFileInfo::exists(pdf));
+        }
+        if (fails != nullptr) return core::Error{core::ErrorCode::IoFailure, QLatin1String(fails), QStringLiteral("planted")};
+        QFile out(target);
+        if (!out.open(QIODevice::WriteOnly)) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.office.notWritten"), target};
+        out.write("written by a stand-in for Word from " + QFileInfo(pdf).fileName().toUtf8());
+        return target;
+    }
+};
+
+// The Words running, by process id: what a run must leave as it found.
+std::set<DWORD> wordProcesses()
+{
+    std::set<DWORD> out;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return out;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry))
+        if (lstrcmpiW(entry.szExeFile, L"WINWORD.EXE") == 0) out.insert(entry.th32ProcessID);
+    CloseHandle(snapshot);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("word export through the window: RawPage's docx, then Word's own conversion of a copy, the engine written back",
+          "[wordexportproduct][A-87][A-88]")
+{
+    Answers reset;
+    Product product;
+    core::ActionRegistry& actions = product.root->services().actions;
+    product.open("export/report.pdf");
+    ui::DocumentWindow* document = product.document();
+    CHECK_FALSE(actions.isEnabled(ActionId::ExportWord));   // offscreen and unanswered: nobody to ask (convention 16)
+
+    // RAWPAGE'S OWN: a package, and the engine the settings' now.
+    const QString ours = QDir(product.scratch.path()).filePath(QStringLiteral("report.docx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(ours, core::OfficeEngine::FirstParty), std::nullopt);
+    CHECK(actions.isEnabled(ActionId::ExportWord));
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    REQUIRE(product.window->lastFlowReport().has_value());
+    CHECK(product.window->lastFlowReport()->engine == core::OfficeEngine::FirstParty);
+    CHECK(product.window->lastFlowReport()->pictures == 1);
+    CHECK(bytesOf(ours).startsWith(QByteArray("PK\x03\x04", 4)));
+    CHECK(product.root->services().settings.get(core::keys::convertFrom::officeEngine) == core::OfficeEngine::FirstParty);
+
+    // THROUGH WORD: a stand-in in the platform's place. It is handed a COPY in a scratch folder -- a PDF, not the
+    // person's file -- and what it writes is put where the person asked; the scratch folder is gone after.
+    platform::Platform& bundle = product.root->platform();
+    std::unique_ptr<platform::IOfficeBridge> real = std::move(bundle.officeBridge);
+    auto* word = new StandInWord;
+    bundle.officeBridge.reset(word);
+    const QString opened = product.openedPath;
+    const QString openedHash = sha256(opened);
+    for (const auto& [format, name] : {std::pair{core::FlowFormat::Docx, QStringLiteral("word.docx")},
+                                       std::pair{core::FlowFormat::Rtf, QStringLiteral("word.rtf")}}) {
+        const QString target = QDir(product.scratch.path()).filePath(name);
+        ui::MainWindow::setFlowExportAnswerForTesting(choice(target, core::OfficeEngine::OfficeBridge), std::nullopt);
+        REQUIRE(product.window->exportFlow(document, format));
+        waitUntil([&] { return !product.window->isExportingFlow(); });
+        REQUIRE(product.window->lastFlowReport().has_value());
+        CHECK(product.window->lastFlowReport()->engine == core::OfficeEngine::OfficeBridge);
+        CHECK(product.window->lastFlowReport()->pages == document->pageCount());
+        const std::lock_guard<std::mutex> lock(word->mutex);
+        REQUIRE_FALSE(word->pdfs.empty());
+        const QString handed = word->pdfs.back();
+        CHECK(word->pdfExisted.back());
+        CHECK(word->heads.back() == QByteArray("%PDF-"));
+        CHECK(QFileInfo(handed).absoluteFilePath() != QFileInfo(opened).absoluteFilePath());
+        CHECK(QFileInfo(handed).absolutePath().startsWith(QDir::tempPath(), Qt::CaseInsensitive));
+        CHECK_FALSE(QFileInfo::exists(QFileInfo(handed).absolutePath()));   // the scratch folder removed
+        CHECK(bytesOf(target).startsWith("written by a stand-in for Word from document.pdf"));
+    }
+    CHECK(word->pdfs.size() == 2);
+    CHECK(sha256(opened) == openedHash);   // the person's file is never what Word opens
+    CHECK(product.root->services().settings.get(core::keys::convertFrom::officeEngine) == core::OfficeEngine::OfficeBridge);
+    CHECK(product.window->statusBar()->message()->text().startsWith(
+        ui::catalog::translate(ui::catalog::key::ExportsFlowDoneWord).arg(QDir::toNativeSeparators(QDir(product.scratch.path()).filePath(QStringLiteral("word.rtf"))))
+            .arg(document->pageCount())));
+
+    // WORD FAILING: said in the red banner, and nothing written.
+    word->fails = "error.office.timedOut";
+    const QString failed = QDir(product.scratch.path()).filePath(QStringLiteral("failed.docx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(failed, core::OfficeEngine::OfficeBridge), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    CHECK_FALSE(QFileInfo::exists(failed));
+    CHECK(product.window->messageBar()->textFor(ui::MessageBar::Kind::CopyFailed)
+          == ui::catalog::translate(ui::catalog::key::ExportsRefused)
+                 .arg(ui::catalog::translateError(QStringLiteral("error.office.timedOut"), QStringLiteral("planted"))));
+
+    // WORD NOT INSTALLED: refused before anything is written or asked of it.
+    word->fails = nullptr;
+    word->available = false;
+    const std::size_t asked = word->pdfs.size();
+    const core::Status refused = product.window->exportFlow(document, core::FlowFormat::Docx);
+    REQUIRE_FALSE(refused);
+    CHECK(QLatin1String(refused.error().messageKey) == QLatin1String("error.office.unavailable"));
+    CHECK(word->pdfs.size() == asked);
+    // Control: the same choice of RawPage's own writer is not refused.
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(failed, core::OfficeEngine::FirstParty), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    CHECK(QFileInfo::exists(failed));
+
+    bundle.officeBridge = std::move(real);
+}
+
+TEST_CASE("word export: the bridge refuses what is not Word's before it starts Word", "[wordexportproduct][A-88]")
+{
+    platform::win::WinOfficeBridge bridge;
+    const std::set<DWORD> before = wordProcesses();
+    const auto excel = bridge.convertFromPdf(QStringLiteral("x.pdf"), platform::IOfficeBridge::Application::Excel, QStringLiteral("x.xlsx"));
+    REQUIRE_FALSE(excel);
+    CHECK(QLatin1String(excel.error().messageKey) == QLatin1String("error.office.unavailable"));
+    CHECK_FALSE(bridge.isAvailable(platform::IOfficeBridge::Application::Excel));
+    const auto text = bridge.convertFromPdf(QStringLiteral("x.pdf"), platform::IOfficeBridge::Application::Word, QStringLiteral("x.txt"));
+    REQUIRE_FALSE(text);
+    // Where Word is installed the extension is what refuses; where it is not, Word's absence.
+    CHECK(QLatin1String(text.error().messageKey)
+          == QLatin1String(bridge.isAvailable(platform::IOfficeBridge::Application::Word) ? "error.office.unsupportedFormat" : "error.office.unavailable"));
+    const auto pdf = bridge.convertToPdf(QStringLiteral("x.docx"), platform::IOfficeBridge::Application::Word);
+    REQUIRE_FALSE(pdf);   // Stage 12's direction
+    CHECK(wordProcesses() == before);
+}
+
+// GUIDE A-88, BY HAND (`rawpage_composition_tests.exe "[A-88-word]"`, on a machine with Word past its first run -- P-1):
+// each of §3.2's files through the PRODUCT'S path -- the document opened, a copy written by the backend into a scratch
+// folder, Word's conversion of it as `.docx` and as `.rtf` -- into `RAWPAGE_WORD_EXPORT_DIR`, with `word.json` naming
+// each file or why there is none, and how long Word took. Every file is run before any figure is looked at (§3.2).
+// Held here: the corpus file and the opened copy unchanged, and no Word left by any run.
+TEST_CASE("word export A-88: the real Word over the guide's files", "[.][A-88-word]")
+{
+    platform::win::WinOfficeBridge bridge;
+    if (!bridge.isAvailable(platform::IOfficeBridge::Application::Word)) SKIP("Microsoft Word is not installed");
+    const QString out = QStringLiteral(RAWPAGE_WORD_EXPORT_DIR);
+    QDir(out).removeRecursively();
+    REQUIRE(QDir().mkpath(out));
+    const std::vector<std::string> labels = {"columns-two", "columns-three", "table-ruled",  "hyphenated",    "rtl-text",
+                                             "cjk-readable", "cjk-vertical", "search-classes", "text-900", "text-tounicode",
+                                             "export-report", "export-invoice", "export-slides"};
+    const std::set<DWORD> before = wordProcesses();
+    Product product;
+    core::IDocumentBackend& backend = product.root->services().backend;
+    QJsonObject record;
+    for (const std::string& name : labels) {
+        QFile labelFile(test_oracle::corpusPath("labels/" + name + ".json"));
+        REQUIRE(labelFile.open(QIODevice::ReadOnly));
+        const std::string file = QJsonDocument::fromJson(labelFile.readAll()).object().value(QStringLiteral("file")).toString().toStdString();
+        const QString corpus = test_oracle::corpusPath(file);
+        const QString corpusHash = sha256(corpus);
+        product.open(file.c_str());
+        const QString openedHash = sha256(product.openedPath);
+        QJsonObject entry{{QStringLiteral("file"), QString::fromStdString(file)}};
+        for (const QString& format : {QStringLiteral("docx"), QStringLiteral("rtf")}) {
+            INFO(name << " " << format.toStdString());
+            const QString target = QDir(out).filePath(QString::fromStdString(name) + QStringLiteral(".word.") + format);
+            auto source = backend.rewriteSource(product.document()->handle());
+            QElapsedTimer timer;
+            timer.start();
+            core::Result<qint64> made = source ? backend.convertThroughOffice(
+                                                     *source.value(),
+                                                     [&bridge](const QString& pdf, const QString& output) {
+                                                         return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output);
+                                                     },
+                                                     target, true)
+                                               : core::Result<qint64>(source.error());
+            entry.insert(format, target);
+            entry.insert(format + QStringLiteral("Seconds"), static_cast<double>(timer.elapsed()) / 1000.0);
+            if (!made) entry.insert(format + QStringLiteral("Error"), QString(made.error().messageKey) + QLatin1Char(' ') + made.error().context);
+            WARN(name << " " << format.toStdString() << ": " << (made ? "written" : made.error().messageKey.data()) << " in "
+                      << timer.elapsed() << " ms");
+            CHECK(wordProcesses() == before);   // no Word left, after success or failure
+        }
+        CHECK(sha256(corpus) == corpusHash);
+        CHECK(sha256(product.openedPath) == openedHash);
+        record.insert(QString::fromStdString(name), entry);
+    }
+    QFile json(QDir(out).filePath(QStringLiteral("word.json")));
+    REQUIRE(json.open(QIODevice::WriteOnly));
+    json.write(QJsonDocument(record).toJson());
+}
+
+// GUIDE A-88's PLANTED HANG, BY HAND (`"[A-88-hang]"`): a deadline Word cannot meet -- 1.5 s for a document it takes
+// longer over -- ends Word, answers `error.office.timedOut`, writes nothing, and leaves no Word.
+TEST_CASE("word export A-88: a planted hang is ended by the deadline", "[.][A-88-hang]")
+{
+    platform::win::WinOfficeBridge bridge(std::chrono::milliseconds(1500));
+    if (!bridge.isAvailable(platform::IOfficeBridge::Application::Word)) SKIP("Microsoft Word is not installed");
+    const std::set<DWORD> before = wordProcesses();
+    Product product;
+    product.open("export/report.pdf");
+    const QString target = QDir(product.scratch.path()).filePath(QStringLiteral("hung.docx"));
+    auto source = product.root->services().backend.rewriteSource(product.document()->handle());
+    REQUIRE(source);
+    QElapsedTimer timer;
+    timer.start();
+    const core::Result<qint64> made = product.root->services().backend.convertThroughOffice(
+        *source.value(),
+        [&bridge](const QString& pdf, const QString& output) {
+            return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output);
+        },
+        target, true);
+    WARN("ended after " << timer.elapsed() << " ms");
+    REQUIRE_FALSE(made);
+    CHECK(QLatin1String(made.error().messageKey) == QLatin1String("error.office.timedOut"));
+    CHECK_FALSE(QFileInfo::exists(target));
+    CHECK(timer.elapsed() < 30000);
+    CHECK(wordProcesses() == before);
+}

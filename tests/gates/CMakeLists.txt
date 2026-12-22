@@ -1121,6 +1121,13 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/srgb-profile/make-srgb-profile.py --verify
         EXPECT_EXIT 0 EXPECT_MATCH "2508 bytes regenerate byte-identically")
 
+    # Stage 8 T15 (D8-28; guide A-91): tools/export-fidelity/package.py -- the judge of an Office package, zipfile and
+    # xml.etree alone -- must refuse each of its planted faults and pass its clean package. The product's own packages
+    # are judged by it in render.flowexport.score, which needs the build; this half needs none.
+    rawpage_add_gate_test(NAME gates.export_package.self_test
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/export-fidelity/package.py --self-test
+        EXPECT_EXIT 0 EXPECT_MATCH "self-test: 0 planted fault\\(s\\) missed")
+
     set(CHECK_LINEARIZATION ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check-linearization.py
         --control ${CMAKE_SOURCE_DIR}/corpus/assembly/refs-every-kind.pdf)
     rawpage_add_gate_test(NAME gates.judges.linearization_agreeing_judge_stops

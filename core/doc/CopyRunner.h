@@ -127,7 +127,9 @@ public:
     // it draws, written, and put at `request.path` by the backend (`writeFlowFiles`). One run at a time with the others,
     // refused at once by `error.rewrite.busy` beside one. A document no snapshot is taken of (an encrypted one) is still
     // exported, without its pictures, and the report says so. `done` exactly once, posted back. The permission to copy
-    // is the caller's to ask first (D8-25).
+    // is the caller's to ask first (D8-25). Stage 8 T15 (D8-27): with `request.office` set, Word's own conversion of the
+    // whole document instead -- a snapshot refused is refused at once, its key answered -- through
+    // `IDocumentBackend::convertThroughOffice` on the worker.
     Status exportFlow(DocumentHandle document, FlowExportRequest request, FlowDone done);
 
     bool isRunning() const noexcept { return running_; }

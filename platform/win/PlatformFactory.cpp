@@ -5,6 +5,7 @@
 #include "platform/win/WinDurableFiles.h"
 #include "platform/win/WinFontResolver.h"
 #include "platform/win/WinPowerSession.h"
+#include "platform/win/WinOfficeBridge.h"
 #include "platform/win/WinPrinting.h"
 #include "platform/win/WinShellIntegration.h"
 #include "platform/win/WinSingleInstanceBus.h"
@@ -57,6 +58,11 @@ std::unique_ptr<Platform> createWindowsPlatform(const PlatformOptions& options)
     // Stage 8 T13 (D8-24): what a printer can do and what its paper is. It asks Windows when asked and sends nothing;
     // which printer and how to place a page on its paper are the print dialog's and `core/print/PrintPlan`'s.
     platform->printing = std::make_unique<WinPrinting>();
+
+    // Stage 8 T15 (D8-27): Word's own conversion of a PDF, the second candidate guide §3.2 scores. Built whether or not
+    // Word is installed -- `isAvailable` says, and the export's dialog disables the choice where it is false. It starts
+    // nothing until asked.
+    platform->officeBridge = std::make_unique<WinOfficeBridge>();
 
     // Every other slot stays null, and the count is LOGGED rather than left implicit. "Twelve of
     // eighteen interfaces are not built yet" is a fact a later stage should be able to see in a

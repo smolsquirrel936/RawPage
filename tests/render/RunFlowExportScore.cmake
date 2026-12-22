@@ -7,9 +7,14 @@
 # A figure below its bar is RECORDED, not failed (A-83); a structural check that fails -- an unbalanced RTF, a script in
 # HTML, a layout column out of line -- fails the test. A missing Python fails it, never skips it.
 #
-# Required: -DTEST_BINARY=<rawpage_render_tests> -DOUT_DIR=<dir> -DSCORER=<score.py> -DPYTHON=<python>
+# Stage 8 T15 (A-87, A-91): and Word, `.docx` by RawPage's own writer, scored the same way -- and every `.docx` held to
+# what a package is by tools/export-fidelity/package.py (its own self-test first, as the scorer's). Word's OWN
+# conversions, where the composition suite's by-hand "[A-88-word]" left them, are scored beside ours and checked by
+# nothing: they are Word's.
+#
+# Required: -DTEST_BINARY=<rawpage_render_tests> -DOUT_DIR=<dir> -DSCORER=<score.py> -DPACKAGE=<package.py> -DPYTHON=<python>
 
-foreach(required TEST_BINARY OUT_DIR SCORER PYTHON)
+foreach(required TEST_BINARY OUT_DIR SCORER PACKAGE PYTHON)
     if(NOT DEFINED ${required} OR "${${required}}" STREQUAL "")
         message(FATAL_ERROR "RunFlowExportScore.cmake: ${required} is required (a Python 3 interpreter was not found at configure?)")
     endif()
@@ -29,6 +34,19 @@ if(NOT rc EQUAL 0)
 endif()
 if(NOT EXISTS "${OUT_DIR}/manifest.json")
     message(FATAL_ERROR "the export case wrote no ${OUT_DIR}/manifest.json; nothing was scored")
+endif()
+execute_process(COMMAND "${PYTHON}" "${PACKAGE}" --self-test RESULT_VARIABLE judged)
+if(NOT judged EQUAL 0)
+    message(FATAL_ERROR "package.py --self-test: exit ${judged} -- the package judge does not find what it must")
+endif()
+file(GLOB packages "${OUT_DIR}/*.docx")
+list(LENGTH packages count)
+if(count EQUAL 0)
+    message(FATAL_ERROR "the export case wrote no .docx into ${OUT_DIR}; nothing was checked")
+endif()
+execute_process(COMMAND "${PYTHON}" "${PACKAGE}" ${packages} RESULT_VARIABLE packaged)
+if(NOT packaged EQUAL 0)
+    message(FATAL_ERROR "package.py: exit ${packaged} -- a .docx is not what a package is; see its lines above")
 endif()
 execute_process(COMMAND "${PYTHON}" "${SCORER}" "${OUT_DIR}" RESULT_VARIABLE scored)
 if(NOT scored EQUAL 0)

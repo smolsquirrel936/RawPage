@@ -75,6 +75,11 @@ public:
     // `error.export.writeFailed` (the path), the files written before it left as they are -- the pictures first, the
     // document last, so a document never points at a picture not yet there. Answers the bytes written.
     static core::Result<qint64> writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite);
+    // Stage 8 T15 (D8-27): `IDocumentBackend::convertThroughOffice` -- the copy into a scratch folder of its own under the
+    // system's temporary folder, the conversion asked there, its file put at `path` by `writeFlowFiles`, the folder
+    // removed whatever happens.
+    static core::Result<qint64> convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert,
+                                                     const QString& path, bool overwrite);
 };
 
 } // namespace rawpage::pdf::ops

@@ -4478,6 +4478,30 @@
         <translation>已取消匯出。</translation>
     </message>
     <message>
+        <source>error.export.packageTooLarge</source>
+        <translation>文件過大，無法以此格式匯出。</translation>
+    </message>
+    <message>
+        <source>error.office.unavailable</source>
+        <translation>未安裝 Microsoft Word。</translation>
+    </message>
+    <message>
+        <source>error.office.unsupportedFormat</source>
+        <translation>Word 無法儲存此類檔案（%1）。</translation>
+    </message>
+    <message>
+        <source>error.office.timedOut</source>
+        <translation>Word 未在 %1 秒內完成，已停止。</translation>
+    </message>
+    <message>
+        <source>error.office.failed</source>
+        <translation>Word 無法轉換此文件（%1）。</translation>
+    </message>
+    <message>
+        <source>error.office.notWritten</source>
+        <translation>Word 已完成，但未寫出任何檔案。</translation>
+    </message>
+    <message>
         <source>error.print.forbidden</source>
         <translation>此文件不允許列印。</translation>
     </message>
@@ -5674,6 +5698,18 @@
     <message>
         <source>prefs.setting.convertFrom.textLayoutPreserving</source>
         <translation>純文字保留頁面版面</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.officeEngine</source>
+        <translation>Word 與 RTF 的轉換方式</translation>
+    </message>
+    <message>
+        <source>prefs.choice.officeEngine.firstParty</source>
+        <translation>RawPage</translation>
+    </message>
+    <message>
+        <source>prefs.choice.officeEngine.officeBridge</source>
+        <translation>Microsoft Word（已安裝）</translation>
     </message>
     <message>
         <source>prefs.choice.imageFormat.png</source>
@@ -10171,6 +10207,10 @@
         <translation>匯出為 RTF</translation>
     </message>
     <message>
+        <source>exports.flowTitleWord</source>
+        <translation>匯出為 Word</translation>
+    </message>
+    <message>
         <source>exports.file</source>
         <translation>檔案：</translation>
     </message>
@@ -10193,6 +10233,26 @@
     <message>
         <source>exports.filterRtf</source>
         <translation>RTF 檔 (*.rtf)</translation>
+    </message>
+    <message>
+        <source>exports.filterWord</source>
+        <translation>Word 文件 (*.docx)</translation>
+    </message>
+    <message>
+        <source>exports.engine</source>
+        <translation>轉換方式</translation>
+    </message>
+    <message>
+        <source>exports.engineFirstParty</source>
+        <translation>RawPage</translation>
+    </message>
+    <message>
+        <source>exports.engineWord</source>
+        <translation>Microsoft Word（轉換整份文件）</translation>
+    </message>
+    <message>
+        <source>exports.engineWordAbsent</source>
+        <translation>Microsoft Word（未安裝）</translation>
     </message>
     <message>
         <source>exports.textMode</source>
@@ -10241,6 +10301,14 @@
     <message>
         <source>exports.flowUnmapped</source>
         <translation>有 %1 個字元無法讀取為文字，已以替代符號標示。</translation>
+    </message>
+    <message>
+        <source>exports.flowWorkingWord</source>
+        <translation>Microsoft Word 正在轉換文件…</translation>
+    </message>
+    <message>
+        <source>exports.flowDoneWord</source>
+        <translation>Microsoft Word 已將 %2 頁轉換至 %1。</translation>
     </message>
 </context>
 <context>

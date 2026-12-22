@@ -97,6 +97,8 @@ add_executable(rawpage_composition_tests
     tst_pagesproduct.cpp
     tst_printproduct.cpp        # S8 T13 -- printing through the window into a PDF a fresh engine reads: ink and identity where
                                 #   the plan puts them, what printing shows, imposed at print time, refused by permission (A-77, A-78, A-80, A-82)
+    tst_wordexportproduct.cpp   # S8 T15 -- Word out through the window: RawPage's docx, Word's own conversion of a copy (a
+                                #   stand-in), the engine written back; hidden by hand: the real Word over §3.2's files (A-87, A-88)
     tst_flowexportproduct.cpp   # S8 T14 -- text, HTML and RTF out through the window: each format, the switch written back,
                                 #   a replace asked, a command between refusing it, copy not allowed (A-83 ... A-86)
     tst_exportproduct.cpp       # S8 T12 -- pictures out through the window: files, settings, replace, cancel, the selection,
@@ -156,6 +158,8 @@ target_compile_definitions(rawpage_composition_tests PRIVATE
     RAWPAGE_KILLPROBE_PATH="$<TARGET_FILE:rawpage_killprobe>"
     RAWPAGE_CTRLCPROBE_PATH="$<TARGET_FILE:rawpage_ctrlcprobe>"
     RAWPAGE_WORKPROBE_PATH="$<TARGET_FILE:rawpage_workprobe>"
+    # Stage 8 T15 (guide A-88): Word's own conversions of §3.2's files, written by hand ("[A-88-word]") for the scorer.
+    RAWPAGE_WORD_EXPORT_DIR="${CMAKE_BINARY_DIR}/word-export"
     RAWPAGE_VERSION="${PROJECT_VERSION}")
 
 target_link_libraries(rawpage_composition_tests PRIVATE

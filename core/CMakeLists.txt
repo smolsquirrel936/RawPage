@@ -217,6 +217,11 @@ add_library(rawpage_core STATIC
     export/HtmlWriter.cpp
     export/RtfWriter.h
     export/RtfWriter.cpp
+    export/OfficeEngine.h
+    export/OpcPackage.h
+    export/OpcPackage.cpp
+    export/DocxWriter.h
+    export/DocxWriter.cpp
     export/FlowExport.h
     export/FlowExport.cpp
     # Stage 8 T13 (D8-24) -- printing as a PLAN: which page goes where on which side of which sheet, in what order, how

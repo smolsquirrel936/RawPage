@@ -4478,6 +4478,30 @@
         <translation>The export was cancelled.</translation>
     </message>
     <message>
+        <source>error.export.packageTooLarge</source>
+        <translation>The document is too large for this format.</translation>
+    </message>
+    <message>
+        <source>error.office.unavailable</source>
+        <translation>Microsoft Word is not installed.</translation>
+    </message>
+    <message>
+        <source>error.office.unsupportedFormat</source>
+        <translation>Word cannot save this kind of file (%1).</translation>
+    </message>
+    <message>
+        <source>error.office.timedOut</source>
+        <translation>Word did not finish within %1 seconds and was stopped.</translation>
+    </message>
+    <message>
+        <source>error.office.failed</source>
+        <translation>Word could not convert the document (%1).</translation>
+    </message>
+    <message>
+        <source>error.office.notWritten</source>
+        <translation>Word finished but wrote no file.</translation>
+    </message>
+    <message>
         <source>error.print.forbidden</source>
         <translation>This document does not permit printing.</translation>
     </message>
@@ -5674,6 +5698,18 @@
     <message>
         <source>prefs.setting.convertFrom.textLayoutPreserving</source>
         <translation>Plain text keeps the page's layout</translation>
+    </message>
+    <message>
+        <source>prefs.setting.convertFrom.officeEngine</source>
+        <translation>Word and RTF are written by</translation>
+    </message>
+    <message>
+        <source>prefs.choice.officeEngine.firstParty</source>
+        <translation>RawPage</translation>
+    </message>
+    <message>
+        <source>prefs.choice.officeEngine.officeBridge</source>
+        <translation>Microsoft Word (installed)</translation>
     </message>
     <message>
         <source>prefs.choice.imageFormat.png</source>
@@ -10171,6 +10207,10 @@
         <translation>Export to RTF</translation>
     </message>
     <message>
+        <source>exports.flowTitleWord</source>
+        <translation>Export to Word</translation>
+    </message>
+    <message>
         <source>exports.file</source>
         <translation>File:</translation>
     </message>
@@ -10193,6 +10233,26 @@
     <message>
         <source>exports.filterRtf</source>
         <translation>Rich Text files (*.rtf)</translation>
+    </message>
+    <message>
+        <source>exports.filterWord</source>
+        <translation>Word documents (*.docx)</translation>
+    </message>
+    <message>
+        <source>exports.engine</source>
+        <translation>Written by</translation>
+    </message>
+    <message>
+        <source>exports.engineFirstParty</source>
+        <translation>RawPage</translation>
+    </message>
+    <message>
+        <source>exports.engineWord</source>
+        <translation>Microsoft Word (converts the whole document)</translation>
+    </message>
+    <message>
+        <source>exports.engineWordAbsent</source>
+        <translation>Microsoft Word (not installed)</translation>
     </message>
     <message>
         <source>exports.textMode</source>
@@ -10241,6 +10301,14 @@
     <message>
         <source>exports.flowUnmapped</source>
         <translation>%1 character(s) could not be read as text and are marked with a placeholder.</translation>
+    </message>
+    <message>
+        <source>exports.flowWorkingWord</source>
+        <translation>Microsoft Word is converting the document…</translation>
+    </message>
+    <message>
+        <source>exports.flowDoneWord</source>
+        <translation>Microsoft Word converted %2 page(s) to %1.</translation>
     </message>
 </context>
 <context>

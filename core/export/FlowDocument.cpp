@@ -962,6 +962,52 @@ QString FlowBuilder::faceOf(const QString& engineName)
     return engineName;
 }
 
+namespace {
+
+int listRomanValue(const QString& text)
+{
+    static const std::map<QChar, int> values{{QLatin1Char('i'), 1}, {QLatin1Char('v'), 5}, {QLatin1Char('x'), 10},
+                                             {QLatin1Char('l'), 50}, {QLatin1Char('c'), 100}};
+    int total = 0;
+    for (int i = 0; i < text.size(); ++i) {
+        const auto at = values.find(text.at(i));
+        if (at == values.end()) return 0;
+        const auto next = i + 1 < text.size() ? values.find(text.at(i + 1)) : values.end();
+        total += next != values.end() && next->second > at->second ? -at->second : at->second;
+    }
+    return total;
+}
+
+} // namespace
+
+FlowListStyle FlowListStyle::of(const FlowBlock& item)
+{
+    FlowListStyle style;
+    QString marker = item.marker.trimmed();
+    if (!item.ordered || marker.isEmpty()) {
+        style.bullet = marker.isEmpty() ? QString(QChar(0x2022)) : marker;
+        return style;
+    }
+    style.suffix = marker.right(1);
+    marker.chop(1);
+    bool number = false;
+    const int value = marker.toInt(&number);
+    if (number) {
+        style.numbering = Numbering::Decimal;
+        style.start = std::max(1, value);
+    } else if (marker.size() == 1 && marker.at(0).isUpper()) {
+        style.numbering = Numbering::UpperLetter;
+        style.start = marker.at(0).unicode() - 'A' + 1;
+    } else if (listRomanValue(marker) > 0 && (marker.size() > 1 || marker == QLatin1String("i"))) {
+        style.numbering = Numbering::LowerRoman;
+        style.start = listRomanValue(marker);
+    } else {
+        style.numbering = Numbering::LowerLetter;
+        style.start = marker.isEmpty() ? 1 : marker.at(0).unicode() - 'a' + 1;
+    }
+    return style;
+}
+
 QByteArray flowJson(const FlowDocument& flow)
 {
     QJsonArray blocks;

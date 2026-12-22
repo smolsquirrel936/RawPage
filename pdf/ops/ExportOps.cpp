@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QTemporaryDir>
 
 #include <algorithm>
 #include <cmath>
@@ -660,6 +661,30 @@ core::Result<qint64> ExportOps::writeFlowFiles(const core::FlowFiles& files, con
     }
     if (core::Status put = putFile(target.absoluteFilePath(), files.main, overwrite); !put) return put.error();
     return written + static_cast<qint64>(files.main.size());
+}
+
+core::Result<qint64> ExportOps::convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert,
+                                                    const QString& path, bool overwrite)
+{
+    const QFileInfo target(path);
+    if (!target.absoluteDir().exists()) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), path};
+    if (!overwrite && target.exists()) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), target.fileName()};
+    // Removed when this returns, whatever it returns -- and with it the copy and anything the converter left beside it.
+    QTemporaryDir scratch(QDir(QDir::tempPath()).filePath(QStringLiteral("RawPage-office-XXXXXX")));
+    if (!scratch.isValid()) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), scratch.errorString()};
+    const QString copy = scratch.filePath(QStringLiteral("document.pdf"));
+    const core::Result<core::RewriteReport> written = source.write(core::RewriteOptions{}, copy, {});
+    if (!written) return written.error();
+    const QString output = scratch.filePath(QStringLiteral("document.") + target.suffix().toLower());
+    const core::Result<QString> converted = convert(copy, output);
+    if (!converted) return converted.error();
+    QFile made(output);
+    if (!made.open(QIODevice::ReadOnly)) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.office.notWritten"), output};
+    const QByteArray bytes = made.readAll();
+    made.close();
+    core::FlowFiles files;
+    files.main.assign(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+    return writeFlowFiles(files, path, overwrite);
 }
 
 core::Result<core::EmbeddedImagesReport> ExportOps::exportImages(std::string_view file, const core::EmbeddedImagesRequest& request,

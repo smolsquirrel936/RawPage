@@ -218,6 +218,38 @@ Status CopyRunner::exportImages(DocumentHandle document, EmbeddedImagesRequest r
 Status CopyRunner::exportFlow(DocumentHandle document, FlowExportRequest request, FlowDone done)
 {
     if (running_) return Error{ErrorCode::Unavailable, QLatin1String("error.rewrite.busy"), QString()};
+    if (request.office) {
+        // Stage 8 T15 (D8-27): Word's own conversion of the WHOLE document, from a copy written as a save would write it
+        // -- so a document no snapshot is taken of (an encrypted one) is refused here, where the first-party writers would
+        // export its text without pictures.
+        Result<std::unique_ptr<RewriteSource>> snapshot = backend_.rewriteSource(document);
+        if (!snapshot) return snapshot.error();
+        std::shared_ptr<RewriteSource> source(std::move(snapshot).value());
+        RAWPAGE_LOG_INFO(LogSubsystem::Save) << "flow export: started through Word --" << static_cast<int>(request.format) << "into"
+                                             << request.path << (request.overwrite ? "(replacing)" : "");
+        IDocumentBackend* backend = &backend_;
+        launch<FlowExportReport>(
+            [source, backend, request = std::move(request)](const RewriteProgress&, const std::atomic<bool>&) -> Result<FlowExportReport> {
+                Result<qint64> written = backend->convertThroughOffice(*source, request.office, request.path, request.overwrite);
+                if (!written) return written.error();
+                FlowExportReport report;
+                report.path = request.path;
+                report.bytes = written.value();
+                report.pages = source->pageCount();
+                report.engine = OfficeEngine::OfficeBridge;
+                return report;
+            },
+            {}, std::move(done), [](const Result<FlowExportReport>& answer) {
+                if (!answer) {
+                    RAWPAGE_LOG_INFO(LogSubsystem::Save) << "flow export: through Word, refused --" << answer.error().messageKey
+                                                         << answer.error().context;
+                    return;
+                }
+                RAWPAGE_LOG_INFO(LogSubsystem::Save) << "flow export: through Word," << answer.value().bytes << "bytes of"
+                                                     << answer.value().pages << "page(s)";
+            });
+        return Status{};
+    }
     std::shared_ptr<RewriteSource> source;
     QString refusal;
     if (request.format != FlowFormat::Text) {

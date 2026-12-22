@@ -150,6 +150,8 @@ public:
     core::Result<std::unique_ptr<core::ImageFileWriter>> imageFileWriter(const QString& path, const core::ImageEncoding& encoding,
                                                                          bool overwrite) override;   // S8 T12
     core::Result<qint64> writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite) override;   // S8 T14
+    core::Result<qint64> convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert,
+                                              const QString& path, bool overwrite) override;                          // S8 T15
     static core::Result<std::string> faceFor(const core::FontFaceRequest& asked);   // S8 T11: a conforming copy's face
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>& inputs, const core::MergeOptions& options,
                                                   const core::MergeProgress& progress) override;

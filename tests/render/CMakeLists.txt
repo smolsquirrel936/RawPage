@@ -205,7 +205,10 @@ target_compile_definitions(rawpage_render_tests PRIVATE
     RAWPAGE_EXPORT_READBACK_DIR="${CMAKE_BINARY_DIR}/export-readback"
     # Stage 8 T14 (guide A-83 ... A-86): every format of every labelled page, for tools/export-fidelity/score.py
     # (`render.flowexport.score`). The BUILD tree: measurements, regenerated every run.
-    RAWPAGE_FLOW_EXPORT_DIR="${CMAKE_BINARY_DIR}/flow-export")
+    RAWPAGE_FLOW_EXPORT_DIR="${CMAKE_BINARY_DIR}/flow-export"
+    # Stage 8 T15 (guide A-88): where the composition suite's by-hand "[A-88-word]" left Word's own conversions and its
+    # word.json -- scored beside ours when they are there. NOT removed by the score's run: they are Word's, made by hand.
+    RAWPAGE_WORD_EXPORT_DIR="${CMAKE_BINARY_DIR}/word-export")
 
 target_include_directories(rawpage_render_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 
@@ -319,6 +322,7 @@ add_test(NAME render.flowexport.score
             "-DTEST_BINARY=$<TARGET_FILE:rawpage_render_tests>"
             "-DOUT_DIR=${CMAKE_BINARY_DIR}/flow-export"
             "-DSCORER=${CMAKE_SOURCE_DIR}/tools/export-fidelity/score.py"
+            "-DPACKAGE=${CMAKE_SOURCE_DIR}/tools/export-fidelity/package.py"
             "-DPYTHON=${Python3_EXECUTABLE}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/RunFlowExportScore.cmake")
 set_tests_properties(render.flowexport.score PROPERTIES RUN_SERIAL TRUE

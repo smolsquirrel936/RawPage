@@ -422,7 +422,11 @@ def read_html(path):
 
 RTF_TOKEN = re.compile(rb"\\([a-zA-Z]+)(-?\d+)? ?|\\'([0-9a-fA-F]{2})|\\([^a-zA-Z])|([{}])|([\r\n]+)|([^\\{}\r\n]+)")
 RTF_SKIP = {"fonttbl", "colortbl", "stylesheet", "info", "listtable", "listoverridetable", "generator", "fldinst",
-            "listtext", "pntext", "themedata", "colorschememapping", "latentstyles", "datastore", "xmlnstbl", "rsidtbl"}
+            "listtext", "pntext", "themedata", "colorschememapping", "latentstyles", "datastore", "xmlnstbl", "rsidtbl",
+            # Word's fallback copy of each picture (a WMF): a reader that understands `\\*\\shppict` ignores it, by the spec.
+            "nonshppict"}
+# A `\\*` destination this reader DOES understand, and so reads rather than skips: Word's picture wrapper.
+RTF_STARRED_READ = {"shppict"}
 
 
 def read_rtf(path):
@@ -442,6 +446,7 @@ def read_rtf(path):
     row_defs = []       # the current row's \\cellx with their merges
     pending_def = {}
     first_in_group = False
+    starred = False     # a `\\*` just read: the group's first word decides whether it is read (RTF_STARRED_READ)
 
     def flush_paragraph(kind_override=None):
         nonlocal para
@@ -508,7 +513,11 @@ def read_rtf(path):
                 problems.append("a group closed that was never opened")
                 depth = 0
             if pict is not None and len(stack) == pict["depth"]:
-                data = bytes.fromhex(re.sub(rb"\s+", b"", pict["hex"]).decode("ascii"))
+                try:
+                    data = bytes.fromhex(re.sub(rb"\s+", b"", pict["hex"]).decode("ascii"))
+                except ValueError:      # refused by name, never a traceback (the scorer crashed so on Word's RTF, T15)
+                    problems.append("a picture's data is not hexadecimal")
+                    data = b""
                 size = picture_size(data)
                 blocks.append(block("picture", width=size[0] if size else 0, height=size[1] if size else 0))
                 pict = None
@@ -519,16 +528,23 @@ def read_rtf(path):
         if newline is not None:
             continue
         if pict is not None and text is not None:
-            pict["hex"] += text
+            # The picture's data is the text DIRECTLY inside `\\pict`; a nested group -- Word's `{\\*\\picprop{\\sp{\\sn
+            # shapeType}...}}` or `{\\*\\blipuid ...}` -- is not (found when the reader first met Word's RTF, T15).
+            if len(stack) == pict["depth"]:
+                pict["hex"] += text
             continue
         if word is not None:
             word = word.decode("ascii")
             value = int(number) if number is not None else None
             if first_in_group and word in RTF_SKIP:
                 state["skip"] = True
+            if first_in_group and starred and word in RTF_STARRED_READ:
+                state["skip"] = False
             first_in_group = False
+            starred = False
             if word == "pict":
-                pict = {"hex": b"", "depth": len(stack)}
+                if not state["skip"]:
+                    pict = {"hex": b"", "depth": len(stack)}
                 continue
             if word == "u":
                 code = value if value >= 0 else value + 65536
@@ -570,8 +586,10 @@ def read_rtf(path):
             elif word == "trowd":
                 if table is None:
                     table = {"rows": []}
+                # The definition restarts; the row's CELLS do not -- they end at `\\row` alone. Word writes each row's
+                # cells and then its definition AGAIN, `{\\trowd ... \\cellx ... \\row}`, as the spec allows; emptying the
+                # cells here threw Word's away (found when the reader first met Word's RTF, T15).
                 row_defs = []
-                row_cells = []
                 pending_def = {}
             elif word in ("clmgf", "clmrg", "clvmgf", "clvmrg"):
                 pending_def[word] = True
@@ -600,6 +618,7 @@ def read_rtf(path):
                 add_text(ch)
             elif ch == "*":
                 state["skip"] = True
+                starred = True
             elif ch == "~":
                 add_text("\u00a0")
             continue
@@ -644,6 +663,410 @@ def join_surrogates(text):
         out.append(chars[i])
         i += 1
     return "".join(out)
+
+
+# --- Word: .docx ------------------------------------------------------------------------------------------------------
+#
+# Read as WORD SHOWS IT, by `zipfile` and `xml.etree` alone, so the same reader is fair to both engines (§3.2) -- RawPage's
+# writer and Word's own conversion, which writes styles, text boxes and fields that ours never does:
+#   * A run's weight, slant and size RESOLVED as Word resolves them: the document defaults, then the paragraph's style and
+#     those it is based on, then the run's character style and its bases, then the run's own properties. A size no one
+#     names is 10 pt, Word's.
+#   * A HEADING is a paragraph with an outline level 0 ... 8, its own or its style's -- level + 1. A style's name says
+#     nothing by itself (`Title` has no outline level, and Word's navigation pane does not list it).
+#   * A LIST ITEM is a paragraph numbered by `w:numPr`, its own or its style's, with a number other than 0 -- ordered
+#     when its level's format is not `bullet` or `none` -- or a paragraph whose text starts with a marker FOLLOWED BY A
+#     TAB, as a list typed by hand is; the marker is not its text, as Word's numbers are not.
+#   * A TABLE's cells on its grid: `w:gridBefore` skipped, `w:gridSpan` across, `w:vMerge` down -- a continued cell adds
+#     a row to the one above it in the same column. A table inside a cell is that cell's text.
+#   * TEXT: `w:t`, a TAB, a line break as a space, a non-breaking hyphen. Not read: deleted text, field codes, a moved-from
+#     copy, headers and footers (the page's furniture, as the labels leave it out), footnotes, comments. A TEXT BOX's
+#     paragraphs are blocks after the paragraph that anchors it; of `mc:AlternateContent` only the first choice is read,
+#     so a box Word writes twice (DrawingML and VML) is read once.
+#   * A PICTURE: each `a:blip` and VML `v:imagedata` embedded, at the pixels its own bytes say.
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+V_NS = "{urn:schemas-microsoft-com:vml}"
+PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+TAB_MARKER = re.compile(r"^([\u2022\u2023\u25E6\u2043\u2219\u25AA\u25CF\u25CB\u2013\u2014*\-\uF0B7\uF0A7]|\d{1,3}[.)]|[a-zA-Z][.)]|[ivxlcIVXLC]{1,6}[.)])\t+(.*)$", re.S)
+
+
+def on_off(element, name):
+    """A toggle property: None when the element says nothing of it."""
+    if element is None:
+        return None
+    found = element.find(W + name)
+    if found is None:
+        return None
+    return found.get(W + "val", "true").lower() not in ("0", "false", "off")
+
+
+def part_path(source, target):
+    """A relationship's target as a part name, from the part whose relationships name it."""
+    if target.startswith("/"):
+        return target.lstrip("/")
+    folder = source.rsplit("/", 1)[0] if "/" in source else ""
+    parts = (folder.split("/") if folder else []) + target.split("#", 1)[0].split("/")
+    out = []
+    for piece in parts:
+        if piece == "..":
+            if out:
+                out.pop()
+        elif piece not in ("", "."):
+            out.append(piece)
+    return "/".join(out)
+
+
+def relationships_of(zf, part):
+    folder, name = (part.rsplit("/", 1) if "/" in part else ("", part))
+    rels = (folder + "/" if folder else "") + "_rels/" + name + ".rels"
+    if rels not in zf.namelist():
+        return {}
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(zf.read(rels))
+    out = {}
+    for rel in root.iter(PKG_REL + "Relationship"):
+        out[rel.get("Id")] = (rel.get("Type", ""), rel.get("Target", ""), rel.get("TargetMode", ""))
+    return out
+
+
+class DocxStyles:
+    def __init__(self, zf, styles_part, numbering_part):
+        import xml.etree.ElementTree as ET
+        self.styles = {}
+        self.default_paragraph = None
+        self.default_run = {"bold": None, "italic": None, "size": None}
+        if styles_part:
+            root = ET.fromstring(zf.read(styles_part))
+            defaults = root.find(W + "docDefaults/" + W + "rPrDefault/" + W + "rPr")
+            self.default_run = self.run_properties(defaults)
+            for style in root.iter(W + "style"):
+                sid = style.get(W + "styleId")
+                based = style.find(W + "basedOn")
+                ppr = style.find(W + "pPr")
+                outline = ppr.find(W + "outlineLvl") if ppr is not None else None
+                numpr = ppr.find(W + "numPr") if ppr is not None else None
+                self.styles[sid] = {
+                    "type": style.get(W + "type"),
+                    "based": based.get(W + "val") if based is not None else None,
+                    "outline": int(outline.get(W + "val")) if outline is not None and outline.get(W + "val", "").isdigit() else None,
+                    "num": self.num_of(numpr),
+                    "run": self.run_properties(style.find(W + "rPr")),
+                }
+                if style.get(W + "type") == "paragraph" and style.get(W + "default", "0") in ("1", "true", "on"):
+                    self.default_paragraph = sid
+        self.formats = {}   # numId -> {ilvl: numFmt}
+        if numbering_part:
+            root = ET.fromstring(zf.read(numbering_part))
+            abstract = {}
+            for a in root.iter(W + "abstractNum"):
+                levels = {}
+                for lvl in a.iter(W + "lvl"):
+                    fmt = lvl.find(W + "numFmt")
+                    levels[lvl.get(W + "ilvl", "0")] = fmt.get(W + "val", "decimal") if fmt is not None else "decimal"
+                abstract[a.get(W + "abstractNumId")] = levels
+            for num in root.iter(W + "num"):
+                ref = num.find(W + "abstractNumId")
+                if ref is not None:
+                    self.formats[num.get(W + "numId")] = abstract.get(ref.get(W + "val"), {})
+
+    @staticmethod
+    def run_properties(rpr):
+        out = {"bold": on_off(rpr, "b"), "italic": on_off(rpr, "i"), "size": None}
+        if rpr is not None:
+            sz = rpr.find(W + "sz")
+            if sz is not None and sz.get(W + "val", "").isdigit():
+                out["size"] = int(sz.get(W + "val")) / 2.0
+        return out
+
+    @staticmethod
+    def num_of(numpr):
+        if numpr is None:
+            return None
+        num = numpr.find(W + "numId")
+        lvl = numpr.find(W + "ilvl")
+        return (num.get(W + "val") if num is not None else None, lvl.get(W + "val", "0") if lvl is not None else None)
+
+    def chain(self, sid):
+        seen = []
+        while sid is not None and sid in self.styles and sid not in seen:
+            seen.append(sid)
+            sid = self.styles[sid]["based"]
+        return seen   # the style first, its bases after
+
+    def paragraph(self, ppr):
+        """(outline level or None, (numId, ilvl) or None, the style chain) of a paragraph."""
+        style = None
+        outline = None
+        num = None
+        if ppr is not None:
+            ps = ppr.find(W + "pStyle")
+            style = ps.get(W + "val") if ps is not None else None
+            o = ppr.find(W + "outlineLvl")
+            if o is not None and o.get(W + "val", "").isdigit():
+                outline = int(o.get(W + "val"))
+            num = self.num_of(ppr.find(W + "numPr"))
+        chain = self.chain(style if style is not None else self.default_paragraph)
+        for sid in chain:
+            if outline is None and self.styles[sid]["outline"] is not None:
+                outline = self.styles[sid]["outline"]
+        if num is None or num[0] is None:
+            for sid in chain:
+                n = self.styles[sid]["num"]
+                if n is not None and n[0] is not None:
+                    num = (n[0], num[1] if num is not None and num[1] is not None else n[1])
+                    break
+        return outline, num, chain
+
+    def resolve(self, paragraph_chain, rpr):
+        out = dict(self.default_run)
+        layers = [self.styles[sid]["run"] for sid in reversed(paragraph_chain)]
+        if rpr is not None:
+            rs = rpr.find(W + "rStyle")
+            if rs is not None:
+                layers.extend(self.styles[sid]["run"] for sid in reversed(self.chain(rs.get(W + "val"))))
+            layers.append(self.run_properties(rpr))
+        for layer in layers:
+            for key in ("bold", "italic", "size"):
+                if layer[key] is not None:
+                    out[key] = layer[key]
+        return {"bold": bool(out["bold"]), "italic": bool(out["italic"]), "size": out["size"] if out["size"] is not None else 10.0}
+
+
+def read_docx(path):
+    import xml.etree.ElementTree as ET
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as error:
+        return [], ["not a ZIP: %s" % error]
+    with zf:
+        names = set(zf.namelist())
+        main = None
+        for kind, target, _ in relationships_of(zf, "").values():
+            if kind.endswith("/officeDocument"):
+                main = part_path("", target)
+        if main is None or main not in names:
+            return [], ["no main document part"]
+        rels = relationships_of(zf, main)
+        styles_part = numbering_part = None
+        for kind, target, mode in rels.values():
+            if kind.endswith("/styles"):
+                styles_part = part_path(main, target)
+            elif kind.endswith("/numbering"):
+                numbering_part = part_path(main, target)
+        try:
+            styles = DocxStyles(zf, styles_part if styles_part in names else None, numbering_part if numbering_part in names else None)
+            body = ET.fromstring(zf.read(main)).find(W + "body")
+        except ET.ParseError as error:
+            return [], ["not XML: %s" % error]
+        if body is None:
+            return [], ["no body"]
+
+        def picture(rid):
+            rel = rels.get(rid)
+            if rel is None or rel[2] == "External":
+                return None
+            target = part_path(main, rel[1])
+            if target not in names:
+                return None
+            size = picture_size(zf.read(target))
+            return block("picture", width=size[0] if size else 0, height=size[1] if size else 0)
+
+        def walk(container, out):
+            """Block-level content: paragraphs, tables, and what wraps them."""
+            for child in container:
+                tag = child.tag
+                if tag == W + "p":
+                    paragraph(child, out)
+                elif tag == W + "tbl":
+                    out.append(table(child))
+                elif tag in (W + "sdt",):
+                    content = child.find(W + "sdtContent")
+                    if content is not None:
+                        walk(content, out)
+                elif tag in (W + "customXml", W + "ins", W + "moveTo"):
+                    walk(child, out)
+                elif tag == MC + "AlternateContent":
+                    first = child.find(MC + "Choice")
+                    if first is None:
+                        first = child.find(MC + "Fallback")
+                    if first is not None:
+                        walk(first, out)
+
+        def paragraph(p, out):
+            ppr = p.find(W + "pPr")
+            outline, num, chain = styles.paragraph(ppr)
+            runs = []
+            after = []    # pictures and text boxes, in the order met
+
+            def inline(element):
+                for child in element:
+                    tag = child.tag
+                    if tag == W + "r":
+                        props = styles.resolve(chain, child.find(W + "rPr"))
+                        text = []
+                        for piece in child:
+                            t = piece.tag
+                            if t == W + "t":
+                                text.append(piece.text or "")
+                            elif t == W + "tab":
+                                text.append("\t")
+                            elif t in (W + "br", W + "cr"):
+                                if piece.get(W + "type") not in ("page", "column"):
+                                    text.append(" ")
+                            elif t == W + "noBreakHyphen":
+                                text.append("-")
+                            elif t in (W + "drawing", W + "pict", W + "object", MC + "AlternateContent"):
+                                drawn(piece)
+                        if text:
+                            runs.append(run("".join(text), props["bold"], props["italic"], props["size"]))
+                    elif tag in (W + "hyperlink", W + "smartTag", W + "ins", W + "moveTo", W + "fldSimple", W + "customXml",
+                                 W + "bdo", W + "dir"):
+                        inline(child)
+                    elif tag == W + "sdt":
+                        content = child.find(W + "sdtContent")
+                        if content is not None:
+                            inline(content)
+                    elif tag == MC + "AlternateContent":
+                        first = child.find(MC + "Choice")
+                        if first is None:
+                            first = child.find(MC + "Fallback")
+                        if first is not None:
+                            inline(first)
+
+            def drawn(element):
+                if element.tag == MC + "AlternateContent":
+                    first = element.find(MC + "Choice")
+                    if first is None:
+                        first = element.find(MC + "Fallback")
+                    if first is not None:
+                        for child in first:
+                            drawn(child)
+                    return
+                # Depth first, in document order: a picture where its blip is, a text box where its content is.
+                stack = [element]
+                order = []
+                while stack:
+                    node = stack.pop()
+                    order.append(node)
+                    stack.extend(reversed(list(node)))
+                skip = set()
+                for node in order:
+                    if id(node) in skip:
+                        continue
+                    if node.tag == W + "txbxContent":
+                        box = []
+                        walk(node, box)
+                        after.extend(box)
+                        for inner in node.iter():
+                            skip.add(id(inner))
+                    elif node.tag == MC + "AlternateContent":
+                        choices = list(node)
+                        for later in choices[1:]:
+                            for inner in later.iter():
+                                skip.add(id(inner))
+                    elif node.tag == A_NS + "blip" and node.get(R + "embed"):
+                        found = picture(node.get(R + "embed"))
+                        if found:
+                            after.append(found)
+                    elif node.tag == V_NS + "imagedata" and node.get(R + "id"):
+                        found = picture(node.get(R + "id"))
+                        if found:
+                            after.append(found)
+
+            inline(p)
+            text = "".join(r["text"] for r in runs)
+            pictures_first = [b for b in after if b["kind"] == "picture"]
+            boxes = [b for b in after if b["kind"] != "picture"]
+            out.extend(pictures_first)
+            if text.strip():
+                if outline is not None and outline <= 8:
+                    out.append(block("heading", text, runs, level=outline + 1))
+                elif num is not None and num[0] not in (None, "0"):
+                    fmt = styles.formats.get(num[0], {}).get(num[1] or "0", "decimal")
+                    out.append(block("listItem", text, runs, ordered=fmt not in ("bullet", "none")))
+                else:
+                    typed = TAB_MARKER.match(text.lstrip(" "))
+                    if typed:
+                        marker = typed.group(1)
+                        cut = len(text) - len(typed.group(2))
+                        kept = []
+                        dropped = 0
+                        for r in runs:
+                            if dropped + len(r["text"]) <= cut:
+                                dropped += len(r["text"])
+                                continue
+                            kept.append(dict(r, text=r["text"][max(0, cut - dropped):]))
+                            dropped = cut
+                        out.append(block("listItem", typed.group(2), kept, ordered=bool(ORDERED_MARKER.match(marker))))
+                    else:
+                        out.append(block("paragraph", text, runs))
+            out.extend(boxes)
+
+        def table(tbl):
+            grid = tbl.find(W + "tblGrid")
+            columns = len(grid.findall(W + "gridCol")) if grid is not None else 0
+            cells = []
+            open_down = {}   # grid column -> the cell a vMerge continues
+            rows = 0
+            ordered_rows = []
+            for child in tbl:   # a row, or rows wrapped in a content control, in the order written
+                if child.tag == W + "tr":
+                    ordered_rows.append(child)
+                elif child.tag in (W + "sdt", W + "customXml"):
+                    ordered_rows.extend(tr for tr in child.iter(W + "tr"))
+            for tr in ordered_rows:
+                r = rows
+                rows += 1
+                trpr = tr.find(W + "trPr")
+                at = 0
+                if trpr is not None:
+                    before = trpr.find(W + "gridBefore")
+                    if before is not None and before.get(W + "val", "").isdigit():
+                        at = int(before.get(W + "val"))
+                for tc in [child for child in tr if child.tag == W + "tc"]:
+                    tcpr = tc.find(W + "tcPr")
+                    span = 1
+                    merge = None
+                    if tcpr is not None:
+                        gs = tcpr.find(W + "gridSpan")
+                        if gs is not None and gs.get(W + "val", "").isdigit():
+                            span = max(1, int(gs.get(W + "val")))
+                        vm = tcpr.find(W + "vMerge")
+                        if vm is not None:
+                            merge = vm.get(W + "val", "continue")
+                    inner = []
+                    walk(tc, inner)
+                    text = " ".join(b["text"] for b in inner if b["text"])
+                    cell_runs = []
+                    for b in inner:
+                        if b.get("runs"):
+                            if cell_runs:
+                                cell_runs.append(run(" "))
+                            cell_runs.extend(b["runs"])
+                    if merge == "continue" and at in open_down:
+                        owner = open_down[at]
+                        owner["rowSpan"] = r - owner["row"] + 1
+                        if text:
+                            owner["text"] = (owner["text"] + " " + text).strip()
+                    else:
+                        cell = {"row": r, "column": at, "rowSpan": 1, "columnSpan": span, "text": text, "runs": cell_runs}
+                        cells.append(cell)
+                        if merge == "restart":
+                            open_down[at] = cell
+                        else:
+                            open_down.pop(at, None)
+                    at += span
+                columns = max(columns, at)
+            return table_block(cells, rows, columns)
+
+        blocks = []
+        walk(body, blocks)
+    return blocks, []
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -935,13 +1358,23 @@ def score_directory(folder):
         label_path = os.path.join(CORPUS, "labels", name + ".json")
         label = read_label(label_path)
         per_format = {}
-        for fmt, reader, has_runs in (("flow", None, True), ("html", read_html, True), ("htmlBeside", read_html, True),
-                                      ("rtf", read_rtf, True), ("text", read_text, False)):
+        notes = {}
+        for fmt, reader, has_runs in FORMATS:
+            if fmt not in entry:
+                continue
             path = entry[fmt]
             if fmt == "flow":
                 blocks, problems = read_flow(path, entry.get("pictures", []))
+            elif fmt in WORD_FORMATS and not os.path.exists(path):
+                blocks, problems = [], ["not written"]
             else:
                 blocks, problems = reader(path)
+            if fmt in WORD_FORMATS:
+                # Word's own conversion: what it could not do is its score (§3.2's rule 1), not a check of ours.
+                if problems:
+                    notes[fmt] = problems
+                per_format[fmt] = zero_scores() if problems else score(label, blocks, has_runs)
+                continue
             for p in problems:
                 failures.append("%s %s: %s" % (name, fmt, p))
             per_format[fmt] = score(label, blocks, has_runs, plain=fmt == "text")
@@ -951,8 +1384,22 @@ def score_directory(folder):
         failures.extend("%s layout: %s" % (name, p) for p in layout_columns(label_path, entry["layout"]))
         layout_text = norm(open(entry["layout"], "rb").read().decode("utf-8"))
         per_format["layout"] = {"text": layout_f1(label_path, layout_text)}
-        results.append({"label": name, "scores": per_format})
+        result = {"label": name, "scores": per_format}
+        if notes:
+            result["notes"] = notes
+        results.append(result)
     return results, failures
+
+
+# Every format a manifest may name: RawPage's (checked) and, where A-88 wrote them, Word's own conversion's (scored).
+FORMATS = (("flow", None, True), ("html", read_html, True), ("htmlBeside", read_html, True), ("rtf", read_rtf, True),
+           ("docx", read_docx, True), ("text", read_text, False), ("wordDocx", read_docx, True), ("wordRtf", read_rtf, True))
+WORD_FORMATS = ("wordDocx", "wordRtf")
+
+
+def zero_scores():
+    """§3.2's rule 1: a file the engine could not open, finish or write scores 0 on every row."""
+    return {r: 0.0 for r in ROWS}
 
 
 def layout_f1(label_path, text):
@@ -969,11 +1416,14 @@ def layout_f1(label_path, text):
 
 def report(results):
     lines = []
-    for fmt in ("flow", "html", "htmlBeside", "rtf", "text", "layout"):
+    present = [fmt for fmt, _, _ in FORMATS if any(fmt in r["scores"] for r in results)] + ["layout"]
+    for fmt in present:
         lines.append("== %s" % fmt)
         lines.append("%-16s " % "file" + " ".join("%10s" % r for r in ROWS))
         sums = {r: [] for r in ROWS}
         for result in results:
+            if fmt not in result["scores"]:
+                continue
             scores = result["scores"][fmt]
             cells = []
             for r in ROWS:
@@ -1066,6 +1516,108 @@ def self_test():
         escaped = rtf_of(good_rtf.replace(b"Some", b"S\\u246?me"))[0]
         if "Söme" not in "".join(b["text"] for b in escaped):
             failures.append("a \\u escape was not read back")
+        # A picture in WORD's shape: `{\*\shppict{\pict{\*\picprop{\sp{\sn shapeType}{\sv 75}}}{\*\blipuid ...}\pngblip
+        # <hex>}}` and its fallback `{\nonshppict{\pict\wmetafile8 <hex>}}` -- exactly ONE picture, of the PNG's size.
+        png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 37, 23) + b"\x08\x02\x00\x00\x00"
+        word_pict = (b"{\\*\\shppict{\\pict{\\*\\picprop\\shplid1025{\\sp{\\sn shapeType}{\\sv 75}}{\\sp{\\sn wzName}"
+                     b"{\\sv Picture 1}}}\\picw979\\pich608{\\*\\blipuid 0123456789abcdef0123456789abcdef}\\pngblip\n"
+                     + png.hex().encode("ascii") + b"}}{\\nonshppict{\\pict\\wmetafile8\\picw979\\pich608\n"
+                     + b"0100090000" + b"}}")
+        word_blocks, word_problems = rtf_of(good_rtf[:-1] + b"\\pard\\plain " + word_pict + b"\\par\n}")
+        pictures = [b for b in word_blocks if b["kind"] == "picture"]
+        if word_problems or [(b["width"], b["height"]) for b in pictures] != [(37, 23)]:
+            failures.append("a picture in Word's RTF shape read as %s, not one of 37 x 23 (%s)"
+                            % ([(b["width"], b["height"]) for b in pictures], word_problems))
+        # A table in WORD's row form -- the cells, then the definition again in a group ending `\row` -- reads exactly
+        # as the same table written with the definition first alone.
+        word_rows = (good_rtf
+                     .replace(b"b\\cell\\row", b"b\\cell{\\trowd\\cellx100\\cellx200\\row}")
+                     .replace(b"\\pard\\intbl \\cell\\row", b"\\pard\\intbl \\cell{\\trowd\\clmgf\\cellx100\\clmrg\\cellx200\\row}"))
+        if word_rows == good_rtf or rtf_of(word_rows) != rtf_of(good_rtf):
+            failures.append("a table in Word's RTF row form did not read as the same table")
+        # Word: clean, then planted. The heading's level and weight come from its STYLE alone, so the reader must
+        # resolve styles to pass; the table's lower cell spans two columns.
+        import zipfile
+
+        def docx_of(document, styles_xml, numbering_xml=None, extra=None):
+            path = os.path.join(folder, "x.docx")
+            w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+            r = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+            rel = '<Relationship Id="%s" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/%s" Target="%s"/>'
+            with zipfile.ZipFile(path, "w") as zf:
+                zf.writestr("[Content_Types].xml", "<Types/>")
+                zf.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                            + rel.replace("relationships/%s", "relationships/officeDocument") % ("rId1", "word/document.xml") + "</Relationships>")
+                rels = rel % ("rId1", "styles", "styles.xml") + (rel % ("rId2", "numbering", "numbering.xml") if numbering_xml else "")
+                for name, data in (extra or {}).items():
+                    zf.writestr("word/" + name, data)
+                    rels += rel % ("rIdX", "image", name)
+                zf.writestr("word/_rels/document.xml.rels",
+                            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels + "</Relationships>")
+                zf.writestr("word/document.xml", "<w:document %s %s><w:body>%s</w:body></w:document>" % (w, r, document))
+                zf.writestr("word/styles.xml", "<w:styles %s>%s</w:styles>" % (w, styles_xml))
+                if numbering_xml:
+                    zf.writestr("word/numbering.xml", "<w:numbering %s>%s</w:numbering>" % (w, numbering_xml))
+            return read_docx(path)
+
+        good_styles = ('<w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults>'
+                       '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+                       '<w:style w:type="paragraph" w:styleId="Big"><w:name w:val="Big"/><w:basedOn w:val="Normal"/>'
+                       '<w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/></w:rPr></w:style>')
+        cell = '<w:tc>%s<w:p><w:r><w:t>%s</w:t></w:r></w:p></w:tc>'
+        good_docx = ('<w:p><w:pPr><w:pStyle w:val="Big"/></w:pPr><w:r><w:t>A title</w:t></w:r></w:p>'
+                     '<w:p><w:r><w:t xml:space="preserve">Some text in a </w:t></w:r><w:r><w:t>paragraph.</w:t></w:r></w:p>'
+                     '<w:tbl><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid><w:tr>' + cell % ("", "a") + cell % ("", "b") + '</w:tr>'
+                     '<w:tr>' + cell % ('<w:tcPr><w:gridSpan w:val="2"/></w:tcPr>', "c d") + '</w:tr></w:tbl>'
+                     '<w:p><w:del><w:r><w:delText>deleted</w:delText></w:r></w:del>'
+                     '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r></w:p>')
+        blocks, problems = docx_of(good_docx, good_styles)
+        s = score(label, blocks, True)
+        if problems or any(s[r] is not None and s[r] < BARS[r] for r in ROWS):
+            failures.append("the clean Word document did not pass: %s %s %s" % (problems, s, blocks))
+        measured = {
+            "text": (good_docx.replace("Some text in a ", "Other words entirely "), good_styles),
+            "tables": (good_docx.replace('<w:gridSpan w:val="2"/>', ""), good_styles),
+            "runs": (good_docx, good_styles.replace("<w:b/>", "")),
+            "headings": (good_docx, good_styles.replace('<w:outlineLvl w:val="0"/>', "")),
+        }
+        for row, (document, styles_xml) in measured.items():
+            got = score(label, docx_of(document, styles_xml)[0], True)
+            if got[row] is None or got[row] >= BARS[row]:
+                failures.append("a planted fault in the Word document's %s scored %s" % (row, got[row]))
+        if docx_of(good_docx, good_styles)[1] or not read_docx(os.path.join(folder, "x.html"))[1]:
+            failures.append("a file that is not a ZIP was read as a Word document")
+        # Down: a vMerge continued adds a row to the cell above; numbered and typed list items; a text box read once.
+        down = ('<w:tbl><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid>'
+                '<w:tr>' + cell % ('<w:tcPr><w:vMerge w:val="restart"/></w:tcPr>', "tall") + cell % ("", "x") + '</w:tr>'
+                '<w:tr>' + cell % ('<w:tcPr><w:vMerge/></w:tcPr>', "") + cell % ("", "y") + '</w:tr></w:tbl>')
+        tall = [c for c in docx_of(down, good_styles)[0][0]["cells"] if c["text"] == "tall"]
+        if len(tall) != 1 or tall[0]["rowSpan"] != 2:
+            failures.append("a cell merged down two rows was not read as one: %s" % tall)
+        numbering = ('<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+                     '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
+                     '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>')
+        listed = ('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>bulleted</w:t></w:r></w:p>'
+                  '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>counted</w:t></w:r></w:p>'
+                  '<w:p><w:r><w:t>2.</w:t></w:r><w:r><w:tab/><w:t>typed</w:t></w:r></w:p>'
+                  '<w:p><w:r><w:t xml:space="preserve">2. not a list</w:t></w:r></w:p>')
+        items = [(b["kind"], b["text"], b["ordered"]) for b in docx_of(listed, good_styles, numbering)[0]]
+        if items != [("listItem", "bulleted", False), ("listItem", "counted", True), ("listItem", "typed", True),
+                     ("paragraph", "2. not a list", False)]:
+            failures.append("lists were misread: %s" % items)
+        mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+        boxed = ('<w:p><w:r><mc:AlternateContent %s><mc:Choice Requires="wps"><w:drawing><w:txbxContent><w:p><w:r><w:t>in a box</w:t>'
+                 '</w:r></w:p></w:txbxContent></w:drawing></mc:Choice><mc:Fallback><w:pict><w:txbxContent><w:p><w:r><w:t>in a box</w:t>'
+                 '</w:r></w:p></w:txbxContent></w:pict></mc:Fallback></mc:AlternateContent></w:r><w:r><w:t>anchor</w:t></w:r></w:p>') % mc
+        got = [b["text"] for b in docx_of(boxed, good_styles)[0]]
+        if got != ["anchor", "in a box"]:
+            failures.append("a text box was not read once, after its anchor: %s" % got)
+        png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", 7, 5) + b"\x08\x02\x00\x00\x00"
+        a = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+        drawn = '<w:p><w:r><w:drawing><a:blip %s r:embed="rIdX"/></w:drawing></w:r></w:p>' % a
+        pictures = [(b["width"], b["height"]) for b in docx_of(drawn, good_styles, extra={"media/p.png": png})[0] if b["kind"] == "picture"]
+        if pictures != [(7, 5)]:
+            failures.append("a Word document's picture was not read at its pixels: %s" % pictures)
         # Pictures: a PNG's own size.
         png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", 7, 5) + b"\x08\x02\x00\x00\x00"
         if picture_size(png) != (7, 5):

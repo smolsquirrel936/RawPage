@@ -866,6 +866,14 @@ public:
     // anything is written (`error.export.exists`), each file through a part file (`error.export.writeFailed`). Answers
     // the bytes written. No document. Any thread.
     virtual Result<qint64> writeFlowFiles(const FlowFiles& files, const QString& path, bool overwrite) = 0;
+    // WORD'S OWN CONVERSION OF THIS DOCUMENT -- Stage 8 T15 (D8-27): `source` written as a save would write it into a
+    // SCRATCH FOLDER of its own, `convert` asked to make it into a file there, and that file put at `path` -- so whatever
+    // converts is handed a copy and never the person's file, and writes nowhere the person sees. The name is checked
+    // before anything is written (`error.export.exists`); the scratch folder is removed whatever happens. Refused by key:
+    // the copy (`source.write`'s), the conversion (`convert`'s), the placing (`writeFlowFiles`'). Answers the bytes put.
+    // Any thread; blocks for as long as `convert` does.
+    virtual Result<qint64> convertThroughOffice(RewriteSource& source, const OfficeConversion& convert, const QString& path,
+                                                bool overwrite) = 0;
 
     // MANY FILES MADE ONE -- Stage 7 T10 (`Stage7-Assembly-Plan.md` D7-16, `core/doc/Merge.h`). Each input read from its
     // path through the first-party reader, its pages copied with their comments, links, outline, form fields and

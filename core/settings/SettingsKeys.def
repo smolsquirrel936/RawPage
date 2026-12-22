@@ -393,6 +393,15 @@ RAWPAGE_SETTING(convertFrom, exportColourSpace, ImageColour,
 RAWPAGE_SETTING(convertFrom, textLayoutPreserving, bool,
                 "convertFrom/textLayoutPreserving", false, ConvertFromPdf, true)
 
+// WHICH ENGINE WRITES WORD AND RTF -- Stage 8 T15 (D8-27; guide A-88, A-89): `firstParty`, RawPage's own writers, or
+// `officeBridge`, the installed Word's own conversion (`platform::IOfficeBridge`). The export's dialog opens on it --
+// the bridge disabled where Word is not installed -- and the shell writes back what the person chose. The DEFAULT is
+// what guide §3.2's rule chose on both engines' figures (A-89, 2026-12-23): RawPage's own meets all seven bars over the
+// thirteen files, Word's conversion none, for Word and for RTF alike -- a bar read over the files' mean, the user's
+// decision (guide §3.2; `Implementation-Plan.md` §8, O1).
+RAWPAGE_SETTING(convertFrom, officeEngine, OfficeEngine,
+                "convertFrom/officeEngine", OfficeEngine::FirstParty, ConvertFromPdf, true)
+
 // THE BATES NUMBERING THE BATES DIALOG OFFERS FIRST -- Stage 7 T14 (D7-14, D7-22, guide A-92, A-93): the first number, how
 // many digits it is padded to, and the text before and after it (`core::BatesFormat`). The dialog's choice is the run's;
 // these change no page already numbered. The start's range is what an `int` holds; the digits are `core::BatesFormat`'s

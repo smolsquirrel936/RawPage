@@ -1,6 +1,7 @@
 #include "core/export/FlowExport.h"
 
 #include "core/doc/Rewrite.h"
+#include "core/export/DocxWriter.h"
 #include "core/export/RtfWriter.h"
 
 #include <QFileInfo>
@@ -9,7 +10,7 @@
 
 namespace rawpage::core {
 
-FlowFiles FlowExport::render(const FlowDocument& flow, const FlowExportRequest& request)
+Result<FlowFiles> FlowExport::render(const FlowDocument& flow, const FlowExportRequest& request)
 {
     switch (request.format) {
     case FlowFormat::Text: {
@@ -24,8 +25,15 @@ FlowFiles FlowExport::render(const FlowDocument& flow, const FlowExportRequest& 
         files.main = RtfWriter::write(flow);
         return files;
     }
+    case FlowFormat::Docx: {
+        Result<std::string> package = DocxWriter::write(flow);
+        if (!package) return package.error();
+        FlowFiles files;
+        files.main = std::move(package.value());
+        return files;
     }
-    return {};
+    }
+    return FlowFiles{};
 }
 
 Result<FlowExportReport> FlowExport::run(FlowExportRequest request, RewriteSource* source, const QString& sourceRefusal,
@@ -53,8 +61,9 @@ Result<FlowExportReport> FlowExport::run(FlowExportRequest request, RewriteSourc
     }
     FlowDocument flow = FlowBuilder::build(request.pages, request.title);
     flow.picturesLeft = left;
-    const FlowFiles files = render(flow, request);
-    Result<qint64> written = write(files, request.path, request.overwrite);
+    const Result<FlowFiles> files = render(flow, request);
+    if (!files) return files.error();
+    Result<qint64> written = write(files.value(), request.path, request.overwrite);
     if (!written) return written.error();
     report.path = request.path;
     report.bytes = written.value();

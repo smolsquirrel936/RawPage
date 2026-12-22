@@ -30,6 +30,7 @@ QString titleOf(core::FlowFormat format)
     case core::FlowFormat::Text: return catalog::translate(catalog::key::ExportsFlowTitleText);
     case core::FlowFormat::Html: return catalog::translate(catalog::key::ExportsFlowTitleHtml);
     case core::FlowFormat::Rtf: return catalog::translate(catalog::key::ExportsFlowTitleRtf);
+    case core::FlowFormat::Docx: return catalog::translate(catalog::key::ExportsFlowTitleWord);
     }
     return QString();
 }
@@ -40,6 +41,7 @@ QString filterOf(core::FlowFormat format)
     case core::FlowFormat::Text: return catalog::translate(catalog::key::ExportsFilterText);
     case core::FlowFormat::Html: return catalog::translate(catalog::key::ExportsFilterHtml);
     case core::FlowFormat::Rtf: return catalog::translate(catalog::key::ExportsFilterRtf);
+    case core::FlowFormat::Docx: return catalog::translate(catalog::key::ExportsFilterWord);
     }
     return QString();
 }
@@ -86,6 +88,18 @@ TextExportDialog::TextExportDialog(const Offer& offer, QWidget* parent) : QDialo
     pictureGroup->addButton(beside_);
     inside_->setChecked(true);
 
+    firstParty_ = new QRadioButton(catalog::translate(catalog::key::ExportsEngineFirstParty), this);
+    firstParty_->setObjectName(QStringLiteral("flowEngineFirstParty"));
+    word_ = new QRadioButton(catalog::translate(offer.wordAvailable ? catalog::key::ExportsEngineWord : catalog::key::ExportsEngineWordAbsent), this);
+    word_->setObjectName(QStringLiteral("flowEngineWord"));
+    word_->setEnabled(offer.wordAvailable);
+    auto* engineGroup = new QButtonGroup(this);
+    engineGroup->addButton(firstParty_);
+    engineGroup->addButton(word_);
+    // Word only where Word is offered -- for Word and RTF -- and only where it is installed.
+    const bool officeFormat = offer.format == core::FlowFormat::Docx || offer.format == core::FlowFormat::Rtf;
+    (officeFormat && offer.wordAvailable && offer.engine == core::OfficeEngine::OfficeBridge ? word_ : firstParty_)->setChecked(true);
+
     problem_ = new QLabel(this);
     problem_->setObjectName(QStringLiteral("flowProblem"));
     problem_->setWordWrap(true);
@@ -121,6 +135,15 @@ TextExportDialog::TextExportDialog(const Offer& offer, QWidget* parent) : QDialo
         inside_->hide();
         beside_->hide();
     }
+    if (offer.format == core::FlowFormat::Docx || offer.format == core::FlowFormat::Rtf) {
+        auto* engine = new QVBoxLayout;
+        engine->addWidget(firstParty_);
+        engine->addWidget(word_);
+        form->addRow(catalog::translate(catalog::key::ExportsEngine), engine);
+    } else {
+        firstParty_->hide();
+        word_->hide();
+    }
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     export_ = buttons->button(QDialogButtonBox::Ok);
@@ -136,13 +159,19 @@ TextExportDialog::TextExportDialog(const Offer& offer, QWidget* parent) : QDialo
 
     connect(browse, &QPushButton::clicked, this, [this] { this->browse(); });
     connect(pageGroup, &QButtonGroup::buttonToggled, this, [this] { follow(); });
+    connect(engineGroup, &QButtonGroup::buttonToggled, this, [this] { follow(); });
     for (QLineEdit* edit : {rangeText_, path_}) connect(edit, &QLineEdit::textChanged, this, [this] { follow(); });
     follow();
 }
 
 void TextExportDialog::follow()
 {
-    rangeText_->setEnabled(range_->isChecked());
+    // Word converts the whole document: the pages are all, and the other two are not offered.
+    const bool whole = word_->isChecked();
+    if (whole && !all_->isChecked()) all_->setChecked(true);
+    current_->setEnabled(!whole);
+    range_->setEnabled(!whole);
+    rangeText_->setEnabled(range_->isChecked() && !whole);
     // THE FOLDER IT WOULD MAKE, named as the person will find it.
     beside_->setText(catalog::translate(catalog::key::ExportsPicturesBeside)
                          .arg(core::HtmlWriter::folderFor(QFileInfo(path_->text().trimmed()).completeBaseName())));
@@ -171,6 +200,7 @@ TextExportDialog::Choice TextExportDialog::choice() const
     out.path = path_->text().trimmed();
     out.layoutPreserving = layout_->isChecked();
     out.picturesBeside = beside_->isChecked();
+    out.engine = word_->isChecked() ? core::OfficeEngine::OfficeBridge : core::OfficeEngine::FirstParty;
     return out;
 }
 
@@ -194,6 +224,7 @@ QString TextExportDialog::extensionOf(core::FlowFormat format)
     case core::FlowFormat::Text: return QStringLiteral(".txt");
     case core::FlowFormat::Html: return QStringLiteral(".html");
     case core::FlowFormat::Rtf: return QStringLiteral(".rtf");
+    case core::FlowFormat::Docx: return QStringLiteral(".docx");
     }
     return QString();
 }
