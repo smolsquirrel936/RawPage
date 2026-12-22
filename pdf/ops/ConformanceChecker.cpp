@@ -265,6 +265,12 @@ private:
              std::optional<core::PdfRect> box = {});
     const CosObject* fetch(long long number);
     const CosObject* resolve(const CosObject& value) { return value.isReference() ? fetch(value.reference().number) : &value; }
+    // A name entry through a reference: pdfTeX writes an included figure's `/BaseFont` as `400 0 R` (guide I-50).
+    std::string nameIn(const CosObject& dictionary, std::string_view key)
+    {
+        const CosObject* value = resolve(dictionary.get(key));
+        return value != nullptr && value->isName() ? value->text() : std::string();
+    }
     // The object a value is, or the holder's where it is written inside it.
     static long long numberOr(const CosObject& value, long long holder) { return value.isReference() ? value.reference().number : holder; }
     void references(const CosObject& value, std::vector<long long>& out, int depth) const;
@@ -816,7 +822,7 @@ void Check::fonts()
         const CosObject& dictionary = font.dictionary;
         const std::string subtype = dictionary.get("Subtype").isName() ? dictionary.get("Subtype").text() : std::string();
         if (subtype == "Type3") continue;
-        const QString name = dictionary.get("BaseFont").isName() ? text(dictionary.get("BaseFont").text()) : QString();
+        const QString name = text(nameIn(dictionary, "BaseFont"));
         const CosObject* holder = &dictionary;
         if (subtype == "Type0") {
             const CosObject* descendants = resolve(dictionary.get("DescendantFonts"));
@@ -852,7 +858,7 @@ void Check::fonts()
 // A subset Type 1 font's `/CharSet` against its program (guide I-47; the rule's row says what each part asks).
 void Check::charSet(long long object, const CosObject& font, const CosObject& descriptor)
 {
-    const std::string base = font.get("BaseFont").isName() ? font.get("BaseFont").text() : std::string();
+    const std::string base = nameIn(font, "BaseFont");
     if (!ConformanceChecker::subsetName(base)) return;
     bool type1 = true;
     long long program = -1;
@@ -908,7 +914,7 @@ void Check::widths(long long object, const CosObject& font, const CosObject& des
     const bool trueType = font.get("Subtype").isName() && font.get("Subtype").text() == "TrueType";
     const bool symbolic = (resolve(descriptor.get("Flags")) != nullptr ? resolve(descriptor.get("Flags"))->integerValue() : 0) & 4;
     const SimpleEncoding encoding = simpleEncodingOf(font, [this](const CosObject& value) { return resolve(value); });
-    const QString name = font.get("BaseFont").isName() ? text(font.get("BaseFont").text()) : QString();
+    const QString name = text(nameIn(font, "BaseFont"));
     bool glyphMissing = false;
     bool widthWrong = false;
     for (const CharCode& code : use.codes) {

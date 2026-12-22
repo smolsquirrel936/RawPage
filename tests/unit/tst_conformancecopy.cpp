@@ -1396,7 +1396,9 @@ TEST_CASE("conformance a subset Type 1 font's CharSet is held to its program as 
                                                                : std::nullopt));
     };
     // What veraPDF 1.30.4 said of each, measured 2026-12-22 (guide I-47): part 1 faults a list missing a glyph or no
-    // list; parts 2 and 3 fault a list that is not the glyphs exactly, and no list is no fault.
+    // list; parts 2 and 3 fault a list that is not the glyphs exactly, and no list is no fault. NOT COVERED here
+    // (convention 19): the fixture SHOWS every glyph its program holds, so this matrix cannot tell the program's glyphs
+    // from the glyphs shown -- where our part 1 is stricter than veraPDF's test (guide I-50); A-149 holds that apart.
     struct Case {
         const char* what;
         std::string bytes;
@@ -1441,7 +1443,8 @@ TEST_CASE("conformance a subset Type 1 font's CharSet is held to its program as 
             auto value = opened.value().table.fetch(number);
             if (!value || !value.value().object.isDictionary()) continue;
             const pdf::cos::CosObject& object = value.value().object;
-            if (!object.get("FontName").isName() || object.get("FontName").text() != "RPCTYA+RawPageCorpusType1") continue;
+            const pdf::cos::CosObject fontName = resolved(opened.value().table, object.get("FontName"));   // a reference (guide I-50)
+            if (!fontName.isName() || fontName.text() != "RPCTYA+RawPageCorpusType1") continue;
             ++fonts;
             REQUIRE(object.get("CharSet").isString());
             CHECK(ConformanceChecker::charSetNames(object.get("CharSet").text()) == std::set<std::string>{"a", "b"});
@@ -1471,6 +1474,102 @@ TEST_CASE("conformance a subset Type 1 font's CharSet is held to its program as 
     REQUIRE(one.hasValue());
     CHECK_FALSE(one.value().report.claimed);
     CHECK(rulesLeft(*one.value().report.conformance).count("fontCharSet") == 1);
+}
+
+TEST_CASE("conformance a font's name is read through a reference and part 1 asks every glyph of the program",
+          "[conformancecopy][S8-I-50][A-149]")
+{
+    const std::string file = read("export/conform/bad-fontCharSet.pdf");
+    const Type1Font font = charSetFont(file);
+    const pdf::cos::CosObject dictionary = objectOf(file, font.font);
+    const pdf::cos::CosObject descriptor = objectOf(file, font.descriptor);
+    // The fixture keeps pdfTeX's shape for a figure's font: both names are references, the font drawn in a form.
+    REQUIRE(dictionary.get("BaseFont").isReference());
+    REQUIRE(descriptor.get("FontName").isReference());
+    const QString name = QStringLiteral("RPCTYA+RawPageCorpusType1");
+    const auto contextOf = [](const core::ConformanceReports& reports, ConformanceTarget target, const char* rule) {
+        for (const core::ConformanceViolation& v : reports.of(target)->violations)
+            if (v.rule == QLatin1String(rule)) return v.context;
+        return QStringLiteral("<none>");
+    };
+
+    // The three places the check names a font, each through the reference: the CharSet rule (which skipped a font it
+    // could not name), an unembedded font's, and a width's.
+    auto checked = ConformanceChecker::check(file);
+    REQUIRE(checked.hasValue());
+    CHECK(contextOf(checked.value(), ConformanceTarget::PdfA1b, "fontCharSet") == name);
+    CHECK(contextOf(checked.value(), ConformanceTarget::PdfA2b, "fontCharSet") == name);
+    {
+        auto bare = ConformanceChecker::check(withObject(file, font.descriptor, withKey(descriptor, "FontFile", std::nullopt)));
+        REQUIRE(bare.hasValue());
+        CHECK(contextOf(bare.value(), ConformanceTarget::PdfA1b, "fontNotEmbedded") == name);
+    }
+    {
+        // The width rule reads TrueType and CFF programs, not a Type 1 `/FontFile`: the page's TrueType face is made to
+        // name itself through the same reference, with every width wrong.
+        long long face = -1;
+        pdf::cos::CosObject faceDictionary;
+        auto opened = pdf::cos::openWithRepair(file);
+        REQUIRE(opened.hasValue());
+        for (const long long number : pdf::cos::FullWriter::reachable(opened.value().table)) {
+            auto value = opened.value().table.fetch(number);
+            if (value && value.value().object.isDictionary() && value.value().object.get("Subtype").isName()
+                && value.value().object.get("Subtype").text() == "TrueType") {
+                face = number;
+                faceDictionary = value.value().object;
+            }
+        }
+        REQUIRE(face > 0);
+        const pdf::cos::CosObject* widths = faceDictionary.find("Widths");
+        REQUIRE(widths != nullptr);
+        REQUIRE(widths->isArray());
+        std::vector<pdf::cos::CosObject> narrow(widths->items().size(), pdf::cos::CosObject::makeInteger(1));
+        const pdf::cos::CosObject renamed = withKey(withKey(faceDictionary, "Widths", pdf::cos::CosObject::makeArray(narrow)),
+                                                    "BaseFont", dictionary.get("BaseFont"));
+        auto wrong = ConformanceChecker::check(withObject(file, face, renamed));
+        REQUIRE(wrong.hasValue());
+        CHECK(contextOf(wrong.value(), ConformanceTarget::PdfA1b, "fontWidths").startsWith(name + QLatin1Char(' ')));
+    }
+    // The control: the reference is FOLLOWED, not taken as a subset -- one to a name that does not say subset is asked
+    // nothing, as a plain name is (A-146).
+    {
+        const long long nameObject = dictionary.get("BaseFont").reference().number;
+        auto whole = ConformanceChecker::check(withObject(file, nameObject, pdf::cos::CosObject::makeName("RawPageCorpusType1")));
+        REQUIRE(whole.hasValue());
+        CHECK(violationsOf(whole.value(), ConformanceTarget::PdfA1b, "fontCharSet") == 0);
+        CHECK(violationsOf(whole.value(), ConformanceTarget::PdfA2b, "fontCharSet") == 0);
+    }
+
+    // Part 1 asks every glyph of the PROGRAM, as its clause says ("the character names defined in the font subset") --
+    // stricter than veraPDF 1.30.4's test, which passed M-04's paper's lists of the glyphs SHOWN (guide I-50, the user's
+    // choice 2026-12-22). The form made to show `a` alone, the list `/a`: part 1 faults it; parts 2 and 3 too, as veraPDF.
+    {
+        long long form = -1;
+        auto opened = pdf::cos::openWithRepair(file);
+        REQUIRE(opened.hasValue());
+        for (const long long number : pdf::cos::FullWriter::reachable(opened.value().table)) {
+            auto value = opened.value().table.fetch(number);
+            if (value && value.value().object.isStream() && value.value().object.get("Subtype").isName()
+                && value.value().object.get("Subtype").text() == "Form")
+                form = number;
+        }
+        REQUIRE(form > 0);
+        const pdf::cos::CosObject original = objectOf(file, form);
+        std::vector<pdf::cos::CosObject::Entry> entries;
+        for (const auto& entry : original.entries())
+            if (entry.key != "Length" && entry.key != "Filter" && entry.key != "DecodeParms") entries.push_back(entry);
+        const std::string showsA = withObject(file, form, pdf::cos::CosObject::makeStream(entries, pdf::cos::CosStreamData{}),
+                                              std::string("BT /Ft 24 Tf 1 0 0 1 48 300 Tm (a) Tj ET\n"));
+        auto shown = ConformanceChecker::check(showsA);
+        REQUIRE(shown.hasValue());
+        CHECK(violationsOf(shown.value(), ConformanceTarget::PdfA1b, "fontCharSet") == 1);
+        CHECK(violationsOf(shown.value(), ConformanceTarget::PdfA2b, "fontCharSet") == 1);
+        // Its copy writes the program's glyphs, which both readings accept, and claims.
+        auto copy = copyOf(showsA, ConformanceTarget::PdfA1b);
+        REQUIRE(copy.hasValue());
+        CHECK(copy.value().report.claimed);
+        CHECK(noted(copy.value(), "conformance.changed", QStringLiteral("CharSet ") + name));
+    }
 }
 
 TEST_CASE("conformance part 1 admits PDF 1.4's annotation types and not Polygon or PolyLine", "[conformancecopy][S8-I-49][A-147]")

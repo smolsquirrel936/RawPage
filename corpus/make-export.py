@@ -1993,30 +1993,42 @@ def type1_program(name, glyphs):
     return clear, encrypt(private, 55665), (b"0" * 64 + b"\n") * 8 + b"cleartomark\n"
 
 
-def subset_type1(record, charset):
-    """A subset Type 1 font, `/Ft`, of three glyphs (.notdef, a, b) and the `/CharSet` given (guide I-47)."""
+def subset_type1(record, charset, referenced_names=False):
+    """A subset Type 1 font, `/Ft`, of three glyphs (.notdef, a, b) and the `/CharSet` given (guide I-47). With
+    `referenced_names` its `/BaseFont` and `/FontName` are each an object of their own, `400 0 R`, as pdfTeX writes the
+    fonts of a figure it includes (guide I-50)."""
     def make(doc):
         clear, private, trailer = type1_program(b"RawPageCorpusType1", [
             (b".notdef", 250, None), (b"a", 500, (50, 0, 450, 500)), (b"b", 500, (50, 0, 450, 700))])
         program = doc.pdf.add_stream([(b"/Length1", pb.num(len(clear))), (b"/Length2", pb.num(len(private))),
                                       (b"/Length3", pb.num(len(trailer)))], clear + private + trailer)
+        name = b"/RPCTYA+RawPageCorpusType1"
+        font_name = pb.ref(doc.pdf.add(name)) if referenced_names else name
+        base_font = pb.ref(doc.pdf.add(name)) if referenced_names else name
         descriptor = doc.pdf.add(pb.dictionary([
-            (b"/Type", b"/FontDescriptor"), (b"/FontName", b"/RPCTYA+RawPageCorpusType1"), (b"/Flags", b"32"),
+            (b"/Type", b"/FontDescriptor"), (b"/FontName", font_name), (b"/Flags", b"32"),
             (b"/FontBBox", b"[ 0 0 600 700 ]"), (b"/ItalicAngle", b"0"), (b"/Ascent", b"700"), (b"/Descent", b"0"),
             (b"/CapHeight", b"700"), (b"/StemV", b"80"), (b"/CharSet", b"(" + charset + b")"), (b"/FontFile", pb.ref(program))]))
         record["font"] = doc.pdf.add(pb.dictionary([
-            (b"/Type", b"/Font"), (b"/Subtype", b"/Type1"), (b"/BaseFont", b"/RPCTYA+RawPageCorpusType1"), (b"/FirstChar", b"97"),
+            (b"/Type", b"/Font"), (b"/Subtype", b"/Type1"), (b"/BaseFont", base_font), (b"/FirstChar", b"97"),
             (b"/LastChar", b"98"), (b"/Widths", b"[ 500 500 ]"), (b"/Encoding", b"/WinAnsiEncoding"),
             (b"/FontDescriptor", pb.ref(descriptor))]))
         return (b"/Ft", pb.ref(record["font"]))
     return make
 
 
-@bad("fontCharSet", "PDF/A-1b", "A subset Type 1 font's /CharSet lists /a, and its program holds /b too (guide I-47).")
+@bad("fontCharSet", "PDF/A-1b", "A subset Type 1 font's /CharSet lists /a, and its program holds /b too (guide I-47); "
+     "the font is drawn in a form, its /BaseFont and /FontName each a reference, as pdfTeX writes a figure's (guide I-50).")
 def bad_font_charset(name):
     record = {}
-    data, _ = a1(name, fonts_extra=[subset_type1(record, b"/a")],
-                 ops_extra=[DRAW_JPEG, b"BT /Ft 24 Tf 1 0 0 1 48 300 Tm (ab) Tj ET"])
+    font = subset_type1(record, b"/a", referenced_names=True)
+
+    def form(doc):
+        key, ref = font(doc)
+        return b"/Fz", doc.pdf.add_stream([(b"/Type", b"/XObject"), (b"/Subtype", b"/Form"), (b"/BBox", pb.rect(0, 0, 595, 842)),
+                                           (b"/Resources", pb.dictionary([(b"/Font", pb.dictionary([(key, ref)]))]))],
+                                          b"BT /Ft 24 Tf 1 0 0 1 48 300 Tm (ab) Tj ET\n")
+    data, _ = a1(name, resources=with_xobjects(record, more=[form]), ops_extra=[DRAW_JPEG, b"/Fz Do"])
     return data, record["font"], 0, "/CharSet (/a)", None
 
 

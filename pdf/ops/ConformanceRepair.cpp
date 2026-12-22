@@ -940,7 +940,9 @@ private:
         for (const long long number : cos::FullWriter::reachable(e_.table())) {
             const CosObject* value = e_.current(number);
             if (value == nullptr || !value->isDictionary() || !isName(value->get("Type"), "FontDescriptor")) continue;
-            const std::string fontName = value->get("FontName").isName() ? value->get("FontName").text() : std::string();
+            // Through a reference too, as pdfTeX writes an included figure's names (guide I-50).
+            const CosObject* named = e_.resolve(value->get("FontName"));
+            const std::string fontName = named != nullptr && named->isName() ? named->text() : std::string();
             if (!ConformanceChecker::subsetName(fontName)) continue;
             bool type1 = true;
             long long program = -1;
