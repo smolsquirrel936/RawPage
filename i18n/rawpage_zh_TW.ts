@@ -9780,6 +9780,10 @@
         <translation>內嵌字型缺少其所繪字元的字符</translation>
     </message>
     <message>
+        <source>conformance.rule.fontCharSet</source>
+        <translation>Type 1 子集字型的字元集未列出其字符</translation>
+    </message>
+    <message>
         <source>conformance.rule.fieldAppearance</source>
         <translation>表單欄位沒有外觀</translation>
     </message>
@@ -9969,7 +9973,7 @@
     </message>
     <message>
         <source>conformance.unchecked.fontPrograms</source>
-        <translation>字型程式：有效性、子集字元集、符號字型 cmap、複合字型寬度</translation>
+        <translation>字型程式：有效性、符號字型 cmap、複合字型寬度</translation>
     </message>
     <message>
         <source>conformance.unchecked.xmpSchemas</source>

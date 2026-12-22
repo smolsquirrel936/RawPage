@@ -364,6 +364,8 @@
       "reason": "a conformance fixture (Stage 8 T11, D8-18): its good twin export/conform/good-a1b.pdf is captured, and this file differs from it by one fault the checker reads, not by its pixels" },
     { "file": "export/conform/bad-pageTree.pdf",
       "reason": "a conformance fixture (Stage 8 guide I-26, D8-18): its good twin export/conform/good-a1b.pdf is captured, and this file differs from it by one fault the checker reads, not by its pixels" },
+    { "file": "export/conform/bad-fontCharSet.pdf",
+      "reason": "a conformance fixture (Stage 8 guide I-47, D8-18): its good twin export/conform/good-a1b.pdf is captured, and this file differs from it by one fault the checker reads, not by its pixels" },
     { "file": "export/conform/bad-optionalContentConfig.pdf",
       "reason": "a conformance fixture (Stage 8 guide I-26, D8-18): its good twin export/conform/good-a2b.pdf is captured, and this file differs from it by one fault the checker reads, not by its pixels" },
     { "file": "export/conform/bad-pageResources.pdf",

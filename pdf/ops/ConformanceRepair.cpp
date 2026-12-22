@@ -10,6 +10,7 @@
 #include "pdf/cos/filters/Filter.h"
 #include "pdf/ops/ConformanceChecker.h"
 #include "pdf/ops/ContentWalker.h"
+#include "pdf/ops/FontSubsetter.h"
 #include "pdf/ops/MetadataOps.h"
 #include "pdf/ops/PageOps.h"
 
@@ -204,6 +205,7 @@ public:
         if (pdfa && !skipped("annotations")) annotations();
         if (pdfa && !skipped("attachments")) attachments();
         if (pdfa && !skipped("images")) images();
+        if (pdfa && !skipped("charSets")) charSets();
         if ((partOne(target_) || target_ == ConformanceTarget::PdfX1a) && !skipped("pageGroup")) pageGroups();
         if (pdfa && !skipped("intent")) intent();
         if (!core::isPdfA(target_) && !skipped("trimBox")) trimBoxes();
@@ -929,6 +931,55 @@ private:
         }
     }
 
+    // --- A subset Type 1 font's /CharSet (guide I-47) ------------------------------------------------
+    // Written as its program's glyphs, `.notdef` aside, where the part asks for it or the one there is wrong: what part 1
+    // and parts 2 and 3 both accept. A program that does not read: in parts 2 and 3 the list is taken out -- it is not
+    // asked for; in part 1 it is left, and the check says so.
+    void charSets()
+    {
+        for (const long long number : cos::FullWriter::reachable(e_.table())) {
+            const CosObject* value = e_.current(number);
+            if (value == nullptr || !value->isDictionary() || !isName(value->get("Type"), "FontDescriptor")) continue;
+            const std::string fontName = value->get("FontName").isName() ? value->get("FontName").text() : std::string();
+            if (!ConformanceChecker::subsetName(fontName)) continue;
+            bool type1 = true;
+            long long program = -1;
+            if (const CosObject* one = value->find("FontFile"); one != nullptr && one->isReference()) {
+                program = one->reference().number;
+            } else if (const CosObject* three = value->find("FontFile3"); three != nullptr && three->isReference()) {
+                const CosObject* stream = e_.current(three->reference().number);
+                if (stream == nullptr || !isName(stream->get("Subtype"), "Type1C")) continue;
+                type1 = false;
+                program = three->reference().number;
+            } else {
+                continue;
+            }
+            std::optional<std::set<std::string>> names;
+            if (auto fetched = e_.table().fetch(program); fetched && fetched.value().object.isStream()) {
+                if (auto bytes = cos::decodeStream(fetched.value().object, e_.table().sourceOf(program)))
+                    names = programGlyphNames(std::string_view(reinterpret_cast<const char*>(bytes.value().data()), bytes.value().size()), type1);
+            }
+            const CosObject* written = e_.resolve(value->get("CharSet"));
+            std::optional<std::set<std::string>> listed;
+            if (written != nullptr && written->isString()) listed = ConformanceChecker::charSetNames(written->text());
+            const QString font = QString::fromStdString(fontName);
+            if (!names) {
+                if (listed && !partOne(target_)) {
+                    e_.set(number, without(*value, {"CharSet"}));
+                    e_.note("conformance.removed", number, QStringLiteral("CharSet %1").arg(font));
+                }
+                continue;
+            }
+            const bool wrong = partOne(target_) ? (!listed || !std::includes(listed->begin(), listed->end(), names->begin(), names->end()))
+                                                : (listed && *listed != *names);
+            if (!wrong) continue;
+            std::string charSet;
+            for (const std::string& name : *names) charSet += "/" + name;
+            e_.set(number, with(*value, "CharSet", CosObject::makeString(charSet)));
+            e_.note("conformance.changed", number, QStringLiteral("CharSet %1").arg(font));
+        }
+    }
+
     // --- A page's own group, alone ------------------------------------------------------------
     void pageGroups()
     {
@@ -1165,6 +1216,21 @@ private:
                     e_.set(infoNumber, without(*dictionary, {std::string_view(core::Metadata::infoKey(field))}));
                     e_.note("conformance.changed", infoNumber, QStringLiteral("date %1").arg(QLatin1String(core::Metadata::infoKey(field))));
                 }
+            }
+        }
+        // Guide I-46: an Info entry that is there and empty -- `hyperref` writes four -- has no counterpart, which part 1
+        // asks for; it says nothing, and goes.
+        if (partOne(target_) && infoNumber >= 0 && !skipped("emptyInfo")) {
+            for (int f = 0; f < core::Metadata::kFieldCount; ++f) {
+                const auto field = static_cast<core::Metadata::Field>(f);
+                if (!info.info(field).isEmpty()) continue;
+                const CosObject* dictionary = e_.current(infoNumber);
+                if (dictionary == nullptr || !dictionary->isDictionary()) break;
+                const char* key = core::Metadata::infoKey(field);
+                const CosObject* entry = e_.resolve(dictionary->get(key));
+                if (entry == nullptr || entry->isNull()) continue;
+                e_.set(infoNumber, without(*dictionary, {std::string_view(key)}));
+                e_.note("conformance.removed", infoNumber, QStringLiteral("empty %1").arg(QLatin1String(key)));
             }
         }
         const std::vector<std::pair<core::XmpField, QString>> values = valuesOf(info);

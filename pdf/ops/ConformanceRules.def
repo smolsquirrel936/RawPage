@@ -90,6 +90,11 @@ RAWPAGE_CONFORMANCE_RULE(FontNotEmbedded,       "fontNotEmbedded",       AALL|XA
 RAWPAGE_CONFORMANCE_RULE(FontWidths,            "fontWidths",            AALL,      "6.3.6",  "6.2.11.5",   "conformance.rule.fontWidths")
 // Stage 8 guide I-26: a code a simple font DRAWS that its embedded program has no glyph for -- it draws `.notdef`.
 RAWPAGE_CONFORMANCE_RULE(FontGlyphs,            "fontGlyphs",            AALL,      "6.3.5",  "6.2.11.4.1", "conformance.rule.fontGlyphs")
+// Stage 8 guide I-47: a SUBSET Type 1 font's `/CharSet` (`ABCDEF+` names it a subset) against its program's glyphs,
+// `.notdef` aside -- as veraPDF 1.30.4 reads it, measured 2026-12-22: part 1 asks for the list and for every glyph in it
+// (a name more is admitted); parts 2 and 3 admit no list, and hold one that is there to the glyphs exactly. A program this
+// cannot read is a fault wherever the list is asked for or there to be held.
+RAWPAGE_CONFORMANCE_RULE(FontCharSet,           "fontCharSet",           AALL,      "6.3.5",  "6.2.11.4.2", "conformance.rule.fontCharSet")
 RAWPAGE_CONFORMANCE_RULE(TrueTypeEncoding,      "trueTypeEncoding",      AALL,      "6.3.7",  "6.2.11.6",   "conformance.rule.trueTypeEncoding")
 
 // ---- Annotations, actions, forms ---------------------------------------------------------------------------------------

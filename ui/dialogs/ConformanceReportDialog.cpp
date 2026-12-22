@@ -129,6 +129,11 @@ ConformanceReportDialog::~ConformanceReportDialog()
     disconnect(copy_, nullptr, this, nullptr);
 }
 
+QSize ConformanceReportDialog::sizeHint() const
+{
+    return QDialog::sizeHint().expandedTo(openingSize());
+}
+
 bool ConformanceReportDialog::check()
 {
     if (checking_ || !runner_.check) return false;

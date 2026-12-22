@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "ui/dialogs/ConformanceReportDialog.h"
+#include "ui/dialogs/DialogSizer.h"
 #include "ui/shell/Catalog.h"
 
 #include <QApplication>
@@ -282,4 +283,27 @@ TEST_CASE("conformancedialog no rule shows a placeholder and what is left names 
         }
         QCoreApplication::removeTranslator(&catalog);
     }
+}
+
+// Stage 8 guide I-48, the user's at M-04: the report opened at its content's 662 by 568 on a screen of 2,560 by 1,440 --
+// a strip on a 4K monitor. It asks for 1250 by 650 of Qt's units now, its content's size where that is more, and the
+// dialog sizer still caps it to its screen (offscreen's 800 by 800 here, so the cap is seen too).
+TEST_CASE("conformancedialog asks to open at 1250 by 650 and is capped by its screen", "[conformancedialog][S8-I-48][A-148]")
+{
+    FakeRunner fake;
+    ConformanceReportDialog dialog(ConformanceTarget::PdfA2b, fake.runner());
+    CHECK(ConformanceReportDialog::openingSize() == QSize(1250, 650));
+    CHECK(dialog.sizeHint() == ConformanceReportDialog::openingSize());
+    const QSize content = ui::DialogSizer::contentSize(dialog);
+    CHECK(content.width() >= 1250);
+    CHECK(content.height() >= 650);
+    // The control: what the dialog's own layout asks is less -- the size it opened at before.
+    CHECK(dialog.QDialog::sizeHint().width() < 1250);
+    ui::DialogSizer sizer;
+    sizer.install(*qApp);
+    dialog.show();
+    QApplication::processEvents();
+    const QSize available = ui::DialogSizer::availableFor(dialog);
+    CHECK(dialog.size() == content.boundedTo(available));
+    dialog.hide();
 }

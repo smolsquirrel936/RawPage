@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-fontCharSet.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "fontCharSet",
+ "object": 13,
+ "page": 0,
+ "fault": "A subset Type 1 font's /CharSet lists /a, and its program holds /b too (guide I-47).",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/CharSet (/a)",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

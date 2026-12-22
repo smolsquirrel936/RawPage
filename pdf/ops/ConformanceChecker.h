@@ -73,6 +73,8 @@
 #include <QString>
 
 #include <optional>
+#include <set>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -135,6 +137,10 @@ public:
     // of fields (`xmpMM:History`'s events) is held to HAVING fields; which, and of what, is not read.
     static std::optional<core::XmpPacket::ValueForm> xmpPropertyForm(const QString& namespaceUri, const QString& localName);
     static bool xmpValueFits(const core::XmpPacket::PropertyValue& value);
+    // Guide I-47: a font name that says it is a subset -- six capitals and `+`; and a `/CharSet` string's names, `.notdef`
+    // aside.
+    static bool subsetName(std::string_view name);
+    static std::set<std::string> charSetNames(std::string_view charSet);
     static std::optional<long long> pageTreeFault(cos::XrefTable& table);
     static QString jpxFault(std::string_view data);
 };

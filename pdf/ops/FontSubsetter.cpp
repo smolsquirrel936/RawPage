@@ -867,4 +867,116 @@ std::optional<int> standardWidth(std::string_view name, unsigned code) noexcept
     return std::nullopt;
 }
 
+namespace {
+
+bool type1Space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\0'; }
+bool type1Delimiter(char c) { return type1Space(c) || c == '/' || c == '[' || c == ']' || c == '{' || c == '}' || c == '(' || c == ')' || c == '<' || c == '>'; }
+
+// A Type 1 program's `/CharStrings` names (Adobe Type 1 Font Format, chapters 2 and 7): the clear text to `eexec`, the
+// rest encrypted with r = 55665 and four leading bytes; each entry `/name length RD <bytes> ND`, whatever the two
+// procedures are called. Bounded: 65,536 names, lengths that fit.
+std::optional<std::set<std::string>> type1Names(std::string_view program)
+{
+    std::string joined;
+    const auto u8 = [&program](std::size_t i) { return static_cast<std::size_t>(static_cast<unsigned char>(program[i])); };
+    if (!program.empty() && u8(0) == 0x80) {
+        std::size_t at = 0;
+        while (at + 6 <= program.size() && u8(at) == 0x80 && u8(at + 1) != 3) {
+            const std::size_t length = u8(at + 2) | (u8(at + 3) << 8) | (u8(at + 4) << 16) | (u8(at + 5) << 24);
+            at += 6;
+            if (length > program.size() - at) return std::nullopt;
+            joined.append(program.substr(at, length));
+            at += length;
+        }
+        program = joined;
+    }
+    const std::size_t eexec = program.find("eexec");
+    if (eexec == std::string_view::npos) return std::nullopt;
+    std::size_t at = eexec + 5;
+    while (at < program.size() && type1Space(program[at]) && program[at] != '\0') ++at;
+    std::string cipher;
+    bool hex = program.size() - at >= 4;
+    for (std::size_t i = 0; hex && i < 4; ++i) hex = std::isxdigit(static_cast<unsigned char>(program[at + i])) != 0;
+    if (hex) {
+        int high = -1;
+        for (; at < program.size(); ++at) {
+            const char c = program[at];
+            if (type1Space(c)) continue;
+            if (std::isxdigit(static_cast<unsigned char>(c)) == 0) break;
+            const int v = (c <= '9') ? c - '0' : (std::tolower(static_cast<unsigned char>(c)) - 'a' + 10);
+            if (high < 0) {
+                high = v;
+            } else {
+                cipher.push_back(static_cast<char>((high << 4) | v));
+                high = -1;
+            }
+        }
+    } else {
+        cipher.assign(program.substr(at));
+    }
+    std::string plain;
+    plain.reserve(cipher.size());
+    unsigned r = 55665;
+    for (const char byte : cipher) {
+        const unsigned c = static_cast<unsigned char>(byte);
+        plain.push_back(static_cast<char>(c ^ (r >> 8)));
+        r = ((c + r) * 52845u + 22719u) & 0xFFFFu;
+    }
+    if (plain.size() < 4) return std::nullopt;
+    plain.erase(0, 4);
+    std::size_t pos = plain.find("/CharStrings");
+    if (pos == std::string::npos) return std::nullopt;
+    pos = plain.find("begin", pos);
+    if (pos == std::string::npos) return std::nullopt;
+    pos += 5;
+    std::set<std::string> names;
+    while (pos < plain.size() && names.size() <= 65536) {
+        while (pos < plain.size() && type1Space(plain[pos])) ++pos;
+        if (pos >= plain.size()) break;
+        if (plain.compare(pos, 3, "end") == 0 && (pos + 3 == plain.size() || type1Delimiter(plain[pos + 3]))) return names;
+        if (plain[pos] != '/') {
+            // What ends an entry: `ND`, `|-`, `noaccess def`.
+            while (pos < plain.size() && !type1Space(plain[pos]) && plain[pos] != '/') ++pos;
+            continue;
+        }
+        std::size_t end = pos + 1;
+        while (end < plain.size() && !type1Delimiter(plain[end])) ++end;
+        const std::string name = plain.substr(pos + 1, end - pos - 1);
+        if (name.empty()) return std::nullopt;
+        pos = end;
+        while (pos < plain.size() && type1Space(plain[pos])) ++pos;
+        std::size_t length = 0;
+        int digits = 0;
+        while (pos < plain.size() && plain[pos] >= '0' && plain[pos] <= '9' && digits < 8) {
+            length = length * 10 + static_cast<std::size_t>(plain[pos] - '0');
+            ++pos;
+            ++digits;
+        }
+        if (digits == 0) return std::nullopt;
+        while (pos < plain.size() && type1Space(plain[pos])) ++pos;
+        while (pos < plain.size() && !type1Space(plain[pos])) ++pos;   // `RD`, `-|`
+        ++pos;                                                          // the one space before the bytes
+        if (pos > plain.size() || length > plain.size() - pos) return std::nullopt;
+        pos += length;
+        if (name != ".notdef") names.insert(name);
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<std::set<std::string>> programGlyphNames(std::string_view program, bool type1)
+{
+    if (type1) return type1Names(program);
+    auto read = FontProgram::read(std::string(program), ProgramKind::Cff);
+    if (!read || read.value().cidKeyed()) return std::nullopt;
+    std::set<std::string> names;
+    for (unsigned glyph = 0; glyph < read.value().glyphCount(); ++glyph) {
+        std::string name = read.value().glyphName(glyph);
+        if (name.empty()) return std::nullopt;
+        if (name != ".notdef") names.insert(std::move(name));
+    }
+    return names;
+}
+
 } // namespace rawpage::pdf::ops

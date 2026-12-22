@@ -9780,6 +9780,10 @@
         <translation>An embedded font has no glyph for a character it draws</translation>
     </message>
     <message>
+        <source>conformance.rule.fontCharSet</source>
+        <translation>A subset Type 1 font whose character set does not list its glyphs</translation>
+    </message>
+    <message>
         <source>conformance.rule.fieldAppearance</source>
         <translation>A form field has no appearance</translation>
     </message>
@@ -9969,7 +9973,7 @@
     </message>
     <message>
         <source>conformance.unchecked.fontPrograms</source>
-        <translation>Font programs: their validity, subset character sets, symbolic cmaps, composite fonts' widths</translation>
+        <translation>Font programs: their validity, symbolic cmaps, composite fonts' widths</translation>
     </message>
     <message>
         <source>conformance.unchecked.xmpSchemas</source>

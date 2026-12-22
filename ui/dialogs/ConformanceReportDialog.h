@@ -29,6 +29,7 @@
 #include "core/doc/CopyRunner.h"
 
 #include <QDialog>
+#include <QSize>
 #include <QString>
 
 #include <functional>
@@ -56,6 +57,11 @@ public:
     // Asks for the check at once.
     ConformanceReportDialog(core::ConformanceTarget target, Runner runner, QWidget* parent = nullptr);
     ~ConformanceReportDialog() override;
+
+    // Stage 8 guide I-48, the user's size: the window opens at 1250 by 650 (Qt's units; 1875 by 975 pixels on a screen at
+    // 150 %), or its content's size where that is larger -- `ui::DialogSizer` opens it at this hint, capped to its screen.
+    static QSize openingSize() { return QSize(1250, 650); }
+    QSize sizeHint() const override;
 
     // *Check Again*: false, and said in place, when the runner did not start.
     bool check();

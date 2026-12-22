@@ -171,6 +171,12 @@ std::optional<char32_t> unicodeOfName(std::string_view name) noexcept;
 // single sfnt (index 0) as it is. None: no such face, or bytes that are not an sfnt.
 std::optional<std::string> sfntFace(std::string_view bytes, unsigned index);
 
+// Stage 8 guide I-47: every glyph name a SIMPLE font's program holds but `.notdef` -- a Type 1 program's (`/FontFile`:
+// its `/CharStrings`, read from the eexec-encrypted part, binary or hex, a PFB's segment headers skipped) when `type1`,
+// else a bare CFF's charset (`/FontFile3 /Type1C`; none for a CID-keyed one). What a `/CharSet` is held to. None where
+// the program does not read -- never a guess.
+std::optional<std::set<std::string>> programGlyphNames(std::string_view program, bool type1);
+
 // The six capitals a subset's `/BaseFont` starts with, from what it holds: the same glyphs give the same tag.
 std::string subsetTag(long long program, const std::set<unsigned>& glyphs);
 // A name without its subset tag: `ABCDEF+Name` -> `Name`.

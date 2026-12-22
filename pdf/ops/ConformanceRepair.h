@@ -33,6 +33,11 @@
 //     (`removed metadata Trapped`; guide I-26), unless an extension schema in the packet describes its namespace.
 //     A predefined property written as plain text where its schema asks for a list is written as that list of one
 //     (`changed metadata language`; guide I-45) -- `dc:language="en"`, as Canva writes it.
+//     In part 1, an Info entry that is there and empty is taken out (`removed empty Title`; guide I-46): it has no
+//     counterpart in the packet, which part 1 asks of every entry.
+//   * A SUBSET Type 1 FONT's `/CharSet` (PDF/A; guide I-47) written as its program's glyphs where the part asks for it or
+//     the one there is wrong (`changed CharSet ABCDEF+Name`); in parts 2 and 3, one over a program that does not read is
+//     taken out.
 //   * WHAT A FILE SAYS OF PDF/UA (PDF/A; guide I-44): `pdfuaid:part`, `amd`, `corr` and `rev`, a schema no part of PDF/A
 //     defines, DESCRIBED in the packet where nothing describes it (`added metadata PDF/UA description`), so the label is
 //     kept. Only properties of ISO 14289's own, written as the type the description gives them; any other is left for
@@ -114,7 +119,7 @@ public:
 
     // THE TEST SEAM (guide A-66): a repair named here is not made -- `metadata`, `intent`, `actions`, `annotations`,
     // `attachments`, `images`, `pageGroup`, `trapped`, `trimBox`, `xmpIdentifiers`, and guide I-26's `pageTree`,
-    // `pageResources`, `optionalContent`, `fieldAppearance`, `xmpProperties`, guide I-44's `pdfUa` and I-45's `xmpValues`. Process-wide, empty in the product; every
+    // `pageResources`, `optionalContent`, `fieldAppearance`, `xmpProperties`, guide I-44's `pdfUa`, I-45's `xmpValues`, I-46's `emptyInfo` and I-47's `charSets`. Process-wide, empty in the product; every
     // case that sets it clears it.
     static void setSkippedForTesting(std::vector<std::string> repairs);
 };

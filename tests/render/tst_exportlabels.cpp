@@ -36,8 +36,8 @@ namespace {
 
 // What `corpus/make-export.py` writes. Fixed, so a fixture dropped from the generator fails here. 27 at Stage 8 T1; 70 since
 // T10, the 43 conformance bad files (`conform/bad-<rule>.pdf`), one page each; 72 at T11 (two more); 77 since Stage 8
-// guide I-26 (five more).
-constexpr int kExportLabels = 77;
+// guide I-26 (five more); 78 since guide I-47 (`bad-fontCharSet.pdf`).
+constexpr int kExportLabels = 78;
 
 std::vector<QString> exportLabels()
 {
@@ -127,7 +127,7 @@ TEST_CASE("export labels: every fixture opens with no repair and the pages its l
     }
     // images 3, jbig2 3, fonts 5 + 1, operators 3, dead-weight 5, flatten 4 + 1 + 1, transparent 3, metadata 8, conform 5,
     // report 2, invoice 1, slides 8, comments 15 -- and since Stage 8 T10, the 43 conformance bad files, a page each.
-    CHECK(pagesRead == 68 + 50);   // 45 bad files at Stage 8 T11, 50 since guide I-26
+    CHECK(pagesRead == 68 + 51);   // 45 bad files at Stage 8 T11, 50 since guide I-26, 51 since I-47
 }
 
 TEST_CASE("export labels: PDFium decodes both JBIG2 streams to the bitmap their Group 4 twin holds", "[render][export][A-15]")

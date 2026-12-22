@@ -1954,6 +1954,72 @@ def bad_font_glyphs(name):
     return data, doc.face.object, 0, "(q) Tj", None
 
 
+def type1_program(name, glyphs):
+    """A Type 1 font program (Adobe Type 1 Font Format): its clear part, its eexec part and its trailer, binary. `glyphs`
+    are (name, width, box or None) -- a box drawn as one filled rectangle, in Type 1 charstring operators."""
+    def number(v):
+        if -107 <= v <= 107:
+            return bytes([v + 139])
+        if 108 <= v <= 1131:
+            v -= 108
+            return bytes([v // 256 + 247, v % 256])
+        v = -v - 108
+        return bytes([v // 256 + 251, v % 256])
+
+    def encrypt(data, r, lead=4):
+        out = bytearray()
+        for c in bytes(lead) + data:
+            x = c ^ (r >> 8)
+            out.append(x)
+            r = ((x + r) * 52845 + 22719) & 0xFFFF
+        return bytes(out)
+
+    def charstring(width, box):
+        body = number(0) + number(width) + b"\x0d"                            # hsbw
+        if box:
+            x0, y0, x1, y1 = box
+            body += (number(x0) + number(y0) + b"\x15" + number(x1 - x0) + b"\x05" + number(y1 - y0) + b"\x07"
+                     + number(x0 - x1) + b"\x06" + b"\x09")                    # rmoveto, rlineto, vlineto, hlineto, closepath
+        return encrypt(body + b"\x0e", 4330)                                  # endchar
+
+    clear = (b"%!PS-AdobeFont-1.0: " + name + b" 001.000\n11 dict begin\n/FontName /" + name + b" def\n"
+             b"/Encoding StandardEncoding def\n/PaintType 0 def\n/FontType 1 def\n/FontMatrix [0.001 0 0 0.001 0 0] readonly def\n"
+             b"/FontBBox {0 0 600 700} readonly def\ncurrentdict end\ncurrentfile eexec\n")
+    strings = b"".join(b"/" + g + b" %d RD " % len(cs) + cs + b" ND\n" for g, cs in ((g, charstring(w, box)) for g, w, box in glyphs))
+    private = (b"dup /Private 8 dict dup begin\n/RD{string currentfile exch readstring pop}executeonly def\n"
+               b"/ND{noaccess def}executeonly def\n/NP{noaccess put}executeonly def\n/BlueValues [] def\n/MinFeature{16 16} def\n"
+               b"/password 5839 def\n2 index /CharStrings %d dict dup begin\n" % len(glyphs) + strings +
+               b"end\nend\nreadonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n")
+    return clear, encrypt(private, 55665), (b"0" * 64 + b"\n") * 8 + b"cleartomark\n"
+
+
+def subset_type1(record, charset):
+    """A subset Type 1 font, `/Ft`, of three glyphs (.notdef, a, b) and the `/CharSet` given (guide I-47)."""
+    def make(doc):
+        clear, private, trailer = type1_program(b"RawPageCorpusType1", [
+            (b".notdef", 250, None), (b"a", 500, (50, 0, 450, 500)), (b"b", 500, (50, 0, 450, 700))])
+        program = doc.pdf.add_stream([(b"/Length1", pb.num(len(clear))), (b"/Length2", pb.num(len(private))),
+                                      (b"/Length3", pb.num(len(trailer)))], clear + private + trailer)
+        descriptor = doc.pdf.add(pb.dictionary([
+            (b"/Type", b"/FontDescriptor"), (b"/FontName", b"/RPCTYA+RawPageCorpusType1"), (b"/Flags", b"32"),
+            (b"/FontBBox", b"[ 0 0 600 700 ]"), (b"/ItalicAngle", b"0"), (b"/Ascent", b"700"), (b"/Descent", b"0"),
+            (b"/CapHeight", b"700"), (b"/StemV", b"80"), (b"/CharSet", b"(" + charset + b")"), (b"/FontFile", pb.ref(program))]))
+        record["font"] = doc.pdf.add(pb.dictionary([
+            (b"/Type", b"/Font"), (b"/Subtype", b"/Type1"), (b"/BaseFont", b"/RPCTYA+RawPageCorpusType1"), (b"/FirstChar", b"97"),
+            (b"/LastChar", b"98"), (b"/Widths", b"[ 500 500 ]"), (b"/Encoding", b"/WinAnsiEncoding"),
+            (b"/FontDescriptor", pb.ref(descriptor))]))
+        return (b"/Ft", pb.ref(record["font"]))
+    return make
+
+
+@bad("fontCharSet", "PDF/A-1b", "A subset Type 1 font's /CharSet lists /a, and its program holds /b too (guide I-47).")
+def bad_font_charset(name):
+    record = {}
+    data, _ = a1(name, fonts_extra=[subset_type1(record, b"/a")],
+                 ops_extra=[DRAW_JPEG, b"BT /Ft 24 Tf 1 0 0 1 48 300 Tm (ab) Tj ET"])
+    return data, record["font"], 0, "/CharSet (/a)", None
+
+
 @bad("trueTypeEncoding", "PDF/A-1b", "The non-symbolic TrueType font has no /Encoding.")
 def bad_truetype_encoding(name):
     data, doc = a1(name, face_options={"encoding_written": False})

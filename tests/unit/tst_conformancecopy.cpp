@@ -19,6 +19,7 @@
 #include "core/doc/Conformance.h"
 #include "core/doc/CopyRunner.h"
 #include "core/doc/XmpPacket.h"
+#include "pdf/cos/FullWriter.h"
 #include "pdf/cos/IncrementalWriter.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/cos/XrefTable.h"
@@ -26,12 +27,15 @@
 #include "pdf/ops/ConformanceChecker.h"
 #include "pdf/ops/ConformanceRepair.h"
 #include "pdf/ops/DocumentRewriter.h"
+#include "pdf/ops/FontSubsetter.h"
 #include "pdf/ops/MetadataOps.h"
 #include "pdf/ops/PageOps.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
@@ -349,6 +353,8 @@ TEST_CASE("conformance copy with any one repair planted out claims nothing and l
         {"pageResources", "export/conform/bad-pageResources.pdf", ConformanceTarget::PdfA2b, "pageResources", nullptr},
         {"optionalContent", "export/conform/bad-optionalContentConfig.pdf", ConformanceTarget::PdfA2b, "optionalContentConfig", nullptr},
         {"fieldAppearance", "export/conform/bad-fieldAppearance.pdf", ConformanceTarget::PdfA1b, "fieldAppearance", nullptr},
+        // Stage 8 guide I-47.
+        {"charSets", "export/conform/bad-fontCharSet.pdf", ConformanceTarget::PdfA1b, "fontCharSet", nullptr},
         {"xmpProperties", "export/conform/good-x4.pdf", ConformanceTarget::PdfA2b, "xmpSchema", nullptr},
         {"", "export/conform/bad-fontNotEmbedded.pdf", ConformanceTarget::PdfA1b, "fontNotEmbedded", "fonts"},
         {"", "export/conform/bad-blendMode.pdf", ConformanceTarget::PdfA1b, "blendMode", "pages"},
@@ -613,6 +619,7 @@ TEST_CASE("conformance copy of each bad file whose rule a repair answers claims 
         // Stage 8 guide I-26's four that a repair answers (`fontGlyphs` and part 2's `jpx` no repair can).
         {"pageTree", ConformanceTarget::PdfA1b}, {"pageResources", ConformanceTarget::PdfA2b},
         {"optionalContentConfig", ConformanceTarget::PdfA2b}, {"fieldAppearance", ConformanceTarget::PdfA1b},
+        {"fontCharSet", ConformanceTarget::PdfA1b},   // guide I-47
     };
     for (const auto& [rule, target] : repaired) {
         INFO(rule);
@@ -1174,4 +1181,319 @@ TEST_CASE("conformance xmp values are read with their form and held to what each
         // One that is a list already is not written again.
         CHECK_FALSE(after.withSimpleAsList(dc, QStringLiteral("dc"), QStringLiteral("title"), Form::Alt).hasValue());
     }
+}
+
+// ==========================================================================================
+// Stage 8 guide I-46, I-47 and I-49 -- what veraPDF found false in M-04's claimed copies
+// ==========================================================================================
+
+namespace {
+
+// `source` with object `number` replaced by `object` (and its stream's bytes) -- an update appended, as a save appends one.
+std::string withObject(const std::string& source, long long number, const pdf::cos::CosObject& object,
+                       std::optional<std::string> streamBytes = {})
+{
+    auto opened = pdf::cos::openWithRepair(source);
+    REQUIRE(opened.hasValue());
+    pdf::cos::XrefTable& table = opened.value().table;
+    pdf::cos::ObjectDelta delta(table);
+    pdf::cos::IncrementalWriter::protectOriginal(table, delta);
+    delta.replace(number, object, std::move(streamBytes));
+    auto update = pdf::cos::IncrementalWriter::append(source, table, delta);
+    REQUIRE(update.hasValue());
+    return source + update.value().bytes;
+}
+
+pdf::cos::CosObject objectOf(const std::string& bytes, long long number)
+{
+    auto opened = pdf::cos::openWithRepair(bytes);
+    REQUIRE(opened.hasValue());
+    auto fetched = opened.value().table.fetch(number);
+    REQUIRE(fetched.hasValue());
+    return fetched.value().object;
+}
+
+// `dictionary` with `key` set to `value`, or taken out where `value` is none.
+pdf::cos::CosObject withKey(const pdf::cos::CosObject& dictionary, const std::string& key, std::optional<pdf::cos::CosObject> value)
+{
+    std::vector<pdf::cos::CosObject::Entry> entries;
+    for (const auto& entry : dictionary.entries())
+        if (entry.key != key) entries.push_back(entry);
+    if (value) entries.push_back({key, *value});
+    return pdf::cos::CosObject::makeDictionary(std::move(entries));
+}
+
+// The good part-1 file with the four Info entries pdfTeX's `hyperref` leaves empty: `/Title ()` beside a packet whose
+// dc:title is not, and `/Author ()`, `/Subject ()`, `/Keywords ()` with no counterpart at all.
+std::string withEmptyInfo()
+{
+    const std::string source = read("export/conform/good-a1b.pdf");
+    auto opened = pdf::cos::openWithRepair(source);
+    REQUIRE(opened.hasValue());
+    const long long info = pdf::ops::MetadataOps::read(opened.value().table).infoNumber;
+    REQUIRE(info > 0);
+    pdf::cos::CosObject dictionary = objectOf(source, info);
+    for (const char* key : {"Title", "Author", "Subject", "Keywords"})
+        dictionary = withKey(dictionary, key, pdf::cos::CosObject::makeString(std::string()));
+    return withObject(source, info, dictionary);
+}
+
+std::size_t violationsOf(const core::ConformanceReports& reports, ConformanceTarget target, const char* rule)
+{
+    const core::ConformanceReport& report = *reports.of(target);
+    return static_cast<std::size_t>(std::count_if(report.violations.begin(), report.violations.end(),
+                                                  [&](const core::ConformanceViolation& v) { return v.rule == QLatin1String(rule); }));
+}
+
+// The fixture's subset Type 1 font: its dictionary's number, its descriptor's, and its program's.
+struct Type1Font {
+    long long font = -1;
+    long long descriptor = -1;
+    long long program = -1;
+};
+
+Type1Font charSetFont(const std::string& bytes)
+{
+    const QJsonObject wanted = [] {
+        QFile file(tests::corpusFile("labels/export-conform-bad-fontCharSet.json"));
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        return QJsonDocument::fromJson(file.readAll()).object();
+    }();
+    Type1Font out;
+    out.font = wanted.value(QLatin1String("object")).toInteger();
+    const pdf::cos::CosObject font = objectOf(bytes, out.font);
+    REQUIRE(font.get("FontDescriptor").isReference());
+    out.descriptor = font.get("FontDescriptor").reference().number;
+    const pdf::cos::CosObject descriptor = objectOf(bytes, out.descriptor);
+    REQUIRE(descriptor.get("FontFile").isReference());
+    out.program = descriptor.get("FontFile").reference().number;
+    return out;
+}
+
+std::string programBytes(const std::string& bytes, long long number)
+{
+    auto opened = pdf::cos::openWithRepair(bytes);
+    REQUIRE(opened.hasValue());
+    auto fetched = opened.value().table.fetch(number);
+    REQUIRE(fetched.hasValue());
+    auto decoded = pdf::cos::decodeStream(fetched.value().object, opened.value().table.sourceOf(number));
+    REQUIRE(decoded.hasValue());
+    return std::string(reinterpret_cast<const char*>(decoded.value().data()), decoded.value().size());
+}
+
+} // namespace
+
+TEST_CASE("conformance part 1 holds an empty Info entry to its counterpart and the copy takes it out", "[conformancecopy][S8-I-46][A-145]")
+{
+    struct Reset {
+        ~Reset() { ConformanceRepair::setSkippedForTesting({}); }
+    } reset;
+    const std::string source = withEmptyInfo();
+    auto checked = ConformanceChecker::check(source);
+    REQUIRE(checked.hasValue());
+    // veraPDF's 6.7.3 tests 2 to 5 on M-04's paper: each empty entry with no counterpart, or a counterpart that is not empty.
+    CHECK(violationsOf(checked.value(), ConformanceTarget::PdfA1b, "infoMatchesXmp") == 4);
+    CHECK(violationsOf(checked.value(), ConformanceTarget::PdfA2b, "infoMatchesXmp") == 0);   // part 1's rule only
+    // The control: the good file it was made from has none.
+    auto good = ConformanceChecker::check(read("export/conform/good-a1b.pdf"));
+    REQUIRE(good.hasValue());
+    CHECK(violationsOf(good.value(), ConformanceTarget::PdfA1b, "infoMatchesXmp") == 0);
+
+    auto copy = copyOf(source, ConformanceTarget::PdfA1b);
+    REQUIRE(copy.hasValue());
+    CHECK(copy.value().report.claimed);
+    for (const char* key : {"Title", "Author", "Subject", "Keywords"}) {
+        INFO(key);
+        CHECK(noted(copy.value(), "conformance.removed", QStringLiteral("empty %1").arg(QLatin1String(key))));
+    }
+    auto opened = pdf::cos::openWithRepair(copy.value().bytes);
+    REQUIRE(opened.hasValue());
+    const pdf::ops::MetadataOps::Reading reading = pdf::ops::MetadataOps::read(opened.value().table);
+    REQUIRE(reading.infoNumber > 0);
+    const pdf::cos::CosObject info = objectOf(copy.value().bytes, reading.infoNumber);
+    for (const char* key : {"Author", "Subject", "Keywords"}) CHECK_FALSE(info.has(key));
+    // Part 2 asks nothing of an empty entry: its copy leaves them.
+    auto two = copyOf(source, ConformanceTarget::PdfA2b);
+    REQUIRE(two.hasValue());
+    CHECK(two.value().report.claimed);
+    CHECK_FALSE(noted(two.value(), "conformance.removed", QStringLiteral("empty")));
+    // The plant: without the repair the check finds them and nothing is claimed.
+    ConformanceRepair::setSkippedForTesting({"emptyInfo"});
+    auto left = copyOf(source, ConformanceTarget::PdfA1b);
+    REQUIRE(left.hasValue());
+    CHECK_FALSE(left.value().report.claimed);
+    CHECK(rulesLeft(*left.value().report.conformance).count("infoMatchesXmp") == 1);
+}
+
+TEST_CASE("conformance a Type 1 program's glyph names are read in binary hex and PFB form and refused when they do not read",
+          "[conformancecopy][S8-I-47][A-146]")
+{
+    const std::string file = read("export/conform/bad-fontCharSet.pdf");
+    const Type1Font font = charSetFont(file);
+    const std::string program = programBytes(file, font.program);
+    const std::set<std::string> glyphs{"a", "b"};   // `.notdef` aside, as veraPDF reads it
+    auto names = pdf::ops::programGlyphNames(program, true);
+    REQUIRE(names.has_value());
+    CHECK(*names == glyphs);
+
+    // The same program with its encrypted part in hex, as some fonts carry it.
+    const std::size_t eexec = program.find("eexec\n");
+    REQUIRE(eexec != std::string::npos);
+    const std::size_t clearEnd = eexec + 6;
+    const std::size_t trailer = program.find(std::string(64, '0'));
+    REQUIRE(trailer != std::string::npos);
+    std::string hex = program.substr(0, clearEnd);
+    static const char digits[] = "0123456789abcdef";
+    for (std::size_t i = clearEnd; i < trailer; ++i) {
+        const auto byte = static_cast<unsigned char>(program[i]);
+        hex.push_back(digits[byte >> 4]);
+        hex.push_back(digits[byte & 15]);
+        if ((i - clearEnd) % 32 == 31) hex.push_back('\n');
+    }
+    hex.push_back('\n');
+    hex += program.substr(trailer);
+    names = pdf::ops::programGlyphNames(hex, true);
+    REQUIRE(names.has_value());
+    CHECK(*names == glyphs);
+
+    // As a PFB: each part behind a six-byte segment header.
+    const auto segment = [](unsigned char type, const std::string& part) {
+        std::string out{static_cast<char>(0x80), static_cast<char>(type)};
+        for (int shift = 0; shift < 32; shift += 8) out.push_back(static_cast<char>((part.size() >> shift) & 0xFF));
+        return out + part;
+    };
+    const std::string pfb = segment(1, program.substr(0, clearEnd)) + segment(2, program.substr(clearEnd, trailer - clearEnd))
+                            + segment(1, program.substr(trailer)) + std::string{static_cast<char>(0x80), 3};
+    names = pdf::ops::programGlyphNames(pfb, true);
+    REQUIRE(names.has_value());
+    CHECK(*names == glyphs);
+
+    // What does not read is refused, never guessed: no eexec, the encrypted part cut, a segment longer than the file.
+    CHECK_FALSE(pdf::ops::programGlyphNames(program.substr(0, eexec), true).has_value());
+    CHECK_FALSE(pdf::ops::programGlyphNames(program.substr(0, clearEnd + (trailer - clearEnd) / 2), true).has_value());
+    CHECK_FALSE(pdf::ops::programGlyphNames(pfb.substr(0, 40), true).has_value());
+    CHECK_FALSE(pdf::ops::programGlyphNames("not a font at all", true).has_value());
+
+    CHECK(ConformanceChecker::charSetNames("/.notdef/a/b") == glyphs);
+    CHECK(ConformanceChecker::charSetNames("/b /a") == glyphs);
+    CHECK(ConformanceChecker::subsetName("RPCTYA+RawPageCorpusType1"));
+    CHECK_FALSE(ConformanceChecker::subsetName("RawPageCorpusType1"));
+    CHECK_FALSE(ConformanceChecker::subsetName("RPCTyA+RawPageCorpusType1"));
+}
+
+TEST_CASE("conformance a subset Type 1 font's CharSet is held to its program as veraPDF holds each part and the copy writes it",
+          "[conformancecopy][S8-I-47][A-146]")
+{
+    struct Reset {
+        ~Reset() { ConformanceRepair::setSkippedForTesting({}); }
+    } reset;
+    const std::string file = read("export/conform/bad-fontCharSet.pdf");
+    const Type1Font font = charSetFont(file);
+    const pdf::cos::CosObject descriptor = objectOf(file, font.descriptor);
+    const auto charSet = [&](std::optional<std::string> value) {
+        return withObject(file, font.descriptor,
+                          withKey(descriptor, "CharSet", value ? std::optional<pdf::cos::CosObject>(pdf::cos::CosObject::makeString(*value))
+                                                               : std::nullopt));
+    };
+    // What veraPDF 1.30.4 said of each, measured 2026-12-22 (guide I-47): part 1 faults a list missing a glyph or no
+    // list; parts 2 and 3 fault a list that is not the glyphs exactly, and no list is no fault.
+    struct Case {
+        const char* what;
+        std::string bytes;
+        bool one;
+        bool later;
+    };
+    const std::vector<Case> cases{
+        {"missing b", file, true, true},
+        {"exact", charSet("/a/b"), false, false},
+        {"exact with .notdef, in another order", charSet("/b/.notdef/a"), false, false},
+        {"one name more", charSet("/a/b/c"), false, true},
+        {"none", charSet(std::nullopt), true, false},
+    };
+    for (const Case& c : cases) {
+        INFO(c.what);
+        auto checked = ConformanceChecker::check(c.bytes);
+        REQUIRE(checked.hasValue());
+        CHECK((violationsOf(checked.value(), ConformanceTarget::PdfA1b, "fontCharSet") == 1) == c.one);
+        CHECK((violationsOf(checked.value(), ConformanceTarget::PdfA2b, "fontCharSet") == 1) == c.later);
+        CHECK((violationsOf(checked.value(), ConformanceTarget::PdfA3b, "fontCharSet") == 1) == c.later);
+    }
+    // A font whose name does not say subset is asked nothing (veraPDF's own reading): the control on the name.
+    {
+        const pdf::cos::CosObject whole = withKey(objectOf(file, font.font), "BaseFont", pdf::cos::CosObject::makeName("RawPageCorpusType1"));
+        auto checked = ConformanceChecker::check(withObject(file, font.font, whole));
+        REQUIRE(checked.hasValue());
+        CHECK(violationsOf(checked.value(), ConformanceTarget::PdfA1b, "fontCharSet") == 0);
+        CHECK(violationsOf(checked.value(), ConformanceTarget::PdfA2b, "fontCharSet") == 0);
+    }
+    // Each part's copy writes the program's glyphs and claims; the plant leaves the rule and claims nothing.
+    for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b}) {
+        INFO(levelName(target));
+        ConformanceRepair::setSkippedForTesting({});
+        auto copy = copyOf(file, target);
+        REQUIRE(copy.hasValue());
+        CHECK(copy.value().report.claimed);
+        CHECK(noted(copy.value(), "conformance.changed", QStringLiteral("CharSet RPCTYA+RawPageCorpusType1")));
+        auto opened = pdf::cos::openWithRepair(copy.value().bytes);
+        REQUIRE(opened.hasValue());
+        int fonts = 0;
+        for (const long long number : pdf::cos::FullWriter::reachable(opened.value().table)) {
+            auto value = opened.value().table.fetch(number);
+            if (!value || !value.value().object.isDictionary()) continue;
+            const pdf::cos::CosObject& object = value.value().object;
+            if (!object.get("FontName").isName() || object.get("FontName").text() != "RPCTYA+RawPageCorpusType1") continue;
+            ++fonts;
+            REQUIRE(object.get("CharSet").isString());
+            CHECK(ConformanceChecker::charSetNames(object.get("CharSet").text()) == std::set<std::string>{"a", "b"});
+        }
+        CHECK(fonts == 1);
+        ConformanceRepair::setSkippedForTesting({"charSets"});
+        auto left = copyOf(file, target);
+        REQUIRE(left.hasValue());
+        CHECK_FALSE(left.value().report.claimed);
+        CHECK(rulesLeft(*left.value().report.conformance).count("fontCharSet") == 1);
+    }
+    ConformanceRepair::setSkippedForTesting({});
+    // A program that does not read: parts 2 and 3 take the list out, which they do not ask for, and claim; part 1, which
+    // asks for it, is left with the rule.
+    const std::string unreadable = withObject(file, font.program,
+                                              pdf::cos::CosObject::makeStream(std::vector<pdf::cos::CosObject::Entry>{
+                                                                                  {"Length1", pdf::cos::CosObject::makeInteger(9)},
+                                                                                  {"Length2", pdf::cos::CosObject::makeInteger(0)},
+                                                                                  {"Length3", pdf::cos::CosObject::makeInteger(0)}},
+                                                                              pdf::cos::CosStreamData{}),
+                                              std::string("not a font"));
+    auto two = copyOf(unreadable, ConformanceTarget::PdfA2b);
+    REQUIRE(two.hasValue());
+    CHECK(noted(two.value(), "conformance.removed", QStringLiteral("CharSet RPCTYA+RawPageCorpusType1")));
+    CHECK(rulesLeft(*two.value().report.conformance).count("fontCharSet") == 0);
+    auto one = copyOf(unreadable, ConformanceTarget::PdfA1b);
+    REQUIRE(one.hasValue());
+    CHECK_FALSE(one.value().report.claimed);
+    CHECK(rulesLeft(*one.value().report.conformance).count("fontCharSet") == 1);
+}
+
+TEST_CASE("conformance part 1 admits PDF 1.4's annotation types and not Polygon or PolyLine", "[conformancecopy][S8-I-49][A-147]")
+{
+    for (const char* type : {"Text", "Link", "FreeText", "Line", "Square", "Circle", "Highlight", "Underline", "Squiggly",
+                             "StrikeOut", "Stamp", "Ink", "Popup", "Widget", "PrinterMark", "TrapNet"}) {
+        INFO(type);
+        CHECK(ConformanceChecker::annotationAdmitted(type, ConformanceTarget::PdfA1b));
+    }
+    for (const char* type : {"Polygon", "PolyLine"}) {
+        INFO(type);
+        CHECK_FALSE(ConformanceChecker::annotationAdmitted(type, ConformanceTarget::PdfA1b));
+        CHECK(ConformanceChecker::annotationAdmitted(type, ConformanceTarget::PdfA2b));   // PDF 1.5's, which part 2 is past
+        CHECK(ConformanceChecker::annotationAdmitted(type, ConformanceTarget::PdfA3b));
+    }
+    // A file with one of each (M-04's annots-every-type): part 1's copy takes both out; part 2's keeps them.
+    const std::string every = read("ordinary/annots-every-type.pdf");
+    auto one = copyOf(every, ConformanceTarget::PdfA1b);
+    REQUIRE(one.hasValue());
+    CHECK(noted(one.value(), "conformance.removed", QStringLiteral("annotation Polygon")));
+    CHECK(noted(one.value(), "conformance.removed", QStringLiteral("annotation PolyLine")));
+    CHECK(rulesLeft(*one.value().report.conformance).count("annotationType") == 0);
+    auto two = copyOf(every, ConformanceTarget::PdfA2b);
+    REQUIRE(two.hasValue());
+    CHECK_FALSE(noted(two.value(), "conformance.removed", QStringLiteral("annotation Poly")));
 }

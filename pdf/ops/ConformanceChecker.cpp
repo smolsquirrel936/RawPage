@@ -60,9 +60,9 @@ bool knownIntent(const std::string& name)
 // ISO 19005-1 6.5.2: PDF 1.4's annotation types, but FileAttachment, Sound and Movie.
 const std::set<std::string>& partOneAnnotations()
 {
-    static const std::set<std::string> types{"Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine",
-                                             "Highlight", "Underline", "Squiggly", "StrikeOut", "Stamp", "Ink", "Popup",
-                                             "Widget", "PrinterMark", "TrapNet"};
+    // Stage 8 guide I-49: PDF 1.4's types -- not Polygon and PolyLine, which PDF 1.5 added and veraPDF refuses in part 1.
+    static const std::set<std::string> types{"Text", "Link", "FreeText", "Line", "Square", "Circle", "Highlight", "Underline",
+                                             "Squiggly", "StrikeOut", "Stamp", "Ink", "Popup", "Widget", "PrinterMark", "TrapNet"};
     return types;
 }
 // ISO 19005-2 6.3.1: ISO 32000-1's Table 169, but 3D, Sound, Screen and Movie.
@@ -284,6 +284,7 @@ private:
     void walked();
     void fonts();
     void widths(long long object, const CosObject& font, const CosObject& descriptor, const FontUse& use);
+    void charSet(long long object, const CosObject& font, const CosObject& descriptor);
     void annotations();
     void actions();
     void action(const CosObject& value, long long holder, int depth, std::set<long long>& seen);
@@ -843,7 +844,37 @@ void Check::fonts()
             if (!fine) add(ConformanceRule::TrueTypeEncoding, AALL, key.object, name);
         }
         if (embedded && subtype != "Type0" && descriptor != nullptr) widths(key.object, dictionary, *descriptor, font);
+        if (embedded && (subtype == "Type1" || subtype == "MMType1") && descriptor != nullptr && descriptor->isDictionary())
+            charSet(key.object, dictionary, *descriptor);
     }
+}
+
+// A subset Type 1 font's `/CharSet` against its program (guide I-47; the rule's row says what each part asks).
+void Check::charSet(long long object, const CosObject& font, const CosObject& descriptor)
+{
+    const std::string base = font.get("BaseFont").isName() ? font.get("BaseFont").text() : std::string();
+    if (!ConformanceChecker::subsetName(base)) return;
+    bool type1 = true;
+    long long program = -1;
+    if (const CosObject* one = descriptor.find("FontFile"); one != nullptr && one->isReference()) {
+        program = one->reference().number;
+    } else if (const CosObject* three = descriptor.find("FontFile3"); three != nullptr && three->isReference()) {
+        const CosObject* stream = fetch(three->reference().number);
+        if (stream == nullptr || !stream->get("Subtype").isName() || stream->get("Subtype").text() != "Type1C") return;
+        type1 = false;
+        program = three->reference().number;
+    } else {
+        return;
+    }
+    std::optional<std::set<std::string>> names;
+    if (std::optional<std::string> bytes = decoded(program)) names = programGlyphNames(*bytes, type1);
+    std::optional<std::set<std::string>> listed;
+    if (const CosObject* written = resolve(descriptor.get("CharSet")); written != nullptr && written->isString())
+        listed = ConformanceChecker::charSetNames(written->text());
+    unsigned breaks = 0;
+    if (!names || !listed || !std::includes(listed->begin(), listed->end(), names->begin(), names->end())) breaks |= A1;
+    if (listed && (!names || *listed != *names)) breaks |= A2 | A3;
+    if (breaks != 0) add(ConformanceRule::FontCharSet, breaks, object, text(base));
 }
 
 // Each code shown against the advance of the glyph it draws (ISO 19005-1 6.3.6): one unit in a thousand of slack, as
@@ -1120,10 +1151,21 @@ void Check::metadata()
                 if (breaks != 0 && !ConformanceChecker::xmpValueFits(value))
                     add(ConformanceRule::XmpSchema, breaks, packetObject, value.namespaceUri + QLatin1Char(' ') + value.localName, -1);
             }
-            // Part 1: every Info entry has its XMP counterpart, and they agree (dates as instants).
+            // Part 1: every Info entry has its XMP counterpart, and they agree (dates as instants). An entry that is THERE
+            // and empty is an entry (guide I-46: `hyperref`'s `/Title ()`), agreeing only with a counterpart as empty.
+            const CosObject* infoDictionary = infoObject >= 0 ? fetch(infoObject) : nullptr;
             for (int f = 0; f < core::Metadata::kFieldCount; ++f) {
                 const auto field = static_cast<core::Metadata::Field>(f);
-                if (reading_.metadata.info(field).isEmpty()) continue;
+                if (reading_.metadata.info(field).isEmpty()) {
+                    const CosObject* entry = infoDictionary != nullptr && infoDictionary->isDictionary()
+                                                 ? resolve(infoDictionary->get(core::Metadata::infoKey(field)))
+                                                 : nullptr;
+                    if (entry == nullptr || entry->isNull()) continue;
+                    const std::optional<QString> counterpart = reading_.metadata.fromXmp(field);
+                    if (counterpart && counterpart->isEmpty()) continue;
+                    add(ConformanceRule::InfoMatchesXmp, A1, infoObject, QLatin1String(core::Metadata::infoKey(field)), -1);
+                    continue;
+                }
                 if (!reading_.metadata.fromXmp(field) || reading_.metadata.disagrees(field))
                     add(ConformanceRule::InfoMatchesXmp, A1, infoObject >= 0 ? infoObject : root_, QLatin1String(core::Metadata::infoKey(field)), -1);
             }
@@ -1254,6 +1296,32 @@ bool ConformanceChecker::xmpPropertyAdmitted(const QString& namespaceUri, const 
 bool ConformanceChecker::xmpSchemaPredefined(const QString& namespaceUri)
 {
     return predefinedProperties().count(namespaceUri) != 0 || predefinedSchemas().count(namespaceUri) != 0;
+}
+
+bool ConformanceChecker::subsetName(std::string_view name)
+{
+    if (name.size() < 7 || name[6] != '+') return false;
+    return std::all_of(name.begin(), name.begin() + 6, [](char c) { return c >= 'A' && c <= 'Z'; });
+}
+
+std::set<std::string> ConformanceChecker::charSetNames(std::string_view charSet)
+{
+    std::set<std::string> out;
+    std::size_t at = 0;
+    while (at < charSet.size()) {
+        if (charSet[at] != '/') {
+            ++at;
+            continue;
+        }
+        std::size_t end = at + 1;
+        while (end < charSet.size() && charSet[end] != '/' && charSet[end] != ' ' && charSet[end] != '\n' && charSet[end] != '\r'
+               && charSet[end] != '\t')
+            ++end;
+        std::string name(charSet.substr(at + 1, end - at - 1));
+        if (!name.empty() && name != ".notdef") out.insert(std::move(name));
+        at = end;
+    }
+    return out;
 }
 
 std::optional<core::XmpPacket::ValueForm> ConformanceChecker::xmpPropertyForm(const QString& namespaceUri, const QString& localName)
