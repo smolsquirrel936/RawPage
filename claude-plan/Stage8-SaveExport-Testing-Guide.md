@@ -40,7 +40,7 @@
 > comments and fields in Acrobat and Firefox; `flatten-annots.pdf` added for its replies; `documents/flattenTargets` found
 > declared nowhere, not raised). **M-08 signed off by the user 2026-12-14** (reading `pages-900.pdf` while all of
 > `text-900.pdf` exported to PNG at 600 dpi, cancelled at 133 of 900 pictures, 133 in the folder). **M-04 signed off by the user 2026-12-22**
-> (a PDF/A copy; I-42 … I-50 raised on it, all nine closed by the user the same day). M-07 (P-3), 8a's other walk, not walked. **CI over both (run 48979316337) raised I-36** (S3: A-71's snapshot band exported nothing
+> (a PDF/A copy; I-42 … I-50 raised on it, all nine closed by the user the same day). M-07, 8a's other walk, skipped by the user 2026-12-22 -- no printer to hand (P-3), left open for 8a's sign-off. **CI over both (run 48979316337) raised I-36** (S3: A-71's snapshot band exported nothing
 > once on CI's runner, 0 of 20 here, its cause not recorded by the case), open, its mechanism found 2026-12-14 with I-38's. **8a's questions answered by the user 2026-12-14:**
 > A-110's missing half BUILT -- Stage 8's two commands in the kill rotation and kills while a copy, an export or a print
 > runs, through the product's composition, both green, four planted faults red (one only after a hold on the copy's write
@@ -1631,7 +1631,7 @@ Three things about the state you will be walking, so a planned absence is not re
 - **Expect** No program offers a repair; text flows when you edit it; tables are tables; the column sums; no doubled text behind a moved box. **Say which Word engine you would choose for each file, before I tell you the scores.**
 - **If it fails** Note the file, the engine and the program; a repair prompt is S2.
 
-**M-07 · On paper** ☐ — **needs P-3**
+**M-07 · On paper** ☐ — **needs P-3** *(walkable since T13, 2026-12-12; skipped by the user 2026-12-22 -- no printer to hand (P-3), so it is not walked until one is and 8a's sign-off leaves it open, §9 item 3; a duplex printer walks Stage 7's M-04 the same afternoon)*
 - **Goal** The roadmap's *print to a physical printer*.
 - **Pre** T13 (step 5 after T17); **a printer, duplex if possible (P-3)**. Copies of `refs-every-kind.pdf`, `boxes.pdf`, `odd-count-17.pdf` and a commented file in `tests\manual\M-07`.
 - **Steps**
@@ -1788,7 +1788,7 @@ own (**Stage 8a**, after which Stages 9 and 10 may start), then to the rest (**S
    proposal re-read against its answer: all stand as written.
 2. ☐ Every automated case carries a result, recorded against it rather than summarized (Stage 1's
    I-32), the Linux halves read from the job's **log**, the by-hand halves (A-88, A-90, A-92, A-93) run on this machine.
-3. ☐ M-01 … M-11 walked and signed off **by you** (M-07 once P-3 is cleared). I do not mark a manual case.
+3. ☐ M-01 … M-11 walked and signed off **by you** (M-07 once P-3 is cleared). I do not mark a manual case. **For 8a:** M-01 … M-05 and M-08 signed off; **M-07 skipped by the user 2026-12-22 -- no printer to hand (P-3)**, left open at 8a's sign-off as Stage 7b left its M-04.
 4. ☐ `checks` clean — `mutation-lint` naming 45 commands (A-08), **15** waivers (A-09), the licence closure with
    HarfBuzz in it (A-11).
 5. ☐ `ctest` green on **both** presets and the `gates` preset, every earlier case present by name
