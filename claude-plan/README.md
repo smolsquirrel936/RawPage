@@ -20,6 +20,7 @@ order.
 | ⑥ | `Stage<N>-<Area>-Testing-Guide.md` — **written for [Stage 0](./Stage0-Toolchain-Testing-Guide.md), [Stage 1](./Stage1-AppShell-Testing-Guide.md), [Stage 2](./Stage2-Rendering-Testing-Guide.md), [Stage 3](./Stage3-Mutation-Testing-Guide.md), [Stage 4](./Stage4-ViewingSurface-Testing-Guide.md), [Stage 5](./Stage5-TextSearch-Testing-Guide.md), [Stage 6](./Stage6-Annotations-Testing-Guide.md), [Stage 7](./Stage7-Assembly-Testing-Guide.md) and [Stage 8](./Stage8-SaveExport-Testing-Guide.md)** | How one stage is verified: an **automated** section (exact commands and pass conditions, run by the implementer) and a **manual** section (numbered cases for what cannot run headless, walked by a person). |
 | ⑦ | **[Deferred-Work.md](./Deferred-Work.md)** | Work a stage deliberately did not do and that **no later stage's plan has taken in** (`DW-n`) — each item's ownership state, what exists today and what is absent. Not the capability (①) and not the finding (the raising ⑥'s §8). |
 | ⑧ | **[Shipped-Surface.md](./Shipped-Surface.md)** | A reader's overview of **what the built product lets a person do** today, stage by stage, and what is **deliberately absent** so it is not reported as a defect. Moved out of `CLAUDE.md` 2026-10-16. Not the catalog (①), not per-task status (④). |
+| ⑨ | **[Runbook.md](./Runbook.md)** | **How to run** the build, the suites, the gates, the product's own diagnostics, the corpus and golden tools, the benches and the fuzzers, **and the traps in running them**. Moved out of `CLAUDE.md` 2026-12-23, which keeps the every-session few. Not the defects behind the traps (⑥'s logs). |
 
 **⑤ and ⑥ are forms, not a full set of existing files.** One guide per stage, written **immediately
 after that stage's plan and before its first line of code** — the sequence is
@@ -89,7 +90,7 @@ where the work is and points at the owner; the numbers live there and are re-mea
   **A2 is re-measured at each stage that adds engine work** -- Stage 4's measurement decided
   `platform::IAcceleratedSurface`: not built, and Stages 5, 6 and 7 each carry their own row (② §3.3).
 - **Test counts, gate figures and waivers** are quoted, re-measured, in [`CLAUDE.md`](../CLAUDE.md) →
-  *Where the work is* and *Commands*, and per stage in ⑥.
+  *Where the work is* and in ⑨'s commands, and per stage in ⑥.
 - **Accessibility was removed from the product on 2026-08-23**, entirely and not deferred. The single
   record is ① → *Removed from scope*; every other document cross-references it.
 ## Keeping the set in lockstep

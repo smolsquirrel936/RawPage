@@ -19,7 +19,7 @@ A count quoted here is a figure from the dated run it names — re-derive it (`r
 ## 1. What works today
 
 **What works today.** `rawpage.exe` opens real PDFs into tabs and draws their pages: a ribbon
-(9 tabs, **49 groups**, 228 controls -- re-derived 2026-11-23 at Stage 7 T16 from `res/ribbon.json` (227 at T15, 225 at T14; 222 at Stage 7a's sign-off, 2026-11-22; 214 at Stage 6's sign-off, 2026-10-28; 211 at Stage 6 T10, 2026-10-09; 200 at S4 T11, 2026-09-21; Stage 6's tools and Stage 7a's page, bookmark and link commands added the rest), and the group count is a
+(9 tabs, **49 groups**, 231 controls -- re-derived 2026-12-23 by `ribbon-validate res/ribbon.json` (228 at Stage 7 T16, 2026-11-23; 227 at T15, 225 at T14; 222 at Stage 7a's sign-off, 2026-11-22; 214 at Stage 6's sign-off, 2026-10-28; 211 at Stage 6 T10, 2026-10-09; 200 at S4 T11, 2026-09-21; Stage 6's tools and Stage 7a's page, bookmark and link commands added the rest), and the group count is a
 CORRECTION: 58 was the number of `"id":` lines in `res/ribbon.json`, which is 49 groups plus 9 tabs), a customizable Quick Access Toolbar, a tool finder, document tabs, a
 keyboard, a Preferences dialog, a log pane and a live theme. A person can scroll, page through with
 the keyboard, zoom by chord or `Ctrl`+wheel, fit four ways, rotate the view, switch the four layout

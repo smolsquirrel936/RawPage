@@ -3,9 +3,9 @@
 A Windows-first desktop PDF editor. C++20 · Qt 6.11.1 Widgets · PDFium for read/raster · a
 first-party COS layer for every write.
 
-> **Status: Stages 0 to 6 are complete and signed off (Stage 6, annotations and review, on
-> 2026-10-28), and so is the first half of Stage 7, document assembly — Stage 7a, on 2026-11-22.
-> Stage 7b is not started.**
+> **Status: Stages 0 to 7 are complete and signed off (Stage 7, document assembly, on
+> 2026-11-30). Stage 8, save, export and optimize, is in progress: its first half, Stage 8a, was
+> signed off on 2026-12-22, and its second half, Stage 8b, is under way.**
 > `rawpage.exe` opens real PDFs into tabs and draws their pages through the pinned PDFium behind our
 > own facade, over a first-party COS reader. What a person can do with it today:
 >
@@ -34,11 +34,19 @@ first-party COS layer for every write.
 >   resize, renumber and embedded thumbnails; edit, generate, import and export bookmarks, and
 >   make a contents page; make, follow and verify links and named destinations; Save As that
 >   rewrites and compacts the file, and Save a Copy; and a custom stamp made from a PDF page.
+> - **Decorate and organize** (Stage 7b): headers, footers and Bates numbering;
+>   watermarks of text, an image or a page of another PDF, and their removal; imposition onto
+>   sheets; and a document's layers and its tags, each seen and edited in a pane of its own.
+> - **Save, export and optimize** (Stage 8a, and 8b so far): document properties and XMP edited,
+>   every save dated, and Revert; comments and form fields flattened; a copy made smaller, checked
+>   against PDF/A and PDF/X, or made conforming; pages exported as pictures and a document's own
+>   images as they are; printing, with n-up and booklets at print time; and export to plain text,
+>   HTML, RTF, Word, Excel and PowerPoint through RawPage's own writers.
 >
-> **Not built yet:** Stage 7b's headers, footers and Bates numbering, watermarks, imposition,
-> layers and tags; then export and optimization, forms, security and applying redaction,
-> signatures, creation and import, Write mode, batch and the CLI, packaging and release (Stages 8
-> to 15), and the post-v1 subsystems (Stage 16).
+> **Not built yet:** the rest of Stage 8b -- the comments summary, the comparison's two documents
+> and dragging pages out; then forms, security and applying redaction, signatures, creation and
+> import, Write mode, batch and the CLI, packaging and release (Stages 9 to 15), and the post-v1
+> subsystems (Stage 16).
 > **This section carries no counts on purpose.** Live status is [`CLAUDE.md`](./CLAUDE.md) →
 > *Where the work is right now* and each stage's block in
 > [`Implementation-Plan.md`](./claude-plan/Implementation-Plan.md) §4. The design lives in
@@ -129,7 +137,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned   # once pe
 cmake --preset x64-release
 cmake --build --preset x64-release --target checks            # the gates -- always first
 cmake --build --preset x64-release
-ctest --preset x64-release --output-on-failure                # 2132/2132 on 2026-11-22 (Stage 7a's closing run)
+ctest --preset x64-release --output-on-failure                # 2674/2674 on 2026-12-23 (Stage 8 T16)
 ```
 
 A stock Windows install runs no scripts at all: without the first line, both `.ps1` files fail with
@@ -156,7 +164,7 @@ process that immediately exits; the script detects this and tells you.
 | `gates` | any | **tools/ and tests/gates/ only — no Qt, no vcpkg.** What CI runs first; ~4 s |
 | `arm64-release` | Windows | **Placeholder — does not configure.** Fails with an explanation: the pin is x86_64 GCC 13.1.0, and whether arm64 means moving to LLVM-MinGW is open decision O6 |
 | `portable-asan` | Linux | `core/` + `pdf/cos/` + `pdf/ops/` under ASan+UBSan — MinGW GCC has no sanitizer runtime |
-| `portable-fuzz` | Linux | libFuzzer over six targets: the COS lexer and parser, the reader-writer round trip, the text pipeline, the annotation pipeline and page assembly (copy, insert, replace and merge). CI only; `.github/workflows/fuzz-soak.yml` is the daily ten-minute soak |
+| `portable-fuzz` | Linux | libFuzzer over eight targets: the COS lexer and parser, the reader-writer round trip, the text pipeline, the annotation pipeline, page assembly (copy, insert, replace and merge), the content-stream parser and the copy pipeline (rewrites, linearized, optimized and conforming copies). CI only; `.github/workflows/fuzz-soak.yml` is the daily ten-minute soak |
 
 The two portable presets are not a portability aspiration: `core/` must build with no display and no
 PDF engine linked, and those jobs are what prove it mechanically rather than by assertion.
