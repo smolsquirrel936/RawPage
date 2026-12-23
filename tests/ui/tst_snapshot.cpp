@@ -151,6 +151,9 @@ struct Viewer {
 
     QImage snapshot(const QRect& band)
     {
+        // S8 T19 (D8-31): a band begun INSIDE the snapshot kept from the last one drags that one out, so a second band
+        // from the same corner lets the kept one go first, as `Esc` would. The press inside it is `tst_dragout`'s.
+        view->dropHeldSnapshot();
         drag(band.topLeft(), band.bottomRight());
         fixture.pumpTiles();
         return QGuiApplication::clipboard()->image();

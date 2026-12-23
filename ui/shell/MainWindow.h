@@ -110,6 +110,7 @@ class AttachmentsPane;
 class CommentsPane;
 class CommentMigration;
 class ComparisonView;
+class DeferredMimeData;
 class DestinationsPane;
 class LayersPane;
 class TagsPane;
@@ -316,6 +317,13 @@ public:
     // (`AssemblySource::copy`) and inserted, one `InsertPagesCommand`, `source` unchanged.
     core::Status movePagesTo(DocumentWindow* document, const std::vector<int>& pages, int insertionIndex);
     core::Status dropPages(DocumentWindow* document, core::DocumentHandle source, const std::vector<int>& pages, int insertionIndex);
+    // S8 T19 (D8-31): what a drag of `document`'s thumbnails offers OUTSIDE the pane, added to `offered` DEFERRED -- made the
+    // first time a target asks: `core::kPagesMimeType`, the bytes `copyPages` puts on the clipboard; and `text/uri-list`,
+    // a PDF of the pages (`AssemblySource::write`, verified, `page.extract`'s name) in a folder of its own in this
+    // session's folder (`Services::attachmentRoot`, emptied at a clean quit) -- not offered with no session folder, nor
+    // for a document that does not permit copying (D8-25: dragging out is held to it; copying pages between documents is
+    // not). Nothing in the document changes, whatever a target does with either.
+    void outgoingPages(DeferredMimeData& offered, core::DocumentHandle document, const std::vector<int>& pages);
     // COPY, CUT, PASTE PAGES (D7-13): the copied graph on the system clipboard under `core::kPagesMimeType`; a cut is
     // that and ONE `DeletePagesCommand`; a paste inserts the clipboard's pages AFTER the set's last page -- from this
     // process or another.

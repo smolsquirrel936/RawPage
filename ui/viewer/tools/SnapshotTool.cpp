@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QPalette>
 #include <QPen>
+#include <QStyleHints>
 
 #include <algorithm>
 #include <cmath>
@@ -68,7 +69,16 @@ QRect SnapshotTool::band() const
 
 void SnapshotTool::press(ToolHost& host, QPoint pos)
 {
-    (void)host;
+    held_.reset();
+    // S8 T19 (D8-31): A PRESS INSIDE THE KEPT SNAPSHOT is held -- see the header -- and any other lets it go.
+    if (const ToolHost::DragOffer offer = host.snapshotDragAt(pos); offer != ToolHost::DragOffer::None) {
+        held_ = HeldPress{pos, offer};
+        return;
+    }
+    if (host.heldSnapshot()) {
+        host.dropHeldSnapshot();
+        host.requestRepaint();
+    }
     dragging_ = true;
     origin_ = pos;
     current_ = pos;
@@ -76,6 +86,22 @@ void SnapshotTool::press(ToolHost& host, QPoint pos)
 
 void SnapshotTool::move(ToolHost& host, QPoint pos)
 {
+    if (held_) {
+        const QStyleHints* hints = QGuiApplication::styleHints();
+        if ((pos - held_->origin).manhattanLength() < (hints != nullptr ? hints->startDragDistance() : 4)) return;
+        const HeldPress press = *held_;
+        held_.reset();
+        if (press.offer == ToolHost::DragOffer::Offer) {
+            (void)host.startSnapshotDrag();   // modal; the release it ends with is the drag's
+            host.requestRepaint();
+            return;
+        }
+        // REFUSED: said, and the gesture is a new band from where it went down.
+        host.refuseDrag();
+        host.dropHeldSnapshot();
+        dragging_ = true;
+        origin_ = press.origin;
+    }
     if (!dragging_) return;
     current_ = pos;
     host.requestRepaint();
@@ -83,6 +109,11 @@ void SnapshotTool::move(ToolHost& host, QPoint pos)
 
 void SnapshotTool::cancel(ToolHost& host)
 {
+    if (held_) {
+        held_.reset();
+        host.requestRepaint();
+        return;
+    }
     if (!dragging_) return;
     dragging_ = false;
 
@@ -93,6 +124,13 @@ void SnapshotTool::cancel(ToolHost& host)
 
 void SnapshotTool::release(ToolHost& host, QPoint pos)
 {
+    if (held_) {
+        // A CLICK INSIDE THE KEPT SNAPSHOT: not a snapshot, and the kept one goes.
+        held_.reset();
+        host.dropHeldSnapshot();
+        host.requestRepaint();
+        return;
+    }
     if (!dragging_) return;
 
     current_ = pos;
@@ -109,10 +147,13 @@ void SnapshotTool::release(ToolHost& host, QPoint pos)
 
 void SnapshotTool::paint(QPainter& painter, const ToolHost& host) const
 {
-    (void)host;
-    if (!dragging_) return;
-
-    const QRect rect = band();
+    // THE BAND BEING DRAWN, or the snapshot kept from the last one (S8 T19) -- drawn alike.
+    QRect rect = band();
+    if (!dragging_) {
+        const std::optional<QRect> kept = host.heldSnapshot();
+        if (!kept) return;
+        rect = *kept;
+    }
     if (rect.isEmpty()) return;
 
     // THE PALETTE'S HIGHLIGHT, as the marquee's band (convention 20) -- and a DASHED edge with no wash,

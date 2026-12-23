@@ -224,6 +224,10 @@ add_library(rawpage_ui STATIC
     # copy to Qt's clipboard as plain text and HTML. The range arithmetic is core/text/TextSelection.
     viewer/SelectionOverlay.h
     viewer/SelectionOverlay.cpp
+    # S8 T19 -- dragging the selection out (D8-31): the copy's own data offered as a copy, a thumbnails
+    # drag's file made only when a target asks, and the one place a drag starts.
+    viewer/SelectionDrag.h
+    viewer/SelectionDrag.cpp
 
     # S6 T5 -- one document window's annotations as something a person points at (D6-9, D6-27, D6-28,
     # D6-30): the selection and its handles, the drag, the nudge, delete and the pop-ups, each gesture ONE

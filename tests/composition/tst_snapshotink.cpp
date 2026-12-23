@@ -215,6 +215,9 @@ struct Product {
         REQUIRE(root->services().actions.dispatch(core::ActionId::ToolSnapshot, core::KeyContext::Viewer));
         REQUIRE(view->tools().armed() == ui::ToolKind::Snapshot);
         QGuiApplication::clipboard()->setText(QStringLiteral("before"));
+        // S8 T19 (D8-31): a band begun INSIDE the snapshot kept from the last one drags that one out, so a second band
+        // from the same corner lets the kept one go first, as `Esc` would. The press inside it is `tst_dragout`'s.
+        view->dropHeldSnapshot();
         mouse(QEvent::MouseButtonPress, band.topLeft());
         mouse(QEvent::MouseMove, band.center());
         mouse(QEvent::MouseMove, band.bottomRight());

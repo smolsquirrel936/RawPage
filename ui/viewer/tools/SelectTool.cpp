@@ -2,6 +2,9 @@
 
 #include "ui/viewer/SelectionOverlay.h"
 
+#include <QGuiApplication>
+#include <QStyleHints>
+
 #include <algorithm>
 
 namespace rawpage::ui {
@@ -19,9 +22,30 @@ core::text::Granularity granularityFor(int clicks)
     }
 }
 
+int dragDistance()
+{
+    const QStyleHints* hints = QGuiApplication::styleHints();
+    return hints != nullptr ? hints->startDragDistance() : 4;
+}
+
 } // namespace
 
 void SelectTool::pressWith(ToolHost& host, QPoint pos, const PressContext& context)
+{
+    held_.reset();
+    // S8 T19 (D8-31): A PLAIN PRESS INSIDE THE SELECTION IS HELD -- see the header. Anything else is Stage 5's press.
+    const Qt::KeyboardModifiers held = context.modifiers & (Qt::ShiftModifier | Qt::AltModifier | Qt::ControlModifier);
+    if (context.clicks == 1 && held == Qt::NoModifier) {
+        const ToolHost::DragOffer offer = host.textDragAt(pos);
+        if (offer != ToolHost::DragOffer::None) {
+            held_ = HeldPress{pos, context, offer};
+            return;
+        }
+    }
+    begin(host, pos, context);
+}
+
+void SelectTool::begin(ToolHost& host, QPoint pos, const PressContext& context)
 {
     SelectionOverlay* selection = host.selection();
     if (selection == nullptr) return;
@@ -39,6 +63,20 @@ void SelectTool::pressWith(ToolHost& host, QPoint pos, const PressContext& conte
 
 void SelectTool::move(ToolHost& host, QPoint pos)
 {
+    if (held_) {
+        // UNDER THE DRAG DISTANCE nothing has happened yet: neither a drag nor a selection.
+        if ((pos - held_->origin).manhattanLength() < dragDistance()) return;
+        const HeldPress press = *held_;
+        held_.reset();
+        if (press.offer == ToolHost::DragOffer::Offer) {
+            (void)host.startTextDrag();   // modal; the release it ends with is the drag's, not this tool's
+            host.requestRepaint();
+            return;
+        }
+        // REFUSED -- the document forbids copying: said, and the gesture is the selection's from where it went down.
+        host.refuseDrag();
+        begin(host, press.origin, press.context);
+    }
     if (!dragging_) return;
     SelectionOverlay* selection = host.selection();
     if (selection == nullptr) return;
@@ -52,6 +90,12 @@ void SelectTool::move(ToolHost& host, QPoint pos)
 
 void SelectTool::release(ToolHost& host, QPoint pos)
 {
+    if (held_) {
+        // RELEASED BEFORE IT WAS A DRAG: the press it was, played now at its own place -- Stage 5's click.
+        const HeldPress press = *held_;
+        held_.reset();
+        begin(host, press.origin, press.context);
+    }
     if (!dragging_) return;
     move(host, pos);
     dragging_ = false;
@@ -60,6 +104,12 @@ void SelectTool::release(ToolHost& host, QPoint pos)
 
 void SelectTool::cancel(ToolHost& host)
 {
+    if (held_) {
+        // NOTHING WAS DONE: the selection is as it was.
+        held_.reset();
+        host.requestRepaint();
+        return;
+    }
     if (!dragging_) return;
     dragging_ = false;
     if (SelectionOverlay* selection = host.selection()) selection->cancelGesture();

@@ -196,6 +196,35 @@ public:
         return false;
     }
 
+    // ---- Dragging out (S8 T19, D8-31; `ui/viewer/SelectionDrag.h`) ---------------------------------
+    // What a plain press at `pos` (viewport logical pixels) would drag if the pointer then moved past the platform's
+    // drag distance: nothing (`None` -- the press is the tool's as it always was), the selection (`Offer`), or a
+    // selection the document forbids copying (`Refused` -- said by key when the drag would have started, and the
+    // gesture is then the tool's). The TEXT selection's for the Selection tool, the held snapshot's for the Snapshot
+    // tool. A host with no document offers nothing.
+    enum class DragOffer { None, Offer, Refused };
+    virtual DragOffer textDragAt(QPoint pos) const
+    {
+        (void)pos;
+        return DragOffer::None;
+    }
+    virtual DragOffer snapshotDragAt(QPoint pos) const
+    {
+        (void)pos;
+        return DragOffer::None;
+    }
+    // The drag itself, from the selection the offer was for: what a copy of it would put on the clipboard, offered as a
+    // copy (`selectiondrag::run`). Returns once the drag is over -- `QDrag::exec` is modal. False when there was nothing
+    // to drag after all.
+    virtual bool startTextDrag() { return false; }
+    virtual bool startSnapshotDrag() { return false; }
+    // The `Refused` offer's drag: nothing starts, and the host says why.
+    virtual void refuseDrag() {}
+    // The snapshot the last band made, kept so it can be dragged: where it is shown now (viewport logical pixels), or
+    // none. `dropHeldSnapshot` lets it go -- a new band, `Esc`.
+    virtual std::optional<QRect> heldSnapshot() const { return std::nullopt; }
+    virtual void dropHeldSnapshot() {}
+
     // ---- The Crop tool's one (S7 T9, D7-15) --------------------------------------------------------
     // Crop page `page` to `box` -- the page's own points, as dragged and snapped. The host decides what a person is
     // asked; the tool makes no command. Returns whether anything was asked for: false in a host with no document.

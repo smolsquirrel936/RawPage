@@ -389,6 +389,13 @@ bool ToolController::cancel()
         return true;
     }
 
+    // S8 T19 (D8-31): A HELD SNAPSHOT is on screen as the lens is, kept to be dragged out -- `Esc` lets it go.
+    if (tool.kind() == ToolKind::Snapshot && !tool.isDragging() && host_.heldSnapshot()) {
+        host_.dropHeldSnapshot();
+        emitCursor();
+        return true;
+    }
+
     if (!tool.isDragging()) return false;   // NOTHING TO CANCEL -- A-42's control; do not consume
 
     tool.cancel(host_);

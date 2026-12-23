@@ -54,6 +54,7 @@
 
 #include <QAbstractScrollArea>
 #include <QColor>
+#include <QImage>
 #include <QPainter>
 #include <QPixmap>
 #include <QPoint>
@@ -489,6 +490,9 @@ signals:
     void snapshotFailed();
     // S8 T12 (D8-25): a band was dragged over a document that does not permit copying, and nothing was asked for.
     void snapshotRefused();
+    // S8 T19 (D8-25, D8-31): a selection of a document that does not permit copying was about to be dragged out, and no
+    // drag started.
+    void dragRefused();
     // S7 T9 (D7-15): the Crop tool's box, dragged on page `page` (zero-based) in its own points -- the shell decides
     // what a person is asked; `ui/viewer/` constructs no command.
     void cropAsked(int page, core::PdfRect box);
@@ -671,6 +675,14 @@ private:
         PagePoint iconPointAt(QPoint pos, core::CommentingTool tool) const override { return view_.iconPointAt(pos, tool); }
         // A FROZEN PANE SNAPSHOTS WHAT IT SHOWS (S5 T10): the band is in this pane's coordinates.
         bool takeSnapshot(const QRect& band) override { return view_.takeSnapshot(band); }
+        // S8 T19 (D8-31): dragging out what this pane shows selected.
+        DragOffer textDragAt(QPoint pos) const override { return view_.textDragAt(pos); }
+        DragOffer snapshotDragAt(QPoint pos) const override { return view_.snapshotDragAt(pos); }
+        bool startTextDrag() override { return view_.startTextDrag(); }
+        bool startSnapshotDrag() override { return view_.startSnapshotDrag(); }
+        void refuseDrag() override { view_.refuseDrag(); }
+        std::optional<QRect> heldSnapshot() const override { return view_.heldSnapshot(); }
+        void dropHeldSnapshot() override { view_.dropHeldSnapshot(); }
         // S7 T9: a crop box dragged in this pane is the window's to ask about.
         bool cropToBox(int page, core::PdfRect box) override { return view_.cropToBox(page, box); }
         // S7 T12: and a link's rectangle.
@@ -769,6 +781,22 @@ public:
     // The snapshot's scheduler client, read-only, for the cases.
     const LoupeRaster& snapshotRaster() const noexcept { return *snapshotRaster_; }
 
+    // ---- Dragging out (S8 T19, D8-31; `ui/viewer/SelectionDrag.h`) -------------------------------------
+    // `ToolHost`'s. A TEXT drag is offered from a press on the selection's highlight, when every page it covers has been
+    // read and a copy of it would copy something -- what a copy waiting on pages would copy is not known yet, and a drag
+    // cannot wait -- and REFUSED where the document forbids copying. A SNAPSHOT drag is offered from a press inside the
+    // snapshot kept from the last band: the picture that reached the clipboard, kept with the page region it shows, and
+    // let go by a new band, `Esc`, another tool, another document or a page command.
+    DragOffer textDragAt(QPoint pos) const override;
+    DragOffer snapshotDragAt(QPoint pos) const override;
+    bool startTextDrag() override;
+    bool startSnapshotDrag() override;
+    void refuseDrag() override;
+    std::optional<QRect> heldSnapshot() const override;
+    void dropHeldSnapshot() override;
+    // The kept snapshot's picture -- null when none is kept -- for a case to compare with the clipboard's.
+    const QImage* heldSnapshotImage() const noexcept { return heldSnapshot_ ? &heldSnapshot_->image : nullptr; }
+
     // ---- What a picture export may draw as ONE picture (S8 T12, D8-22) ----------------------------------
     // The text selection's box on its first page, or -- with no text selected -- the last snapshot band's page region,
     // in POINTS of the page as shown, from its top left (`core::ShownRect`). None with neither, under a view rotation (an
@@ -790,6 +818,15 @@ public:
 private:
     bool copyPermitted_ = true;   // S8 T12
     std::optional<ExportRegion> lastSnapshotRegion_;   // S8 T12: the last band's, in points as shown
+    // S8 T19: the snapshot kept to be dragged out -- its page, the page region in the page's own points, its picture --
+    // and the place of the one still on its way.
+    struct HeldSnapshot {
+        int page = -1;
+        core::PdfRect rect;
+        QImage image;
+    };
+    std::optional<HeldSnapshot> heldSnapshot_;
+    std::optional<std::pair<int, core::PdfRect>> pendingSnapshotPlace_;
     bool paintSharpLens(QPainter& painter, const QRect& lens, const QRectF& source) const override;
 
     // S4 T8: the grid and the guides painted over the tiles, and the page-colour inversion that

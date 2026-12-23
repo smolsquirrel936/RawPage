@@ -338,6 +338,10 @@ MainWindow::MainWindow(const app::Services& services, QWidget* parent)
             [this](core::DocumentHandle source, const std::vector<int>& pages, int insertionIndex) {
                 if (DocumentWindow* document = currentDocument()) (void)dropPages(document, source, pages, insertionIndex);
             });
+    // S8 T19 (D8-31): and what a drag of the set offers outside the pane -- made only if a target asks.
+    thumbnails_->setOutgoing([this](DeferredMimeData& offered, core::DocumentHandle handle, const std::vector<int>& pages) {
+        outgoingPages(offered, handle, pages);
+    });
     // D7-41: THE RIGHT-CLICK MENU's rows are the registered commands, dispatched where the keys are -- so its Delete
     // deletes the set with no question, as `Delete` in the pane does -- each shown with its chord as it is NOW (a remap
     // included; the Comments pane's rule, Stage 6 guide I-32) and greyed where the registry says it cannot run now.

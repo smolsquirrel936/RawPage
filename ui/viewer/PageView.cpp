@@ -12,6 +12,7 @@
 #include "ui/viewer/AnnotationTextEditor.h"
 #include "ui/viewer/LoupeRaster.h"
 #include "ui/viewer/PropertiesBar.h"
+#include "ui/viewer/SelectionDrag.h"
 #include "ui/viewer/SelectionOverlay.h"
 #include "ui/viewer/SnapTargets.h"
 #include "ui/viewer/TilePresenter.h"
@@ -163,6 +164,8 @@ PageView::PageView(core::render::RenderScheduler& scheduler,
         updateMouseTracking();
         // AND THE CONTEXT (S6 T5, D6-9): an annotation tool armed puts the page in Annotation tools.
         updateKeyContext();
+        // S8 T19: the snapshot kept to be dragged out is the Snapshot tool's, and goes with it.
+        if (kind != ToolKind::Snapshot) dropHeldSnapshot();
         viewport()->update();
         emit toolChanged(kind);
     });
@@ -216,6 +219,8 @@ void PageView::setDocument(core::DocumentHandle document, core::Revision revisio
     // A SNAPSHOT STILL ON ITS WAY IS THE OLD DOCUMENT'S, and is dropped rather than delivered into a
     // view that now shows another (S5 T10).
     if (snapshotRaster_) snapshotRaster_->clear();
+    heldSnapshot_.reset();          // S8 T19: and the one kept is of a page this view no longer shows
+    pendingSnapshotPlace_.reset();
     stopFollowing();
     pendingAnchor_.reset();
 
@@ -295,6 +300,8 @@ void PageView::remapPages(const core::PageMap& map)
     presenter_->remapPages(map);
     // A SNAPSHOT ON ITS WAY was asked for at the old indices: dropped, as a document change drops it.
     if (snapshotRaster_) snapshotRaster_->clear();
+    heldSnapshot_.reset();          // S8 T19: the kept one names a page by its old index
+    pendingSnapshotPlace_.reset();
 }
 
 void PageView::modelChanged(core::Revision revision)
@@ -2324,6 +2331,23 @@ bool PageView::takeSnapshot(const QRect& band)
     snapshotResolution_ = region.resolution;
     snapshotRaster_->clear();
     snapshotRaster_->aim(region.request);
+    // S8 T19 (D8-31): WHERE THE PICTURE IS, in the page's own points -- kept with it when it arrives, so it can be dragged
+    // out from where it is shown however the view scrolls. The region's corners, which `snapshotRegionFor` clipped to the
+    // page; a new band lets the last kept one go.
+    heldSnapshot_.reset();
+    pendingSnapshotPlace_.reset();
+    {
+        const int page = region.request.pageIndex;
+        const PagePoint a = pagePointOn(page, region.widget.topLeft().toPoint());
+        const PagePoint b = pagePointOn(page, region.widget.bottomRight().toPoint());
+        if (a.isValid() && b.isValid()) {
+            const double left = std::min(a.point.x, b.point.x);
+            const double bottom = std::min(a.point.y, b.point.y);
+            pendingSnapshotPlace_ = std::make_pair(
+                page, core::PdfRect{core::PdfPoint{left, bottom},
+                                    core::PdfSize{std::max(a.point.x, b.point.x) - left, std::max(a.point.y, b.point.y) - bottom}});
+        }
+    }
     // S8 T12: the band's page region, in points as shown, for a picture export of the selection (`exportRegion`).
     const double scale = region.request.deviceScale;
     if (controller_->viewRotation() == core::PageRotation::None && scale > 0.0)
@@ -2384,8 +2408,98 @@ void PageView::deliverSnapshot()
     snapshotRaster_->clear();
 
     if (QClipboard* clipboard = QGuiApplication::clipboard()) clipboard->setImage(image);
+    // S8 T19 (D8-31): KEPT, the same picture, where it was taken -- what a drag out of it offers.
+    if (pendingSnapshotPlace_) {
+        heldSnapshot_ = HeldSnapshot{pendingSnapshotPlace_->first, pendingSnapshotPlace_->second, image};
+        pendingSnapshotPlace_.reset();
+        viewport()->update();
+    }
     emit snapshotCopied(image.width(), image.height(), snapshotResolution_.dpi(), snapshotResolution_.reduced,
                         snapshotResolution_.askedDpi());
+}
+
+// =====================================================================================================
+// Dragging out (S8 T19, D8-31)
+// =====================================================================================================
+
+ToolHost::DragOffer PageView::textDragAt(QPoint pos) const
+{
+    if (selection_ == nullptr || !selection_->hasSelection() || selection_->isGestureActive() || !selection_->isResolved())
+        return DragOffer::None;
+    // ON THE HIGHLIGHT, as painted: the selection's rectangles on the page under the pointer, in content pixels.
+    const core::render::PageLayout& layout = engine_.layout();
+    const core::DeviceRect visible = controller_->visibleRect();
+    const double dpr = devicePixelRatioF();
+    const core::DevicePoint at{visible.left() + pos.x() * dpr, visible.top() + pos.y() * dpr};
+    bool on = false;
+    for (const core::render::PageSlot& slot : layout.slotsIntersecting(core::DeviceRect{at, core::DeviceSize{1.0, 1.0}})) {
+        for (const core::DeviceRect& rect : selection_->highlightRects(layout, slot.pageIndex))
+            if (at.x >= rect.left() && at.x < rect.right() && at.y >= rect.top() && at.y < rect.bottom()) {
+                on = true;
+                break;
+            }
+        if (on) break;
+    }
+    if (!on) return DragOffer::None;
+    // A COPY THAT WOULD WAIT FOR PAGES is not known yet, and a drag cannot wait: the press is the selection's.
+    if (!selection_->selection().missingPages(selection_->text()).empty()) return DragOffer::None;
+    if (!copyPermitted_) return DragOffer::Refused;
+    // NOTHING A COPY WOULD COPY -- glyphs with no trustworthy Unicode -- drags nothing either (D5-2).
+    if (selection_->copiedText().isEmpty()) return DragOffer::None;
+    return DragOffer::Offer;
+}
+
+bool PageView::startTextDrag()
+{
+    if (selection_ == nullptr || !copyPermitted_) return false;
+    const core::text::CopiedText copied = selection_->copiedText();
+    if (copied.isEmpty()) return false;
+    // THE COPY'S OWN DATA (`SelectionOverlay::mimeDataFor`), offered as a copy.
+    const Qt::DropAction done = selectiondrag::run(this, SelectionOverlay::mimeDataFor(copied), Qt::CopyAction, Qt::CopyAction);
+    RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "drag: text out --" << copied.characters << "character(s), the target"
+                                       << (done == Qt::IgnoreAction ? "took nothing" : "took a copy");
+    return true;
+}
+
+std::optional<QRect> PageView::heldSnapshot() const
+{
+    if (!heldSnapshot_) return std::nullopt;
+    const core::PdfRect& r = heldSnapshot_->rect;
+    const std::optional<QPointF> a = widgetPointOf(heldSnapshot_->page, core::PdfPoint{r.left(), r.bottom()});
+    const std::optional<QPointF> b = widgetPointOf(heldSnapshot_->page, core::PdfPoint{r.right(), r.top()});
+    if (!a || !b) return std::nullopt;
+    return QRectF(*a, *b).normalized().toAlignedRect();
+}
+
+void PageView::dropHeldSnapshot()
+{
+    if (!heldSnapshot_) return;
+    heldSnapshot_.reset();
+    viewport()->update();
+}
+
+ToolHost::DragOffer PageView::snapshotDragAt(QPoint pos) const
+{
+    const std::optional<QRect> shown = heldSnapshot();
+    if (!shown || !shown->contains(pos)) return DragOffer::None;
+    return copyPermitted_ ? DragOffer::Offer : DragOffer::Refused;
+}
+
+bool PageView::startSnapshotDrag()
+{
+    if (!heldSnapshot_ || !copyPermitted_) return false;
+    // THE PICTURE THE CLIPBOARD WAS GIVEN, in the clipboard's own shape (`selectiondrag::imageData`), offered as a copy.
+    const QImage image = heldSnapshot_->image;
+    const Qt::DropAction done = selectiondrag::run(this, selectiondrag::imageData(image), Qt::CopyAction, Qt::CopyAction);
+    RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "drag: snapshot out --" << image.width() << "x" << image.height() << "pixels, the target"
+                                       << (done == Qt::IgnoreAction ? "took nothing" : "took a copy");
+    return true;
+}
+
+void PageView::refuseDrag()
+{
+    RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "drag: refused -- the document does not permit copying";
+    emit dragRefused();
 }
 
 bool PageView::paintSharpLens(QPainter& painter, const QRect& lens, const QRectF& source) const

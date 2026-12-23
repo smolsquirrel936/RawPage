@@ -97,6 +97,8 @@ add_executable(rawpage_composition_tests
     tst_pagesproduct.cpp
     tst_printproduct.cpp        # S8 T13 -- printing through the window into a PDF a fresh engine reads: ink and identity where
                                 #   the plan puts them, what printing shows, imposed at print time, refused by permission (A-77, A-78, A-80, A-82)
+    tst_dragout.cpp             # S8 T19 -- dragging the selection out: a copy's flavours, the thumbnails' PDF made when
+                                #   asked, refused by permission, and a press inside a selection still Stage 5's (A-101, A-102)
     tst_comparisonreportproduct.cpp   # S8 T18 -- compare.showReport from the comparison's bar: an untitled tab of our
                                 #   comments under RawPage comparison, the summary alone, both files and tabs unchanged (A-100)
     tst_summaryproduct.cpp      # S8 T17 -- comment.summarize through the window: an untitled tab, the pane's filter, the CSV

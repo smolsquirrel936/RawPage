@@ -19,6 +19,7 @@
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/PageCommands.h"
 #include "core/doc/Assembly.h"
+#include "core/doc/Attachments.h"
 #include "core/doc/CopiedPages.h"
 #include "core/doc/Document.h"
 #include "core/doc/PageMap.h"
@@ -26,6 +27,7 @@
 #include "core/doc/PageReconnect.h"
 #include "core/doc/PageTree.h"
 #include "core/doc/PageWorkRunner.h"
+#include "core/doc/Permissions.h"
 #include "core/render/RenderRequest.h"
 #include "core/settings/Settings.h"
 #include "ui/panes/ThumbnailsPane.h"
@@ -34,16 +36,20 @@
 #include "ui/shell/MessageBar.h"
 #include "ui/shell/StatusBar.h"
 #include "ui/viewer/PageView.h"
+#include "ui/viewer/SelectionDrag.h"
 #include "ui/viewer/ViewportController.h"
 #include "ui/viewer/tools/StampTool.h"
 
 #include <QClipboard>
 #include <QCryptographicHash>
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
 #include <QMimeData>
 #include <QPointer>
 #include <QStringList>
+#include <QUrl>
 
 #include <algorithm>
 #include <chrono>
@@ -219,6 +225,59 @@ core::Status MainWindow::dropPages(DocumentWindow* document, core::DocumentHandl
                                        << static_cast<int>(source.id) << "into" << document->title() << "at" << insertionIndex;
     return runPageCommand(document, std::make_unique<core::InsertPagesCommand>(
                                         std::clamp(insertionIndex, 0, document->pageCount()), std::move(copied).value()));
+}
+
+void MainWindow::outgoingPages(DeferredMimeData& offered, core::DocumentHandle handle, const std::vector<int>& pages)
+{
+    DocumentWindow* document = currentDocument();
+    if (document == nullptr || document->handle() != handle || pages.empty()) return;
+    core::IDocumentBackend* backend = &services_.backend;
+
+    // THE CLIPBOARD'S FLAVOUR, as `copyPages` makes it: the pages as the screen shows them, unsaved edits included.
+    offered.defer(QLatin1String(core::kPagesMimeType), [backend, handle, pages]() -> QByteArray {
+        core::Result<std::unique_ptr<core::AssemblySource>> snapshot = backend->assemblySource(handle);
+        if (!snapshot) {
+            RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "drag: the pages could not be copied --" << snapshot.error().messageKey;
+            return {};
+        }
+        core::Result<core::CopiedPages> copied = snapshot.value()->copy(pages);
+        if (!copied) {
+            RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "drag: the pages could not be copied --" << copied.error().messageKey;
+            return {};
+        }
+        return core::encodeCopiedPages(copied.value());
+    });
+
+    // A FILE, for a target that takes files -- a folder, a mail, a program -- unless dragging out is refused (D8-25).
+    if (services_.attachmentRoot.isEmpty()) return;
+    if (const core::Permissions* permissions = backend->permissions(handle); permissions != nullptr && !permissions->mayExport()) {
+        RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "drag: no file offered -- the document does not permit copying";
+        return;
+    }
+    const QString stem = QFileInfo(!document->path().isEmpty() ? document->path() : document->sourcePath()).completeBaseName();
+    const QString name = core::safeFileName(catalog::translate(catalog::key::AssemblySuggestedName)
+                                                .arg(stem.isEmpty() ? QFileInfo(document->title()).completeBaseName() : stem))
+                         + QLatin1String(".pdf");
+    const QString root = services_.attachmentRoot;
+    offered.defer(QStringLiteral("text/uri-list"), [backend, handle, pages, name, root]() -> QByteArray {
+        // A FOLDER OF ITS OWN PER FILE MADE, as an opened attachment has (D6-17): two drags of one document never meet.
+        static int made = 0;
+        const QString folder = QDir(root).filePath(QStringLiteral("drag-%1").arg(++made));
+        core::Result<std::unique_ptr<core::AssemblySource>> snapshot = backend->assemblySource(handle);
+        if (!snapshot) {
+            RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "drag: no file made --" << snapshot.error().messageKey;
+            return {};
+        }
+        core::Result<std::vector<core::WrittenDocument>> written = snapshot.value()->write({core::AssemblyOutput{pages, name}}, folder);
+        if (!written) {
+            RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "drag: no file made --" << written.error().messageKey << written.error().context;
+            return {};
+        }
+        if (written.value().empty()) return {};
+        const core::WrittenDocument& file = written.value().front();
+        RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "drag: made" << file.path << "--" << file.pageCount << "page(s)," << file.bytes << "bytes";
+        return QUrl::fromLocalFile(file.path).toEncoded() + QByteArrayLiteral("\r\n");
+    });
 }
 
 core::Status MainWindow::copyPages(DocumentWindow* document, const std::vector<int>& pages)

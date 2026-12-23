@@ -7,6 +7,7 @@
 #include "ui/shell/ActionFactory.h"
 #include "ui/shell/Catalog.h"
 #include "ui/shell/ShortcutBinder.h"
+#include "ui/viewer/SelectionDrag.h"
 
 #include <QAction>
 #include <QApplication>
@@ -444,8 +445,10 @@ QMimeData* ThumbnailsPane::dragData() const
     const QJsonObject payload{{QStringLiteral("pid"), static_cast<qint64>(QCoreApplication::applicationPid())},
                               {QStringLiteral("document"), QString::number(static_cast<qulonglong>(document_.id))},
                               {QStringLiteral("pages"), pages}};
-    auto* mime = new QMimeData;
+    auto* mime = new DeferredMimeData;
     mime->setData(QLatin1String(kDragMimeType), QJsonDocument(payload).toJson(QJsonDocument::Compact));
+    // S8 T19 (D8-31): and what a target OUTSIDE the pane may ask for, made only if one does.
+    if (outgoing_) outgoing_(*mime, document_, commandPages());
     return mime;
 }
 
@@ -923,10 +926,9 @@ void ThumbnailsPane::mouseMoveEvent(QMouseEvent* event)
     }
     // THE DRAG BEGINS: the set as it stands. `exec` runs its own event loop until the drop; what the drop means is
     // the TARGET pane's to say (a move here, an insert in another window), so the result is not read here.
+    // S8 T19: through `selectiondrag::run`, the one place a drag starts -- a case plays the target there.
     press_.reset();
-    auto* drag = new QDrag(this);
-    drag->setMimeData(dragData());
-    drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+    (void)selectiondrag::run(this, dragData(), Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
     event->accept();
 }
 

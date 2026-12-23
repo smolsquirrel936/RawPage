@@ -128,6 +128,8 @@ class PageTree;
 
 namespace rawpage::ui {
 
+class DeferredMimeData;
+
 class ThumbnailsPane : public QAbstractScrollArea {
     Q_OBJECT
 
@@ -192,6 +194,12 @@ public:
     // is driven through real drag events (convention 19 -- what that leaves to M-01).
     static constexpr const char* kDragMimeType = "application/x-rawpage-page-drag";
     QMimeData* dragData() const;
+    // S8 T19 (D8-31): WHAT THE DRAG OFFERS OUTSIDE THIS PANE -- the window's to say: the pages as `page.copy` puts them on
+    // the clipboard, and a PDF of them made when a target asks (`MainWindow::outgoingPages`). Called by `dragData` with
+    // the data the drag will carry; what it adds is DEFERRED (`ui/viewer/SelectionDrag.h`), so a drag dropped back
+    // in a pane makes none of it. None installed, the drag is Stage 7's alone.
+    using Outgoing = std::function<void(DeferredMimeData& data, core::DocumentHandle document, const std::vector<int>& pages)>;
+    void setOutgoing(Outgoing outgoing) { outgoing_ = std::move(outgoing); }
     // The insertion index a drop at `viewportPos` lands at: before page n, or the page count for the
     // end. -1 with no document.
     int insertionIndexAt(QPoint viewportPos) const;
@@ -375,6 +383,7 @@ private:
     QMenu* pageMenu_ = nullptr;   // filled afresh each time it shows
     std::function<QString(core::ActionId)> chordText_;
     std::function<bool(core::ActionId)> commandEnabled_;
+    Outgoing outgoing_;   // S8 T19
 
     core::render::RenderScheduler::SubscriptionToken subscription_ = 0;
 };

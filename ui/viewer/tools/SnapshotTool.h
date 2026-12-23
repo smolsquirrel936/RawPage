@@ -34,6 +34,15 @@
 // What the bound counts is the image the rasterizer will actually produce: the region rounded
 // OUTWARD to whole pixels on both edges, as `PageView` rounds it, so a region that is 50 megapixels
 // "exactly" cannot come back one row over.
+//
+// ===========================================================================================
+// THE SNAPSHOT IS KEPT, TO BE DRAGGED OUT (Stage 8 T19, D8-31).
+// ===========================================================================================
+// Once its picture is on the clipboard the band STAYS, dashed as it was drawn, while this tool is
+// armed (`ToolHost::heldSnapshot`). A plain press inside it is held: past the platform's drag
+// distance it drags the same picture out (`ToolHost::startSnapshotDrag`); released before that it
+// is a click, which is not a snapshot (above) and lets the kept one go. A press anywhere else starts a
+// new band and lets it go too; so do `Esc` and arming another tool.
 
 #ifndef RAWPAGE_UI_VIEWER_TOOLS_SNAPSHOTTOOL_H
 #define RAWPAGE_UI_VIEWER_TOOLS_SNAPSHOTTOOL_H
@@ -84,17 +93,27 @@ public:
     void release(ToolHost& host, QPoint pos) override;
     void cancel(ToolHost& host) override;
 
-    bool isDragging() const override { return dragging_; }
+    bool isDragging() const override { return dragging_ || held_.has_value(); }
 
     void paint(QPainter& painter, const ToolHost& host) const override;
 
     // The band as it stands, in widget coordinates -- empty when no drag is in progress.
     QRect band() const;
 
+    // S8 T19: whether a press inside the kept snapshot is being held to see if it becomes a drag out.
+    bool isHoldingPress() const noexcept { return held_.has_value(); }
+
 private:
     bool   dragging_ = false;
     QPoint origin_;
     QPoint current_;
+
+    // S8 T19 (D8-31): a plain press inside the kept snapshot.
+    struct HeldPress {
+        QPoint origin;
+        ToolHost::DragOffer offer = ToolHost::DragOffer::None;
+    };
+    std::optional<HeldPress> held_;
 };
 
 } // namespace rawpage::ui

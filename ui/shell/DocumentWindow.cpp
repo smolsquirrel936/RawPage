@@ -1023,6 +1023,8 @@ void DocumentWindow::handDocumentTo(PageView* pane)
     connect(pane, &PageView::snapshotFailed, this, &DocumentWindow::snapshotFailed, Qt::UniqueConnection);
     // S8 T12 (D8-25, Stage 8 guide I-27): a document that does not permit copying gives the snapshot nothing.
     connect(pane, &PageView::snapshotRefused, this, &DocumentWindow::snapshotRefused, Qt::UniqueConnection);
+    // S8 T19 (D8-31): a drag out refused for the same fact says the same thing.
+    connect(pane, &PageView::dragRefused, this, &DocumentWindow::snapshotRefused, Qt::UniqueConnection);
     if (const core::Permissions* permissions = services_.backend.permissions(handle_); permissions != nullptr)
         pane->setCopyPermitted(static_cast<bool>(permissions->mayExport()));
     connect(pane, &PageView::cropAsked, this, &DocumentWindow::cropAsked, Qt::UniqueConnection);   // S7 T9
