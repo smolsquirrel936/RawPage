@@ -381,12 +381,14 @@ void Planner::connectors()
     const double columnLeft = sheet.width - kSummaryMargin - columnWidth;
     for (const auto& [page, items] : byPage_) {
         std::map<int, PdfRect> placedOn;   // sheet -> where the page is on it
-        const auto open = [&, page = page](bool continued) {
+        // A structured binding is captured through an init-capture of ANOTHER name: clang's -Wshadow
+        // refuses `page = page` (it shadows the binding), and GCC 13 does not warn, so only CI's clang saw it.
+        const auto open = [&, onPage = page](bool continued) {
             double top = newSheet(sheet);
             const int at = static_cast<int>(plan_.report.sheets.size()) - 1;
-            top = heading(at, top, worded(continued ? words_.pageContinued : words_.page, {QString::number(page + 1)}));
+            top = heading(at, top, worded(continued ? words_.pageContinued : words_.page, {QString::number(onPage + 1)}));
             const PdfRect area = rectFrom(kSummaryMargin, kSummaryMargin, columnLeft - kSummaryGutter, top);
-            placedOn[at] = placePage(at, page, area);
+            placedOn[at] = placePage(at, onPage, area);
             column_ = Column{at, columnLeft, columnWidth, top, kSummaryMargin, top, true};
         };
         next_ = [&] { open(true); };
@@ -429,10 +431,10 @@ void Planner::separate()
             const PdfRect target = intersected(mapRect(m, it.rect), placed);
             if (target.size.width > 0.0 || target.size.height > 0.0) tag(item, at, target, placed);
         }
-        const auto open = [&, page = page] {
+        const auto open = [&, onPage = page] {   // not `page = page`: connectors() says why
             double listTop = newSheet(sheet);
             const int list = static_cast<int>(plan_.report.sheets.size()) - 1;
-            listTop = heading(list, listTop, worded(words_.pageContinued, {QString::number(page + 1)}));
+            listTop = heading(list, listTop, worded(words_.pageContinued, {QString::number(onPage + 1)}));
             column_ = Column{list, kSummaryMargin, width, listTop, kSummaryMargin, listTop, true};
         };
         next_ = open;
