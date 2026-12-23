@@ -170,12 +170,14 @@ Still open: **A1** (Write mode is a first-party reflow engine). All in `Tech-Sta
 
 Risks **R5** and **R6** are retired with A2 and A3. Larger unknowns carried forward
 (`Tech-Stack-Plan.md` §10): the Write-mode reflow engine (R1), a first-party full-text index since
-Xapian is GPL (R2), Office export fidelity (R3), dynamic XFA (R4), the sanitizer/PDB capability loss
-from the GCC toolchain (R7), and the MSVC-shaped corners of the Windows integration surface — print
-driver, Office add-ins, arm64 (R8). Open decisions are **O1, O3, O4, O5, O6, O8 and O11** (O2, O7, O9
-and O10 are resolved), listed with their owning stages in `Implementation-Plan.md` §8 — if work forces
-one, record the resolution there rather than deciding it inline. *(States re-read from the owning
-tables on 2026-11-22, unmoved since 2026-09-14; read them there.)*
+Xapian is GPL (R2), dynamic XFA (R4), the sanitizer/PDB capability loss from the GCC toolchain (R7),
+and the MSVC-shaped corners of the Windows integration surface — print driver, Office add-ins, arm64
+(R8). **R3 (Office export fidelity) is closed for every format Stage 8 exports** (Stage 8 T15 and T16,
+2026-12-23: RawPage's own writers), its import direction Stage 12's. Open decisions are **O1, O3, O4,
+O5, O6, O8 and O11** (O2, O7, O9 and O10 are resolved) — **O1 decided for the export direction** at the
+same tasks and left open for Stage 12 to confirm for import — listed with their owning stages in
+`Implementation-Plan.md` §8 — if work forces one, record the resolution there rather than deciding it
+inline. *(States re-read from the owning tables on 2026-12-23; read them there.)*
 
 ### Accessibility is OUT OF SCOPE (2026-08-23)
 
@@ -211,7 +213,7 @@ bug.
 **Two rules are escapable**, both with an inline marker **on the same line as the match** — not the
 line above — and both censused by that gate's `--explain`:
 `// layer-lint: allow-filesystem-write(reason)` and `// i18n-lint: allow-literal(reason)`.
-**Fifteen filesystem-write waivers are live and no literal waiver is** (re-derived 2026-11-22,
+**Fifteen filesystem-write waivers are live and no literal waiver is** (re-derived 2026-12-23,
 `layer-lint --explain`'s *15 escapes*, unmoved since Stage 5 T9; why each later task added none is its
 row in `Implementation-Plan.md` §4): three in `app/CrashHandler.cpp`, two in `app/LogFile.cpp`, two in
 `core/render/DiskTileStore.cpp` (one write and one delete — every deletion there goes through one
@@ -558,8 +560,8 @@ a command that works only *without* it is itself a finding.
 cmake --preset x64-release
 cmake --build --preset x64-release --target checks    # the live gates; CI runs this BEFORE compiling
 cmake --build --preset x64-release
-ctest --preset x64-release --output-on-failure        # 2026-12-14 (S8, I-38's fix): 2611/2611 release, 6 skipped
-                                                      #   at -j 8 from the preset, 280–430 s (convention 25); `-j 1` for one at a time
+ctest --preset x64-release --output-on-failure        # 2026-12-23 (S8 T16): 2674/2674 release, 6 skipped, 726 s
+                                                      #   at -j 8 from the preset (convention 25); `-j 1` for one at a time
 ```
 
 **Presets:** `gates` (tools + gate fixtures only, **no Qt and no vcpkg** — what CI runs first),
@@ -570,7 +572,7 @@ its own tree under `build/<preset>`.
 ### Test targets, and running one suite
 
 **Six test targets and eight benchmark targets** (re-derived from the `CMakeLists.txt` files
-2026-11-22, unmoved since S6 T10; one of the eight is `rawpage_bench_openclose_ui_classicheap`, the
+2026-12-23, unmoved since S6 T10; one of the eight is `rawpage_bench_openclose_ui_classicheap`, the
 manifest CONTROL for `_openclose_ui` rather than a measurement of its own), and the split is
 load-bearing rather than organizational — a suite is a separate target when linking something would
 destroy a property another suite proves:
@@ -595,7 +597,7 @@ regex:
 
 ```powershell
 ctest --preset x64-debug   -R tst_settings --output-on-failure
-ctest --preset x64-release -R "^platform\."      # the OS layer's suite (55 cases, re-counted 2026-11-15)
+ctest --preset x64-release -R "^platform\."      # the OS layer's suite (59 cases, re-counted 2026-12-23)
 ctest --preset x64-release -R "^gates\."         # the gates against deliberately bad input
 ctest --preset x64-release -R "unit.settings.compile"   # the negative-COMPILE fixtures (A-41)
 ctest --preset x64-release -R reversibility     # apply+revert restores the structural hash (S3)
@@ -607,7 +609,7 @@ ctest --preset x64-release -R "every labelled change" -V      # S5 A-95: the com
 ctest --preset x64-release -R "unrelated documents finish" -V # S5 A-97: the bound -- seconds, live-heap peak, and the cap's control
 ctest --preset x64-release -R render.export.readback -V   # S8 A-70: the product's pictures read back by PILLOW and numpy --
                                                 #   python -m pip install pillow numpy; missing, the case FAILS (exit 2)
-ctest --preset x64-release -R render.flowexport.score -V   # S8 A-83, A-87: the product's text, HTML, RTF and .docx read back and scored
+ctest --preset x64-release -R render.flowexport.score -V   # S8 A-83, A-87, A-92, A-93: the product's text, HTML, RTF, .docx, .xlsx and .pptx read back and scored
                                                 #   against the labels by tools/export-fidelity/score.py (standard library only); a figure
                                                 #   below its bar is recorded in scores.json, a structural check failing fails it.
                                                 #   Word's own conversions are scored beside them only where build/<preset>/word-export/
@@ -703,7 +705,7 @@ verification dependency and deliberately **not** a build one (`cmake --build` ne
 run as `gates.corpus.*` in the `gates` preset; by hand:
 
 ```powershell
-python corpus/make-corpus.py                     # REWRITES all 208 PDFs, 134 JSON sidecars, 8 FDF/XFDF, 2 images
+python corpus/make-corpus.py                     # REWRITES all 209 PDFs, 135 JSON sidecars, 8 FDF/XFDF, 2 images
 python corpus/make-corpus.py --verify            # they regenerate BYTE-IDENTICALLY (D2-11, S2 T4); only reads
 python corpus/make-corpus.py --check-provenance  # every file has a PROVENANCE.md row, and vice versa
 python corpus/make-corpus.py --self-test         # the negative control: each detection must fire
@@ -852,8 +854,9 @@ stage guides' §8 logs. They survive their stage, so they live here rather than 
   it. **`rawpage_assert_language_standard(20)` now refuses to configure such a target**, so this is a
   gate rather than a thing to remember (S4 guide **I-08**). Two bounds: it checks the standard alone,
   and it walks only the graph the current preset configures — the fuzz drivers exist only under
-  `RAWPAGE_BUILD_FUZZERS`, so a Windows configure walks **35** targets (the configure's own
-  `targets walked` line, re-measured 2026-11-22) and that flag adds the seven drivers (42). The `gates` preset
+  `RAWPAGE_BUILD_FUZZERS`, so a Windows configure walks **36** targets (the configure's own
+  `targets walked` line, read from CI run 51210576797's Windows job 2026-12-23), while `portable-fuzz` on Linux,
+  its eight drivers and only the portable layers, walks 18 and `portable-asan` 10. The `gates` preset
   walks 5.
 - **The `portable-asan` job's `-Werror` build can be reproduced here, though its sanitizers cannot.**
   MinGW's GCC 13.1 COMPILES with `-fsanitize=address,undefined` (it cannot link it), and the sanitizer
