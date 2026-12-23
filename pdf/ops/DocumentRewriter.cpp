@@ -536,6 +536,11 @@ core::Result<core::FlowPictures> DocumentRewriter::Source::flowPictures(const st
     return ExportOps::flowPictures(view(), pages, engine_.images);
 }
 
+core::Result<core::FlowPictures> DocumentRewriter::Source::pageBackdrops(const std::vector<int>& pages, int dpi)
+{
+    return ExportOps::pageBackdrops(view(), pages, dpi, engine_.backdrops);
+}
+
 core::Result<core::RewriteReport> DocumentRewriter::Source::write(const core::RewriteOptions& options, const QString& temporaryPath,
                                                                   const core::RewriteProgress& progress)
 {

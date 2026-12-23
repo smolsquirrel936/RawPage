@@ -137,7 +137,7 @@ core::Result<core::EmbeddedImagesReport> exportFrom(const char* relative, const 
                                                     const core::EmbeddedImagesProgress& progress = {}, bool overwrite = false)
 {
     auto source = pdf::ops::DocumentRewriter::Source::open(tests::readAllBytes(tests::corpusFile(relative)),
-                                                           core::RewriteEngine{engine, {}, {}});
+                                                           core::RewriteEngine{engine, {}, {}, {}});
     if (!source) return source.error();
     core::EmbeddedImagesRequest request;
     request.folder = folder;

@@ -167,6 +167,8 @@ add_executable(rawpage_tests
                                   #   headings, lists, ruled spans, placeholders, no script, seven-bit RTF, both text modes
     tst_docxwriter.cpp            # Stage 8 T15 -- core/export/OpcPackage and DocxWriter (D8-27, D8-28, A-87, A-91): a ZIP of
                                   #   sorted parts that inflates back, every part well formed, spans, lists, links, no date
+    tst_officewriters.cpp         # Stage 8 T16 -- core/export/XlsxWriter and PptxWriter (D8-27, D8-28, A-91 ... A-93): numbers as
+                                  #   numbers and text never a formula, spans merged, a slide per page, boxes placed and turned
     tst_exportops.cpp             # Stage 8 T12 -- a document's own images as they are, against the corpus labels' hashes (A-72)
                                   #   and what is not checked said, our verdicts written for veraPDF (S8 guide A-61 ... A-63)
     tst_fonts.cpp                 # Stage 8 T8  -- fonts: each face cut to its label's glyphs, what stays whole and why,

@@ -1044,6 +1044,10 @@ core::Result<std::unique_ptr<core::RewriteSource>> DocumentBackendImpl::rewriteS
     engine.pages = [](const std::string& pdf, int pageIndex, int dpi, const std::function<bool()>& stop) {
         return render::PdfiumDocument::pagePicture(pdf, pageIndex, dpi, stop);
     };
+    // Stage 8 T16 (D8-27): a slide's picture -- the page without its text, as shown.
+    engine.backdrops = [](const std::string& pdf, int pageIndex, int dpi, const std::function<bool()>& stop) {
+        return render::PdfiumDocument::pageBackdrop(pdf, pageIndex, dpi, stop);
+    };
     // Shared with the open file's buffer, not copied (Stage 8 guide I-23).
     const qsizetype wholeBytes = whole.size();
     auto source = ops::DocumentRewriter::Source::open(std::move(whole), std::move(engine), stamp.producer);

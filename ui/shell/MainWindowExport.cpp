@@ -390,6 +390,7 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     offer.engine = services_.settings.get(core::keys::convertFrom::officeEngine);
     platform::IOfficeBridge* bridge = services_.platform.officeBridge.get();
     offer.wordAvailable = bridge != nullptr && bridge->isAvailable(platform::IOfficeBridge::Application::Word);
+    offer.sheetPerPage = services_.settings.get(core::keys::convertFrom::excelSheetPerPage);
     QPointer<DocumentWindow> tab(document);
     std::optional<TextExportDialog::Choice> choice = answers().flow;
     if (!choice) {
@@ -401,6 +402,7 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     if (format == core::FlowFormat::Text) services_.settings.set(core::keys::convertFrom::textLayoutPreserving, choice->layoutPreserving);
     const bool office = format == core::FlowFormat::Docx || format == core::FlowFormat::Rtf;
     if (office) services_.settings.set(core::keys::convertFrom::officeEngine, choice->engine);
+    if (format == core::FlowFormat::Xlsx) services_.settings.set(core::keys::convertFrom::excelSheetPerPage, choice->sheetPerPage);
     core::Result<std::vector<int>> pages = TextExportDialog::pagesOf(*choice, offer);
     if (!pages) return refuse(pages.error());
     if (choice->path.isEmpty()) return refuse(core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.writeFailed"), QString()});
@@ -413,6 +415,10 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     request.pictures = choice->picturesBeside ? core::HtmlWriter::Pictures::Beside : core::HtmlWriter::Pictures::Inside;
     request.path = choice->path;
     request.title = stemOfDocument(*document);
+    // Stage 8 T16: Excel's sheets and what they are called, in the person's language.
+    request.sheets = choice->sheetPerPage ? core::XlsxWriter::Sheets::PerPage : core::XlsxWriter::Sheets::PerTable;
+    request.sheetNames.table = catalog::translate(catalog::key::ExportsSheetTable);
+    request.sheetNames.page = catalog::translate(catalog::key::ExportsSheetPage);
 
     // WORD'S OWN CONVERSION (D8-27): the whole document, no page read here -- Word reads the copy it is handed.
     if (office && choice->engine == core::OfficeEngine::OfficeBridge) {
@@ -430,7 +436,10 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     for (const int page : pages.value()) {
         core::FlowPage flowPage;
         flowPage.page = page;
-        if (const core::Page* each = model.pages().at(page)) flowPage.box = each->cropBox();
+        if (const core::Page* each = model.pages().at(page)) {
+            flowPage.box = each->cropBox();
+            flowPage.quarters = static_cast<int>(each->rotation()) / 90;   // a slide shows it turned (T16)
+        }
         for (const std::size_t at : model.annotations().onPage(page)) {
             const core::Annotation& annotation = model.annotations().at(at);
             if (annotation.subtype == core::AnnotationSubtype::Link && annotation.action.kind == core::OutlineAction::Kind::Uri)
@@ -538,6 +547,7 @@ core::Status MainWindow::runFlowExport(DocumentWindow* document, core::FlowExpor
             text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowPicturesRefused).arg(catalog::translateError(report.picturesRefused, QString()));
         if (report.picturesLeft > 0) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowPicturesLeft).arg(report.picturesLeft);
         if (report.unmapped > 0) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowUnmapped).arg(report.unmapped);
+        if (!report.tablesFound) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowNoTables);
         self->tellCopyDone(text);
         self->lastFlowReport_ = report;
     });
@@ -587,11 +597,13 @@ void MainWindow::registerExportActions()
     if (const core::Result<void> r = services_.actions.register_(ActionId::ExportImages, std::move(images)); !r) {
         RAWPAGE_LOG_ERROR(LogSubsystem::Ui) << "export.images registration refused --" << r.error().messageKey;
     }
-    // S8 T14: text, HTML and RTF -- one handler, its format.
+    // S8 T14: text, HTML and RTF -- one handler, its format; Word at T15, Excel and PowerPoint at T16.
     const std::pair<ActionId, core::FlowFormat> flows[] = {{ActionId::ExportText, core::FlowFormat::Text},
                                                            {ActionId::ExportHtml, core::FlowFormat::Html},
                                                            {ActionId::ExportRtf, core::FlowFormat::Rtf},
-                                                           {ActionId::ExportWord, core::FlowFormat::Docx}};
+                                                           {ActionId::ExportWord, core::FlowFormat::Docx},
+                                                           {ActionId::ExportExcel, core::FlowFormat::Xlsx},
+                                                           {ActionId::ExportPowerPoint, core::FlowFormat::Pptx}};
     for (const auto& [id, format] : flows) {
         core::ActionRegistry::Registration flow;
         flow.handler = [current, format = format](KeyContext) {

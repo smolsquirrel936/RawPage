@@ -69,6 +69,13 @@ public:
     static core::Result<core::FlowPictures> flowPictures(std::string_view file, const std::vector<int>& pages,
                                                          const core::EngineImageDecoder& engine);
 
+    // Stage 8 T16 (D8-27): pages `pages` of `file` each drawn by `engine` WITHOUT ITS TEXT, as shown, at `dpi` -- clamped
+    // to 72 ... 600 -- and kept as a JPEG at quality `kBackdropQuality`: a slide's picture. A page `engine` refuses, or
+    // whose samples do not encode, is counted in `left`; an empty `engine` leaves every page. Never refused.
+    static constexpr int kBackdropQuality = 85;
+    static core::Result<core::FlowPictures> pageBackdrops(std::string_view file, const std::vector<int>& pages, int dpi,
+                                                          const core::EnginePageRenderer& engine);
+
     // Stage 8 T14: a writer's files (`core::FlowFiles`) put at `path`, and its pictures in the folder beside it. Every
     // name is checked BEFORE anything is written: `path`, or one of the folder's names, already there and `overwrite`
     // false refuses by `error.export.exists` (the name). Each file written to a part file and renamed; a failure is

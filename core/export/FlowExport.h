@@ -1,5 +1,10 @@
-// core/export/FlowExport -- one TEXT, HTML, RTF OR WORD EXPORT, from pages read to a file written. Stage 8 T14
-// (`Stage8-SaveExport-Plan.md` D8-26; guide A-83 ... A-86); Word's first-party `.docx` at T15 (D8-27, A-87).
+// core/export/FlowExport -- one TEXT, HTML, RTF, WORD, EXCEL OR POWERPOINT EXPORT, from pages read to a file written.
+// Stage 8 T14 (`Stage8-SaveExport-Plan.md` D8-26; guide A-83 ... A-86); Word's first-party `.docx` at T15 (D8-27, A-87);
+// Excel's `.xlsx` and PowerPoint's `.pptx` at T16 (D8-27; A-92, A-93).
+//
+// EXCEL reads the flow's tables and asks for no picture (`XlsxWriter`); POWERPOINT asks, instead of the pictures the
+// pages draw, each page drawn WITHOUT ITS TEXT (`RewriteSource::pageBackdrops`, at `backdropDpi`), which its slides are
+// laid on (`PptxWriter`). A document no snapshot is taken of is exported without them, and said, as the pictures are.
 //
 // THE RUN, ON A WORKER: the pictures the pages draw, from the document as a save would write it
 // (`RewriteSource::flowPictures`); the flow document built from the pages' text and those pictures (`FlowBuilder`); the
@@ -22,6 +27,7 @@
 #include "core/export/HtmlWriter.h"
 #include "core/export/OfficeEngine.h"
 #include "core/export/TextWriter.h"
+#include "core/export/XlsxWriter.h"
 
 #include <QString>
 
@@ -32,7 +38,7 @@ namespace rawpage::core {
 
 class RewriteSource;
 
-enum class FlowFormat { Text, Html, Rtf, Docx };
+enum class FlowFormat { Text, Html, Rtf, Docx, Xlsx, Pptx };
 
 struct FlowExportRequest {
     FlowFormat format = FlowFormat::Text;
@@ -46,6 +52,11 @@ struct FlowExportRequest {
     // -- then the WHOLE document is converted, `pages` unread, by `IDocumentBackend::convertThroughOffice`
     // (`CopyRunner::exportFlow`), and nothing here builds a flow.
     OfficeConversion office;
+    // Stage 8 T16: Excel's sheets (`convertFrom/excelSheetPerPage`) and their names, translated by the caller.
+    XlsxWriter::Sheets sheets = XlsxWriter::Sheets::PerTable;
+    XlsxWriter::Names sheetNames;
+    // Stage 8 T16: PowerPoint's pictures without text, in dots per inch.
+    int backdropDpi = 150;
 };
 
 struct FlowExportReport {
@@ -53,13 +64,18 @@ struct FlowExportReport {
     qint64 bytes = 0;
     int pages = 0;
     int blocks = 0;               // headings, paragraphs, list items, tables and pictures
-    int pictures = 0;
-    int picturesLeft = 0;         // placements whose image could not be read
+    int pictures = 0;             // PowerPoint: the pages drawn behind its slides
+    int picturesLeft = 0;         // placements whose image could not be read; PowerPoint: pages not drawn
     QString picturesRefused;      // the key the snapshot was refused by; empty when pictures were read or not asked
     int unmapped = 0;
     int furnitureLeftOut = 0;
     int pagesUnread = 0;
     OfficeEngine engine = OfficeEngine::FirstParty;   // which engine wrote it
+    // Stage 8 T16.
+    int sheets = 0;               // Excel: sheets written
+    bool tablesFound = true;      // Excel: false -- a sheet per table asked, none found, a sheet per page written
+    int slides = 0;               // PowerPoint: slides written
+    int boxes = 0;                // PowerPoint: text boxes
 };
 
 class FlowExport {

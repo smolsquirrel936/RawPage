@@ -1,6 +1,7 @@
-// ui/dialogs/TextExportDialog -- what a text, HTML, RTF or Word export reads and where it writes. Stage 8 T14
-// (`Stage8-SaveExport-Plan.md` D8-26, D8-25; guide A-83 ... A-86); Word and the engine at T15 (D8-27; A-87 ... A-89). The
-// text half of the export dialog family; the pictures' half is `ExportDialog`, Excel's and PowerPoint's T16's.
+// ui/dialogs/TextExportDialog -- what a text, HTML, RTF, Word, Excel or PowerPoint export reads and where it writes.
+// Stage 8 T14 (`Stage8-SaveExport-Plan.md` D8-26, D8-25; guide A-83 ... A-86); Word and the engine at T15 (D8-27;
+// A-87 ... A-89); Excel and PowerPoint at T16 (D8-27; A-92, A-93). The flow half of the export dialog family; the
+// pictures' half is `ExportDialog`.
 //
 // IT COLLECTS PARAMETERS AND RUNS NOTHING (the standing rule): `MainWindow::exportFlow` reads the chosen pages' text on
 // the render thread and hands the request to the window's `core::CopyRunner`, which builds the flow document, writes the
@@ -15,7 +16,9 @@
 //   * for HTML, the pictures inside the file or in a folder beside it, `<name>_files` (`HtmlWriter::folderFor`);
 //   * for Word and RTF, the ENGINE (`convertFrom/officeEngine`, which the shell writes back): RawPage's own writer, or
 //     Microsoft Word's own conversion -- DISABLED, and said, where Word is not installed (D8-27). Word converts the whole
-//     document, so choosing it sets the pages to all and disables the other two.
+//     document, so choosing it sets the pages to all and disables the other two;
+//   * for Excel, a sheet for each table or for each page (`convertFrom/excelSheetPerPage`, which the shell writes back).
+//     PowerPoint asks nothing more: a slide is a page.
 // A range that does not read, or no file, disables Export and says why under it.
 //
 // WHO CAN ASK: a person (convention 16) -- offscreen there is none, `canAsk` is false, and the actions are disabled; a
@@ -53,6 +56,7 @@ public:
         bool layoutPreserving = false;             // `convertFrom/textLayoutPreserving`
         core::OfficeEngine engine = core::OfficeEngine::FirstParty;   // `convertFrom/officeEngine`, Word and RTF
         bool wordAvailable = false;                // `platform::IOfficeBridge::isAvailable(Word)`
+        bool sheetPerPage = false;                 // `convertFrom/excelSheetPerPage`, Excel
     };
 
     struct Choice {
@@ -62,6 +66,7 @@ public:
         bool layoutPreserving = false;
         bool picturesBeside = false;
         core::OfficeEngine engine = core::OfficeEngine::FirstParty;
+        bool sheetPerPage = false;
     };
 
     TextExportDialog(const Offer& offer, QWidget* parent = nullptr);
@@ -69,7 +74,7 @@ public:
     Choice choice() const;
     // The pages the choice reads, 0-based and in order; or the range's refusal (`error.pages.badRange`).
     static core::Result<std::vector<int>> pagesOf(const Choice& choice, const Offer& offer);
-    // `.txt`, `.html`, `.rtf` or `.docx`.
+    // `.txt`, `.html`, `.rtf`, `.docx`, `.xlsx` or `.pptx`.
     static QString extensionOf(core::FlowFormat format);
 
     static bool canAsk();
@@ -90,6 +95,8 @@ private:
     QRadioButton* beside_ = nullptr;
     QRadioButton* firstParty_ = nullptr;
     QRadioButton* word_ = nullptr;
+    QRadioButton* perTable_ = nullptr;
+    QRadioButton* perPage_ = nullptr;
     QLabel* problem_ = nullptr;
     QPushButton* export_ = nullptr;
 };

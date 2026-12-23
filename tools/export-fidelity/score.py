@@ -37,6 +37,18 @@ Usage:
                                 Exit 0: every file read and every structural check held -- a figure below its bar is
                                 RECORDED, not failed (A-83). Exit 1: a check failed. Exit 2: a file could not be read.
   score.py --self-test          the planted faults this judge must find, and a clean set it must pass (convention 7).
+
+EXCEL AND POWERPOINT (Stage 8 T16, A-91 ... A-93) have their own rows of §3.2, read from the package by this file's own
+readers (`zipfile`, `xml.etree`) and reported beside the others, "met" by the mean over the files that have a figure:
+  * EXCEL, each `.xlsx` -- a sheet per table, and a sheet per page: CELLS, labelled cells right (their text as Excel
+    would show it, their number formats read here; place; spans merged; a labelled number stored as a number and
+    nothing else so), and GRIDS, labelled tables found whole with nothing else inside them. A FORMULA anywhere is a
+    check failed. What the real Excel read (`office-open.ps1`, by hand), when read after the file was written: each
+    cell's value and kind, no formula, the merges -- each difference a check failed.
+  * POWERPOINT, each `.pptx`: SLIDE, its size the source's first page's as shown; BOXES, labelled lines a box holds at
+    their left edge (right, read right to left) within 3 pt and with their baseline inside it; DRAWN, the same 3 pt
+    where the real PowerPoint drew each line (the hidden `[A-93-drawn]`, by hand), when measured after the file was
+    written; TEXT, the slides' words against every labelled line's.
 """
 
 import base64
@@ -1384,11 +1396,494 @@ def score_directory(folder):
         failures.extend("%s layout: %s" % (name, p) for p in layout_columns(label_path, entry["layout"]))
         layout_text = norm(open(entry["layout"], "rb").read().decode("utf-8"))
         per_format["layout"] = {"text": layout_f1(label_path, layout_text)}
+        # Excel's and PowerPoint's own rows (T16).
+        for fmt in ("xlsx", "xlsxPages"):
+            if fmt not in entry:
+                continue
+            sheets, problems = read_xlsx(entry[fmt])
+            failures.extend("%s %s: %s" % (name, fmt, p) for p in problems)
+            per_format[fmt] = xlsx_scores(label_path, sheets)
+            excel = excel_reading(folder, os.path.basename(entry[fmt]), sheets)
+            if excel is not None:
+                notes.setdefault("excel", {})[fmt] = "read by Excel: %d difference(s)" % len(excel)
+                failures.extend("%s %s, Excel's reading: %s" % (name, fmt, p) for p in excel)
+        if "pptx" in entry:
+            deck, problems = read_pptx(entry["pptx"])
+            failures.extend("%s pptx: %s" % (name, p) for p in problems)
+            if deck is not None:
+                with open(label_path, encoding="utf-8") as f:
+                    source = os.path.join(CORPUS, json.load(f)["file"])
+                drawn = None
+                drawn_path = os.path.join(folder, "..", "office-open", "powerpoint-drawn.json")
+                if fresh(drawn_path, entry["pptx"]):
+                    with open(drawn_path, encoding="utf-8") as f:
+                        drawn = json.load(f).get(name, {}).get("share")
+                per_format["pptx"] = pptx_scores(label_path, deck, source_page(source), drawn)
         result = {"label": name, "scores": per_format}
         if notes:
             result["notes"] = notes
         results.append(result)
     return results, failures
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Excel and PowerPoint (Stage 8 T16, guide A-91 ... A-93): their own rows of §3.2
+# ----------------------------------------------------------------------------------------------------------------------
+
+# §3.2's Excel row -- "labelled tables found, each grid exact, numbers stored as numbers" -- and its PowerPoint row --
+# "slide size equal; each text box within 3 pt of its labelled line; text as above", the text bar being the text row's.
+XLSX_BARS = {"cells": 0.98, "grids": 0.95}
+XLSX_ROWS = ["cells", "grids"]
+PPTX_BARS = {"slide": 1.00, "boxes": 0.95, "drawn": 0.95, "text": 0.99}
+PPTX_ROWS = ["slide", "boxes", "drawn", "text"]
+
+SS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+P_NS = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+R_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+EMU = 12700.0
+# The guide's rule for a labelled number (§5.18): a number is digits, grouped by commas or not, with a fraction or not.
+NUMBER = re.compile(r"^-?[0-9][0-9,]*(\.[0-9]+)?$")
+CELL_REF = re.compile(r"^([A-Z]+)([0-9]+)$")
+BUILTIN_FORMATS = {0: "General", 1: "0", 2: "0.00", 3: "#,##0", 4: "#,##0.00", 49: "@"}
+
+
+def cell_place(ref):
+    """`B3` as (row, column), both from 0."""
+    m = CELL_REF.match(ref or "")
+    if not m:
+        return None
+    column = 0
+    for ch in m.group(1):
+        column = column * 26 + (ord(ch) - 64)
+    return int(m.group(2)) - 1, column - 1
+
+
+def shown_number(value, code):
+    """A number as Excel shows it in this format; None for a format this reader does not know."""
+    if code in ("General", ""):
+        if value == int(value) and abs(value) < 1e15:
+            return str(int(value))
+        return ("%.10g" % value)
+    m = re.fullmatch(r"(#,##)?0(\.(0+))?", code)
+    if not m:
+        return None
+    decimals = len(m.group(3) or "")
+    return ("{:,.%df}" % decimals if m.group(1) else "{:.%df}" % decimals).format(value)
+
+
+def read_xlsx(path):
+    """(sheets, problems): each sheet {name, cells {(row, column): cell}, merges [(r0, c0, r1, c1)]}, a cell
+    {kind: number|text|other, value, text (as shown), formula}. A problem: a part that will not read, a shared string
+    or style named and absent, a number format unknown here, and ANY formula -- the writer is never to write one
+    (A-92: a formula run is S1)."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as error:
+        return [], ["not a ZIP: %s" % error]
+    problems = []
+    sheets = []
+    with zf:
+        names = set(zf.namelist())
+        main = None
+        for kind, target, _ in relationships_of(zf, "").values():
+            if kind.endswith("/officeDocument"):
+                main = part_path("", target)
+        if main is None or main not in names:
+            return [], ["no workbook part"]
+        rels = relationships_of(zf, main)
+        shared = []
+        formats = dict(BUILTIN_FORMATS)
+        xfs = []
+        for kind, target, _ in rels.values():
+            part = part_path(main, target)
+            if kind.endswith("/sharedStrings") and part in names:
+                for si in ET.fromstring(zf.read(part)).iter(SS + "si"):
+                    shared.append("".join(t.text or "" for t in si.iter(SS + "t")))
+            elif kind.endswith("/styles") and part in names:
+                styles = ET.fromstring(zf.read(part))
+                for fmt in styles.iter(SS + "numFmt"):
+                    formats[int(fmt.get("numFmtId"))] = fmt.get("formatCode", "")
+                xf_list = styles.find(SS + "cellXfs")
+                for xf in (xf_list if xf_list is not None else []):
+                    xfs.append({"format": int(xf.get("numFmtId", "0")), "quote": xf.get("quotePrefix") in ("1", "true")})
+        workbook = ET.fromstring(zf.read(main))
+        for sheet in workbook.iter(SS + "sheet"):
+            rel = rels.get(sheet.get(R_ID))
+            part = part_path(main, rel[1]) if rel else None
+            if part not in names:
+                problems.append("sheet %r: no part" % sheet.get("name"))
+                continue
+            root = ET.fromstring(zf.read(part))
+            cells = {}
+            for c in root.iter(SS + "c"):
+                place = cell_place(c.get("r"))
+                if place is None:
+                    problems.append("%s: a cell with no reference" % part)
+                    continue
+                if c.find(SS + "f") is not None:
+                    problems.append("%s %s: a FORMULA written" % (sheet.get("name"), c.get("r")))
+                kind = c.get("t", "n")
+                v = c.find(SS + "v")
+                style = int(c.get("s", "0"))
+                xf = xfs[style] if style < len(xfs) else None
+                if xf is None and style:
+                    problems.append("%s %s: style %d absent" % (sheet.get("name"), c.get("r"), style))
+                cell = {"kind": "other", "value": None, "text": "", "quote": bool(xf and xf["quote"])}
+                if kind == "s" and v is not None:
+                    index = int(v.text)
+                    if index >= len(shared):
+                        problems.append("%s %s: shared string %d absent" % (sheet.get("name"), c.get("r"), index))
+                        continue
+                    cell.update(kind="text", value=shared[index], text=shared[index])
+                elif kind == "inlineStr":
+                    text = "".join(t.text or "" for t in c.iter(SS + "t"))
+                    cell.update(kind="text", value=text, text=text)
+                elif kind == "str":
+                    cell.update(kind="text", value=v.text if v is not None else "", text=v.text if v is not None else "")
+                elif kind == "n" and v is not None:
+                    value = float(v.text)
+                    code = formats.get(xf["format"] if xf else 0)
+                    shown = shown_number(value, code) if code is not None else None
+                    if shown is None:
+                        problems.append("%s %s: number format %r unknown here" % (sheet.get("name"), c.get("r"), code))
+                        shown = str(value)
+                    cell.update(kind="number", value=value, text=shown)
+                elif v is None and kind in ("n", "s"):
+                    pass   # an empty cell, a border's
+                else:
+                    cell.update(kind="other", value=v.text if v is not None else None, text=v.text if v is not None else "")
+                cells[place] = cell
+            merges = []
+            for m in root.iter(SS + "mergeCell"):
+                ends = (m.get("ref") or "").split(":")
+                a, b = (cell_place(ends[0]), cell_place(ends[-1])) if ends else (None, None)
+                if a is None or b is None:
+                    problems.append("%s: a merge %r that does not read" % (sheet.get("name"), m.get("ref")))
+                    continue
+                merges.append((a[0], a[1], b[0], b[1]))
+            sheets.append({"name": sheet.get("name"), "cells": cells, "merges": merges})
+    return sheets, problems
+
+
+def labelled_tables(label_path):
+    """Each labelled table: Stage 8's with its cells -- row, column, spans, text, number -- and Stage 5's with its
+    lines' texts and its shape alone (`cells` then carry no place)."""
+    with open(label_path, encoding="utf-8") as f:
+        label = json.load(f)
+    tables = []
+    if "flow" in label:
+        for item in label["flow"]:
+            if item["kind"] == "table":
+                tables.append({"rows": item["rows"], "columns": item["columns"], "placed": True,
+                               "cells": [{"row": c["row"], "column": c["column"], "rowSpan": c.get("rowSpan", 1),
+                                          "columnSpan": c.get("columnSpan", 1), "text": norm(c["text"]),
+                                          "number": c.get("number")} for c in item["cells"]]})
+        return tables
+    for page in label["pages"]:
+        lines = {line["id"]: line for line in page["lines"]}
+        shapes = list(page.get("tables", []))
+        for b in page["blocks"]:
+            if b["role"] != "table":
+                continue
+            shape = shapes.pop(0) if shapes else {"rows": 0, "cols": 0}
+            texts = [norm(lines[i]["text"]) for i in b["lines"]]
+            tables.append({"rows": shape["rows"], "columns": shape["cols"], "placed": False,
+                           "cells": [{"text": t, "number": float(t.replace(",", "")) if NUMBER.match(t) else None}
+                                     for t in texts]})
+    return tables
+
+
+def number_right(cell, want):
+    """`want` a labelled number or None: the cell stores a number equal to it, or -- None -- stores no number."""
+    if want is None:
+        return cell is None or cell["kind"] != "number"
+    return cell is not None and cell["kind"] == "number" and abs(cell["value"] - want) <= 1e-9 * max(1.0, abs(want))
+
+
+def placed_table(sheet, table, r0, c0):
+    """(cells right, grid exact) for a Stage 8 table anchored at (r0, c0) of the sheet."""
+    right = 0
+    owned = set()
+    merges = set(sheet["merges"])
+    for cell in table["cells"]:
+        r, c = r0 + cell["row"], c0 + cell["column"]
+        rs, cs = cell["rowSpan"], cell["columnSpan"]
+        for dr in range(rs):
+            for dc in range(cs):
+                owned.add((r + dr, c + dc))
+        got = sheet["cells"].get((r, c))
+        text = norm(got["text"]) if got else ""
+        spanned = (r, c, r + rs - 1, c + cs - 1) in merges if (rs > 1 or cs > 1) else \
+            not any(m[0] == r and m[1] == c for m in merges)
+        if text == cell["text"] and number_right(got, cell["number"]) and spanned:
+            right += 1
+    stray = [p for p, got in sheet["cells"].items()
+             if r0 <= p[0] < r0 + table["rows"] and c0 <= p[1] < c0 + table["columns"] and got["text"].strip()
+             and p not in {(r0 + c["row"], c0 + c["column"]) for c in table["cells"]}]
+    return right, right == len(table["cells"]) and not stray
+
+
+def shape_table(sheet, table, r0, c0):
+    """(lines right, grid exact) for a Stage 5 table -- lines and a shape, no places -- anchored at (r0, c0): each
+    labelled line one cell's text inside the rows by columns there, a number stored as a number."""
+    from collections import Counter
+    inside = {}
+    for p, got in sheet["cells"].items():
+        if r0 <= p[0] < r0 + table["rows"] and c0 <= p[1] < c0 + table["columns"] and got["text"].strip():
+            inside.setdefault(norm(got["text"]), []).append(got)
+    right = 0
+    for cell in table["cells"]:
+        candidates = inside.get(cell["text"], [])
+        for i, got in enumerate(candidates):
+            if number_right(got, cell["number"]):
+                del candidates[i]
+                right += 1
+                break
+    total_inside = sum(1 for p, got in sheet["cells"].items()
+                       if r0 <= p[0] < r0 + table["rows"] and c0 <= p[1] < c0 + table["columns"] and got["text"].strip())
+    return right, right == len(table["cells"]) and total_inside == len(table["cells"])
+
+
+def xlsx_scores(label_path, sheets):
+    """§3.2's Excel row: CELLS, the labelled cells right (text as shown, place, spans, a number stored as one) over
+    every labelled cell; GRIDS, the labelled tables found whole and nothing else inside them. Each table is taken
+    where on any sheet it scores best. None for a file with no labelled table."""
+    tables = labelled_tables(label_path)
+    if not tables:
+        return {"cells": None, "grids": None}
+    cells_right = cells_total = grids = 0
+    for table in tables:
+        best = (0, False)
+        first = next((c for c in table["cells"] if c["text"]), None)
+        for sheet in sheets:
+            anchors = set()
+            for p, got in sheet["cells"].items():
+                if first is not None and norm(got["text"]) == first["text"]:
+                    anchors.add((p[0] - first.get("row", 0), p[1] - first.get("column", 0)))
+            for r0, c0 in anchors:
+                got = (placed_table if table["placed"] else shape_table)(sheet, table, r0, c0)
+                if got > best:
+                    best = got
+        cells_right += best[0]
+        cells_total += len(table["cells"])
+        grids += 1 if best[1] else 0
+    return {"cells": cells_right / cells_total if cells_total else None, "grids": grids / len(tables)}
+
+
+def source_page(pdf_path):
+    """The corpus file's first page size as shown, (width, height): its first `/MediaBox` and `/Rotate`, read from its
+    bytes and from inside its compressed streams. Bounded to the corpus's labelled files -- every page one size, none
+    turned, a page tree no deeper than these generators write."""
+    import zlib
+    data = open(pdf_path, "rb").read()
+    texts = [data]
+    for m in re.finditer(rb"stream\r?\n", data):
+        try:
+            texts.append(zlib.decompressobj().decompress(data[m.end():m.end() + 4_000_000]))
+        except zlib.error:
+            pass
+    box = rotate = None
+    for text in texts:
+        if box is None:
+            m = re.search(rb"/MediaBox\s*\[\s*([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s+([-0-9.]+)\s*\]", text)
+            if m:
+                box = [float(x) for x in m.groups()]
+        if rotate is None:
+            m = re.search(rb"/Rotate\s+(-?\d+)", text)
+            if m:
+                rotate = int(m.group(1))
+    if box is None:
+        return None
+    width, height = abs(box[2] - box[0]), abs(box[3] - box[1])
+    return (height, width) if (rotate or 0) % 180 else (width, height)
+
+
+def read_pptx(path):
+    """(deck, problems): the slide size in points and each slide's text boxes -- left, top, width, height in points,
+    turn, text (its paragraphs by newlines), whether right to left or vertical -- and its pictures, in the order the
+    presentation names its slides."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as error:
+        return None, ["not a ZIP: %s" % error]
+    problems = []
+    with zf:
+        names = set(zf.namelist())
+        main = None
+        for kind, target, _ in relationships_of(zf, "").values():
+            if kind.endswith("/officeDocument"):
+                main = part_path("", target)
+        if main is None or main not in names:
+            return None, ["no presentation part"]
+        root = ET.fromstring(zf.read(main))
+        size = root.find(P_NS + "sldSz")
+        if size is None:
+            return None, ["no slide size"]
+        deck = {"width": int(size.get("cx")) / EMU, "height": int(size.get("cy")) / EMU, "slides": []}
+        rels = relationships_of(zf, main)
+        for sid in root.iter(P_NS + "sldId"):
+            rel = rels.get(sid.get(R_ID))
+            part = part_path(main, rel[1]) if rel else None
+            if part not in names:
+                problems.append("slide %s: no part" % sid.get("id"))
+                continue
+            slide = ET.fromstring(zf.read(part))
+            boxes = []
+            for sp in slide.iter(P_NS + "sp"):
+                xfrm = sp.find(P_NS + "spPr/" + A_NS + "xfrm")
+                body = sp.find(P_NS + "txBody")
+                if xfrm is None or body is None:
+                    continue
+                off, ext = xfrm.find(A_NS + "off"), xfrm.find(A_NS + "ext")
+                paragraphs = ["".join(t.text or "" for t in p.iter(A_NS + "t")) for p in body.iter(A_NS + "p")]
+                ppr = body.find(A_NS + "p/" + A_NS + "pPr")
+                bodypr = body.find(A_NS + "bodyPr")
+                boxes.append({"left": int(off.get("x")) / EMU, "top": int(off.get("y")) / EMU,
+                              "width": int(ext.get("cx")) / EMU, "height": int(ext.get("cy")) / EMU,
+                              "turn": int(xfrm.get("rot", "0")) / 60000.0, "text": "\n".join(paragraphs),
+                              "rtl": ppr is not None and ppr.get("rtl") in ("1", "true"),
+                              "vertical": bodypr is not None and bodypr.get("vert", "horz") != "horz"})
+            pictures = sum(1 for _ in slide.iter(P_NS + "pic"))
+            deck["slides"].append({"boxes": boxes, "pictures": pictures})
+    return deck, problems
+
+
+def nfkd(text):
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKD", text)).strip()
+
+
+def pptx_scores(label_path, deck, shown, drawn_share):
+    """§3.2's PowerPoint row: SLIDE, the slide's size the source's first page's as shown (within half a point); BOXES,
+    the labelled horizontal lines a box on their page's slide holds -- its text found in the box's, or a line in
+    pieces found word by word in boxes beside each other -- the box's left edge within 3 pt of the line's (its right
+    edge for right to left) and the line's baseline inside the box, the box mapped back through the slide's fit;
+    DRAWN, the same 3 pt held to where the real PowerPoint DREW each line (`[A-93-drawn]`, by hand), None until it has
+    measured THIS file;
+    TEXT, the slides' words against every labelled line's, as the layout text is scored. BOXES reads the package: it
+    holds a box's edge to the line's, and the baseline only to the box's height -- where a box's baseline falls is
+    PowerPoint's to decide, and DRAWN is what measures it."""
+    with open(label_path, encoding="utf-8") as f:
+        label = json.load(f)
+    slide = None
+    if shown is not None:
+        slide = 1.0 if abs(deck["width"] - shown[0]) <= 0.5 and abs(deck["height"] - shown[1]) <= 0.5 else 0.0
+    total = placed = 0
+    page_w, page_h = shown if shown is not None else (deck["width"], deck["height"])
+    scale = min(deck["width"] / page_w, deck["height"] / page_h)
+    off_x = (deck["width"] - page_w * scale) / 2.0
+    off_y = (deck["height"] - page_h * scale) / 2.0
+    for k, page in enumerate(label["pages"]):
+        boxes = deck["slides"][k]["boxes"] if k < len(deck["slides"]) else []
+        mapped = [{"left": (b["left"] - off_x) / scale, "right": (b["left"] + b["width"] - off_x) / scale,
+                   "top": (b["top"] - off_y) / scale, "bottom": (b["top"] + b["height"] - off_y) / scale,
+                   "text": nfkd(b["text"])} for b in boxes if not b["vertical"] and abs(b["turn"]) < 0.01]
+        for line in page["lines"]:
+            if line.get("direction") == "ttb" or not line["text"].strip():
+                continue
+            total += 1
+            want = nfkd(line["text"])
+            rtl = line.get("direction") == "rtl"
+            down = page_h - line["baseline"]
+            edge = line["x1"] if rtl else line["x0"]
+            on_line = [b for b in mapped if b["top"] - 0.01 <= down <= b["bottom"] + 0.01]
+
+            def near(found):
+                x = max(b["right"] for b in found) if rtl else min(b["left"] for b in found)
+                return abs(x - edge) <= 3.0
+
+            if any(want in b["text"] and near([b]) for b in on_line):
+                placed += 1
+                continue
+            words = want.split(" ")
+            holding = [b for b in on_line if any(w in b["text"].split(" ") for w in words)]
+            if holding and all(any(w in b["text"].split(" ") for b in holding) for w in words) and near(holding):
+                placed += 1
+    text = " ".join(b["text"] for s in deck["slides"] for b in s["boxes"])
+    return {"slide": slide, "boxes": placed / total if total else None, "drawn": drawn_share,
+            "text": layout_f1(label_path, norm(text))}
+
+
+def fresh(reading, written):
+    """A reading by Office made AFTER the file it read was written: one from an earlier run reads another file."""
+    return os.path.exists(reading) and os.path.exists(written) and os.path.getmtime(reading) >= os.path.getmtime(written)
+
+
+def office_report(results):
+    lines = []
+    for fmt, rows, bars in (("xlsx", XLSX_ROWS, XLSX_BARS), ("xlsxPages", XLSX_ROWS, XLSX_BARS),
+                            ("pptx", PPTX_ROWS, PPTX_BARS)):
+        if not any(fmt in r["scores"] for r in results):
+            continue
+        lines.append("== %s" % fmt)
+        lines.append("%-16s " % "file" + " ".join("%10s" % r for r in rows))
+        sums = {r: [] for r in rows}
+        for result in results:
+            if fmt not in result["scores"]:
+                continue
+            cells = []
+            for r in rows:
+                value = result["scores"][fmt].get(r)
+                if value is None:
+                    cells.append("%10s" % "-")
+                    continue
+                sums[r].append(value)
+                cells.append("%10s" % ("%.4f%s" % (value, "" if value >= bars[r] - 1e-9 else "*")))
+            lines.append("%-16s " % result["label"][:16] + " ".join(cells))
+        lines.append("%-16s " % "mean" + " ".join("%10s" % ("%.4f" % (sum(v) / len(v)) if v else "-") for v in sums.values()))
+        lines.append("%-16s " % "bar" + " ".join("%10s" % ("%.2f" % bars[r]) for r in rows))
+        met = [r for r in rows if sums[r] and sum(sums[r]) / len(sums[r]) >= bars[r] - 1e-9]
+        lines.append("bars met by the mean: %s" % (", ".join(met) or "none"))
+    return "\n".join(lines)
+
+
+def excel_reading(folder, name, sheets):
+    """What the real Excel read of our file (`office-open.ps1`, by hand), held to what this reader reads of it: each
+    cell's value and kind -- a number Excel's Double of the same value, text its String of the same text, NO cell a
+    formula -- and the merges. None when Excel has not read THIS file -- no reading, or one older than the file, which
+    `render.flowexport.score` writes anew each run; else the differences, each a check failed (A-92)."""
+    path = os.path.join(folder, "..", "office-open", name + ".json")
+    if not fresh(path, os.path.join(folder, name)):
+        return None
+    with open(path, encoding="utf-8-sig") as f:
+        excel = json.load(f)
+    problems = []
+    by_name = {s["name"]: s for s in sheets}
+    for sheet in excel.get("sheets", []):
+        ours = by_name.get(sheet["name"])
+        if ours is None:
+            problems.append("Excel read a sheet %r we did not write" % sheet["name"])
+            continue
+        seen = set()
+        for cell in sheet.get("cells", []):
+            place = (cell["row"] - 1, cell["column"] - 1)
+            if cell.get("formula"):
+                problems.append("%s R%dC%d: Excel reads a FORMULA" % (sheet["name"], cell["row"], cell["column"]))
+            mine = ours["cells"].get(place)
+            value = cell.get("value")
+            if value in (None, ""):
+                continue
+            seen.add(place)
+            if mine is None:
+                problems.append("%s R%dC%d: Excel reads %r where we wrote nothing" % (sheet["name"], cell["row"], cell["column"], value))
+            elif mine["kind"] == "number":
+                if cell.get("type") != "Double" or abs(float(value) - mine["value"]) > 1e-9 * max(1.0, abs(mine["value"])):
+                    problems.append("%s R%dC%d: our number %r read by Excel as %s %r" % (sheet["name"], cell["row"], cell["column"], mine["value"], cell.get("type"), value))
+                elif norm(cell.get("text", "")) != norm(mine["text"]) and "#" not in cell.get("text", ""):
+                    problems.append("%s R%dC%d: our number shown %r, by Excel %r" % (sheet["name"], cell["row"], cell["column"], mine["text"], cell.get("text")))
+            elif cell.get("type") != "String" or value != mine["value"]:
+                problems.append("%s R%dC%d: our text %r read by Excel as %s %r" % (sheet["name"], cell["row"], cell["column"], mine["value"], cell.get("type"), value))
+        for place, mine in ours["cells"].items():
+            if mine["text"] and place not in seen:
+                problems.append("%s %r: written, not read by Excel" % (sheet["name"], mine["text"]))
+        excel_merges = sorted(tuple(cell_place(end) for end in m.split(":")) for m in sheet.get("merges", []))
+        our_merges = sorted(((a, b), (c, d)) for a, b, c, d in ours["merges"])
+        if excel_merges != our_merges:
+            problems.append("%s: merges %s, Excel's %s" % (sheet["name"], our_merges, excel_merges))
+    return problems
 
 
 # Every format a manifest may name: RawPage's (checked) and, where A-88 wrote them, Word's own conversion's (scored).
@@ -1445,6 +1940,198 @@ def report(results):
 # ----------------------------------------------------------------------------------------------------------------------
 # Self-test: planted faults the judge must find (convention 7)
 # ----------------------------------------------------------------------------------------------------------------------
+
+def office_self_test(folder):
+    """T16's planted faults: a workbook and a presentation built here, clean and then each with one fault."""
+    import time
+    import zipfile
+    failures = []
+
+    def package(path, parts):
+        with zipfile.ZipFile(path, "w") as zf:
+            for name, text in parts.items():
+                zf.writestr(name, text)
+
+    rels_head = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    rel_kind = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+
+    def workbook(path, cells, merges=(), formula=None):
+        """cells: {ref: ("s", text) | ("n", value, style)}; style 1 is #,##0.0, 0 General."""
+        strings = []
+        rows = {}
+        for ref, cell in cells.items():
+            row = int(re.sub(r"[A-Z]", "", ref))
+            if cell[0] == "s":
+                strings.append(cell[1])
+                xml = '<c r="%s" t="s"><v>%d</v></c>' % (ref, len(strings) - 1)
+            else:
+                xml = '<c r="%s" s="%d"><v>%s</v></c>' % (ref, cell[2], cell[1])
+            if ref == formula:
+                xml = xml.replace("<v>", "<f>1+1</f><v>")
+            rows.setdefault(row, []).append(xml)
+        sheet = ('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+                 + "".join('<row r="%d">%s</row>' % (r, "".join(rows[r])) for r in sorted(rows)) + "</sheetData>"
+                 + ('<mergeCells count="%d">%s</mergeCells>' % (len(merges), "".join('<mergeCell ref="%s"/>' % m for m in merges))
+                    if merges else "") + "</worksheet>")
+        ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+        package(path, {
+            "_rels/.rels": rels_head + '<Relationship Id="rId1" Type="%sofficeDocument" Target="xl/workbook.xml"/></Relationships>' % rel_kind,
+            "xl/workbook.xml": '<workbook %s xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+                               '<sheet name="Table 1" sheetId="1" r:id="rId1"/></sheets></workbook>' % ns,
+            "xl/_rels/workbook.xml.rels": rels_head + '<Relationship Id="rId1" Type="%sworksheet" Target="worksheets/sheet1.xml"/>'
+                                         '<Relationship Id="rId2" Type="%ssharedStrings" Target="sharedStrings.xml"/>'
+                                         '<Relationship Id="rId3" Type="%sstyles" Target="styles.xml"/></Relationships>'
+                                         % (rel_kind, rel_kind, rel_kind),
+            "xl/worksheets/sheet1.xml": sheet,
+            "xl/sharedStrings.xml": "<sst %s>%s</sst>" % (ns, "".join("<si><t>%s</t></si>" % s for s in strings)),
+            "xl/styles.xml": '<styleSheet %s><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts>'
+                             '<cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>' % ns})
+
+    # A Stage 8 label: a heading cell spanning two columns, a number grouped with one decimal, `=1+1` as text.
+    label8 = os.path.join(folder, "excel-label.json")
+    json.dump({"flow": [{"id": 0, "kind": "table", "rows": 3, "columns": 2, "cells": [
+        {"row": 0, "column": 0, "rowSpan": 1, "columnSpan": 2, "text": "Totals", "number": None},
+        {"row": 1, "column": 0, "text": "Pens", "number": None}, {"row": 1, "column": 1, "text": "1,402.5", "number": 1402.5},
+        {"row": 2, "column": 0, "text": "=1+1", "number": None}, {"row": 2, "column": 1, "text": "12", "number": 12}]}],
+        "pages": []}, open(label8, "w", encoding="utf-8"))
+    clean = {"A1": ("s", "Totals"), "A2": ("s", "Pens"), "B2": ("n", "1402.5", 1), "A3": ("s", "=1+1"), "B3": ("n", "12", 0)}
+    book = os.path.join(folder, "book.xlsx")
+    workbook(book, clean, merges=["A1:B1"])
+    sheets, problems = read_xlsx(book)
+    got = xlsx_scores(label8, sheets)
+    if problems or got != {"cells": 1.0, "grids": 1.0}:
+        failures.append("a clean workbook was refused: %s %s" % (problems, got))
+    plants = [
+        ("a number stored as text", dict(clean, B2=("s", "1,402.5")), ["A1:B1"], None, "cells"),
+        ("a span not merged", clean, [], None, "cells"),
+        ("a cell a column out", {k: v for k, v in dict(clean, C3=("n", "12", 0)).items() if k != "B3"}, ["A1:B1"], None, "cells"),
+        ("a stray cell inside the grid", dict(clean, B1=("s", "stray")), ["A1:B1"], None, "grids"),
+        ("a number shown in the wrong format", dict(clean, B2=("n", "1402.5", 0)), ["A1:B1"], None, "cells"),
+    ]
+    for what, cells, merges, formula, row in plants:
+        workbook(book, cells, merges=merges, formula=formula)
+        sheets, problems = read_xlsx(book)
+        if xlsx_scores(label8, sheets)[row] >= XLSX_BARS[row]:
+            failures.append("Excel: %s was not found" % what)
+    workbook(book, clean, merges=["A1:B1"], formula="B3")
+    if not any("FORMULA" in p for p in read_xlsx(book)[1]):
+        failures.append("Excel: a formula written was not found")
+    # A Stage 5 label: lines and a shape alone.
+    label5 = os.path.join(folder, "excel-label5.json")
+    json.dump({"pages": [{"lines": [{"id": i, "text": t} for i, t in enumerate(["Part", "12", "Bolt", "7"])],
+                          "blocks": [{"id": 0, "role": "table", "lines": [0, 1, 2, 3]}], "tables": [{"rows": 2, "cols": 2}]}]},
+              open(label5, "w", encoding="utf-8"))
+    workbook(book, {"A1": ("s", "Part"), "B1": ("n", "12", 0), "A2": ("s", "Bolt"), "B2": ("n", "7", 0)})
+    if xlsx_scores(label5, read_xlsx(book)[0]) != {"cells": 1.0, "grids": 1.0}:
+        failures.append("a clean Stage 5 table was refused")
+    workbook(book, {"A1": ("s", "Part"), "B1": ("s", "12"), "A2": ("s", "Bolt"), "B2": ("n", "7", 0)})
+    if xlsx_scores(label5, read_xlsx(book)[0])["cells"] >= XLSX_BARS["cells"]:
+        failures.append("Excel: a Stage 5 number stored as text was not found")
+    # What Excel read: compared only when read after the file was written; then each difference found.
+    workbook(book, clean, merges=["A1:B1"])
+    sheets = read_xlsx(book)[0]
+    reading_folder = os.path.join(folder, "office-open")
+    os.makedirs(reading_folder, exist_ok=True)
+    reading = os.path.join(reading_folder, "book.xlsx.json")
+    written = os.path.join(folder, "written")
+    os.makedirs(written, exist_ok=True)
+    import shutil
+    shutil.copy(book, os.path.join(written, "book.xlsx"))
+
+    def excel_says(cells, merges):
+        json.dump({"sheets": [{"name": "Table 1", "cells": cells, "merges": merges}]}, open(reading, "w", encoding="utf-8"))
+        later = time.time() + 5
+        os.utime(reading, (later, later))
+        return excel_reading(written, "book.xlsx", sheets)
+
+    right = [{"row": 1, "column": 1, "value": "Totals", "type": "String", "text": "Totals", "formula": False},
+             {"row": 2, "column": 1, "value": "Pens", "type": "String", "text": "Pens", "formula": False},
+             {"row": 2, "column": 2, "value": 1402.5, "type": "Double", "text": "1,402.5", "formula": False},
+             {"row": 3, "column": 1, "value": "=1+1", "type": "String", "text": "=1+1", "formula": False},
+             {"row": 3, "column": 2, "value": 12.0, "type": "Double", "text": "12", "formula": False}]
+    if excel_says(right, ["A1:B1"]) != []:
+        failures.append("Excel's clean reading was refused: %s" % excel_says(right, ["A1:B1"]))
+    evaluated = [dict(c, value=2.0, type="Double", text="2", formula=True) if c["value"] == "=1+1" else c for c in right]
+    if not excel_says(evaluated, ["A1:B1"]):
+        failures.append("Excel: a formula run was not found")
+    flagged = [dict(c, formula=True) if c["value"] == "=1+1" else c for c in right]   # the formula alone, nothing shown
+    if not any("FORMULA" in p for p in excel_says(flagged, ["A1:B1"])):
+        failures.append("Excel: a cell Excel holds as a formula was not found")
+    as_text = [dict(c, type="String", value="1402.5") if c["value"] == 1402.5 else c for c in right]
+    if not excel_says(as_text, ["A1:B1"]):
+        failures.append("Excel: a number read as text was not found")
+    if not excel_says(right, []):
+        failures.append("Excel: a merge Excel did not read was not found")
+    old = time.time() - 3600
+    os.utime(reading, (old, old))
+    if excel_reading(written, "book.xlsx", sheets) is not None:
+        failures.append("Excel: a reading older than the file was compared")
+
+    # PowerPoint: a 720 by 405 slide; a title, a right-to-left line, a line in two pieces.
+    label_p = os.path.join(folder, "slides-label.json")
+    json.dump({"pages": [{"lines": [
+        {"text": "Getting documents out", "x0": 40, "x1": 324, "baseline": 366, "size": 26},
+        {"text": "\u05e9\u05dc\u05d5\u05dd \u05d1\u05d9\u05ea", "x0": 427, "x1": 520, "baseline": 300, "size": 20, "direction": "rtl"},
+        {"text": "- Facade tiles", "x0": 40, "x1": 160, "baseline": 250, "size": 18}]}]}, open(label_p, "w", encoding="utf-8"))
+
+    def box(text, left, baseline, size, width, rtl=False):
+        return {"text": text, "left": left, "top": 405 - baseline - 0.8 * size, "width": width, "height": size, "rtl": rtl}
+
+    clean_boxes = [box("Getting documents out", 40, 366, 26, 284),
+                   # set from the right: its left edge not the line's, its right edge on the line's `x1`
+                   box("\u05e9\u05dc\u05d5\u05dd \u05d1\u05d9\u05ea", 400, 300, 20, 120, rtl=True),
+                   box("-", 40, 250, 18, 18), box("Facade tiles", 58, 250, 18, 102)]
+
+    def presentation(path, width, height, boxes):
+        shapes = "".join(
+            '<p:sp><p:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/>'
+            '<a:p><a:pPr%s/><a:r><a:t>%s</a:t></a:r></a:p></p:txBody></p:sp>'
+            % (round(b["left"] * EMU), round(b["top"] * EMU), round(b["width"] * EMU), round(b["height"] * EMU),
+               ' rtl="1"' if b["rtl"] else "", b["text"]) for b in boxes)
+        ns = ('xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+              'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+              'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+        package(path, {
+            "_rels/.rels": rels_head + '<Relationship Id="rId1" Type="%sofficeDocument" Target="ppt/presentation.xml"/></Relationships>' % rel_kind,
+            "ppt/presentation.xml": '<p:presentation %s><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst>'
+                                    '<p:sldSz cx="%d" cy="%d"/></p:presentation>' % (ns, round(width * EMU), round(height * EMU)),
+            "ppt/_rels/presentation.xml.rels": rels_head + '<Relationship Id="rId1" Type="%sslide" Target="slides/slide1.xml"/>'
+                                               '</Relationships>' % rel_kind,
+            "ppt/slides/slide1.xml": "<p:sld %s><p:cSld><p:spTree>%s</p:spTree></p:cSld></p:sld>" % (ns, shapes)})
+
+    deck_path = os.path.join(folder, "deck.pptx")
+    presentation(deck_path, 720, 405, clean_boxes)
+    deck, problems = read_pptx(deck_path)
+    got = pptx_scores(label_p, deck, (720, 405), None) if deck else None
+    if problems or got is None or got["slide"] != 1.0 or got["boxes"] != 1.0 or got["text"] < PPTX_BARS["text"]:
+        failures.append("a clean presentation was refused: %s %s" % (problems, got))
+    plants = [
+        ("a slide of another size", 720, 540, clean_boxes, "slide"),
+        ("a box 4 pt right of its line", 720, 405, [dict(clean_boxes[0], left=44)] + clean_boxes[1:], "boxes"),
+        ("a box off its baseline", 720, 405, [dict(clean_boxes[0], top=clean_boxes[0]["top"] + 30)] + clean_boxes[1:], "boxes"),
+        ("a right-to-left box off its right edge", 720, 405,
+         clean_boxes[:1] + [dict(clean_boxes[1], left=396)] + clean_boxes[2:], "boxes"),
+        ("a piece missing", 720, 405, clean_boxes[:3], "boxes"),
+        ("text lost", 720, 405, [dict(clean_boxes[0], text="Getting out")] + clean_boxes[1:], "text"),
+    ]
+    for what, width, height, boxes, row in plants:
+        presentation(deck_path, width, height, boxes)
+        deck = read_pptx(deck_path)[0]
+        if pptx_scores(label_p, deck, (720, 405), None)[row] >= PPTX_BARS[row]:
+            failures.append("PowerPoint: %s was not found" % what)
+    # The source's page as shown: its /MediaBox, turned by /Rotate, and found inside a compressed stream.
+    import zlib
+    pdf = os.path.join(folder, "page.pdf")
+    open(pdf, "wb").write(b"%PDF-1.7\n1 0 obj\n<< /Type /Page /MediaBox [0 0 612 792] /Rotate 90 >>\nendobj\n")
+    if source_page(pdf) != (792.0, 612.0):
+        failures.append("a turned page's size was read as %s" % (source_page(pdf),))
+    packed = zlib.compress(b"<< /Type /Page /MediaBox [0 0 595.276 841.89] >>")
+    open(pdf, "wb").write(b"%PDF-1.7\n1 0 obj\n<< /Length " + str(len(packed)).encode() + b" /Filter /FlateDecode >>\nstream\n"
+                          + packed + b"\nendstream\nendobj\n")
+    if source_page(pdf) != (595.276, 841.89):
+        failures.append("a page size inside a compressed stream was read as %s" % (source_page(pdf),))
+    return failures
+
 
 def self_test():
     import tempfile
@@ -1650,6 +2337,8 @@ def self_test():
         # Kendall.
         if kendall([0, 1, 2, 3], [0, 1, 2, 3]) != 1.0 or kendall([0, 1, 2, 3], [3, 2, 1, 0]) != -1.0:
             failures.append("Kendall's tau is wrong")
+        # ---- Excel and PowerPoint (T16) ----
+        failures.extend(office_self_test(folder))
     for f in failures:
         print("SELF-TEST FAILED:", f)
     print("self-test: %d planted fault(s) missed" % len(failures))
@@ -1669,8 +2358,12 @@ def main(argv):
         print("score.py: could not read %s: %s" % (folder, error))
         return 2
     print(report(results))
+    office = office_report(results)
+    if office:
+        print(office)
     with open(os.path.join(folder, "scores.json"), "w", encoding="utf-8") as f:
-        json.dump({"bars": BARS, "results": results, "failures": failures}, f, indent=1)
+        json.dump({"bars": BARS, "excelBars": XLSX_BARS, "powerPointBars": PPTX_BARS, "results": results,
+                   "failures": failures}, f, indent=1)
     for failure in failures:
         print("CHECK FAILED:", failure)
     print("%d file(s) scored; %d check(s) failed" % (len(results), len(failures)))

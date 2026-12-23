@@ -197,6 +197,10 @@ struct RewriteEngine {
     EngineImageDecoder images;
     EngineFontSource fonts;
     EnginePageRenderer pages;   // Stage 8 T11
+    // Stage 8 T16 (D8-27): a page drawn as printed WITHOUT ITS TEXT -- every text object taken out, a form's too -- and
+    // without its annotations, AS SHOWN: its /Rotate applied, so `width` x `height` is the page as a reader sees it.
+    // `box` is still its crop box, unrotated; `text` is empty. What a slide lays its text boxes over.
+    EnginePageRenderer backdrops;
 };
 
 // One fact of a copy, by catalog key: what a pass changed, or why an option was not honoured. `object` is in the
@@ -337,6 +341,12 @@ public:
     // Refused only for a source whose pages cannot be found (`error.export.unreadable`). Any thread, once at a time, as
     // `write`.
     virtual Result<FlowPictures> flowPictures(const std::vector<int>& pages) = 0;
+
+    // Stage 8 T16 (D8-27): pages `pages` (0-based, ascending) each drawn WITHOUT ITS TEXT at `dpi`, as a save would write
+    // the source (`RewriteEngine::backdrops`), each a JPEG of the page as shown -- `box` its crop box, `width` and
+    // `height` the picture's pixels. A page the engine could not draw is left out and counted in `left`; no renderer,
+    // every page left. Never refused. Any thread, once at a time, as `write`.
+    virtual Result<FlowPictures> pageBackdrops(const std::vector<int>& pages, int dpi) = 0;
 };
 
 } // namespace rawpage::core

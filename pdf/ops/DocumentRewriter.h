@@ -129,6 +129,8 @@ public:
                                                               const core::EmbeddedImagesProgress& progress) override;
         // Stage 8 T14 (D8-26): this source as a save would write it, the pictures its pages draw (`ExportOps`).
         core::Result<core::FlowPictures> flowPictures(const std::vector<int>& pages) override;
+        // Stage 8 T16 (D8-27): this source as a save would write it, each page drawn without its text (`ExportOps`).
+        core::Result<core::FlowPictures> pageBackdrops(const std::vector<int>& pages, int dpi) override;
 
     private:
         Source() = default;

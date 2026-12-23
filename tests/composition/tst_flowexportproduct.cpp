@@ -1,7 +1,9 @@
 // tst_flowexportproduct -- Stage 8 T14 (`Stage8-SaveExport-Plan.md` D8-26, D8-25): text, HTML and RTF out through the
 // product -- the window's three actions, the pages' text read on the composition's render thread, the window's copy runner
 // writing, the setting written back, the questions a case answers (convention 16). Guide cases A-83 ... A-86's product
-// halves (`Stage8-SaveExport-Testing-Guide.md` §5.16).
+// halves (`Stage8-SaveExport-Testing-Guide.md` §5.16). Stage 8 T16 (D8-27, D8-33): Excel and PowerPoint the same way --
+// `export.excel` a sheet per table or per page, the choice written back to `convertFrom/excelSheetPerPage`, a document
+// with no table said so; `export.powerPoint` a slide per page -- guide A-92 and A-93's product halves (§5.18).
 //
 // WHAT IT DOES NOT COVER (convention 19): what the files SAY -- how well they read against the corpus labels -- is
 // `tools/export-fidelity/score.py`'s over `tst_flowexport`'s files (`render.flowexport.score`), and each writer's rules
@@ -50,9 +52,10 @@ QString readAll(const QString& path)
     return QString::fromUtf8(file.readAll());
 }
 
-ui::TextExportDialog::Choice choice(const QString& path, bool layout = false, bool beside = false)
+ui::TextExportDialog::Choice choice(const QString& path, bool layout = false, bool beside = false, bool sheetPerPage = false)
 {
     ui::TextExportDialog::Choice out;
+    out.sheetPerPage = sheetPerPage;
     out.pages = ui::TextExportDialog::Pages::All;
     out.path = path;
     out.layoutPreserving = layout;
@@ -162,18 +165,88 @@ TEST_CASE("text export through the window: a command while the pages are read re
     CHECK(QFileInfo::exists(text));
 }
 
-TEST_CASE("text export through the window: a document that does not permit copying refuses all three", "[flowexportproduct][A-83][D8-25]")
+TEST_CASE("text export through the window: a document that does not permit copying refuses all five", "[flowexportproduct][A-83][D8-25]")
 {
     Answers reset;
     Product product;
     product.open("encrypted/owner-empty-user.pdf");
     const QString text = QDir(product.scratch.path()).filePath(QStringLiteral("refused.txt"));
     ui::MainWindow::setFlowExportAnswerForTesting(choice(text), std::nullopt);
-    for (const core::FlowFormat format : {core::FlowFormat::Text, core::FlowFormat::Html, core::FlowFormat::Rtf}) {
+    for (const core::FlowFormat format : {core::FlowFormat::Text, core::FlowFormat::Html, core::FlowFormat::Rtf, core::FlowFormat::Xlsx,
+                                          core::FlowFormat::Pptx}) {
         const core::Status refused = product.window->exportFlow(product.document(), format);
         REQUIRE_FALSE(refused);
         CHECK(QLatin1String(refused.error().messageKey) == QLatin1String("error.export.copyForbidden"));
         CHECK_FALSE(product.window->isExportingFlow());
     }
     CHECK_FALSE(QFileInfo::exists(text));
+}
+
+TEST_CASE("excel and powerpoint export through the window: sheets, the switch written back, slides", "[flowexportproduct][A-92][A-93]")
+{
+    Answers reset;
+    Product product;
+    core::ActionRegistry& actions = product.root->services().actions;
+    ui::MainWindow::setFlowExportAnswerForTesting(std::nullopt, std::nullopt);
+    product.open("export/invoice.pdf");
+    ui::DocumentWindow* document = product.document();
+    for (const ActionId id : {ActionId::ExportExcel, ActionId::ExportPowerPoint}) CHECK_FALSE(actions.isEnabled(id));   // convention 16
+    const QString tables = QDir(product.scratch.path()).filePath(QStringLiteral("invoice.xlsx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(tables), std::nullopt);
+    for (const ActionId id : {ActionId::ExportExcel, ActionId::ExportPowerPoint}) CHECK(actions.isEnabled(id));
+
+    // A SHEET PER TABLE: the invoice's three, and the switch written back.
+    product.root->services().settings.set(core::keys::convertFrom::excelSheetPerPage, true);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Xlsx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    REQUIRE(product.window->lastFlowReport().has_value());
+    CHECK(product.window->lastFlowReport()->sheets == 3);
+    CHECK(product.window->lastFlowReport()->tablesFound);
+    CHECK_FALSE(product.root->services().settings.get(core::keys::convertFrom::excelSheetPerPage));
+    QFile workbook(tables);
+    REQUIRE(workbook.open(QIODevice::ReadOnly));
+    CHECK(workbook.read(2) == QByteArray("PK"));
+    CHECK(QFileInfo(tables).size() == product.window->lastFlowReport()->bytes);
+
+    // A SHEET PER PAGE, written back the other way.
+    const QString pages = QDir(product.scratch.path()).filePath(QStringLiteral("invoice-pages.xlsx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(pages, false, false, true), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Xlsx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    CHECK(product.window->lastFlowReport()->sheets == document->pageCount());
+    CHECK(product.root->services().settings.get(core::keys::convertFrom::excelSheetPerPage));
+
+    // POWERPOINT: a slide per page, a box per piece of a line, the backdrop drawn.
+    const QString slides = QDir(product.scratch.path()).filePath(QStringLiteral("invoice.pptx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(slides), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Pptx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    REQUIRE(product.window->lastFlowReport().has_value());
+    CHECK(product.window->lastFlowReport()->slides == document->pageCount());
+    CHECK(product.window->lastFlowReport()->boxes > 0);
+    CHECK(product.window->lastFlowReport()->picturesRefused.isEmpty());
+    CHECK(product.window->lastFlowReport()->picturesLeft == 0);
+    CHECK(product.window->lastFlowReport()->pictures == document->pageCount());   // a backdrop behind every slide
+    CHECK(QFileInfo(slides).size() == product.window->lastFlowReport()->bytes);
+}
+
+TEST_CASE("excel export through the window: a document with no table is written a sheet per page, and said", "[flowexportproduct][A-92]")
+{
+    Answers reset;
+    Product product;
+    product.open("ordinary/columns-two.pdf");
+    ui::DocumentWindow* document = product.document();
+    const QString book = QDir(product.scratch.path()).filePath(QStringLiteral("columns.xlsx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(book), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Xlsx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    REQUIRE(product.window->lastFlowReport().has_value());
+    CHECK_FALSE(product.window->lastFlowReport()->tablesFound);
+    CHECK(product.window->lastFlowReport()->sheets == document->pageCount());
+    CHECK(product.window->statusBar()->message()->text().contains(ui::catalog::translate(ui::catalog::key::ExportsFlowNoTables)));
+    // The control: a document with tables is not told so.
+    product.open("export/invoice.pdf");
+    REQUIRE(product.window->exportFlow(product.document(), core::FlowFormat::Xlsx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    CHECK_FALSE(product.window->statusBar()->message()->text().contains(ui::catalog::translate(ui::catalog::key::ExportsFlowNoTables)));
 }

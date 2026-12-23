@@ -5712,6 +5712,10 @@
         <translation>Microsoft Word（已安裝）</translation>
     </message>
     <message>
+        <source>prefs.setting.convertFrom.excelSheetPerPage</source>
+        <translation>Excel 每頁一張工作表</translation>
+    </message>
+    <message>
         <source>prefs.choice.imageFormat.png</source>
         <translation>PNG</translation>
     </message>
@@ -10309,6 +10313,46 @@
     <message>
         <source>exports.flowDoneWord</source>
         <translation>Microsoft Word 已將 %2 頁轉換至 %1。</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleExcel</source>
+        <translation>匯出為 Excel</translation>
+    </message>
+    <message>
+        <source>exports.flowTitlePowerPoint</source>
+        <translation>匯出為 PowerPoint</translation>
+    </message>
+    <message>
+        <source>exports.filterExcel</source>
+        <translation>Excel 活頁簿 (*.xlsx)</translation>
+    </message>
+    <message>
+        <source>exports.filterPowerPoint</source>
+        <translation>PowerPoint 簡報 (*.pptx)</translation>
+    </message>
+    <message>
+        <source>exports.sheets</source>
+        <translation>工作表：</translation>
+    </message>
+    <message>
+        <source>exports.sheetsPerTable</source>
+        <translation>每個表格一張工作表</translation>
+    </message>
+    <message>
+        <source>exports.sheetsPerPage</source>
+        <translation>每頁一張工作表</translation>
+    </message>
+    <message>
+        <source>exports.sheetTable</source>
+        <translation>表格 %1</translation>
+    </message>
+    <message>
+        <source>exports.sheetPage</source>
+        <translation>第 %1 頁</translation>
+    </message>
+    <message>
+        <source>exports.flowNoTables</source>
+        <translation>未找到表格，因此每頁一張工作表。</translation>
     </message>
 </context>
 <context>

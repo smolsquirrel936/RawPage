@@ -927,8 +927,61 @@ core::Result<core::EnginePixels> PdfiumDocument::imagePixels(const std::string& 
     return out;
 }
 
+namespace {
+
+// Stage 8 T16 (D8-27): every text object of `page` taken out -- those inside a form XObject too, at any depth -- so what
+// is drawn after holds no glyph. A clipping path a text object added goes with it. The objects removed are destroyed
+// here; the page is the engine's parse of the bytes, never written back. Called under the engine lock. Answers how many.
+int removeTextObjects(FPDF_PAGEOBJECT form)
+{
+    int removed = 0;
+    for (int k = FPDFFormObj_CountObjects(form) - 1; k >= 0; --k) {
+        FPDF_PAGEOBJECT object = FPDFFormObj_GetObject(form, static_cast<unsigned long>(k));
+        if (object == nullptr) continue;
+        const int type = FPDFPageObj_GetType(object);
+        if (type == FPDF_PAGEOBJ_FORM) {
+            removed += removeTextObjects(object);
+        } else if (type == FPDF_PAGEOBJ_TEXT && FPDFFormObj_RemoveObject(form, object)) {
+            FPDFPageObj_Destroy(object);
+            ++removed;
+        }
+    }
+    return removed;
+}
+
+int removeTextObjects(FPDF_PAGE page)
+{
+    int removed = 0;
+    for (int k = FPDFPage_CountObjects(page) - 1; k >= 0; --k) {
+        FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, k);
+        if (object == nullptr) continue;
+        const int type = FPDFPageObj_GetType(object);
+        if (type == FPDF_PAGEOBJ_FORM) {
+            removed += removeTextObjects(object);
+        } else if (type == FPDF_PAGEOBJ_TEXT && FPDFPage_RemoveObject(page, object)) {
+            FPDFPageObj_Destroy(object);
+            ++removed;
+        }
+    }
+    return removed;
+}
+
+} // namespace
+
 core::Result<core::EnginePage> PdfiumDocument::pagePicture(const std::string& pdf, int pageIndex, int dpi,
                                                           const std::function<bool()>& stop)
+{
+    return drawPage(pdf, pageIndex, dpi, stop, false);
+}
+
+core::Result<core::EnginePage> PdfiumDocument::pageBackdrop(const std::string& pdf, int pageIndex, int dpi,
+                                                           const std::function<bool()>& stop)
+{
+    return drawPage(pdf, pageIndex, dpi, stop, true);
+}
+
+core::Result<core::EnginePage> PdfiumDocument::drawPage(const std::string& pdf, int pageIndex, int dpi,
+                                                       const std::function<bool()>& stop, bool backdrop)
 {
     const core::Error failed{core::ErrorCode::ParseFailure, QLatin1String("error.render.failed"), QString::number(pageIndex)};
     if (core::Status ready = ensure(); !ready) return ready.error();
@@ -958,7 +1011,7 @@ core::Result<core::EnginePage> PdfiumDocument::pagePicture(const std::string& pd
         const bool bounded = FPDF_GetPageBoundingBox(page, &box) != 0;
         quarters = std::max(0, FPDFPage_GetRotation(page)) % 4;
         core::text::PageTextModel text(pageIndex);
-        const bool read = PdfiumTextExtractor::readPage(page, text);
+        const bool read = !backdrop && PdfiumTextExtractor::readPage(page, text);
         FPDF_ClosePage(page);
         if (!bounded) return failed;
         if (read) out.text = std::move(text);
@@ -966,8 +1019,10 @@ core::Result<core::EnginePage> PdfiumDocument::pagePicture(const std::string& pd
     const double width = static_cast<double>(box.right) - box.left;
     const double height = static_cast<double>(box.top) - box.bottom;
     if (!(width > 0.0) || !(height > 0.0)) return failed;
-    const int columns = std::max(1, static_cast<int>(std::ceil(width * dpi / 72.0)));
-    const int rows = std::max(1, static_cast<int>(std::ceil(height * dpi / 72.0)));
+    // A backdrop is the page AS SHOWN: a quarter turn either way swaps its sides.
+    const bool turned = backdrop && quarters % 2 == 1;
+    const int columns = std::max(1, static_cast<int>(std::ceil((turned ? height : width) * dpi / 72.0)));
+    const int rows = std::max(1, static_cast<int>(std::ceil((turned ? width : height) * dpi / 72.0)));
     if (static_cast<long long>(columns) * rows > 100'000'000LL)
         return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.render.tooLarge"), QString::number(pageIndex)};
     out.width = columns;
@@ -977,7 +1032,8 @@ core::Result<core::EnginePage> PdfiumDocument::pagePicture(const std::string& pd
     // D8-20's band: a million pixels, never less than a row.
     const int bandRows = std::max(1, (1 << 20) / columns);
     std::vector<unsigned char> band(static_cast<std::size_t>(columns) * static_cast<std::size_t>(bandRows) * 4u);
-    const int undo = (4 - quarters) % 4;   // `rotate` is added to the page's own turn: this cancels it
+    // `rotate` is added to the page's own turn: this cancels it -- for a backdrop, shown as a reader sees it, nothing.
+    const int undo = backdrop ? 0 : (4 - quarters) % 4;
     for (int top = 0; top < rows; top += bandRows) {
         if (stop && stop()) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.rewrite.cancelled"), QString()};
         const int count = std::min(bandRows, rows - top);
@@ -985,6 +1041,7 @@ core::Result<core::EnginePage> PdfiumDocument::pagePicture(const std::string& pd
             const std::lock_guard<EngineMutex> guard(engineLock());
             FPDF_PAGE page = FPDF_LoadPage(document, pageIndex);
             if (page == nullptr) return failed;
+            if (backdrop) (void)removeTextObjects(page);
             FPDF_BITMAP bitmap = FPDFBitmap_CreateEx(columns, count, FPDFBitmap_BGRx, band.data(), columns * 4);
             if (bitmap == nullptr) {
                 FPDF_ClosePage(page);

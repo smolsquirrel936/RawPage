@@ -12,6 +12,11 @@
 # conversions, where the composition suite's by-hand "[A-88-word]" left them, are scored beside ours and checked by
 # nothing: they are Word's.
 #
+# Stage 8 T16 (A-91 ... A-93): and Excel and PowerPoint -- `.xlsx` a sheet per table and a sheet per page, `.pptx` a
+# slide per page -- each held to package.py beside the `.docx`, and scored on §3.2's Excel and PowerPoint rows. What the
+# real Excel and PowerPoint read of them (tools/export-fidelity/office-open.ps1 and the hidden "[A-93-drawn]", by hand)
+# is compared only when it was read after this run wrote the file -- so never here, where every file is written anew.
+#
 # Required: -DTEST_BINARY=<rawpage_render_tests> -DOUT_DIR=<dir> -DSCORER=<score.py> -DPACKAGE=<package.py> -DPYTHON=<python>
 
 foreach(required TEST_BINARY OUT_DIR SCORER PACKAGE PYTHON)
@@ -39,14 +44,18 @@ execute_process(COMMAND "${PYTHON}" "${PACKAGE}" --self-test RESULT_VARIABLE jud
 if(NOT judged EQUAL 0)
     message(FATAL_ERROR "package.py --self-test: exit ${judged} -- the package judge does not find what it must")
 endif()
-file(GLOB packages "${OUT_DIR}/*.docx")
-list(LENGTH packages count)
-if(count EQUAL 0)
-    message(FATAL_ERROR "the export case wrote no .docx into ${OUT_DIR}; nothing was checked")
-endif()
+set(packages "")
+foreach(extension docx xlsx pptx)
+    file(GLOB written "${OUT_DIR}/*.${extension}")
+    list(LENGTH written count)
+    if(count EQUAL 0)
+        message(FATAL_ERROR "the export case wrote no .${extension} into ${OUT_DIR}; nothing was checked")
+    endif()
+    list(APPEND packages ${written})
+endforeach()
 execute_process(COMMAND "${PYTHON}" "${PACKAGE}" ${packages} RESULT_VARIABLE packaged)
 if(NOT packaged EQUAL 0)
-    message(FATAL_ERROR "package.py: exit ${packaged} -- a .docx is not what a package is; see its lines above")
+    message(FATAL_ERROR "package.py: exit ${packaged} -- a package is not what a package is; see its lines above")
 endif()
 execute_process(COMMAND "${PYTHON}" "${SCORER}" "${OUT_DIR}" RESULT_VARIABLE scored)
 if(NOT scored EQUAL 0)

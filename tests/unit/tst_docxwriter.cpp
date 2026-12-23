@@ -168,7 +168,7 @@ FlowDocument sample()
     flow.title = QStringLiteral("A <report> & \"more\"");
     flow.pages = 2;
     flow.bodySize = 11.0;
-    flow.layout.push_back(FlowLayoutPage{0, PdfRect{PdfPoint{0, 0}, PdfSize{612, 792}}, {}});
+    flow.layout.push_back(FlowLayoutPage{0, PdfRect{PdfPoint{0, 0}, PdfSize{612, 792}}, {}, 0, std::nullopt});
     flow.blocks.push_back(textBlock(FlowKind::Heading, {textRun(QStringLiteral("The title"), 20.0, true)}));
     flow.blocks.back().level = 2;
     flow.blocks.push_back(textBlock(FlowKind::Paragraph, {textRun(QStringLiteral("Plain, ")), textRun(QStringLiteral("bold"), 11.0, true),

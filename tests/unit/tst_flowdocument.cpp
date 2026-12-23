@@ -22,6 +22,7 @@
 #include <QRegularExpression>
 #include <QStringList>
 
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -496,4 +497,44 @@ TEST_CASE("flowdocument export without a snapshot writes the text and says why i
     });
     REQUIRE_FALSE(refused);
     CHECK(QString(refused.error().messageKey) == QStringLiteral("error.export.exists"));
+}
+
+// Stage 8 T16 (`FlowLine::pieces`, a slide's boxes): a line is cut where two drawn characters stand more than half its
+// size apart -- a bullet two-thirds of an em before its item, as `slides.pdf` sets them -- and nowhere else: a space the
+// page drew, or a word gap the reading put in, keeps the words one piece.
+TEST_CASE("flowdocument cuts a layout line into pieces at a wide gap and only there", "[core][export][flowdocument][pptx][A-93]")
+{
+    PageTextModel model(0);
+    body(model, 760);
+    const double dash = run(model, U"-", 40, 600, 18);
+    REQUIRE(dash < 62.0 - 0.5 * 18);                       // the gap passes half the size
+    run(model, U"Facade tiles", 62, 600, 18);
+    run(model, U"near", 40, 560, 18);
+    run(model, U"words", 40 + 4 * kAdvance * 18 + 0.25 * 18, 560, 18);   // a word gap a quarter of the size
+    std::vector<FlowPage> pages;
+    pages.push_back(page(std::move(model)));
+    const FlowDocument flow = FlowBuilder::build(pages, {});
+    REQUIRE(flow.layout.size() == 1);
+    const FlowLine* bullet = nullptr;
+    const FlowLine* near = nullptr;
+    const FlowLine* prose = nullptr;
+    for (const FlowLine& line : flow.layout[0].lines) {
+        if (line.text.contains(QStringLiteral("Facade"))) bullet = &line;
+        if (line.text.contains(QStringLiteral("near"))) near = &line;
+        if (line.text.startsWith(QStringLiteral("ordinary"))) prose = &line;
+    }
+    REQUIRE(bullet != nullptr);
+    REQUIRE(bullet->pieces.size() == 2);
+    CHECK(bullet->pieces[0].text == QStringLiteral("-"));
+    CHECK(bullet->pieces[0].left == 40.0);
+    CHECK(bullet->pieces[1].text == QStringLiteral("Facade tiles"));
+    CHECK(bullet->pieces[1].left == 62.0);
+    CHECK(std::abs(bullet->pieces[1].right - (62.0 + 12 * kAdvance * 18)) < 1e-9);
+    // The controls: words a quarter of an em apart, and a drawn space, are one piece each.
+    REQUIRE(near != nullptr);
+    REQUIRE(near->pieces.size() == 1);
+    CHECK(near->pieces[0].text == near->text);
+    REQUIRE(prose != nullptr);
+    REQUIRE(prose->pieces.size() == 1);
+    CHECK(prose->pieces[0].text == prose->text);
 }

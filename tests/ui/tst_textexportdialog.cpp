@@ -86,3 +86,34 @@ TEST_CASE("text export dialog: Word converts the whole document, and is not offe
         }
     }
 }
+
+// Stage 8 T16 (D8-27, D8-33): Excel offers a sheet per table or a sheet per page, the remembered one chosen; PowerPoint
+// offers neither, nor an engine -- Office cannot open a PDF (Q7), so RawPage's own is the only one.
+TEST_CASE("text export dialog: Excel offers its sheets and PowerPoint nothing of its own", "[textexportdialog][A-92][A-93]")
+{
+    CHECK(TextExportDialog::extensionOf(core::FlowFormat::Xlsx) == QStringLiteral(".xlsx"));
+    CHECK(TextExportDialog::extensionOf(core::FlowFormat::Pptx) == QStringLiteral(".pptx"));
+    for (const bool perPage : {false, true}) {
+        INFO("remembered a sheet per page: " << perPage);
+        TextExportDialog::Offer offer = offerOf(core::FlowFormat::Xlsx, core::OfficeEngine::OfficeBridge, true);
+        offer.sheetPerPage = perPage;
+        TextExportDialog dialog(offer);
+        CHECK_FALSE(button(dialog, "flowSheetsPerTable")->isHidden());
+        CHECK(button(dialog, "flowSheetsPerPage")->isChecked() == perPage);
+        CHECK(dialog.choice().sheetPerPage == perPage);
+        button(dialog, perPage ? "flowSheetsPerTable" : "flowSheetsPerPage")->setChecked(true);
+        CHECK(dialog.choice().sheetPerPage == !perPage);
+        // Neither Word's engine nor the text's or pictures' choices: a remembered Word reaches no workbook.
+        CHECK(button(dialog, "flowEngineWord")->isHidden());
+        CHECK(button(dialog, "flowTextLayout")->isHidden());
+        CHECK(button(dialog, "flowPicturesBeside")->isHidden());
+        CHECK(dialog.choice().engine == core::OfficeEngine::FirstParty);
+        CHECK(button(dialog, "flowPagesCurrent")->isEnabled());
+    }
+    TextExportDialog slides(offerOf(core::FlowFormat::Pptx, core::OfficeEngine::OfficeBridge, true));
+    CHECK(button(slides, "flowSheetsPerTable")->isHidden());
+    CHECK(button(slides, "flowEngineWord")->isHidden());
+    CHECK(slides.choice().engine == core::OfficeEngine::FirstParty);
+    // Control: the same buttons are found and shown where they belong, so isHidden is not true of every button.
+    CHECK_FALSE(button(slides, "flowPagesAll")->isHidden());
+}

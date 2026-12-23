@@ -639,6 +639,41 @@ core::Result<core::FlowPictures> ExportOps::flowPictures(std::string_view file, 
     return exporter.pictures(pages);
 }
 
+core::Result<core::FlowPictures> ExportOps::pageBackdrops(std::string_view file, const std::vector<int>& pages, int dpi,
+                                                          const core::EnginePageRenderer& engine)
+{
+    core::FlowPictures out;
+    if (!engine) {
+        out.left = static_cast<int>(pages.size());
+        return out;
+    }
+    const int at = std::clamp(dpi, 72, 600);
+    const std::string whole(file);
+    for (const int page : pages) {
+        auto drawn = engine(whole, page, at, {});
+        if (!drawn || drawn.value().width <= 0 || drawn.value().height <= 0) {
+            ++out.left;
+            continue;
+        }
+        const core::EnginePage& picture = drawn.value();
+        auto jpeg = cos::filters::dctEncode(std::string_view(reinterpret_cast<const char*>(picture.rgb.data()), picture.rgb.size()),
+                                            picture.width, picture.height, 3, kBackdropQuality);
+        if (!jpeg) {
+            ++out.left;
+            continue;
+        }
+        core::FlowPicture one;
+        one.page = page;
+        one.box = picture.box;
+        one.width = picture.width;
+        one.height = picture.height;
+        one.bytes.assign(reinterpret_cast<const char*>(jpeg.value().data()), jpeg.value().size());
+        one.mime = QStringLiteral("image/jpeg");
+        out.pictures.push_back(std::move(one));
+    }
+    return out;
+}
+
 core::Result<qint64> ExportOps::writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite)
 {
     const QFileInfo target(path);

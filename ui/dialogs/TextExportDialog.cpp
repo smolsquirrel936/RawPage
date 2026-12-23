@@ -31,6 +31,8 @@ QString titleOf(core::FlowFormat format)
     case core::FlowFormat::Html: return catalog::translate(catalog::key::ExportsFlowTitleHtml);
     case core::FlowFormat::Rtf: return catalog::translate(catalog::key::ExportsFlowTitleRtf);
     case core::FlowFormat::Docx: return catalog::translate(catalog::key::ExportsFlowTitleWord);
+    case core::FlowFormat::Xlsx: return catalog::translate(catalog::key::ExportsFlowTitleExcel);
+    case core::FlowFormat::Pptx: return catalog::translate(catalog::key::ExportsFlowTitlePowerPoint);
     }
     return QString();
 }
@@ -42,6 +44,8 @@ QString filterOf(core::FlowFormat format)
     case core::FlowFormat::Html: return catalog::translate(catalog::key::ExportsFilterHtml);
     case core::FlowFormat::Rtf: return catalog::translate(catalog::key::ExportsFilterRtf);
     case core::FlowFormat::Docx: return catalog::translate(catalog::key::ExportsFilterWord);
+    case core::FlowFormat::Xlsx: return catalog::translate(catalog::key::ExportsFilterExcel);
+    case core::FlowFormat::Pptx: return catalog::translate(catalog::key::ExportsFilterPowerPoint);
     }
     return QString();
 }
@@ -100,6 +104,15 @@ TextExportDialog::TextExportDialog(const Offer& offer, QWidget* parent) : QDialo
     const bool officeFormat = offer.format == core::FlowFormat::Docx || offer.format == core::FlowFormat::Rtf;
     (officeFormat && offer.wordAvailable && offer.engine == core::OfficeEngine::OfficeBridge ? word_ : firstParty_)->setChecked(true);
 
+    perTable_ = new QRadioButton(catalog::translate(catalog::key::ExportsSheetsPerTable), this);
+    perTable_->setObjectName(QStringLiteral("flowSheetsPerTable"));
+    perPage_ = new QRadioButton(catalog::translate(catalog::key::ExportsSheetsPerPage), this);
+    perPage_->setObjectName(QStringLiteral("flowSheetsPerPage"));
+    auto* sheetGroup = new QButtonGroup(this);
+    sheetGroup->addButton(perTable_);
+    sheetGroup->addButton(perPage_);
+    (offer.sheetPerPage ? perPage_ : perTable_)->setChecked(true);
+
     problem_ = new QLabel(this);
     problem_->setObjectName(QStringLiteral("flowProblem"));
     problem_->setWordWrap(true);
@@ -143,6 +156,15 @@ TextExportDialog::TextExportDialog(const Offer& offer, QWidget* parent) : QDialo
     } else {
         firstParty_->hide();
         word_->hide();
+    }
+    if (offer.format == core::FlowFormat::Xlsx) {
+        auto* sheets = new QVBoxLayout;
+        sheets->addWidget(perTable_);
+        sheets->addWidget(perPage_);
+        form->addRow(catalog::translate(catalog::key::ExportsSheets), sheets);
+    } else {
+        perTable_->hide();
+        perPage_->hide();
     }
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -201,6 +223,7 @@ TextExportDialog::Choice TextExportDialog::choice() const
     out.layoutPreserving = layout_->isChecked();
     out.picturesBeside = beside_->isChecked();
     out.engine = word_->isChecked() ? core::OfficeEngine::OfficeBridge : core::OfficeEngine::FirstParty;
+    out.sheetPerPage = perPage_->isChecked();
     return out;
 }
 
@@ -225,6 +248,8 @@ QString TextExportDialog::extensionOf(core::FlowFormat format)
     case core::FlowFormat::Html: return QStringLiteral(".html");
     case core::FlowFormat::Rtf: return QStringLiteral(".rtf");
     case core::FlowFormat::Docx: return QStringLiteral(".docx");
+    case core::FlowFormat::Xlsx: return QStringLiteral(".xlsx");
+    case core::FlowFormat::Pptx: return QStringLiteral(".pptx");
     }
     return QString();
 }

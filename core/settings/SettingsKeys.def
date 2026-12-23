@@ -402,6 +402,12 @@ RAWPAGE_SETTING(convertFrom, textLayoutPreserving, bool,
 RAWPAGE_SETTING(convertFrom, officeEngine, OfficeEngine,
                 "convertFrom/officeEngine", OfficeEngine::FirstParty, ConvertFromPdf, true)
 
+// EXCEL'S SHEETS -- Stage 8 T16 (D8-27; guide A-92): `false` (the default), a sheet for each table found
+// (`core/export/XlsxWriter`), a document with none written a sheet per page; `true`, a sheet for each page, its text and
+// its tables down column A. The Excel export's dialog opens on it, and the shell writes back what the person chose.
+RAWPAGE_SETTING(convertFrom, excelSheetPerPage, bool,
+                "convertFrom/excelSheetPerPage", false, ConvertFromPdf, true)
+
 // THE BATES NUMBERING THE BATES DIALOG OFFERS FIRST -- Stage 7 T14 (D7-14, D7-22, guide A-92, A-93): the first number, how
 // many digits it is padded to, and the text before and after it (`core::BatesFormat`). The dialog's choice is the run's;
 // these change no page already numbered. The start's range is what an `int` holds; the digits are `core::BatesFormat`'s

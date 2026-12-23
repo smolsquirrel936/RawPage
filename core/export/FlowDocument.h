@@ -56,6 +56,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -106,6 +107,10 @@ struct FlowPage {
     std::vector<FlowLink> links;
     std::vector<FlowHeadingHint> headings;
     std::vector<FlowPicture> pictures;
+    int quarters = 0;            // Stage 8 T16: its /Rotate, in quarter turns clockwise, 0 ... 3
+    // Stage 8 T16 (D8-27): the page drawn as printed WITHOUT ITS TEXT, as shown (its /Rotate applied) -- what a slide is
+    // laid on, under its text boxes (`RewriteSource::pageBackdrops`). Absent where none was asked or none could be drawn.
+    std::optional<FlowPicture> backdrop;
 };
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -170,19 +175,42 @@ struct FlowListStyle {
     static FlowListStyle of(const FlowBlock& item);
 };
 
-// The page's lines where they stand, for plain text that keeps the layout (`TextWriter`'s second mode).
+// A run of a line's text with no wide gap in it -- a bullet apart from its item, a table's cells apart from each other --
+// and where it stands across the page (Stage 8 T16: a slide's box is one, so each sits where the page set it).
+struct FlowPiece {
+    QString text;
+    double left = 0.0;
+    double right = 0.0;
+};
+
+// The page's lines where they stand, for plain text that keeps the layout (`TextWriter`'s second mode) and for a slide's
+// text boxes (`PptxWriter`, Stage 8 T16).
 struct FlowLine {
     QString text;                // in reading order, unmapped glyphs as placeholders
     double left = 0.0;           // page space
     double right = 0.0;
-    double baseline = 0.0;
+    double baseline = 0.0;       // a vertical line's: the x its glyphs stand on
     double size = 0.0;
+    // Stage 8 T16: the rest of the line's box, which way it runs, and the style of its first character -- a slide's box
+    // is a line, so it carries one style.
+    double bottom = 0.0;
+    double top = 0.0;
+    bool vertical = false;       // top to bottom
+    QString face;
+    bool bold = false;
+    bool italic = false;
+    // Its pieces, left to right as read: split where the gap between two drawn characters passes
+    // `FlowBuilder::kPieceGap` of its size. One piece, the line itself, when there is no such gap; a vertical line is
+    // never split. Empty only in a line built by hand.
+    std::vector<FlowPiece> pieces;
 };
 
 struct FlowLayoutPage {
     int page = 0;
     PdfRect box;
     std::vector<FlowLine> lines; // top to bottom, then left to right; furniture included -- the page as it stands
+    int quarters = 0;                    // Stage 8 T16: `FlowPage::quarters`
+    std::optional<FlowPicture> backdrop; // Stage 8 T16: `FlowPage::backdrop`
 };
 
 struct FlowDocument {
@@ -215,6 +243,10 @@ using OfficeConversion = std::function<Result<QString>(const QString& pdf, const
 class FlowBuilder {
 public:
     static constexpr double kFurnitureMargin = 0.08;   // of the page's height, top and bottom
+    // Stage 8 T16: a gap between two drawn characters of a line wider than this much of its size splits it into
+    // `FlowLine::pieces`. A word gap is a space, about a quarter of the size; the slides label's bullets stand two-thirds
+    // of it before their items (`corpus/labels/export-slides.json`), a table's columns several times it.
+    static constexpr double kPieceGap = 0.5;
     static constexpr int kMaxHeadingLines = 3;
 
     static FlowDocument build(const std::vector<FlowPage>& pages, const QString& title);

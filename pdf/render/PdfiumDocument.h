@@ -136,6 +136,12 @@ public:
     // million pixels (`error.render.tooLarge`).
     static core::Result<core::EnginePage> pagePicture(const std::string& pdf, int pageIndex, int dpi,
                                                      const std::function<bool()>& stop);
+    // STAGE 8 T16 (D8-27): THE PAGE WITHOUT ITS TEXT, AS SHOWN -- `core::RewriteEngine::backdrops`' contract. As
+    // `pagePicture`, but every text object is taken out of the engine's parse of the page before each band is drawn --
+    // a form XObject's too, at any depth -- and the page's `/Rotate` is KEPT, so the picture is the page as a reader
+    // sees it (`width` x `height` swapped for a quarter turn); `box` is still the crop box unrotated, and no text is read.
+    static core::Result<core::EnginePage> pageBackdrop(const std::string& pdf, int pageIndex, int dpi,
+                                                      const std::function<bool()>& stop);
 
     // THE SAME OPEN, IN PIECES -- Stage 5 T9 (D5-13 as amended at T3). `openBytes` IS this, run to the
     // end in one call, so there is one open and not two to keep in agreement. Each `step()` is one piece:
@@ -405,6 +411,9 @@ public:
 
 private:
     PdfiumDocument();
+    // `pagePicture` and `pageBackdrop`, one drawing: `backdrop` takes the text out and keeps the page's turn.
+    static core::Result<core::EnginePage> drawPage(const std::string& pdf, int pageIndex, int dpi,
+                                                   const std::function<bool()>& stop, bool backdrop);
 
     struct Engine;
     // `mutable` since S6 T4: a const reader swaps a queued revision in before it reads (D6-2). It is

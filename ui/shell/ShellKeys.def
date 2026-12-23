@@ -1432,6 +1432,17 @@ RAWPAGE_SHELL_STRING(ExportsFlowPicturesLeft, "exports.flowPicturesLeft")
 RAWPAGE_SHELL_STRING(ExportsFlowUnmapped, "exports.flowUnmapped")
 RAWPAGE_SHELL_STRING(ExportsFlowWorkingWord, "exports.flowWorkingWord")
 RAWPAGE_SHELL_STRING(ExportsFlowDoneWord, "exports.flowDoneWord")
+// Stage 8 T16 (D8-27): Excel and PowerPoint out.
+RAWPAGE_SHELL_STRING(ExportsFlowTitleExcel, "exports.flowTitleExcel")
+RAWPAGE_SHELL_STRING(ExportsFlowTitlePowerPoint, "exports.flowTitlePowerPoint")
+RAWPAGE_SHELL_STRING(ExportsFilterExcel, "exports.filterExcel")
+RAWPAGE_SHELL_STRING(ExportsFilterPowerPoint, "exports.filterPowerPoint")
+RAWPAGE_SHELL_STRING(ExportsSheets, "exports.sheets")
+RAWPAGE_SHELL_STRING(ExportsSheetsPerTable, "exports.sheetsPerTable")
+RAWPAGE_SHELL_STRING(ExportsSheetsPerPage, "exports.sheetsPerPage")
+RAWPAGE_SHELL_STRING(ExportsSheetTable, "exports.sheetTable")
+RAWPAGE_SHELL_STRING(ExportsSheetPage, "exports.sheetPage")
+RAWPAGE_SHELL_STRING(ExportsFlowNoTables, "exports.flowNoTables")
 
 // Stage 8 T13 (D8-24, D8-25): printing -- the print dialog, its preview, and what is said after.
 RAWPAGE_SHELL_STRING(PrintingTitle, "printing.title")

@@ -401,25 +401,73 @@ private:
         FlowLayoutPage page;
         page.page = work.in->page;
         page.box = work.in->box;
+        page.quarters = work.in->quarters;
+        page.backdrop = work.in->backdrop;
         if (work.reading) {
             const PageLayout& layout = work.reading->layout();
             for (std::size_t l = 0; l < layout.lines.size(); ++l) {
                 const TextLine& line = layout.lines[l];
                 const Span span = work.reading->lineSpan(static_cast<int>(l));
                 QString text;
+                const TextChar* styled = nullptr;   // the first character the content drew
+                // The pieces (Stage 8 T16): the same text, cut where two drawn characters stand far apart.
+                const bool vertical = line.direction == text::WritingDirection::TopToBottom;
+                std::vector<FlowPiece> pieces;
+                FlowPiece piece;
+                bool placed = false;
+                const TextChar* previous = nullptr;
+                const auto closePiece = [&] {
+                    piece.text = piece.text.trimmed();
+                    if (placed && !piece.text.isEmpty()) pieces.push_back(piece);
+                    piece = FlowPiece{};
+                    placed = false;
+                };
+                const auto space = [&] {
+                    if (!text.endsWith(QLatin1Char(' '))) text += QLatin1Char(' ');
+                    if (!piece.text.isEmpty() && !piece.text.endsWith(QLatin1Char(' '))) piece.text += QLatin1Char(' ');
+                };
                 for (int p = span.begin; p < span.end; ++p) {
                     const TextChar& c = work.reading->charAt(p);
-                    if (p > span.begin && work.reading->breakBefore(p) == ReadingItem::Kind::WordGap && !text.endsWith(QLatin1Char(' ')))
-                        text += QLatin1Char(' ');
+                    if (styled == nullptr && !c.isGenerated()) styled = &c;
+                    if (!c.isGenerated() && previous != nullptr && !vertical) {
+                        const double gap = std::max(c.box.left() - previous->box.right(), previous->box.left() - c.box.right());
+                        if (gap > FlowBuilder::kPieceGap * line.fontSize) closePiece();
+                    }
+                    if (p > span.begin && work.reading->breakBefore(p) == ReadingItem::Kind::WordGap) space();
                     if (c.isGenerated() && QChar::isSpace(c.codepoint)) {
-                        if (!text.endsWith(QLatin1Char(' '))) text += QLatin1Char(' ');
+                        space();
                         continue;
                     }
-                    text += scalarOf(c.isUnmapped() ? kPlaceholder : c.codepoint);
+                    const QString glyph = scalarOf(c.isUnmapped() ? kPlaceholder : c.codepoint);
+                    text += glyph;
+                    piece.text += glyph;
+                    if (!c.isGenerated()) {
+                        piece.left = placed ? std::min(piece.left, c.box.left()) : c.box.left();
+                        piece.right = placed ? std::max(piece.right, c.box.right()) : c.box.right();
+                        placed = true;
+                        previous = &c;
+                    }
                 }
+                closePiece();
                 text = text.trimmed();
                 if (text.isEmpty()) continue;
-                page.lines.push_back(FlowLine{text, line.box.left(), line.box.right(), line.baseline, line.fontSize});
+                FlowLine out;
+                out.text = text;
+                out.left = line.box.left();
+                out.right = line.box.right();
+                out.baseline = line.baseline;
+                out.size = line.fontSize;
+                out.bottom = line.box.bottom();
+                out.top = line.box.top();
+                out.vertical = vertical;
+                out.pieces = std::move(pieces);
+                if (styled != nullptr)
+                    if (const text::FontIdentity* font = work.reading->model().fontOf(*styled)) {
+                        out.face = FlowBuilder::faceOf(font->name);
+                        out.bold = font->isBold();
+                        out.italic = font->isItalic();
+                    }
+                page.lines.push_back(std::move(out));
             }
             std::stable_sort(page.lines.begin(), page.lines.end(), [](const FlowLine& a, const FlowLine& b) {
                 const double near = std::max(1.0, std::min(a.size, b.size) * 0.5);

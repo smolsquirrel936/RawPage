@@ -5712,6 +5712,10 @@
         <translation>Microsoft Word (installed)</translation>
     </message>
     <message>
+        <source>prefs.setting.convertFrom.excelSheetPerPage</source>
+        <translation>Excel writes one sheet for each page</translation>
+    </message>
+    <message>
         <source>prefs.choice.imageFormat.png</source>
         <translation>PNG</translation>
     </message>
@@ -10309,6 +10313,46 @@
     <message>
         <source>exports.flowDoneWord</source>
         <translation>Microsoft Word converted %2 page(s) to %1.</translation>
+    </message>
+    <message>
+        <source>exports.flowTitleExcel</source>
+        <translation>Export to Excel</translation>
+    </message>
+    <message>
+        <source>exports.flowTitlePowerPoint</source>
+        <translation>Export to PowerPoint</translation>
+    </message>
+    <message>
+        <source>exports.filterExcel</source>
+        <translation>Excel workbooks (*.xlsx)</translation>
+    </message>
+    <message>
+        <source>exports.filterPowerPoint</source>
+        <translation>PowerPoint presentations (*.pptx)</translation>
+    </message>
+    <message>
+        <source>exports.sheets</source>
+        <translation>Sheets:</translation>
+    </message>
+    <message>
+        <source>exports.sheetsPerTable</source>
+        <translation>One sheet for each table</translation>
+    </message>
+    <message>
+        <source>exports.sheetsPerPage</source>
+        <translation>One sheet for each page</translation>
+    </message>
+    <message>
+        <source>exports.sheetTable</source>
+        <translation>Table %1</translation>
+    </message>
+    <message>
+        <source>exports.sheetPage</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>exports.flowNoTables</source>
+        <translation>No table was found, so each page is a sheet.</translation>
     </message>
 </context>
 <context>
