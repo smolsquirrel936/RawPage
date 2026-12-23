@@ -156,6 +156,7 @@ add_executable(rawpage_ui_tests
     tst_wheelguard.cpp            # S8 guide I-34 -- the wheel steps a dropdown or a number box only while focused (A-136)
     tst_dialogsizer.cpp           # S8 guide I-33 -- a dialog opens at its content's size, capped to its screen (A-137)
     tst_textexportdialog.cpp      # S8 T15 -- the engine for Word and RTF: Word disabled where absent, the pages all (A-88, A-89)
+    tst_commentsummarydialog.cpp  # S8 T17 -- what comment.summarize asks: the layout opened on the setting, a CSV's file (S8 guide A-94, A-97)
     tst_flattendialog.cpp         # S8 T6 -- what save.flatten asks and the one command its OK makes (S8 guide A-44)
     tst_metadatadialog.cpp        # S8 T5 -- Document Properties edits: one command per OK, a packet refused in place, a
                                   #   disagreement shown with neither half chosen, read-only saying why (S8 guide A-37)

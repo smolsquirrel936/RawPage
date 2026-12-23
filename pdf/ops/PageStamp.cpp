@@ -319,6 +319,28 @@ core::Result<PageStamp::Form> PageStamp::pageForm(cos::XrefTable& table, const P
                      prefix + "form:" + std::to_string(entry.number), objects);
 }
 
+cos::CosObject PageStamp::copyGraph(cos::XrefTable& table, const cos::CosObject& value, const std::set<long long>& frame,
+                                    const std::string& prefix, AppearanceObjects& objects)
+{
+    const std::vector<long long> numbers = reachable(table, {value}, frame);
+    std::map<long long, cos::CosRef> map;
+    for (const long long number : numbers) map.emplace(number, objects.reserved(prefix + std::to_string(number)));
+    for (const long long number : numbers) {
+        const std::string key = prefix + std::to_string(number);
+        auto fetched = table.fetch(number);
+        if (!fetched) {
+            objects.shared(key, CosObject::makeNull());
+            continue;
+        }
+        const CosObject& object = fetched.value().object;
+        if (object.isStream())
+            objects.sharedStream(key, mapped(map, object), std::string(object.rawStreamData(table.source())));
+        else
+            objects.shared(key, mapped(map, object));
+    }
+    return mapped(map, value);
+}
+
 std::array<double, 6> PageStamp::showMatrix(const core::PdfRect& box, int rotate, double width, double height) noexcept
 {
     const double x0 = box.left();

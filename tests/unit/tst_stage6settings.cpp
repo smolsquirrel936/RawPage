@@ -96,8 +96,10 @@ TEST_CASE("the two commenting keys are declared in the Commenting group with the
     }
     // TWO ROWS AT STAGE 6: the per-tool defaults are a FAMILY, not rows (D6-13), and `showPopupsOnHover`,
     // `summaryLayout` and `spellCheckComments` are not declared (one fact one key; Q4; Q6). THREE since Stage 8 T13
-    // declared `printComments`, the task that reads it (`Stage8-SaveExport-Plan.md` D8-24, D8-33).
-    CHECK(paths == std::set<std::string>{"commenting/popupBehaviour", "commenting/printComments", "commenting/stickyTool"});
+    // declared `printComments`, the task that reads it (`Stage8-SaveExport-Plan.md` D8-24, D8-33); FOUR since Stage 8 T17
+    // declared `summaryLayout`, the task that reads it (D8-29).
+    CHECK(paths == std::set<std::string>{"commenting/popupBehaviour", "commenting/printComments", "commenting/stickyTool",
+                                         "commenting/summaryLayout"});
 
     QTemporaryDir scratch;
     REQUIRE(scratch.isValid());

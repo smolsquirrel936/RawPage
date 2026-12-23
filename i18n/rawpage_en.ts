@@ -4266,6 +4266,34 @@
         <translation>Choose comments, form fields, or both.</translation>
     </message>
     <message>
+        <source>error.summary.noComments</source>
+        <translation>There is nothing to summarize: the Comments pane lists no comment.</translation>
+    </message>
+    <message>
+        <source>error.summary.tooMany</source>
+        <translation>Too much to summarize (%1).</translation>
+    </message>
+    <message>
+        <source>error.summary.badPaper</source>
+        <translation>The paper is too small for a comments summary.</translation>
+    </message>
+    <message>
+        <source>error.summary.badPage</source>
+        <translation>A comment names page %1, which the document does not have.</translation>
+    </message>
+    <message>
+        <source>error.summary.noFile</source>
+        <translation>Choose a file for the CSV.</translation>
+    </message>
+    <message>
+        <source>error.report.badSpec</source>
+        <translation>The report could not be drawn (%1).</translation>
+    </message>
+    <message>
+        <source>error.report.pageUnsupported</source>
+        <translation>A page cannot be placed in the report (%1).</translation>
+    </message>
+    <message>
         <source>error.xmp.dtd</source>
         <translation>The XMP packet declares a document type or an entity (line %1), which is never read.</translation>
     </message>
@@ -5010,6 +5038,30 @@
     <message>
         <source>prefs.choice.printComments.asPrinted</source>
         <translation>As the document prints them</translation>
+    </message>
+    <message>
+        <source>prefs.choice.printComments.summary</source>
+        <translation>As the document prints them, then the comments summary</translation>
+    </message>
+    <message>
+        <source>prefs.setting.commenting.summaryLayout</source>
+        <translation>Comments summary layout</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.connectors</source>
+        <translation>Pages with comments, joined by lines</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.separate</source>
+        <translation>Pages, then their comments</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.commentsOnly</source>
+        <translation>Comments only</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.pagesNumbered</source>
+        <translation>Pages only, with sequence numbers</translation>
     </message>
     <message>
         <source>prefs.group.measuring</source>
@@ -10552,6 +10604,173 @@
     <message>
         <source>printing.refused</source>
         <translation>Not printed: %1</translation>
+    </message>
+</context>
+<context>
+    <name>summary</name>
+    <message>
+        <source>summary.title</source>
+        <translation>Summarize Comments</translation>
+    </message>
+    <message>
+        <source>summary.count</source>
+        <translation>%1 comments, as the Comments pane lists them (its filter and its order).</translation>
+    </message>
+    <message>
+        <source>summary.layout</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <source>summary.layout.connectors</source>
+        <translation>Pages with their comments beside them, joined by lines</translation>
+    </message>
+    <message>
+        <source>summary.layout.separate</source>
+        <translation>Pages, then their comments on the sheets after them</translation>
+    </message>
+    <message>
+        <source>summary.layout.commentsOnly</source>
+        <translation>Comments only</translation>
+    </message>
+    <message>
+        <source>summary.layout.pagesNumbered</source>
+        <translation>Pages only, with sequence numbers</translation>
+    </message>
+    <message>
+        <source>summary.make</source>
+        <translation>Make</translation>
+    </message>
+    <message>
+        <source>summary.asDocument</source>
+        <translation>A new document</translation>
+    </message>
+    <message>
+        <source>summary.asCsv</source>
+        <translation>A CSV file</translation>
+    </message>
+    <message>
+        <source>summary.browse</source>
+        <translation>Browse…</translation>
+    </message>
+    <message>
+        <source>summary.chooseFile</source>
+        <translation>Save Comments as CSV</translation>
+    </message>
+    <message>
+        <source>summary.csvFilter</source>
+        <translation>CSV files (*.csv)</translation>
+    </message>
+    <message>
+        <source>summary.suggestedName</source>
+        <translation>%1 - comments</translation>
+    </message>
+    <message>
+        <source>summary.replace</source>
+        <translation>%1 already exists. Replace it?</translation>
+    </message>
+    <message>
+        <source>summary.done</source>
+        <translation>Comments summary: %1 comments on %2 sheets, opened as a new document.</translation>
+    </message>
+    <message>
+        <source>summary.undrawnTold</source>
+        <translation>%1 characters are shown as their code points.</translation>
+    </message>
+    <message>
+        <source>summary.csvDone</source>
+        <translation>%1 comments written to %2.</translation>
+    </message>
+    <message>
+        <source>summary.refused</source>
+        <translation>The comments summary was not made: %1</translation>
+    </message>
+    <message>
+        <source>summary.heading</source>
+        <translation>Summary of comments on %1</translation>
+    </message>
+    <message>
+        <source>summary.page</source>
+        <translation>Page %1</translation>
+    </message>
+    <message>
+        <source>summary.pageContinued</source>
+        <translation>Page %1 (continued)</translation>
+    </message>
+    <message>
+        <source>summary.counts</source>
+        <translation>%1 comments on %2 pages</translation>
+    </message>
+    <message>
+        <source>summary.undrawable</source>
+        <translation>%1 characters that cannot be drawn here are shown as their code points, like ‹U+0416›.</translation>
+    </message>
+    <message>
+        <source>summary.item</source>
+        <translation>%1. %2 — %3, %4</translation>
+    </message>
+    <message>
+        <source>summary.reply</source>
+        <translation>Reply — %1, %2</translation>
+    </message>
+    <message>
+        <source>summary.status</source>
+        <translation>Status: %1</translation>
+    </message>
+    <message>
+        <source>summary.statusChange</source>
+        <translation>%1 set %2, %3</translation>
+    </message>
+    <message>
+        <source>summary.noAuthor</source>
+        <translation>(no author)</translation>
+    </message>
+    <message>
+        <source>summary.noDate</source>
+        <translation>(no date)</translation>
+    </message>
+    <message>
+        <source>summary.rowComment</source>
+        <translation>Comment</translation>
+    </message>
+    <message>
+        <source>summary.rowReply</source>
+        <translation>Reply</translation>
+    </message>
+    <message>
+        <source>summary.rowStatus</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>summary.csvNumber</source>
+        <translation>Number</translation>
+    </message>
+    <message>
+        <source>summary.csvPage</source>
+        <translation>Page</translation>
+    </message>
+    <message>
+        <source>summary.csvRow</source>
+        <translation>Row</translation>
+    </message>
+    <message>
+        <source>summary.csvType</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>summary.csvAuthor</source>
+        <translation>Author</translation>
+    </message>
+    <message>
+        <source>summary.csvDate</source>
+        <translation>Date</translation>
+    </message>
+    <message>
+        <source>summary.csvStatus</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>summary.csvText</source>
+        <translation>Text</translation>
     </message>
 </context>
 </TS>

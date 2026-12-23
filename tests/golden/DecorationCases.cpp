@@ -5,6 +5,11 @@
 #include "core/doc/Page.h"
 #include "core/doc/Stamps.h"
 #include "core/doc/Assembly.h"
+#include "core/doc/AnnotationStore.h"
+#include "core/doc/CommentSummary.h"
+#include "pdf/cos/XrefRepair.h"
+#include "pdf/ops/AnnotationReader.h"
+#include "pdf/ops/PageOps.h"
 #include "pdf/ops/DocumentAssembler.h"
 #include "pdf/ops/MutationSinkImpl.h"
 #include "pdf/ops/ObjectGraphCopier.h"
@@ -13,6 +18,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 
 #include <cstdio>
 
@@ -328,7 +334,96 @@ std::vector<DecorationCase> buildCases()
         spec.sheetLabels = true;
         imposition("6up-landscape", "7 pages 6-up across on a landscape sheet: 3 x 2, no frames, the label", "assembly/odd-count-7.pdf", 0, spec);
     }
+
+    // Stage 8 T17 (D8-29, guide A-94): the comments summary, each layout, the sheet holding one page -- on A5.
+    const auto summary = [&cases](const char* name, const char* note, const char* source, core::SummaryLayout layout, int page,
+                                  int number = 0) {
+        DecorationCase item;
+        item.name = QStringLiteral("summary-") + QLatin1String(name);
+        item.note = QLatin1String(note);
+        item.source = QLatin1String(source);
+        item.summary = layout;
+        item.summaryPage = page;
+        item.summaryNumber = number;
+        cases.push_back(std::move(item));
+    };
+    using core::SummaryLayout;
+    summary("connectors-crowded", "comments-many's crowded page 8: eight comments beside it, eight lines each ending on its rectangle",
+            "export/comments-many.pdf", SummaryLayout::Connectors, 7);
+    summary("connectors-threads", "annots-threads page 1: replies indented under their comment, the review statuses after them",
+            "ordinary/annots-threads.pdf", SummaryLayout::Connectors, 0);
+    summary("connectors-turned-90", "annots-rotated page 2, turned 90: the page shown landscape, each line ending on its rectangle as shown",
+            "ordinary/annots-rotated.pdf", SummaryLayout::Connectors, 1);
+    summary("connectors-turned-270", "annots-rotated page 4, turned 270", "ordinary/annots-rotated.pdf", SummaryLayout::Connectors, 3);
+    summary("separate-page", "comments-many page 1 alone, each comment outlined and tagged with its number", "export/comments-many.pdf",
+            SummaryLayout::Separate, 0);
+    summary("comments-only-first", "comments-many listed, the first sheet: the title, 64 comments on 15 pages, 17 characters as code points",
+            "export/comments-many.pdf", SummaryLayout::CommentsOnly, 0);
+    summary("comments-only-cyrillic", "comments-many listed, comment 15's sheet: the Cyrillic comment as code points, its other characters drawn",
+            "export/comments-many.pdf", SummaryLayout::CommentsOnly, 3, 15);
+    summary("pages-numbered-crowded", "comments-many's crowded page 8: eight outlines and numbers, no text", "export/comments-many.pdf",
+            SummaryLayout::PagesNumbered, 7);
     return cases;
+}
+
+// A summary case (S8 T17): its source read as the product reads it, summarized in its layout on A5, and the sheet that
+// holds its page made a document of its own.
+std::string summaryPdf(const DecorationCase& item)
+{
+    QFile file(QDir(QStringLiteral(RAWPAGE_CORPUS_DIR)).filePath(item.source));
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QByteArray read = file.readAll();
+    const std::string bytes(read.constData(), static_cast<std::size_t>(read.size()));
+    auto opened = pdf::cos::openWithRepair(bytes);
+    if (!opened) return {};
+    auto walk = pdf::ops::PageOps::walk(opened.value().table);
+    if (!walk) return {};
+    const core::AnnotationStore store = core::AnnotationStore::fromReading(pdf::ops::AnnotationReader::read(opened.value().table, walk.value()));
+    std::vector<core::SummaryPage> pages;
+    std::vector<int> rotations;
+    for (const pdf::ops::PageEntry& entry : walk.value().pages) {
+        const std::array<double, 4> box = entry.cropBox.value_or(entry.mediaBox.value_or(std::array<double, 4>{0, 0, 612, 792}));
+        pages.push_back(core::SummaryPage{core::PdfRect{core::PdfPoint{std::min(box[0], box[2]), std::min(box[1], box[3])},
+                                                        core::PdfSize{std::abs(box[2] - box[0]), std::abs(box[3] - box[1])}},
+                                          entry.effectiveRotate()});
+        rotations.push_back(entry.effectiveRotate());
+    }
+    core::SummaryWords words;
+    words.title = QStringLiteral("Summary of comments on ") + QFileInfo(item.source).fileName();
+    words.page = QStringLiteral("Page %1");
+    words.pageContinued = QStringLiteral("Page %1 (continued)");
+    words.counts = QStringLiteral("%1 comments on %2 pages");
+    words.undrawable = QStringLiteral("%1 characters that cannot be drawn here are shown as their code points.");
+    words.item = QStringLiteral("%1. %2 \u2014 %3, %4");
+    words.reply = QStringLiteral("Reply \u2014 %1, %2");
+    words.status = QStringLiteral("Status: %1");
+    words.statusChange = QStringLiteral("%1 set %2, %3");
+    words.noAuthor = QStringLiteral("(no author)");
+    words.noDate = QStringLiteral("(no date)");
+    const core::SummaryContent content = core::summaryContent(store, {}, core::AnnotationStore::SortKey::Page, rotations, words);
+    core::SummaryOptions options;
+    options.layout = *item.summary;
+    options.paper = core::PdfSize{419.528, 595.276};   // A5
+    auto plan = core::planSummary(content, pages, options, words);
+    if (!plan) return {};
+    int sheet = -1;
+    for (const core::SummaryPlan::Row& row : plan.value().rows)
+        if (item.summaryNumber > 0 && sheet < 0 && content.items[row.item].number == item.summaryNumber) sheet = row.sheet;
+    for (std::size_t s = 0; s < plan.value().report.sheets.size() && sheet < 0; ++s)
+        for (const core::ReportPlacedPage& placed : plan.value().report.sheets[s].pages)
+            if (placed.page == item.summaryPage) sheet = static_cast<int>(s);
+    for (const core::SummaryPlan::Row& row : plan.value().rows)
+        if (sheet < 0 && content.items[row.item].page == item.summaryPage) sheet = row.sheet;
+    if (sheet < 0) return {};
+    auto source = pdf::ops::DocumentAssembler::Source::open(bytes);
+    if (!source) return {};
+    auto report = source.value()->report(plan.value().report);
+    if (!report) return {};
+    auto sheets = pdf::ops::DocumentAssembler::Source::open(std::string(report.value().bytes.constData(), static_cast<std::size_t>(report.value().bytes.size())));
+    if (!sheets) return {};
+    auto one = sheets.value()->make({sheet});
+    if (!one) return {};
+    return one.value().bytes;
 }
 
 // An imposition case: its source imposed through the shipped path, and its one side made a document of its own.
@@ -367,6 +462,7 @@ QString decorationBaselinePath(const DecorationCase& item)
 std::string decorationPdf(const DecorationCase& item)
 {
     if (item.imposition) return imposedPdf(item);   // S7 T16
+    if (item.summary) return summaryPdf(item);      // S8 T17
     // THE PAGE: a catalog, a tree, one page and its content -- a grey band and a black bar across it.
     std::vector<std::string> bodies(4);
     const std::string content = "0.75 g 20 60 248 40 re f 0 g 20 130 248 8 re f 20 20 8 176 re f";

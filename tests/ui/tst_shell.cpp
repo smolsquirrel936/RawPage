@@ -224,7 +224,8 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     // The count is asserted as well as the names on purpose: a name-only check stays green when a
     // forty-ninth registration is added by accident, and "the window registers exactly what it can
     // service" is a claim about the whole set rather than about four members of it.
-    CHECK(fixture.actions.registeredCount() == 252);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 253);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+                                                       // +1 at S8 T17 (`comment.summarize`, declared since Stage 1 -- the comments summary, D8-29);
                                                        // +2 at S8 T16 (`export.excel` and `export.powerPoint`, declared since
                                                        //   Stage 1 -- Excel and PowerPoint out, D8-27);
                                                        // +1 at S8 T15 (`export.word`, declared since Stage 1 -- Word out, D8-27);
@@ -391,7 +392,8 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     CHECK(fixture.actions.isRegistered(core::ActionId::FileSaveAs));
     CHECK(fixture.actions.isRegistered(core::ActionId::ToolSnapshot));            // S5 T10 (D5-11)
     CHECK(fixture.actions.isRegistered(core::ActionId::NavNextComment));          // S6 T9 (D6-12)
-    CHECK_FALSE(fixture.actions.isRegistered(core::ActionId::CommentSummarize));  // S8 (Q4, D6-19)
+    CHECK(fixture.actions.isRegistered(core::ActionId::CommentSummarize));        // S8 T17 (D8-29)
+    CHECK_FALSE(fixture.actions.isRegistered(core::ActionId::EditConvertToWritable));  // Write mode, S13
 
     // S4 T5's FOUR: the Thumbnails pane and the three §8 Page Thumbnails rows it services. The
     // other nine rows in that table needed a `Command` and were Stage 7's: `page.extract` at T7 and

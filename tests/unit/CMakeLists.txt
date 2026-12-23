@@ -218,6 +218,9 @@ add_executable(rawpage_tests
     tst_layers.cpp                # Stage 7 T17 -- the layers read first-party against their label, bounded; the model's
                                   #   editing half and the view's rule; the four commands through the shipped sink, saved and
                                   #   read back, reversible over the corpus; a view no edit (S7 guide A-105 ... A-107)
+    tst_commentsummary.cpp        # Stage 8 T17 -- the comments summary (D8-29): the pane's query and every thread, the four
+                                  #   layouts planned, connectors on their rectangles, code points counted, the CSV and
+                                  #   I-51's inert cells, the document read back first-party and kept (S8 guide A-94 ... A-97)
     tst_impositionops.cpp         # Stage 7 T16 -- impositions through pdf/ops, read back first-party: one revision, one form
                                   #   per page and what they share once, the marks' resources, annotations counted, the
                                   #   corpus swept and kept for qpdf (S7 guide A-104's first-party half, A-47 re-run)

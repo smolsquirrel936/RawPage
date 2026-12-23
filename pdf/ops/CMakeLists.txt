@@ -71,6 +71,9 @@ add_library(rawpage_ops STATIC
     # them, with the marks -- built and verified by the assembler.
     ImpositionOps.h
     ImpositionOps.cpp
+    # Stage 8 T17 (D8-29) -- a report drawn from `core/doc/Report.h`'s description: the comments summary, and T18's two.
+    ReportBuilder.h
+    ReportBuilder.cpp
     # S7 T17 (D7-9): the layers read first-party, composed from the model whole, a merged group repointed, and the
     # view-only section the screen's hidden groups are handed to the engine in.
     LayerOps.h

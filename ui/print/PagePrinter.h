@@ -117,11 +117,20 @@ struct PrintOutcome {
 
 class PagePrinter {
 public:
+    // STAGE 8 T17 (D8-29): the document a plan's APPENDED pages come from -- the comments summary, opened for the print and
+    // in no tab -- drawn as printing shows it, its annotations with it (it has none). Absent, an appended page is left
+    // blank: the preview, which draws the sheet and not the summary's pages.
+    struct Appendix {
+        core::DocumentHandle document;
+        const core::PageTree* model = nullptr;
+        core::Revision revision;
+    };
     struct Options {
         core::render::RenderFlags flags = core::render::RenderFlags::Printing | core::render::RenderFlags::Annotations;
         int dpi = 0;                      // the resolution drawn at; 0: the plan's
         int firstSide = 0;                // the sides drawn: [firstSide, firstSide + sideCount) -- the preview draws one
         int sideCount = -1;               // -1: to the last
+        std::optional<Appendix> appendix;
     };
     using Progress = std::function<void(int sidesDone, int sidesTotal)>;
     using Done = std::function<void(PrintOutcome)>;

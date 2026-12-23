@@ -587,6 +587,9 @@ CommentsPane::CommentsPane(QWidget* parent) : QWidget(parent)
     rebuild();
 }
 
+QString CommentsPane::kindWord(core::AnnotationSubtype subtype) { return typeWord(subtype); }
+QString CommentsPane::stateWord(const QString& state) { return statusWord(state); }
+
 CommentsPane::~CommentsPane()
 {
     // The editor's signals reach this pane; it goes first (convention 10).

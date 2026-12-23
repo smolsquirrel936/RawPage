@@ -117,6 +117,9 @@ add_executable(rawpage_render_tests
     tst_decorationengine.cpp      # Stage 7 T14 -- guide A-91's raster half, A-92, A-93, A-95's raster half, A-96 (D7-7,
                                   #   D7-14): every field extracted by a fresh PDFium from the page it is drawn on, at every
                                   #   rotation; Bates across three open documents; shrink graded on the ink with its control
+    tst_summaryreport.cpp         # Stage 8 T17 -- guide A-94's read-back, A-95's raster, A-96 (D8-29): every comment's every
+                                  #   line extracted by PDFium in each layout, numbers inside their tags, connectors' ink
+                                  #   at 144 dpi on turned pages and an unsaved turn
     tst_impositionengine.cpp      # Stage 7 T16 -- guide A-103 (D7-8, D7-46): impositions through the shipped backend opened by
                                   #   PDFium with no repair, each identity it extracts in its planned cell, upright or turned
     tst_tagsengine.cpp            # Stage 7 T18 -- guide A-110 ... A-112's engine halves (D7-48): PDFium's structure API reads each

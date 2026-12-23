@@ -18,7 +18,9 @@
 // from its path and verified; and on any failure every file this call wrote removed again.
 //
 // IMPOSITION (Stage 7 T16, D7-8) is a third: the snapshot's pages drawn onto sheets, n-up or as a booklet, for the
-// untitled tab the *Booklet* and *N-up* dialogs open (`impose`).
+// untitled tab the *Booklet* and *N-up* dialogs open (`impose`). A REPORT (Stage 8 T17, D8-29) is a fourth: sheets drawn
+// from a description (`core/doc/Report.h`) with the snapshot's pages placed on them -- the comments summary, and T18's
+// comparison documents.
 //
 // Pure: QtCore and the standard library -- `rawpage_tests`, under `portable-asan` too.
 
@@ -29,6 +31,7 @@
 #include "core/doc/CopiedPages.h"
 #include "core/doc/Imposition.h"
 #include "core/doc/PageMap.h"
+#include "core/doc/Report.h"
 #include "core/doc/TypedText.h"
 
 #include <QByteArray>
@@ -99,6 +102,13 @@ public:
     // (`error.imposition.*`), by `error.imposition.pageUnsupported` for a page whose content cannot be drawn as a form,
     // and by the copier's and the verify's.
     virtual Result<ImposedDocument> impose(const ImpositionSpec& spec, const ImpositionText& text) = 0;
+
+    // STAGE 8 T17 (D8-29): `spec` drawn as one new document -- `pdf/ops/ReportBuilder` -- each page it places copied once,
+    // the appearances it names drawn over it, verified as `assemble`'s is. Refused by key: `error.report.badSpec` (a page
+    // or an appearance the snapshot does not hold, no sheets, too many), `error.report.pageUnsupported` (a page whose
+    // content cannot be drawn as a form, its number and what was met), text that is not drawable
+    // (`error.edit.typedCharacterRefused`), and the copier's and the verify's.
+    virtual Result<ReportDocument> report(const ReportSpec& spec) = 0;
 
     // Every output assembled and written into `folder`, which is created when absent, in order. REFUSED, with
     // nothing written: a name that is not a bare file name (`error.assembly.badName`), two outputs of one name

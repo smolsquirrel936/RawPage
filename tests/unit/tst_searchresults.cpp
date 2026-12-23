@@ -8,6 +8,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QFile>
+
+#include <QDir>
+
 #include "core/text/PageTextModel.h"
 #include "core/text/SearchResults.h"
 #include "core/text/TextSelection.h"
@@ -252,4 +256,29 @@ TEST_CASE("the export is UTF-8 CSV with a byte order mark and RFC 4180 quoting",
     // One row per hit, after the heading: three hits, and every line CRLF-terminated.
     CHECK(csv.endsWith("\r\n"));
     CHECK(csv.count("\r\n") == 4);
+}
+
+TEST_CASE("the export writes a cell a spreadsheet would run so that it shows it", "[searchresults][A-97][I-51]")
+{
+    // Stage 8 guide I-51 (found at T17, D8-29): a snippet beginning `=HYPERLINK(` was written as it stands, and Excel ran
+    // it. Every cell beginning = + - @, a tab or a carriage return now gets an apostrophe first (`core/Csv`) -- a reader
+    // of the file sees the text, Excel shows it, nothing runs. A cell with the character anywhere else is untouched.
+    SearchResults results;
+    FileResult file = fileWith(QStringLiteral("=cmd.pdf"), {0, 1, 2});
+    file.hits[0].snippet = Snippet{QString(), QStringLiteral("=HYPERLINK(\"http://x\",\"y\")"), QString()};
+    file.hits[1].snippet = Snippet{QString(), QStringLiteral("@SUM(A1)"), QString()};
+    file.hits[2].snippet = Snippet{QStringLiteral("a "), QStringLiteral("=1+1"), QString()};
+    results.add(file);
+    const QByteArray csv =
+        SearchResults::toCsv(results.rows(SearchResults::Sort::File), {QStringLiteral("File"), QStringLiteral("Page"), QStringLiteral("Text")});
+    const QStringList lines = QString::fromUtf8(csv.mid(3)).split(QStringLiteral("\r\n"));
+    CHECK(lines.at(1) == QStringLiteral("'=cmd.pdf,1,\"'=HYPERLINK(\"\"http://x\"\",\"\"y\"\")\""));
+    CHECK(lines.at(2) == QStringLiteral("'=cmd.pdf,2,'@SUM(A1)"));
+    CHECK(lines.at(3) == QStringLiteral("'=cmd.pdf,3,a =1+1"));
+    // Kept for A-97's by-hand half: the real Excel opens it and must show each cell as text, running nothing.
+    const QString dir = QStringLiteral(RAWPAGE_WRITTEN_DIR);
+    QDir().mkpath(dir);
+    QFile kept(QDir(dir).filePath(QStringLiteral("search-formula.csv")));
+    REQUIRE(kept.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    REQUIRE(kept.write(csv) == csv.size());
 }

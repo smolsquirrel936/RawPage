@@ -166,9 +166,23 @@ core::Status PagePrinter::start(core::DocumentHandle document, const core::PageT
     run->asks.resize(plan.sides.size());
     run->at.resize(plan.sides.size());
     run->clips.resize(plan.sides.size());
+    // S8 T17: an APPENDED page -- past the document's own -- is the appendix's, at its own index; with none, left blank.
+    const core::PageTree* appended = options.appendix ? options.appendix->model : nullptr;
+    const core::PageTree* appendedEngine = options.appendix ? backend_.pages(options.appendix->document) : nullptr;
+    const std::vector<long long> appendedHidden = options.appendix ? scheduler_.layerView(options.appendix->document) : std::vector<long long>{};
+    if (options.appendix && (appended == nullptr || appendedEngine == nullptr))
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.backend.unknownDocument"), QString()};
     for (int s = run->side; s < run->lastSide; ++s) {
         for (const core::PrintPlacement& placement : plan.sides[static_cast<std::size_t>(s)].placements) {
-            const core::Page* shown = model.at(placement.page);
+            const bool isAppended = placement.page >= model.count() && placement.page >= plan.documentPages;
+            if (isAppended && appended == nullptr) {
+                if (placement.page < plan.documentPages + plan.appendedPages) continue;   // the preview's blank
+                return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.print.noPages"), QString::number(placement.page + 1)};
+            }
+            const int index = isAppended ? placement.page - plan.documentPages : placement.page;
+            const core::PageTree& from = isAppended ? *appended : model;
+            const core::PageTree* fromEngine = isAppended ? appendedEngine : engine;
+            const core::Page* shown = from.at(index);
             if (shown == nullptr) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.print.noPages"), QString::number(placement.page + 1)};
             const core::PixelRect device = core::toPixels(placement.placed, run->dpi);
             const core::PixelRect clip = core::toPixels(placement.clip, run->dpi);
@@ -180,8 +194,8 @@ core::Status PagePrinter::start(core::DocumentHandle document, const core::PageT
             core::render::Resolution resolution;
             resolution.dpi = 72.0 * device.width / across;
             core::render::RenderRequest ask;
-            ask.document = document;
-            ask.pageIndex = placement.page;
+            ask.document = isAppended ? options.appendix->document : document;
+            ask.pageIndex = index;
             ask.deviceScale = resolution.rasterScale();
             ask.viewRotation = placement.turn;
             const core::render::TileRect whole = core::render::TileGrid::pageBounds(*shown, resolution, placement.turn);
@@ -192,13 +206,13 @@ core::Status PagePrinter::start(core::DocumentHandle document, const core::PageT
             const int bottom = std::min(whole.height, clip.y + clip.height - device.y);
             if (right <= left || bottom <= top) continue;
             ask.tile = core::render::TileRect{left, top, right - left, bottom - top};
-            ask.revision = revision;
-            ask.flags = options.flags;
-            if (placement.page < engine->count()) {
-                const int delta = (((static_cast<int>(model.rotation(placement.page)) - static_cast<int>(engine->rotation(placement.page))) % 360) + 360) % 360;
+            ask.revision = isAppended ? options.appendix->revision : revision;
+            ask.flags = isAppended ? (options.flags | core::render::RenderFlags::Annotations) : options.flags;
+            if (index < fromEngine->count()) {
+                const int delta = (((static_cast<int>(from.rotation(index)) - static_cast<int>(fromEngine->rotation(index))) % 360) + 360) % 360;
                 ask.pageRotationDelta = core::rotateBy(core::PageRotation::None, delta / 90);
             }
-            ask.hiddenLayers = hidden;
+            ask.hiddenLayers = isAppended ? appendedHidden : hidden;
             if (!ask.isValid()) return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.print.noPages"), QString::number(placement.page + 1)};
             run->asks[static_cast<std::size_t>(s)].push_back(ask);
             run->at[static_cast<std::size_t>(s)].push_back(QPoint(device.x + left, device.y + top));

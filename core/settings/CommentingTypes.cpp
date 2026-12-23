@@ -41,7 +41,8 @@ constexpr std::array<std::string_view, 8> kBlends = {"normal", "multiply", "scre
 constexpr std::array<const char*, 8> kPdfBlends = {"", "Multiply", "Screen", "Overlay",
                                                    "Darken", "Lighten", "Difference", "Exclusion"};
 constexpr std::array<std::string_view, 3> kPopups = {"always", "onHover", "never"};
-constexpr std::array<std::string_view, 2> kPrintComments = {"none", "asPrinted"};
+constexpr std::array<std::string_view, 3> kPrintComments = {"none", "asPrinted", "summary"};
+constexpr std::array<std::string_view, 4> kSummaryLayouts = {"connectors", "separate", "commentsOnly", "pagesNumbered"};
 
 QString number(double value)
 {
@@ -350,6 +351,18 @@ std::optional<PrintComments> printCommentsFromName(std::string_view name) noexce
     const int at = indexOf(kPrintComments, name);
     if (at < 0) return std::nullopt;
     return static_cast<PrintComments>(at);
+}
+
+std::string_view summaryLayoutName(SummaryLayout value) noexcept
+{
+    return kSummaryLayouts[static_cast<std::size_t>(value)];
+}
+
+std::optional<SummaryLayout> summaryLayoutFromName(std::string_view name) noexcept
+{
+    const int at = indexOf(kSummaryLayouts, name);
+    if (at < 0) return std::nullopt;
+    return static_cast<SummaryLayout>(at);
 }
 
 } // namespace rawpage::core

@@ -3509,6 +3509,7 @@ void MainWindow::registerActions()
     registerConformanceActions();  // S8 T10
     registerExportActions();       // S8 T12
     registerPrintActions();        // S8 T13
+    registerSummaryActions();      // S8 T17
 
     // --- Documents and windows (T12) --------------------------------------------------------
     // `file.open` raises a file dialog and hands what it collects to `openFiles`, which checks a

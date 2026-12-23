@@ -22,6 +22,12 @@
 // imposed on a 4 x 6 inch sheet -- booklets with every mark, a turned back, an exaggerated creep on the inner sheet,
 // n-up with gutters, frames, down and reversed, a colour bar, pages turned by `/Rotate` -- one side of each kept.
 //
+// Stage 8 T17 adds the COMMENTS SUMMARY cases (`summary-<name>`, D8-29, guide A-94): `export/comments-many.pdf`,
+// `ordinary/annots-threads.pdf` and `ordinary/annots-rotated.pdf` summarized through the shipped path -- read as the
+// product reads them, laid out by `core::planSummary` on A5 paper (small baselines; the layout scales) with fixed words,
+// built by `AssemblySource::report` -- and the sheet holding one page kept: each layout, the crowded page's connectors,
+// the Cyrillic comment as code points, threads with their statuses, pages turned 90 and 270.
+//
 // Compiled into `rawpage_golden_tests` and `golden-update` alike, so the two read one spec.
 
 #ifndef RAWPAGE_TESTS_GOLDEN_DECORATIONCASES_H
@@ -30,6 +36,7 @@
 #include "core/doc/HeaderFooter.h"
 #include "core/doc/Imposition.h"
 #include "core/doc/Watermark.h"
+#include "core/settings/CommentingTypes.h"
 
 #include <optional>
 
@@ -60,6 +67,11 @@ struct DecorationCase {
     std::optional<core::ImpositionSpec> imposition = std::nullopt;
     QString source = QString();
     int side = 0;
+    // Stage 8 T17 (D8-29, guide A-94): a COMMENTS SUMMARY of `source` in this layout instead -- the first sheet that
+    // holds page `summaryPage` (placed, or a comment of it listed) kept as the case's one page.
+    std::optional<core::SummaryLayout> summary = std::nullopt;
+    int summaryPage = 0;
+    int summaryNumber = 0;      // when set, the sheet listing the comment with this sequence number instead
 };
 
 const std::vector<DecorationCase>& decorationCases();

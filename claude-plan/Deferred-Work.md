@@ -167,6 +167,10 @@ record the gap here (`Stage6-Annotations-Plan.md` D6-7).
   carry; it writes no `/ToUnicode` and no new font, and the backend lends it no face yet (T11's). Typed comments
   and Stage 7's drawn text still embed nothing: Stage 6 T7 writes font DICTIONARIES naming the base-14 Helvetica and
   the four CJK collections, and no program.
+- **Since Stage 8 T17 (2026-12-23) a third answer exists beside refusal**, for text RawPage draws from what OTHERS
+  wrote: the comments summary (`Stage8-SaveExport-Plan.md` D8-29) draws each character the D6-7 faces cannot show
+  as its code point, `‹U+0416›`, and counts it on the summary's first sheet and the status bar -- a reviewer's
+  Cyrillic name neither refuses the summary nor disappears from it. It embeds nothing and does not take this entry.
 
 **What is absent:** a policy for choosing a system face per SCRIPT; shaping, for the scripts that need it;
 `/ToUnicode` generation for an embedded subset; a font written for typed text at all; and any measurement of how

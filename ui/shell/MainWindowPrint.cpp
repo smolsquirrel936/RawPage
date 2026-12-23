@@ -17,6 +17,12 @@
 //      never offered to a person, and `layer-lint`'s filesystem-write rule cannot see it (Qt writes the file).
 //   5. `ui/print/PagePrinter`: every side, page and band on the `Background` lane, a non-modal progress window whose
 //      Cancel aborts the job within a band. The document closed takes the print with it.
+//
+// WITH THE SUMMARY AFTER (Stage 8 T17, D8-29; `commenting/printComments` = `summary`): the offer carries the comments
+// summary's sheets as `commenting/summaryLayout` lays them out (`MainWindow::summaryOf`), so the plan -- and its preview --
+// places them after the chosen pages, two-sided and copied with them. When the person prints, the summary is MADE from the
+// document as it stands and opened in no tab (`openBytes`), the printer draws the appended pages from it, and it is closed
+// when the print lets go. No tab is opened (guide A-98). A summary whose sheets are not the offer's refuses the print.
 
 #include "ui/shell/MainWindow.h"
 
@@ -126,6 +132,9 @@ core::Result<PrintDialog::Offer> MainWindow::printOffer(DocumentWindow* document
     offer.document.current = document->view() ? std::clamp(document->view()->controller().currentPage(), 0, model->count() - 1) : 0;
     offer.document.selected = selectedPagesOf(*document);
     offer.comments = services_.settings.get(core::keys::commenting::printComments);
+    // S8 T17: the summary's sheets, where the pane lists anything to summarize.
+    if (core::Result<SummaryMade> summary = summaryOf(document, services_.settings.get(core::keys::commenting::summaryLayout)); summary)
+        for (const core::ReportSheet& sheet : summary.value().plan.report.sheets) offer.summarySheets.push_back(sheet.size);
     if (const core::Permissions* permissions = services_.backend.permissions(document->handle()); permissions != nullptr)
         offer.dpiCap = std::min(offer.dpiCap, permissions->printDpiCap());
     offer.backend = &services_.backend;
@@ -194,11 +203,42 @@ core::Status MainWindow::printDocument(DocumentWindow* document)
     printer->setCopyCount(1);
     printer->setDocName(stemOf(*document));
 
+    // 4b. S8 T17: THE SUMMARY the plan appends, made now and opened in no tab -- its sheets must be the ones offered.
+    if (printSummary_.isValid()) {
+        (void)services_.backend.close(printSummary_);
+        printSummary_ = {};
+    }
+    std::optional<PagePrinter::Appendix> appendix;
+    if (plan.value().appendedPages > 0) {
+        core::Result<SummaryMade> summary = summaryOf(document, services_.settings.get(core::keys::commenting::summaryLayout));
+        if (!summary) return refuse(summary.error());
+        if (summary.value().plan.report.sheets.size() != static_cast<std::size_t>(plan.value().appendedPages))
+            return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.print.documentChanged"), QString()});
+        core::Result<std::unique_ptr<core::AssemblySource>> source = services_.backend.assemblySource(document->handle());
+        if (!source) return refuse(source.error());
+        core::Result<core::ReportDocument> report = source.value()->report(summary.value().plan.report);
+        if (!report) return refuse(report.error());
+        core::Result<core::DocumentHandle> opened = services_.backend.openBytes(report.value().bytes, catalog::translate(catalog::key::DocumentUntitled),
+                                                                                core::PasswordCallback{}, core::BytesOrigin::Assembly);
+        if (!opened) return refuse(opened.error());
+        printSummary_ = opened.value();
+        const core::PageTree* pages = services_.backend.pages(printSummary_);
+        if (pages == nullptr || pages->count() != plan.value().appendedPages) {
+            (void)services_.backend.close(printSummary_);
+            printSummary_ = {};
+            return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.print.documentChanged"), QString()});
+        }
+        appendix = PagePrinter::Appendix{printSummary_, pages, core::Revision::initial()};
+        RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "print: the comments summary after --" << static_cast<int>(summary.value().content.items.size()) << "comment(s) on"
+                                           << pages->count() << "sheet(s), handle" << static_cast<int>(printSummary_.id);
+    }
+
     // 5. The run.
     printJob_.reset();
     printJob_ = std::make_unique<PrinterJob>(services_.backend, services_.renderScheduler, std::move(printer), plan.value().dpi);
     PagePrinter::Options options;
-    options.flags = PagePrinter::flagsFor(choice->comments == core::PrintComments::AsPrinted, choice->grey);
+    options.flags = PagePrinter::flagsFor(choice->comments != core::PrintComments::None, choice->grey);
+    options.appendix = appendix;
     QPointer<MainWindow> self(this);
     const int sides = static_cast<int>(plan.value().sides.size());
     const core::Status started = printJob_->runner().start(
@@ -224,11 +264,20 @@ core::Status MainWindow::printDocument(DocumentWindow* document)
             } else
                 self->tellCopyDone(catalog::translate(catalog::key::PrintingDone).arg(outcome.sidesDone).arg(where));
             self->lastPrintOutcome_ = std::move(outcome);
-            // The printer let go: the job is spooled, or aborted. Called through the pump, so the runner may go.
+            // The printer let go: the job is spooled, or aborted. Called through the pump, so the runner may go -- and the
+            // summary it drew from with it (S8 T17).
             self->printJob_.reset();
+            if (self->printSummary_.isValid()) {
+                (void)self->services_.backend.close(self->printSummary_);
+                self->printSummary_ = {};
+            }
         });
     if (!started) {
         printJob_.reset();
+        if (printSummary_.isValid()) {
+            (void)services_.backend.close(printSummary_);
+            printSummary_ = {};
+        }
         return refuse(started.error());
     }
     RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "print:" << sides << "side(s) to" << where;

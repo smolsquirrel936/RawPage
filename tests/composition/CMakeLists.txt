@@ -97,6 +97,8 @@ add_executable(rawpage_composition_tests
     tst_pagesproduct.cpp
     tst_printproduct.cpp        # S8 T13 -- printing through the window into a PDF a fresh engine reads: ink and identity where
                                 #   the plan puts them, what printing shows, imposed at print time, refused by permission (A-77, A-78, A-80, A-82)
+    tst_summaryproduct.cpp      # S8 T17 -- comment.summarize through the window: an untitled tab, the pane's filter, the CSV
+                                #   replaced only when asked; printed with the summary after, no tab (A-94, A-97, A-98)
     tst_wordexportproduct.cpp   # S8 T15 -- Word out through the window: RawPage's docx, Word's own conversion of a copy (a
                                 #   stand-in), the engine written back; hidden by hand: the real Word over §3.2's files (A-87, A-88)
     tst_flowexportproduct.cpp   # S8 T14 -- text, HTML and RTF out through the window: each format, the switch written back,

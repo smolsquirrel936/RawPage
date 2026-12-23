@@ -39,6 +39,11 @@ add_library(rawpage_core STATIC
     Measure.h
     Measure.cpp
 
+    # S8 T17, D8-29: one CSV row as every export writes it -- RFC 4180, and a cell a spreadsheet would run written so it
+    # shows it (Stage 8 guide I-51). The search export and the comments summary both. tests/unit/tst_commentsummary.cpp.
+    Csv.h
+    Csv.cpp
+
     # The ENGINE boundary (Stage 2 T1, decision D2-7). The second of the two interface headers this
     # architecture rests on -- header-only, like platform/platform.h, and constrained by its own
     # tools/layer-lint entry because core/, pdf/, ui/ and app/ all include it.
@@ -242,6 +247,11 @@ add_library(rawpage_core STATIC
     # Stage 7 T16 (D7-8, D7-46) -- imposition: which page goes where on which side of which sheet, n-up and booklet.
     doc/Imposition.h
     doc/Imposition.cpp
+    # S8 T17, D8-29: a report drawn from a description (shared with T18), and the comments summary planned onto one.
+    doc/Report.h
+    doc/Report.cpp
+    doc/CommentSummary.h
+    doc/CommentSummary.cpp
     doc/BatesAllocator.h
     doc/BatesAllocator.cpp
 

@@ -168,11 +168,20 @@ std::optional<PopupBehaviour> popupBehaviourFromName(std::string_view name) noex
 
 // ---- What a printed page carries of its comments: `commenting/printComments` (Stage 8 T13, D8-24) -------------------
 // NONE prints the page and its form fields -- a field's value is the document's, not a comment on it; AS PRINTED adds every
-// annotation whose print flag is set, as Acrobat's *Document and Markups* does. The third value D8-24 names -- the
-// comments summary printed after the document -- is Stage 8 T17's, and is declared by the task that reads it.
-enum class PrintComments { None, AsPrinted };
-std::string_view printCommentsName(PrintComments value) noexcept;   // none, asPrinted
+// annotation whose print flag is set, as Acrobat's *Document and Markups* does; SUMMARY (Stage 8 T17, D8-29) prints the
+// pages as AS PRINTED does and then the comments summary, in `commenting/summaryLayout`'s layout, after the last of them.
+enum class PrintComments { None, AsPrinted, Summary };
+std::string_view printCommentsName(PrintComments value) noexcept;   // none, asPrinted, summary
 std::optional<PrintComments> printCommentsFromName(std::string_view name) noexcept;
+
+// ---- How a comments summary is laid out: `commenting/summaryLayout` (Stage 8 T17, D8-29) -----------------------------
+// CONNECTORS: each page with its comments beside it, a line from each to its annotation; SEPARATE: each page, its comments
+// numbered on it, and then its comments listed on the sheets after it; COMMENTS ONLY: the comments listed; PAGES NUMBERED:
+// each page with its comments' sequence numbers on it and nothing else. `core/doc/CommentSummary.h` says what each draws.
+enum class SummaryLayout { Connectors, Separate, CommentsOnly, PagesNumbered };
+inline constexpr int kSummaryLayoutCount = 4;
+std::string_view summaryLayoutName(SummaryLayout value) noexcept;   // connectors, separate, commentsOnly, pagesNumbered
+std::optional<SummaryLayout> summaryLayoutFromName(std::string_view name) noexcept;
 
 } // namespace rawpage::core
 

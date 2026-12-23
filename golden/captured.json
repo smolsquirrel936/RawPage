@@ -2060,6 +2060,86 @@
         },
         {
             "dpi": 144,
+            "file": "decoration/summary-comments-only-cyrillic",
+            "height": 1191,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 840
+        },
+        {
+            "dpi": 144,
+            "file": "decoration/summary-comments-only-first",
+            "height": 1191,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 840
+        },
+        {
+            "dpi": 144,
+            "file": "decoration/summary-connectors-crowded",
+            "height": 840,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1191
+        },
+        {
+            "dpi": 144,
+            "file": "decoration/summary-connectors-threads",
+            "height": 840,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1191
+        },
+        {
+            "dpi": 144,
+            "file": "decoration/summary-connectors-turned-270",
+            "height": 840,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1191
+        },
+        {
+            "dpi": 144,
+            "file": "decoration/summary-connectors-turned-90",
+            "height": 840,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1191
+        },
+        {
+            "dpi": 144,
+            "file": "decoration/summary-pages-numbered-crowded",
+            "height": 1191,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 840
+        },
+        {
+            "dpi": 144,
+            "file": "decoration/summary-separate-page",
+            "height": 1191,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 840
+        },
+        {
+            "dpi": 144,
             "file": "decoration/watermark-anchor-bottom-right",
             "height": 432,
             "page": 0,
@@ -6615,7 +6695,7 @@
             "width": 1588
         }
     ],
-    "capturedUtc": "2026-12-03T08:29:17Z",
+    "capturedUtc": "2026-12-23T03:19:53Z",
     "pdfiumVersion": "153.0.8009.0",
-    "reason": "Stage 8 T1 (D8-34, guide A-14): first capture of the twenty-seven export fixtures, every page looked at in a scratch root before it was kept; additions only"
+    "reason": "Stage 8 T17 (D8-29, guide A-94): a run of code points cut between whole tokens, never inside one -- recaptured, looked at"
 }

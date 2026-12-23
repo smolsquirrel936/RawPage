@@ -7,6 +7,7 @@
 #include "pdf/cos/IncrementalWriter.h"
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/ImpositionOps.h"
+#include "pdf/ops/ReportBuilder.h"
 
 #include <QByteArrayView>
 #include <QCryptographicHash>
@@ -377,6 +378,13 @@ core::Result<core::ImposedDocument> DocumentAssembler::Source::impose(const core
     // document are two files with two identifiers.
     const std::string seed = std::to_string(QDateTime::currentMSecsSinceEpoch()) + ':' + std::to_string(++made_) + ":impose";
     return ImpositionOps::impose(opened_->table, walk_, spec, text, seed);
+}
+
+core::Result<core::ReportDocument> DocumentAssembler::Source::report(const core::ReportSpec& spec)
+{
+    // S8 T17 (D8-29): a report of the snapshot's pages -- the seed as `make`'s, so two summaries are two identifiers.
+    const std::string seed = std::to_string(QDateTime::currentMSecsSinceEpoch()) + ':' + std::to_string(++made_) + ":report";
+    return ReportBuilder::build(opened_->table, walk_, spec, seed);
 }
 
 core::Result<std::vector<core::WrittenDocument>> DocumentAssembler::Source::write(const std::vector<core::AssemblyOutput>& outputs,

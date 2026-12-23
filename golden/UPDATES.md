@@ -133,3 +133,15 @@
 - **PDFium** 153.0.8009.0
 - **Images regenerated** 135 (filtered on `export/`)
 - **Reason** Stage 8 T1 (D8-34, guide A-14): first capture of the twenty-seven export fixtures, every page looked at in a scratch root before it was kept; additions only
+
+## 2026-12-23T03:18:05Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 8 (filtered on `summary-`)
+- **Reason** Stage 8 T17 (D8-29, guide A-94): the comments summary's eight cases, first capture -- each looked at before it was kept
+
+## 2026-12-23T03:19:53Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 2 (filtered on `summary-comments-only`)
+- **Reason** Stage 8 T17 (D8-29, guide A-94): a run of code points cut between whole tokens, never inside one -- recaptured, looked at

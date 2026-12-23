@@ -146,10 +146,14 @@ struct PrintSpec {
 };
 
 // What the document says: each page's size AS SHOWN (rotation applied), the current page, the thumbnails selected.
+// APPENDED (Stage 8 T17, D8-24, D8-29) are pages of ANOTHER document printed after the chosen ones -- the comments summary --
+// each once, in order, whatever the page set and the parity; a placement names the k-th as page `shown.size() + k`, and
+// they are laid out, two-sided, imposed, reversed and copied with the rest, as one more run of pages.
 struct PrintDocument {
     std::vector<PdfSize> shown;
     int current = 0;                 // 0-based
     std::vector<int> selected;       // 0-based, any order
+    std::vector<PdfSize> appended;
 };
 
 struct PrintPlacement {
@@ -174,7 +178,9 @@ struct PrintPlan {
     SheetRect printable;                            // as oriented
     int dpi = 600;
     DuplexFlip duplex = DuplexFlip::OneSided;       // what the printer is told -- a booklet printed one-sided is fed twice
-    std::vector<int> pages;                         // the pages chosen, ascending
+    std::vector<int> pages;                         // the pages chosen, ascending -- then the appended ones (S8 T17)
+    int documentPages = 0;                          // the document's own page count: a placement past it is appended
+    int appendedPages = 0;                          // ... and how many are
     int sheetsPerCopy = 0;
     int copies = 1;
     std::vector<PrintSide> sides;                   // every side the printer receives, in order, every copy

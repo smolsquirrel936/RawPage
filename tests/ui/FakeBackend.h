@@ -890,6 +890,7 @@ public:
     std::vector<std::vector<int>> copied;   // S7 T8: each `AssemblySource::copy`'s pages
     std::vector<core::ImpositionSpec> imposed;          // S7 T16: each `AssemblySource::impose`'s spec
     std::vector<core::ImpositionText> impositionTexts;  // ... and its words
+    std::vector<core::ReportSpec> reports;              // S8 T17: each `AssemblySource::report`'s spec
     std::vector<AssemblyWrite> assemblyWrites;
     const char* assembleFails = nullptr;   // a catalog key, or null
     const char* writeFails = nullptr;
@@ -931,6 +932,16 @@ public:
             out.sourcePages = pages_;
             out.blanks = plan.value().pagesPadded - pages_;
             out.plan = std::move(plan).value();
+            return out;
+        }
+        // S8 T17: a report RECORDED, its sheets counted -- what is drawn is `tst_summaryreport`'s.
+        core::Result<core::ReportDocument> report(const core::ReportSpec& spec) override
+        {
+            backend_.reports.push_back(spec);
+            if (backend_.assembleFails) return core::Error{core::ErrorCode::Corrupted, QLatin1String(backend_.assembleFails), QString()};
+            core::ReportDocument out;
+            out.pageCount = static_cast<int>(spec.sheets.size());
+            out.bytes = QByteArray("%PDF-1.7 fake report of ") + QByteArray::number(out.pageCount) + " sheet(s)";
             return out;
         }
         core::Result<std::vector<core::WrittenDocument>> write(const std::vector<core::AssemblyOutput>& outputs, const QString& folder) override

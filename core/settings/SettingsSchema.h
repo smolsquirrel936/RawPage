@@ -575,6 +575,20 @@ template <> struct SettingsCodec<PrintComments> {
     static PrintComments fromDefault(PrintComments value) { return value; }
 };
 
+// The S8 T17 enum -- `commenting/summaryLayout` (D8-29). The token is `core/settings/CommentingTypes.h`'s name.
+template <> struct SettingsCodec<SummaryLayout> {
+    static QVariant toVariant(SummaryLayout value)
+    {
+        const std::string_view name = summaryLayoutName(value);
+        return QVariant(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    }
+    static std::optional<SummaryLayout> fromVariant(const QVariant& variant)
+    {
+        return summaryLayoutFromName(settingsVariantText(variant).trimmed().toStdString());
+    }
+    static SummaryLayout fromDefault(SummaryLayout value) { return value; }
+};
+
 template <> struct SettingsCodec<LogLevel> {
     static QVariant toVariant(LogLevel value) { return QVariant(QString::fromUtf8(logLevelName(value))); }
     static std::optional<LogLevel> fromVariant(const QVariant& variant)
@@ -957,9 +971,22 @@ template <> struct SettingsEditorTraits<PrintComments> {
     static std::vector<SettingsChoice> choices()
     {
         std::vector<SettingsChoice> out;
-        for (const PrintComments value : {PrintComments::None, PrintComments::AsPrinted}) {
+        for (const PrintComments value : {PrintComments::None, PrintComments::AsPrinted, PrintComments::Summary}) {
             const std::string token(printCommentsName(value));
             out.push_back(SettingsChoice{token, "prefs.choice.printComments." + token});
+        }
+        return out;
+    }
+};
+
+template <> struct SettingsEditorTraits<SummaryLayout> {
+    static constexpr SettingsEditor editor = SettingsEditor::Choice;
+    static std::vector<SettingsChoice> choices()
+    {
+        std::vector<SettingsChoice> out;
+        for (int at = 0; at < kSummaryLayoutCount; ++at) {
+            const std::string token(summaryLayoutName(static_cast<SummaryLayout>(at)));
+            out.push_back(SettingsChoice{token, "prefs.choice.summaryLayout." + token});
         }
         return out;
     }

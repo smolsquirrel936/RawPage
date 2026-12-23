@@ -9,7 +9,7 @@ assembly PDFs (captured after Stage 7 guide I-01's fix; the twenty-second file i
 for its twenty-seven export PDFs — each
 one filtered capture that regenerated none of the baselines before it — and compared on every `ctest` run by `tests/golden`
 (`render.golden.*`). **Beside them, since Stage 6 T8, APPEARANCE baselines** -- 31 at T8, 39 since T10's eight stamps, 40 since T11's file attachments, 42 since T12's two measurement cases -- under `golden/appearance/` -- see
-*Appearance baselines* below -- and **since Stage 7 T14, DECORATION baselines** under `golden/decoration/` (nine at T14, seventeen since T15's eight watermarks, twenty-five since T16's eight imposition sheets) -- see
+*Appearance baselines* below -- and **since Stage 7 T14, DECORATION baselines** under `golden/decoration/` (nine at T14, seventeen since T15's eight watermarks, twenty-five since T16's eight imposition sheets, thirty-three since Stage 8 T17's eight comments-summary sheets) -- see
 *Decoration baselines* below; neither family is corpus pages and neither is counted in the 603. This directory is **data, not code** — nothing links it, and
 `Tech-Stack-Plan.md` §4.1 lists it beside `i18n/`, `res/` and `corpus/`.
 
@@ -164,6 +164,16 @@ half-turned for a long-edge flip, an inner sheet's exaggerated creep, 4-up with 
 reversed, pages turned by `/Rotate` 90 and 180, 16-up with registration marks and the colour bar, 6-up on a landscape
 sheet. Captured by `golden-update --decoration --filter imposition- --reason "…"`. The same bound: these sheets rasterize
 on THIS rasterizer as they did when each was looked at -- not that they are right on paper, which is Stage 7 guide M-04's.
+
+**Since Stage 8 T17 (guide A-94, A-95), eight COMMENTS-SUMMARY cases**, named `summary-<name>` and compared by
+`render.golden.summary every case matches its baseline`: a corpus file's comments (`export/comments-many.pdf`,
+`ordinary/annots-threads.pdf`, `ordinary/annots-rotated.pdf`) read by `AnnotationReader`, planned by `core::planSummary` on
+A5 with fixed English words and drawn through the shipped path (`DocumentAssembler::Source::report`), ONE sheet kept --
+the connectors on the crowded page (eight comments), on a page of threads, on pages turned by `/Rotate` 90 and 270; a page
+outlined and numbered for the separate layout; the comments-only list's first sheet and its sheet of Cyrillic shown as
+code points; the crowded page numbered. Captured by `golden-update --decoration --filter summary- --reason "…"`. The same
+bound: these sheets rasterize on THIS rasterizer as they did when each was looked at -- not that Acrobat draws them so,
+which is Stage 8 guide M-09's.
 
 ## Storage
 

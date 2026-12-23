@@ -64,6 +64,8 @@
 #include "ui/dialogs/TextExportDialog.h"   // S8 T14
 #include "core/export/ExportRunner.h"
 #include "ui/dialogs/PrintDialog.h"   // S8 T13
+#include "ui/dialogs/CommentSummaryDialog.h"   // S8 T17
+#include "core/doc/CommentSummary.h"           // S8 T17
 #include "ui/print/PagePrinter.h"     // S8 T13
 #include "ui/dialogs/ConformanceReportDialog.h"
 #include "ui/dialogs/OptimizerDialog.h"
@@ -785,6 +787,30 @@ public:
     static void setPrintAnswerForTesting(std::optional<PrintDialog::Choice> choice);
     const std::optional<PrintOutcome>& lastPrintOutcome() const { return lastPrintOutcome_; }
 
+    // THE COMMENTS SUMMARY (Stage 8 T17, D8-29; `ui/shell/MainWindowSummary.cpp` says the order). What the Comments pane
+    // lists -- its filter and its order -- with every thread, laid out in one of four layouts as a NEW document in an
+    // untitled tab, or written as a CSV file. Not a command: it changes nothing in the document.
+    struct SummaryMade {
+        core::SummaryContent content;
+        core::SummaryPlan plan;
+    };
+    // The summary of `document` -- which must be the one the Comments pane shows, whose filter and order it takes -- laid
+    // out in `layout`. Refused by `core::planSummary`'s keys, and `error.command.noSink` for a document with no model.
+    core::Result<SummaryMade> summaryOf(DocumentWindow* document, core::SummaryLayout layout) const;
+    core::SummaryWords summaryWordsFor(const DocumentWindow& document) const;
+    core::Status summarizeComments(DocumentWindow* document, const CommentSummaryDialog::Choice& choice);
+    // A case's answers (convention 16): the dialog's choice, and whether to replace a CSV file there. Unset: a person is
+    // asked; offscreen, nobody, and `comment.summarize` is disabled.
+    static void setSummaryAnswerForTesting(std::optional<CommentSummaryDialog::Choice> choice, std::optional<bool> replace = std::nullopt);
+    // What the last summary made: its sheets and the characters drawn as code points (a CSV: no sheets).
+    struct SummaryOutcome {
+        int comments = 0;
+        int sheets = 0;
+        int undrawable = 0;
+        QString csv;
+    };
+    const std::optional<SummaryOutcome>& lastSummary() const { return lastSummary_; }
+
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }
 
@@ -938,6 +964,7 @@ private:
     void registerConformanceActions();  // S8 T10 -- `ui/shell/MainWindowConformance.cpp`
     void registerExportActions();       // S8 T12 -- `ui/shell/MainWindowExport.cpp`
     void registerPrintActions();        // S8 T13 -- `ui/shell/MainWindowPrint.cpp`
+    void registerSummaryActions();      // S8 T17 -- `ui/shell/MainWindowSummary.cpp`
     core::Status runImagesExport(DocumentWindow* document, core::EmbeddedImagesRequest request);   // S8 T12
     core::Status runFlowExport(DocumentWindow* document, core::FlowExportRequest request);         // S8 T14
     // S8 T9: the copy's runner, made on first use; the files other tabs hold; where a copy is proposed and asked for.
@@ -1034,6 +1061,9 @@ private:
     std::unique_ptr<PrinterJob> printJob_;
     QPointer<QWidget> printProgress_;
     std::optional<PrintOutcome> lastPrintOutcome_;
+    // S8 T17: the comments summary a print appends, open in no tab until the print lets go of it; and the last summary made.
+    core::DocumentHandle printSummary_;
+    std::optional<SummaryOutcome> lastSummary_;
 
     Ribbon*             ribbon_ = nullptr;
     QuickAccessToolbar* qat_ = nullptr;

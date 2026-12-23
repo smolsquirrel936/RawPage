@@ -699,10 +699,15 @@ RAWPAGE_SETTING(commenting, popupBehaviour, PopupBehaviour,
                 "commenting/popupBehaviour", PopupBehaviour::OnHover, Commenting, true)
 // WHAT A PRINTED PAGE CARRIES OF ITS COMMENTS -- Stage 8 T13 (`Stage8-SaveExport-Plan.md` D8-24, D8-33; guide A-78, A-79,
 // M-07): `asPrinted` (the default -- what Acrobat's *Document and Markups* prints: every annotation whose print flag is set)
-// or `none` (the page and its form fields). The print dialog opens on it and writes back what the person chose. T17 adds
-// the comments summary printed after the document.
+// or `none` (the page and its form fields). The print dialog opens on it and writes back what the person chose. T17 added
+// `summary`: the pages as `asPrinted` prints them, then the comments summary after the last.
 RAWPAGE_SETTING(commenting, printComments, PrintComments,
                 "commenting/printComments", PrintComments::AsPrinted, Commenting, true)
+// HOW A COMMENTS SUMMARY IS LAID OUT -- Stage 8 T17 (D8-29, D8-33; guide A-94, A-98, M-09): `connectors` (the default --
+// each page with its comments beside it, joined by lines), `separate`, `commentsOnly` or `pagesNumbered`. The summary
+// dialog opens on it and writes back the layout made; a print with the summary after draws it in this one.
+RAWPAGE_SETTING(commenting, summaryLayout, SummaryLayout,
+                "commenting/summaryLayout", SummaryLayout::Connectors, Commenting, true)
 
 // =============================================================================================
 // The five Stage 6 `measuring/` rows -- S6 T12, `Stage6-Annotations-Plan.md` D6-13 and D6-14. They fill the

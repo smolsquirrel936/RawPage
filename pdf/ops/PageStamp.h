@@ -89,6 +89,13 @@ public:
     static core::Result<Form> pageForm(cos::XrefTable& table, const PageEntry& entry, const std::set<long long>& frame,
                                        const std::string& prefix, AppearanceObjects& objects);
 
+    // STAGE 8 T17 (D8-29): `value`, of `table` -- a reference to an annotation's appearance stream, for a report -- with every
+    // object it reaches written through `objects` as `pageForm` writes a page's: keyed `prefix + <number>`, reserved before
+    // any is written, the frame never copied (a reference to it written `null`). Answers `value` with its references
+    // renumbered.
+    static cos::CosObject copyGraph(cos::XrefTable& table, const cos::CosObject& value, const std::set<long long>& frame,
+                                    const std::string& prefix, AppearanceObjects& objects);
+
     // The matrix that maps the page as SHOWN -- `box` turned clockwise by `rotate` -- onto `0 0 width height`: what the
     // stamp's appearance concatenates before it paints the form.
     static std::array<double, 6> showMatrix(const core::PdfRect& box, int rotate, double width, double height) noexcept;

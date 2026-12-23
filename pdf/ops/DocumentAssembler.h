@@ -96,6 +96,7 @@ public:
         core::Result<core::CopiedPages> copy(const std::vector<int>& pages) override;   // S7 T8: the payload alone
         core::Result<core::ImposedDocument> impose(const core::ImpositionSpec& spec,
                                                    const core::ImpositionText& text) override;   // S7 T16 (D7-46)
+        core::Result<core::ReportDocument> report(const core::ReportSpec& spec) override;        // S8 T17 (D8-29)
         core::Result<std::vector<core::WrittenDocument>> write(const std::vector<core::AssemblyOutput>& outputs,
                                                                const QString& folder) override;
 

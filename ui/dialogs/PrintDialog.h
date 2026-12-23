@@ -13,7 +13,10 @@
 //     through Stage 7's arithmetic (D7-8), no document made;
 //   * one page a side: fit, shrink oversized pages, actual size or a percentage; centred or at the top left;
 //   * the orientation: auto (a page turned to the paper), portrait or landscape;
-//   * grey; and the comments -- none, or as the document prints them -- opened on `commenting/printComments`.
+//   * grey; and the comments -- none, as the document prints them, or (Stage 8 T17, D8-29) as it prints them with the
+//     comments summary after -- opened on `commenting/printComments`. The summary is offered where the shell planned one
+//     (`Offer::summarySheets`): its sheets are part of the plan -- placed, two-sided, copied with the rest -- and the
+//     preview shows each as a blank sheet, because the summary is made only when the person prints.
 // A document that permits printing at low quality only says so, and its pages are drawn at 150 dpi at most (D8-25).
 //
 // THE PREVIEW IS THE PLAN (guide A-79): every change makes `plan()` -- `planFor(choice(), offer)`, the one function the
@@ -69,6 +72,9 @@ public:
         std::vector<platform::PrinterInfo> printers;
         core::PrintDocument document;                  // each page as it shows, the current page, the selection
         core::PrintComments comments = core::PrintComments::AsPrinted;   // the setting's
+        // S8 T17: the comments summary's sheets, as `commenting/summaryLayout` lays it out -- empty where there is nothing to
+        // summarize, when the summary is not offered.
+        std::vector<core::PdfSize> summarySheets;
         int dpiCap = core::kMaxPrintDpi;               // D8-25: 150 where the document permits low quality only
         // What the preview draws from. Null: no preview -- a plan only.
         core::IDocumentBackend* backend = nullptr;

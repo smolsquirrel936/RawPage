@@ -59,11 +59,12 @@ TEST_CASE("decoration every case has a baseline and every baseline is a case", "
 namespace {
 
 // Every case of one family -- headers, footers and Bates numbers, (Stage 7 T15) watermarks or (T16) impositions -- compared.
-enum class Family { HeaderFooter, Watermark, Imposition };
+enum class Family { HeaderFooter, Watermark, Imposition, Summary };
 
 Family familyOf(const golden::DecorationCase& item)
 {
     if (item.imposition) return Family::Imposition;
+    if (item.summary) return Family::Summary;   // S8 T17
     return item.watermark ? Family::Watermark : Family::HeaderFooter;
 }
 
@@ -158,4 +159,12 @@ TEST_CASE("watermark every case matches its baseline", "[golden][decoration][wat
 TEST_CASE("imposition every case matches its baseline", "[golden][decoration][imposition][A-104]")
 {
     compareFamily(Family::Imposition);
+}
+
+// Stage 8 T17 (D8-29, guide A-94): the comments summary in its four layouts -- connectors on a crowded page and on pages
+// turned 90 and 270, threads with their statuses, a page tagged by number, the Cyrillic comment as code points -- each
+// baseline LOOKED AT before it was kept (`golden/UPDATES.md`).
+TEST_CASE("summary every case matches its baseline", "[golden][decoration][summary][A-94]")
+{
+    compareFamily(Family::Summary);
 }

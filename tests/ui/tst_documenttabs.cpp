@@ -420,7 +420,8 @@ TEST_CASE("a Global command acts on the window that is active", "[tabs]")
     // D7-10, D7-11), and by 8 at Stage 7 T12 (links and named destinations, D7-12, D7-35), and the
     // point of asserting it here is unchanged: this case is about registration happening once per
     // REGISTRY rather than once per window, and a count is how "once" is stated.
-    CHECK(fixture.actions.registeredCount() == 252);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 253);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+                                                       // +1 at S8 T17 (`comment.summarize`, declared since Stage 1 -- the comments summary, D8-29);
                                                        // +2 at S8 T16 (`export.excel` and `export.powerPoint`, declared since
                                                        //   Stage 1 -- Excel and PowerPoint out, D8-27);
                                                        // +1 at S8 T15 (`export.word`, declared since Stage 1 -- Word out, D8-27);

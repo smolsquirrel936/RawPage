@@ -156,6 +156,9 @@ public:
     void setDateRange(std::optional<std::int64_t> from, std::optional<std::int64_t> to);
     void clearFilter();
     core::AnnotationStore::Filter filter() const;
+    // The pane's words for a comment's kind and a review state -- the comments summary writes in them too (S8 T17).
+    static QString kindWord(core::AnnotationSubtype subtype);
+    static QString stateWord(const QString& state);
 
     // SEQUENCE NUMBERS (guide A-72): shown in the list and, through the window, over the page -- never written.
     void setNumbering(bool on);

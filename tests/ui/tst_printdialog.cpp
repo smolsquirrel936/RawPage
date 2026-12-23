@@ -411,3 +411,40 @@ TEST_CASE("printdialog a document that forbids printing is refused by key and no
     choice.outputDpi = 600;
     CHECK(PrintDialog::planFor(choice, offer.value()).value().dpi == core::kLowQualityDpi);
 }
+
+TEST_CASE("printdialog the summary after is offered only where there is one, and its sheets follow the pages", "[printdialog][A-98]")
+{
+    // Stage 8 T17 (D8-29): `commenting/printComments` = `summary`. With no summary sheets offered -- nothing to summarize --
+    // the choice is not in the list, and the setting asking for it opens on the document's comments as it prints them.
+    PrintDialog::Offer bare = plainOffer();
+    bare.comments = core::PrintComments::Summary;
+    PrintDialog without(bare);
+    QComboBox* comments = child<QComboBox>(without, "printComments");
+    CHECK(comments->findData(static_cast<int>(core::PrintComments::Summary)) < 0);
+    CHECK(without.choice().comments == core::PrintComments::AsPrinted);
+
+    PrintDialog::Offer given = plainOffer();
+    given.comments = core::PrintComments::Summary;
+    given.summarySheets.assign(3, core::PdfSize{595.276, 841.89});
+    PrintDialog dialog(given);
+    comments = child<QComboBox>(dialog, "printComments");
+    REQUIRE(comments->findData(static_cast<int>(core::PrintComments::Summary)) >= 0);
+    CHECK(dialog.choice().comments == core::PrintComments::Summary);
+    // The plan: the five pages, then the three summary sheets as pages 5, 6 and 7 past the document's own.
+    const core::PrintPlan plan = dialog.plan().value();
+    CHECK(plan.documentPages == 5);
+    CHECK(plan.appendedPages == 3);
+    CHECK(plan.pages == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7});
+    REQUIRE(plan.sides.size() == 8);
+    CHECK(plan.sides[5].placements.front().page == 5);
+    // A range takes the document's pages; the summary follows whatever is chosen.
+    PrintDialog::Choice choice = dialog.choice();
+    choice.spec.pages = core::PrintPageSet::Range;
+    choice.spec.range = QStringLiteral("2");
+    const core::PrintPlan ranged = PrintDialog::planFor(choice, given).value();
+    CHECK(ranged.pages == std::vector<int>{1, 5, 6, 7});
+    // And none: the same offer, the summary not chosen, the five pages alone.
+    choice.comments = core::PrintComments::AsPrinted;
+    choice.spec.pages = core::PrintPageSet::All;
+    CHECK(PrintDialog::planFor(choice, given).value().pages == std::vector<int>{0, 1, 2, 3, 4});
+}

@@ -4266,6 +4266,34 @@
         <translation>請選擇註解、表單欄位，或兩者。</translation>
     </message>
     <message>
+        <source>error.summary.noComments</source>
+        <translation>沒有可摘要的內容：「註解」窗格未列出任何註解。</translation>
+    </message>
+    <message>
+        <source>error.summary.tooMany</source>
+        <translation>要摘要的內容過多（%1）。</translation>
+    </message>
+    <message>
+        <source>error.summary.badPaper</source>
+        <translation>紙張太小，無法容納註解摘要。</translation>
+    </message>
+    <message>
+        <source>error.summary.badPage</source>
+        <translation>某則註解指向第 %1 頁，但文件沒有該頁。</translation>
+    </message>
+    <message>
+        <source>error.summary.noFile</source>
+        <translation>請為 CSV 選擇檔案。</translation>
+    </message>
+    <message>
+        <source>error.report.badSpec</source>
+        <translation>無法繪製報告（%1）。</translation>
+    </message>
+    <message>
+        <source>error.report.pageUnsupported</source>
+        <translation>無法將頁面放入報告（%1）。</translation>
+    </message>
+    <message>
         <source>error.xmp.dtd</source>
         <translation>XMP 封包宣告了文件類型或實體（第 %1 行），這類內容一律不讀取。</translation>
     </message>
@@ -5010,6 +5038,30 @@
     <message>
         <source>prefs.choice.printComments.asPrinted</source>
         <translation>依文件的列印設定</translation>
+    </message>
+    <message>
+        <source>prefs.choice.printComments.summary</source>
+        <translation>依文件的列印設定，並於其後附上註解摘要</translation>
+    </message>
+    <message>
+        <source>prefs.setting.commenting.summaryLayout</source>
+        <translation>註解摘要版面配置</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.connectors</source>
+        <translation>頁面與註解，以連接線相連</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.separate</source>
+        <translation>頁面，其後為註解</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.commentsOnly</source>
+        <translation>僅註解</translation>
+    </message>
+    <message>
+        <source>prefs.choice.summaryLayout.pagesNumbered</source>
+        <translation>僅頁面，附序號</translation>
     </message>
     <message>
         <source>prefs.group.measuring</source>
@@ -10552,6 +10604,173 @@
     <message>
         <source>printing.refused</source>
         <translation>未列印：%1</translation>
+    </message>
+</context>
+<context>
+    <name>summary</name>
+    <message>
+        <source>summary.title</source>
+        <translation>摘要註解</translation>
+    </message>
+    <message>
+        <source>summary.count</source>
+        <translation>%1 則註解，依「註解」窗格的列出方式（其篩選與排序）。</translation>
+    </message>
+    <message>
+        <source>summary.layout</source>
+        <translation>版面配置</translation>
+    </message>
+    <message>
+        <source>summary.layout.connectors</source>
+        <translation>頁面與旁邊的註解，以連接線相連</translation>
+    </message>
+    <message>
+        <source>summary.layout.separate</source>
+        <translation>頁面，其後的工作表列出其註解</translation>
+    </message>
+    <message>
+        <source>summary.layout.commentsOnly</source>
+        <translation>僅註解</translation>
+    </message>
+    <message>
+        <source>summary.layout.pagesNumbered</source>
+        <translation>僅頁面，附序號</translation>
+    </message>
+    <message>
+        <source>summary.make</source>
+        <translation>產生</translation>
+    </message>
+    <message>
+        <source>summary.asDocument</source>
+        <translation>新文件</translation>
+    </message>
+    <message>
+        <source>summary.asCsv</source>
+        <translation>CSV 檔案</translation>
+    </message>
+    <message>
+        <source>summary.browse</source>
+        <translation>瀏覽…</translation>
+    </message>
+    <message>
+        <source>summary.chooseFile</source>
+        <translation>將註解另存為 CSV</translation>
+    </message>
+    <message>
+        <source>summary.csvFilter</source>
+        <translation>CSV 檔案 (*.csv)</translation>
+    </message>
+    <message>
+        <source>summary.suggestedName</source>
+        <translation>%1 - 註解</translation>
+    </message>
+    <message>
+        <source>summary.replace</source>
+        <translation>%1 已存在。要取代嗎？</translation>
+    </message>
+    <message>
+        <source>summary.done</source>
+        <translation>註解摘要：%1 則註解，共 %2 張工作表，已開啟為新文件。</translation>
+    </message>
+    <message>
+        <source>summary.undrawnTold</source>
+        <translation>%1 個字元以其字碼顯示。</translation>
+    </message>
+    <message>
+        <source>summary.csvDone</source>
+        <translation>已將 %1 則註解寫入 %2。</translation>
+    </message>
+    <message>
+        <source>summary.refused</source>
+        <translation>未產生註解摘要：%1</translation>
+    </message>
+    <message>
+        <source>summary.heading</source>
+        <translation>%1 的註解摘要</translation>
+    </message>
+    <message>
+        <source>summary.page</source>
+        <translation>第 %1 頁</translation>
+    </message>
+    <message>
+        <source>summary.pageContinued</source>
+        <translation>第 %1 頁（續）</translation>
+    </message>
+    <message>
+        <source>summary.counts</source>
+        <translation>%1 則註解，位於 %2 頁</translation>
+    </message>
+    <message>
+        <source>summary.undrawable</source>
+        <translation>此處無法繪製的 %1 個字元以其字碼顯示，例如 ‹U+0416›。</translation>
+    </message>
+    <message>
+        <source>summary.item</source>
+        <translation>%1. %2 — %3，%4</translation>
+    </message>
+    <message>
+        <source>summary.reply</source>
+        <translation>回覆 — %1，%2</translation>
+    </message>
+    <message>
+        <source>summary.status</source>
+        <translation>狀態：%1</translation>
+    </message>
+    <message>
+        <source>summary.statusChange</source>
+        <translation>%1 設定為 %2，%3</translation>
+    </message>
+    <message>
+        <source>summary.noAuthor</source>
+        <translation>（無作者）</translation>
+    </message>
+    <message>
+        <source>summary.noDate</source>
+        <translation>（無日期）</translation>
+    </message>
+    <message>
+        <source>summary.rowComment</source>
+        <translation>註解</translation>
+    </message>
+    <message>
+        <source>summary.rowReply</source>
+        <translation>回覆</translation>
+    </message>
+    <message>
+        <source>summary.rowStatus</source>
+        <translation>狀態</translation>
+    </message>
+    <message>
+        <source>summary.csvNumber</source>
+        <translation>編號</translation>
+    </message>
+    <message>
+        <source>summary.csvPage</source>
+        <translation>頁面</translation>
+    </message>
+    <message>
+        <source>summary.csvRow</source>
+        <translation>列</translation>
+    </message>
+    <message>
+        <source>summary.csvType</source>
+        <translation>類型</translation>
+    </message>
+    <message>
+        <source>summary.csvAuthor</source>
+        <translation>作者</translation>
+    </message>
+    <message>
+        <source>summary.csvDate</source>
+        <translation>日期</translation>
+    </message>
+    <message>
+        <source>summary.csvStatus</source>
+        <translation>狀態</translation>
+    </message>
+    <message>
+        <source>summary.csvText</source>
+        <translation>文字</translation>
     </message>
 </context>
 </TS>

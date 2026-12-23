@@ -28,7 +28,9 @@
 // A snippet is the hit and `kSnippetWords` words either side, in reading order, cut at word boundaries,
 // with the hit marked by being its own field. A glyph with no Unicode is never in it (D5-2): a snippet is
 // text, and an unmapped glyph would be text that is not there. The export is UTF-8 with a byte-order mark
-// -- so Excel reads it as UTF-8 -- one row per hit, RFC 4180 quoting, CRLF line ends. The column headings
+// -- so Excel reads it as UTF-8 -- one row per hit, RFC 4180 quoting, CRLF line ends, each row written by
+// `core/Csv` -- which, since Stage 8 T17 (Stage 8 guide I-51), writes a cell beginning `=`, `+`, `-` or `@`
+// with an apostrophe before it, so a spreadsheet shows it rather than running it. The column headings
 // are the caller's: `core/` holds no user-facing English.
 
 #ifndef RAWPAGE_CORE_TEXT_SEARCHRESULTS_H

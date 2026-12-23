@@ -132,9 +132,12 @@ PrintDialog::PrintDialog(const Offer& offer, QWidget* parent) : QDialog(parent),
     grey_->setObjectName(QStringLiteral("printGrey"));
     comments_ = new QComboBox(this);
     comments_->setObjectName(QStringLiteral("printComments"));
-    for (const core::PrintComments value : {core::PrintComments::None, core::PrintComments::AsPrinted})
-        comments_->addItem(catalog::translate(commentsKey(value)), static_cast<int>(value));
-    comments_->setCurrentIndex(std::max(0, comments_->findData(static_cast<int>(offer.comments))));
+    for (const core::PrintComments value : {core::PrintComments::None, core::PrintComments::AsPrinted, core::PrintComments::Summary})
+        if (value != core::PrintComments::Summary || !offer.summarySheets.empty())
+            comments_->addItem(catalog::translate(commentsKey(value)), static_cast<int>(value));
+    // The setting's -- and, where it asks for a summary there is nothing to make, the document's comments as it prints them.
+    const int offered = comments_->findData(static_cast<int>(offer.comments));
+    comments_->setCurrentIndex(offered >= 0 ? offered : std::max(0, comments_->findData(static_cast<int>(core::PrintComments::AsPrinted))));
 
     lowQuality_ = new QLabel(catalog::translate(catalog::key::PrintingLowQuality).arg(offer.dpiCap), this);
     lowQuality_->setObjectName(QStringLiteral("printLowQuality"));
@@ -267,6 +270,11 @@ core::Result<core::PrintPlan> PrintDialog::planFor(const Choice& choice, const O
 {
     if (choice.outputFile.isEmpty() && printerOf(choice, offer) == nullptr)
         return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.print.noPrinter"), choice.printer};
+    if (choice.comments == core::PrintComments::Summary && !offer.summarySheets.empty()) {
+        core::PrintDocument withSummary = offer.document;
+        withSummary.appended = offer.summarySheets;
+        return core::planPrint(choice.spec, paperFor(choice, offer), withSummary);
+    }
     return core::planPrint(choice.spec, paperFor(choice, offer), offer.document);
 }
 
@@ -385,7 +393,7 @@ void PrintDialog::refreshPreview()
     sheets_ = std::make_unique<PictureSheets>(QSize(sheet.width, sheet.height));
     PagePrinter::Options options;
     const Choice now = choice();
-    options.flags = PagePrinter::flagsFor(now.comments == core::PrintComments::AsPrinted, now.grey);
+    options.flags = PagePrinter::flagsFor(now.comments != core::PrintComments::None, now.grey);
     options.dpi = previewDpi_;
     options.firstSide = previewSide_;
     options.sideCount = 1;

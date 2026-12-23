@@ -177,6 +177,14 @@ Result<PrintPlan> planPrint(const PrintSpec& spec, const PrintPaper& paper, cons
     PrintPlan plan;
     plan.dpi = paper.dpi;
     plan.pages = std::move(chosen).value();
+    plan.documentPages = static_cast<int>(document.shown.size());
+    plan.appendedPages = static_cast<int>(document.appended.size());
+    // S8 T17: the appended pages after the chosen ones, as pages past the document's own.
+    for (std::size_t k = 0; k < document.appended.size(); ++k) plan.pages.push_back(plan.documentPages + static_cast<int>(k));
+    const auto sizeOf = [&document](int page) {
+        const std::size_t at = static_cast<std::size_t>(page);
+        return at < document.shown.size() ? document.shown[at] : document.appended[at - document.shown.size()];
+    };
     Sheets sheets;
 
     if (spec.layout == PrintLayout::Pages) {
@@ -187,7 +195,7 @@ Result<PrintPlan> planPrint(const PrintSpec& spec, const PrintPaper& paper, cons
         const bool twoSided = spec.duplex != DuplexFlip::OneSided;
         for (const int page : plan.pages) {
             PrintSide side;
-            side.placements.push_back(placeAlone(spec, page, document.shown[static_cast<std::size_t>(page)], plan.printable, plan.landscape));
+            side.placements.push_back(placeAlone(spec, page, sizeOf(page), plan.printable, plan.landscape));
             if (twoSided && !sheets.empty() && sheets.back().size() == 1) {
                 side.back = true;
                 sheets.back().push_back(std::move(side));
@@ -204,7 +212,7 @@ Result<PrintPlan> planPrint(const PrintSpec& spec, const PrintPaper& paper, cons
         imposed.cropMarks = imposed.registrationMarks = imposed.colourBar = imposed.sheetLabels = false;
         std::vector<PdfSize> shown;
         shown.reserve(plan.pages.size());
-        for (const int page : plan.pages) shown.push_back(document.shown[static_cast<std::size_t>(page)]);
+        for (const int page : plan.pages) shown.push_back(sizeOf(page));
         Result<ImpositionPlan> made = planImposition(imposed, shown);
         if (!made) return made.error();
         const ImpositionPlan& imposition = made.value();

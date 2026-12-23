@@ -1,5 +1,7 @@
 #include "core/text/SearchResults.h"
 
+#include "core/Csv.h"
+
 #include <QChar>
 
 #include <algorithm>
@@ -33,22 +35,6 @@ int caseInsensitiveCompare(const QString& a, const QString& b)
 {
     const int folded = QString::compare(a, b, Qt::CaseInsensitive);
     return folded != 0 ? folded : QString::compare(a, b, Qt::CaseSensitive);
-}
-
-// The CSV's quoting, RFC 4180: a field holding a comma, a quote, or a line break is quoted, and a quote
-// inside it doubled.
-QByteArray csvField(const QString& value)
-{
-    const QByteArray utf8 = value.toUtf8();
-    const bool quote = utf8.contains(',') || utf8.contains('"') || utf8.contains('\n') || utf8.contains('\r');
-    if (!quote) return utf8;
-    QByteArray out = "\"";
-    for (const char c : utf8) {
-        if (c == '"') out += '"';
-        out += c;
-    }
-    out += '"';
-    return out;
 }
 
 } // namespace
@@ -218,19 +204,13 @@ Snippet SearchResults::snippetOf(const QString& text, Span within, int words)
 QByteArray SearchResults::toCsv(const std::vector<Row>& rows, const QStringList& headings)
 {
     // THE BYTE-ORDER MARK FIRST: without it Excel reads UTF-8 as the machine's code page, and a CJK or a
-    // Hebrew snippet arrives as mojibake (guide A-86).
-    QByteArray out("\xEF\xBB\xBF");
-    const auto line = [&out](const QStringList& fields) {
-        for (qsizetype i = 0; i < fields.size(); ++i) {
-            if (i > 0) out += ',';
-            out += csvField(fields.at(i));
-        }
-        out += "\r\n";
-    };
-    line(headings);
+    // Hebrew snippet arrives as mojibake (guide A-86). Each row through `core/Csv`'s one function -- which since Stage 8
+    // T17 (guide I-51) also writes a snippet beginning `=` so a spreadsheet shows it rather than running it.
+    QByteArray out(kCsvByteOrderMark);
+    out += csvRow(headings);
     for (const Row& row : rows) {
         const int page = row.hit->hit.page;
-        line({row.file->path, page >= 0 ? QString::number(page + 1) : QString(), row.hit->snippet.plain()});
+        out += csvRow({row.file->path, page >= 0 ? QString::number(page + 1) : QString(), row.hit->snippet.plain()});
     }
     return out;
 }
