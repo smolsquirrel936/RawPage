@@ -937,8 +937,20 @@ and 0.54–0.70 ms; at 600: 0.57–0.62 and 0.57–0.59**; the maximum 7.1 ms at
 (§3.1's 5 s), about 800 sides a minute at 300 dpi and 233 at 600. Sub-millisecond because at this bench's pace the 512-pixel ring holds
 the next screen already drawn (the note above); what printing adds is under 0.2 ms of p95. **Beside it, not graded: the print COMMAND
 holds the UI thread 274–405 ms** -- the printer list (`WinPrinting`, about 180 ms over this machine's four printers) and `QPrinter`'s
-set-up -- once per print, before the first band; while it prints the UI thread's longest stall is 10.0–11.7 ms. The export's half is
-T20's; the verdict the user's at 8a.
+set-up -- once per print, before the first band; while it prints the UI thread's longest stall is 10.0–11.7 ms. The verdict the user's at 8a.
+
+**READ THROUGH THE SHIPPED EXPORT PATH, Stage 8 T20, 2026-12-24 (guide A-103, the export half)** -- `bench_surface --stage8`, three runs at
+03:20, 03:26 and 03:32, 288.0 dpi over 1920 x 1080 device pixels: the page view scrolled while `MainWindow::exportPictures` exported every
+page of the window's two other tabs as PNG, one export after another, into a scratch folder. **Every column inside every bound of `go`**
+(the guide's §3.1). Its own control first -- the viewer ALONE: p95 **0.57–1.61 ms** on `pages-900.pdf` (1.61 the first run's control alone)
+and **0.57–0.61** on `text-900.pdf`. **Exporting at 300 dpi: 0.50–0.62 and 0.55–0.61 ms; at 600: 0.53–0.60 and 0.51–0.61**; the maximum
+7.0 ms at most; the export never more than **622 ms** between two pages (§3.1's 5 s), 505–519 pages a minute at 300 dpi and 132–134 at 600.
+The export command holds the UI thread **10.9–17.7 ms** -- it asks for no printer -- and the UI thread's longest stall while exporting is
+11.9–15.7 ms, none over the frame. **Unlike T2's bench, these pages are ENCODED AND WRITTEN** (PNG, on the band's own thread) -- what a
+person's export does. **The print half read again in the same runs:** p95 0.54–1.07 ms in every column, the longest gap between two sides
+675 ms -- inside, as at T13 -- **and the print command 357–617 ms on the UI thread, against T13's 274–405**, recorded, not graded. The
+verdict the user's at 8b's sign-off. **What it does not claim:** offscreen, one rig, our own generated corpus; the export's dialog and its
+folder question answered by the bench; this machine's disk.
 
 **FOUND BESIDE IT (Stage 8 guide I-16): *A2 at Stage 6*'s edit-to-pixels, not re-read since 2026-10-20, is now p95 9.0–11.2 s** through the shipped panes (`bench_surface --stage6`, ten runs, whatever the tile's size and with
 or without I-11's and I-15's fixes), where Stage 6's last commit reads 0.63–0.77 s on the same machine in the same hour. The scrolling pane beside it is better: 6.7–7.5 ms against 24.5–28.4.
