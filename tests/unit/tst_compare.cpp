@@ -14,6 +14,7 @@
 #include <QString>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <mutex>
 #include <optional>
@@ -194,6 +195,44 @@ TEST_CASE("a moved paragraph is one move and below the move length a deletion an
     CHECK(split.count(DifferenceKind::Move) == 0);
     CHECK(split.count(DifferenceKind::Delete) == 1);
     CHECK(split.count(DifferenceKind::Insert) == 1);
+}
+
+TEST_CASE("a deletion records where its words stood on the newer page", "[core][text][compare][comparisonreport][A-99]")
+{
+    // Stage 8 T18 (D8-30): `Difference::revisedPlace`, the place the comparison report's note goes -- the left edge of the
+    // newer word that FOLLOWS the deleted words, or the right edge of the last word when nothing follows them.
+    const std::vector<std::string> all = words(0, 20);
+    Sheet before{"", {all}, ""};
+    Sheet after = before;
+    after.paragraphs[0].erase(after.paragraphs[0].begin() + 5, after.paragraphs[0].begin() + 8);   // p0w5 p0w6 p0w7
+    const ComparisonResult inside = DocumentComparer::compare(CompareDocument{page(0, before)}, CompareDocument{page(0, after)}, CompareOptions{});
+    REQUIRE(inside.differences.size() == 1);
+    const Difference& d = inside.differences.front();
+    REQUIRE(d.kind == DifferenceKind::Delete);
+    REQUIRE(d.revisedPlace.has_value());
+    // `p0w8` stands after "p0w0 p0w1 p0w2 p0w3 p0w4 " -- 25 glyphs from the line's start at 72.
+    CHECK(std::abs(d.revisedPlace->left() - (72.0 + 25 * kAdvance)) < 0.01);
+    CHECK(d.revisedPlace->size.width == 0.0);
+    CHECK(d.revisedPlace->bottom() < 770.0);
+    CHECK(d.revisedPlace->top() > 770.0);
+
+    // AT THE END: the last three words gone, the place is the right edge of the last word kept.
+    Sheet cut = before;
+    cut.paragraphs[0].resize(17);
+    const ComparisonResult atEnd = DocumentComparer::compare(CompareDocument{page(0, before)}, CompareDocument{page(0, cut)}, CompareOptions{});
+    REQUIRE(atEnd.differences.size() == 1);
+    REQUIRE(atEnd.differences.front().revisedPlace.has_value());
+    const ComparePage cutPage = page(0, cut);
+    const PageTextModel& text = cutPage.reading->model();
+    REQUIRE_FALSE(text.chars().empty());
+    const double right = text.chars().back().box.right();   // `p0w16`'s last glyph, the last one drawn
+    CHECK(std::abs(atEnd.differences.front().revisedPlace->left() - right) < 0.01);
+
+    // THE CONTROL: an insertion records no place -- it has words of its own to highlight.
+    const ComparisonResult added = DocumentComparer::compare(CompareDocument{page(0, after)}, CompareDocument{page(0, before)}, CompareOptions{});
+    REQUIRE(added.differences.size() == 1);
+    CHECK(added.differences.front().kind == DifferenceKind::Insert);
+    CHECK_FALSE(added.differences.front().revisedPlace.has_value());
 }
 
 TEST_CASE("a moved paragraph of common words is one move", "[core][text][compare][A-100]")

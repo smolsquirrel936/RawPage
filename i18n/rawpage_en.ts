@@ -6551,6 +6551,66 @@
         <source>compare.kind.pageReplaced</source>
         <translation>Page replaced</translation>
     </message>
+    <message>
+        <source>compare.report.title</source>
+        <translation>Comparison Report</translation>
+    </message>
+    <message>
+        <source>compare.report.count</source>
+        <translation>Make a new PDF of the %1 differences this comparison found.</translation>
+    </message>
+    <message>
+        <source>compare.report.annotated</source>
+        <translation>Annotated report: the summary, then every page of the newer document with each difference marked as a comment</translation>
+    </message>
+    <message>
+        <source>compare.report.summary</source>
+        <translation>Summary page: every difference, each linked to its page in the compared files</translation>
+    </message>
+    <message>
+        <source>compare.report.make</source>
+        <translation>Make</translation>
+    </message>
+    <message>
+        <source>compare.report.heading</source>
+        <translation>Comparison of %1 and %2</translation>
+    </message>
+    <message>
+        <source>compare.report.older</source>
+        <translation>Older: %1</translation>
+    </message>
+    <message>
+        <source>compare.report.newer</source>
+        <translation>Newer: %1</translation>
+    </message>
+    <message>
+        <source>compare.report.row</source>
+        <translation>%1. %2 · pages %3</translation>
+    </message>
+    <message>
+        <source>compare.report.more</source>
+        <translation>… (%1 more words)</translation>
+    </message>
+    <message>
+        <source>compare.report.author</source>
+        <translation>RawPage comparison</translation>
+    </message>
+    <message>
+        <source>compare.report.suggestedName</source>
+        <translation>%1 - comparison</translation>
+    </message>
+    <message>
+        <source>compare.report.summaryName</source>
+        <translation>%1 - comparison summary</translation>
+    </message>
+    <message>
+        <source>compare.report.done</source>
+        <translation>Comparison report made: %1 differences on %2 pages, opened as a new document.</translation>
+    </message>
+    <message>
+        <source>compare.report.refused</source>
+        <translation>The comparison report could not be made: %1</translation>
+    </message>
 </context>
 <context>
     <name>comments</name>

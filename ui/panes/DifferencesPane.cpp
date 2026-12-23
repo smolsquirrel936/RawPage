@@ -113,27 +113,11 @@ void DifferencesPane::setDifferences(const std::vector<Difference>& differences)
     settingCurrent_ = true;
     list_->clear();
 
-    std::array<int, kKindCount> counts{};
     QList<QTreeWidgetItem*> rows;
     rows.reserve(static_cast<qsizetype>(differences.size()));
     for (const Difference& difference : differences) {
-        ++counts[static_cast<std::size_t>(kindIndex(difference.kind))];
-
-        // THE WORDS, as the kind reads them: an insertion has only an after, a deletion only a before, and
-        // a replacement or a move both. A page-level or an appearance change has no words of its own.
-        QString text;
-        if (!difference.before.isEmpty() && !difference.after.isEmpty())
-            text = catalog::translate(catalog::key::ComparePaneTextChange).arg(difference.before, difference.after);
-        else if (!difference.after.isEmpty())
-            text = difference.after;
-        else
-            text = difference.before;
-
-        auto* row = new QTreeWidgetItem(
-            QStringList{kindText(difference),
-                        catalog::translate(catalog::key::ComparePanePagePair)
-                            .arg(pageText(difference.basePage), pageText(difference.revisedPage)),
-                        text.left(200)});
+        const QString text = wordsText(difference);
+        auto* row = new QTreeWidgetItem(QStringList{kindText(difference), pagesText(difference), text.left(200)});
         row->setToolTip(2, text);
         rows.push_back(row);
     }
@@ -141,11 +125,30 @@ void DifferencesPane::setDifferences(const std::vector<Difference>& differences)
     list_->setCurrentItem(nullptr);
     settingCurrent_ = false;
 
+    summary_->setText(countsText(differences));
+}
+
+QString DifferencesPane::pagesText(const Difference& difference)
+{
+    return catalog::translate(catalog::key::ComparePanePagePair).arg(pageText(difference.basePage), pageText(difference.revisedPage));
+}
+
+QString DifferencesPane::wordsText(const Difference& difference)
+{
+    // THE WORDS, as the kind reads them: an insertion has only an after, a deletion only a before, and
+    // a replacement or a move both. A page-level or an appearance change has no words of its own.
+    if (!difference.before.isEmpty() && !difference.after.isEmpty())
+        return catalog::translate(catalog::key::ComparePaneTextChange).arg(difference.before, difference.after);
+    if (!difference.after.isEmpty()) return difference.after;
+    return difference.before;
+}
+
+QString DifferencesPane::countsText(const std::vector<Difference>& differences)
+{
     // THE SUMMARY: the total, then each kind that occurred, in the enum's order.
-    if (differences.empty()) {
-        summary_->setText(catalog::translate(catalog::key::CompareStatusNone));
-        return;
-    }
+    if (differences.empty()) return catalog::translate(catalog::key::CompareStatusNone);
+    std::array<int, kKindCount> counts{};
+    for (const Difference& difference : differences) ++counts[static_cast<std::size_t>(kindIndex(difference.kind))];
     QStringList kinds;
     for (int i = 0; i < kKindCount; ++i) {
         if (counts[static_cast<std::size_t>(i)] == 0) continue;
@@ -153,8 +156,8 @@ void DifferencesPane::setDifferences(const std::vector<Difference>& differences)
                      .arg(kindName(static_cast<DifferenceKind>(i)))
                      .arg(counts[static_cast<std::size_t>(i)]);
     }
-    summary_->setText(catalog::translate(catalog::key::CompareStatusCount).arg(differences.size())
-                      + QLatin1Char('\n') + kinds.join(catalog::translate(catalog::key::ComparePaneListSeparator)));
+    return catalog::translate(catalog::key::CompareStatusCount).arg(differences.size()) + QLatin1Char('\n')
+           + kinds.join(catalog::translate(catalog::key::ComparePaneListSeparator));
 }
 
 void DifferencesPane::setStatus(const QString& text)

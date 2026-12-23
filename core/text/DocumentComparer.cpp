@@ -1107,6 +1107,19 @@ private:
         d.region = regions.size() == 1 ? *regions.begin() : Region::Body;
     }
 
+    // WHERE A DELETION STOOD IN THE NEWER PAGE (Stage 8 T18, D8-30): before the newer word at `kept` in its kept sequence --
+    // a line of no width at that word's left edge, its height -- or, past the page's last kept word, after it, at its right
+    // edge. None when the newer page kept no word.
+    std::optional<PdfRect> placeOf(const Pair& pair, int kept) const
+    {
+        const PageWords& b = revisedWords_[static_cast<std::size_t>(pair.revised)];
+        if (b.kept.empty()) return std::nullopt;
+        const bool after = kept >= static_cast<int>(b.kept.size());
+        const int at = std::clamp(kept, 0, static_cast<int>(b.kept.size()) - 1);
+        const PdfRect& box = b.tokens[static_cast<std::size_t>(b.kept[static_cast<std::size_t>(at)])].box;
+        return PdfRect{PdfPoint{after ? box.right() : box.left(), box.bottom()}, PdfSize{0.0, box.size.height}};
+    }
+
     void emitHunks()
     {
         for (const Hunk& hunk : hunks_) {
@@ -1130,6 +1143,7 @@ private:
                 d.basePage = pair.base;
                 d.revisedPage = pair.revised;
                 describe(d, deleted, inserted, pair, pair);
+                if (d.kind == DifferenceKind::Delete) d.revisedPlace = placeOf(pair, hunk.bBegin);
                 pairDifferences_.push_back(std::move(d));
             }
         }

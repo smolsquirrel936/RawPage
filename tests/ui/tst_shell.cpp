@@ -144,8 +144,8 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     //
     // **Three more at Stage 5 T13**: `compare.documents`, `nav.nextDifference` and `nav.prevDifference`, §8's
     // Viewer `Ctrl+Alt+C`, `Ctrl+]` and `Ctrl+[` (D5-18), declared at Stage 1 and registered once the comparison
-    // existed to open and step through. No id is minted; `compare.showReport` stays unregistered -- a report is
-    // Stage 8's (D5-17, Q4).
+    // existed to open and step through. No id is minted; `compare.showReport` stayed unregistered -- a report was
+    // Stage 8's (D5-17, Q4) -- until Stage 8 T18 registered it (D8-30).
     //
     // **One more on 2026-10-03, on the user's request**: `view.cycleRulerUnit`, the rulers' corner box
     // pressed. MINTED, chordless -- the id exists so the tool finder and the batch runner reach what the
@@ -224,7 +224,8 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     // The count is asserted as well as the names on purpose: a name-only check stays green when a
     // forty-ninth registration is added by accident, and "the window registers exactly what it can
     // service" is a claim about the whole set rather than about four members of it.
-    CHECK(fixture.actions.registeredCount() == 253);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 254);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+                                                       // +1 at S8 T18 (`compare.showReport`, declared since Stage 1 -- the comparison's report, D8-30);
                                                        // +1 at S8 T17 (`comment.summarize`, declared since Stage 1 -- the comments summary, D8-29);
                                                        // +2 at S8 T16 (`export.excel` and `export.powerPoint`, declared since
                                                        //   Stage 1 -- Excel and PowerPoint out, D8-27);
@@ -298,7 +299,7 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     CHECK(fixture.actions.isRegistered(core::ActionId::CompareDocuments));    // S5 T13
     CHECK(fixture.actions.isRegistered(core::ActionId::NavNextDifference));   // S5 T13
     CHECK(fixture.actions.isRegistered(core::ActionId::NavPrevDifference));   // S5 T13
-    CHECK_FALSE(fixture.actions.isRegistered(core::ActionId::CompareShowReport));
+    CHECK(fixture.actions.isRegistered(core::ActionId::CompareShowReport));   // S8 T18
     CHECK(fixture.actions.isRegistered(core::ActionId::EditCopy));        // S5 T5
     CHECK(fixture.actions.isRegistered(core::ActionId::FindFind));        // S5 T7
     CHECK(fixture.actions.isRegistered(core::ActionId::FindClose));       // S5 T7

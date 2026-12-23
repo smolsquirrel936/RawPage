@@ -80,12 +80,29 @@ struct ReportPlacedPage {
     bool operator==(const ReportPlacedPage&) const = default;
 };
 
+// STAGE 8 T18 (D8-30): a LINK on a sheet -- an area a reader clicks. It goes to another sheet of the report, at `top` on it
+// (`/XYZ`, the left edge kept), or -- with `file` set -- to page `filePage` of ANOTHER document (`/GoToR`), the comparison's
+// summary made on its own pointing into the documents it compared. A link draws nothing (`/Border [0 0 0]`).
+struct ReportLink {
+    PdfRect rect;
+    int sheet = -1;                 // the report's own sheet, 0-based; -1 when `file` is set
+    double top = 0.0;               // where on that sheet the reader is put, in its points
+    QString file;                   // another document's path, as written in `/F`
+    int filePage = -1;              // its page, 0-based
+    bool operator==(const ReportLink&) const = default;
+};
+
 struct ReportSheet {
     PdfSize size;
     std::vector<ReportPlacedPage> pages;
     std::vector<ReportBox> boxes;
     std::vector<ReportLine> lines;
     std::vector<ReportText> texts;
+    // STAGE 8 T18 (D8-30): REAL ANNOTATIONS on the sheet, in the sheet's own points -- each written as RawPage writes one it
+    // creates (`pdf/ops/AnnotationOps::createdDictionary`), with the appearance `pdf/ops/AppearanceStreamBuilder` draws, so a
+    // reader's comment list shows them. Its `page` is not read: the sheet is its page. Then the links.
+    std::vector<Annotation> annotations;
+    std::vector<ReportLink> links;
 };
 
 struct ReportSpec {
@@ -100,6 +117,8 @@ struct ReportDocument {
     int pagesPlaced = 0;           // placements drawn, over every sheet
     int appearancesDrawn = 0;
     int appearancesMissing = 0;    // named by the plan, with no normal appearance to draw: the page shows nothing for them
+    int annotationsWritten = 0;    // T18: the sheets' own annotations (`ReportSheet::annotations`)
+    int linksWritten = 0;          // ... and links
 };
 
 inline constexpr int kMaxReportSheets = 20000;
@@ -110,6 +129,14 @@ inline constexpr int kMaxReportSheets = 20000;
 // such character counted into `replaced`. A tab becomes a space; a line break is kept; a lone surrogate is a character
 // none can show. What comes back always lays out (`layoutTypedText`).
 QString drawableText(QStringView text, int* replaced = nullptr);
+
+// `text` (drawable) broken into lines at most `width` points wide at `size` -- `layoutTypedText`'s breaks, each line's
+// runs joined; a paragraph break is a line of its own and nothing is dropped. A word wider than the line that holds code
+// points is cut only BETWEEN whole `‹U+…›` tokens (Stage 8 guide I-52). Moved here from `CommentSummary` at T18, which
+// lays out the comparison's summary with it too.
+std::vector<QString> reportLines(const QString& text, double size, double width, TypedFont han);
+// The width `text` lays out at `size`, in points.
+double reportTextWidth(const QString& text, double size, TypedFont han);
 
 // ---- Pages placed --------------------------------------------------------------------------------------------------
 

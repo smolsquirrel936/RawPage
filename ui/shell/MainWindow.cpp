@@ -36,6 +36,8 @@
 #include "ui/panes/TagsPane.h"
 #include "ui/panes/ThumbnailsPane.h"
 #include "ui/shell/ActionFactory.h"
+#include "ui/shell/ActionToolButton.h"
+#include "ui/shell/RawPageAction.h"
 #include "ui/shell/Catalog.h"
 #include "ui/shell/DocumentTabBar.h"
 #include "ui/dialogs/PasswordDialog.h"
@@ -3510,6 +3512,7 @@ void MainWindow::registerActions()
     registerExportActions();       // S8 T12
     registerPrintActions();        // S8 T13
     registerSummaryActions();      // S8 T17
+    registerComparisonReportActions();   // S8 T18
 
     // --- Documents and windows (T12) --------------------------------------------------------
     // `file.open` raises a file dialog and hands what it collects to `openFiles`, which checks a
@@ -4985,6 +4988,21 @@ core::Result<ComparisonView*> MainWindow::compareDocuments(const CompareDialog::
                              QDir::toNativeSeparators(sides[1].path));
 
     auto* view = new ComparisonView(services_, sides[0], sides[1], this);
+    // S8 T18 (D8-30): `compare.showReport` on its bar -- a button the FACTORY's action drives (D1-7, convention 23), its
+    // enablement re-asked when the run finishes or starts again (a changed option re-runs it). The action is the
+    // connection's context and the registry outlives every window, so nothing here outlives what it names.
+    if (actionFactory_) {
+        auto* report = new ActionToolButton(view);   // not QToolButton -- S2 issue I-35
+        report->setObjectName(QStringLiteral("comparisonShowReport"));
+        RawPageAction* action = actionFactory_->create(ActionId::CompareShowReport, report);
+        report->setDefaultAction(action);
+        report->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        view->addToBar(report);
+        core::ActionRegistry* registry = &services_.actions;
+        const auto reask = [action, registry] { action->setEnabled(registry->isEnabled(ActionId::CompareShowReport)); };
+        connect(view, &ComparisonView::finished, action, reask);
+        connect(view, &ComparisonView::statusChanged, action, reask);
+    }
     view->resize(std::max(900, width() * 9 / 10), std::max(640, height() * 9 / 10));
     view->move(geometry().topLeft() + QPoint(24, 24));
     view->show();

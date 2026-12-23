@@ -150,71 +150,6 @@ double lineHeight(double size)
     return size * kTypedLeading;
 }
 
-double textWidth(const QString& text, double size, TypedFont han);
-
-// A WORD WIDER THAN THE LINE that holds code points (`‹U+0416›‹U+0430›`, which has no break opportunity) cut BETWEEN WHOLE
-// TOKENS onto lines of its own -- left to the layout's emergency break it was cut anywhere, `‹U+` on one line and `0416›`
-// on the next, and a code point split in two is not "shown as what it is" (T17, seen on the summary's golden sheet).
-QString tokensKeptWhole(const QString& text, double size, double width, TypedFont han)
-{
-    if (!text.contains(QChar(0x2039))) return text;
-    QString out;
-    const QStringList paragraphs = text.split(QLatin1Char('\n'));
-    for (qsizetype p = 0; p < paragraphs.size(); ++p) {
-        if (p > 0) out += QLatin1Char('\n');
-        const QStringList words = paragraphs[p].split(QLatin1Char(' '));
-        for (qsizetype w = 0; w < words.size(); ++w) {
-            if (w > 0) out += QLatin1Char(' ');
-            const QString& word = words[w];
-            if (!word.contains(QChar(0x203A)) || textWidth(word, size, han) <= width) {
-                out += word;
-                continue;
-            }
-            // Pieces that end after a `›`, greedily as many as fit; a piece wider than the line alone is left to the layout.
-            QString line;
-            qsizetype start = 0;
-            for (qsizetype at = 0; at <= word.size(); ++at) {
-                const bool cut = at == word.size() || (at > 0 && word.at(at - 1) == QChar(0x203A));
-                if (!cut || at == start) continue;
-                const QString piece = word.mid(start, at - start);
-                if (!line.isEmpty() && textWidth(line + piece, size, han) > width) {
-                    out += line + QLatin1Char('\n');
-                    line.clear();
-                }
-                line += piece;
-                start = at;
-            }
-            out += line;
-        }
-    }
-    return out;
-}
-
-// `text` (drawable) broken into lines at most `width` points wide at `size` -- `layoutTypedText`'s breaks, each line's runs
-// joined. A paragraph break is a line of its own; nothing is ever dropped.
-std::vector<QString> wrapped(const QString& source, double size, double width, TypedFont han)
-{
-    const QString text = tokensKeptWhole(source, size, std::max(width, size * 2.0), han);
-    auto laid = layoutTypedText(text, size, std::max(width, size * 2.0), han);
-    std::vector<QString> out;
-    if (!laid) {
-        out.push_back(text);
-        return out;
-    }
-    for (const TypedLine& line : laid.value().lines) {
-        QString joined;
-        for (const TypedRun& run : line.runs) joined += run.text;
-        out.push_back(joined);
-    }
-    return out;
-}
-
-double textWidth(const QString& text, double size, TypedFont han)
-{
-    auto laid = layoutTypedText(text, size, std::nullopt, han);
-    return laid ? laid.value().width : size * 0.6 * static_cast<double>(text.size());
-}
-
 // One line a flow places.
 struct FlowLine {
     QString text;
@@ -318,12 +253,12 @@ double Planner::newSheet(PdfSize size)
         top -= kSummaryTitleSize * kTypedAscent;
         sheet.texts.push_back(ReportText{PdfPoint{kSummaryMargin, top}, kSummaryTitleSize, title_, kReportBlack});
         top -= lineHeight(kSummaryTitleSize) - kSummaryTitleSize * kTypedAscent;
-        std::vector<QString> front = wrapped(
+        std::vector<QString> front = reportLines(
             drawableText(worded(words_.counts, {QString::number(content_.items.size()), QString::number(content_.pages)})),
             kSummaryBodySize, width, options_.han);
         if (plan_.undrawable > 0) {
             const std::vector<QString> note =
-                wrapped(drawableText(worded(words_.undrawable, {QString::number(plan_.undrawable)})), kSummaryBodySize, width, options_.han);
+                reportLines(drawableText(worded(words_.undrawable, {QString::number(plan_.undrawable)})), kSummaryBodySize, width, options_.han);
             front.insert(front.end(), note.begin(), note.end());
         }
         for (const QString& line : front) {
@@ -365,7 +300,7 @@ void Planner::tag(std::size_t item, int sheet, const PdfRect& target, const PdfR
     const int number = content_.items[item].number;
     if (number <= 0) return;
     const QString text = QString::number(number);
-    const double w = textWidth(text, kSummaryTagSize, options_.han) + 4.0;
+    const double w = reportTextWidth(text, kSummaryTagSize, options_.han) + 4.0;
     const double h = lineHeight(kSummaryTagSize) + 1.0;
     double x = target.left();
     double y = target.top();
@@ -389,12 +324,12 @@ std::vector<FlowLine> Planner::blockOf(const SummaryItem& item, double width) co
         const double room = width - 2.0 * kSummaryPad - indent;
         const auto& [heading, text] = drawn_[at][e];
         bool first = true;
-        for (const QString& line : wrapped(heading, kSummaryHeadingSize, room, options_.han)) {
+        for (const QString& line : reportLines(heading, kSummaryHeadingSize, room, options_.han)) {
             out.push_back(FlowLine{line, kSummaryHeadingSize, kSummaryGrey, indent, (first && e > 0) ? 3.0 : 0.0});
             first = false;
         }
         if (!text.isEmpty())
-            for (const QString& line : wrapped(text, kSummaryBodySize, room, options_.han))
+            for (const QString& line : reportLines(text, kSummaryBodySize, room, options_.han))
                 out.push_back(FlowLine{line, kSummaryBodySize, kReportBlack, indent, 0.0});
     }
     return out;

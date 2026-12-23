@@ -114,6 +114,7 @@
 class QCheckBox;
 class QCloseEvent;
 class QComboBox;
+class QHBoxLayout;
 class QKeyEvent;
 class QLabel;
 class QPushButton;
@@ -206,6 +207,10 @@ public:
 
     // Stops a run in progress; what it had is discarded and the view says so.
     void cancel();
+
+    // Stage 8 T18 (D8-30): a control the main window puts on the bar, after the others -- `compare.showReport`'s button,
+    // which only the window's `ActionFactory` may make (D1-7).
+    void addToBar(QWidget* control);
 
 signals:
     // A run finished (`result()` is set) or was cancelled.
@@ -304,6 +309,7 @@ private:
     QPushButton*     cancelButton_ = nullptr;
     QLabel*          status_ = nullptr;
     QLabel*          legend_ = nullptr;
+    QHBoxLayout*     barRow_ = nullptr;
 
     core::text::CompareOptions options_;
     State state_ = State::Reading;

@@ -428,6 +428,8 @@ add_library(rawpage_core STATIC
     # space, under a cap), pixels compared outside what the words claimed. Pure; its thread is its own.
     text/DocumentComparer.h
     text/DocumentComparer.cpp
+    text/ComparisonReport.h
+    text/ComparisonReport.cpp
     # T6 (D5-4, D5-5): where extracted text LIVES -- one entry per document identity, shared by every
     # window over it, with its own budget -- and the search over it, matched on a worker of its own.
     text/DocumentIndex.h

@@ -17,6 +17,11 @@
 //     its box, the page's form and its appearances, all through `core::placedPageMatrix`; then the boxes (fill, stroke,
 //     both), the lines, and the text -- each line laid out by `core::layoutTypedText` in D6-7's faces, a character none can
 //     show refusing the report by `error.edit.typedCharacterRefused` (the plan made it drawable; this is the check).
+//   * T18 (D8-30): A SHEET'S OWN ANNOTATIONS AND LINKS, after its content: each annotation's appearance drawn by
+//     `AppearanceStreamBuilder` and its dictionary written by `AnnotationOps::createdDictionary` -- `/NM`, `/T`, the dates,
+//     `/P` the sheet -- exactly as a comment RawPage creates is saved, so a reader lists them; each link a `Link` with no
+//     border, its target written by `OutlineOps::withTarget` (`/Dest [sheet /XYZ null top null]`, or `/A /GoToR`). A kind
+//     Stage 6 cannot draw refuses the report by its key (`error.pdf.appearanceUnsupported`), before anything is made.
 //   * The payload -- catalog 1, node 2, the sheets 3 ... in order, then every other object -- is BUILT by
 //     `DocumentAssembler` and VERIFIED against it as an imposition's is.
 //
@@ -50,6 +55,8 @@ public:
         int pagesPlaced = 0;
         int appearancesDrawn = 0;
         int appearancesMissing = 0;
+        int annotationsWritten = 0;      // T18: the sheets' own annotations
+        int linksWritten = 0;
     };
 
     // `spec` over `source` (walked as `walk`) -- the payload, not built.

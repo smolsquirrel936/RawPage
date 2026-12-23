@@ -6551,6 +6551,66 @@
         <source>compare.kind.pageReplaced</source>
         <translation>取代頁面</translation>
     </message>
+    <message>
+        <source>compare.report.title</source>
+        <translation>比較報告</translation>
+    </message>
+    <message>
+        <source>compare.report.count</source>
+        <translation>將此次比較找到的 %1 處差異製作成新的 PDF。</translation>
+    </message>
+    <message>
+        <source>compare.report.annotated</source>
+        <translation>附註解的報告：先是摘要，接著是較新文件的每一頁，每處差異都標示為註解</translation>
+    </message>
+    <message>
+        <source>compare.report.summary</source>
+        <translation>摘要頁：列出每處差異，各自連結到比較檔案中的所在頁面</translation>
+    </message>
+    <message>
+        <source>compare.report.make</source>
+        <translation>製作</translation>
+    </message>
+    <message>
+        <source>compare.report.heading</source>
+        <translation>%1 與 %2 的比較</translation>
+    </message>
+    <message>
+        <source>compare.report.older</source>
+        <translation>較舊：%1</translation>
+    </message>
+    <message>
+        <source>compare.report.newer</source>
+        <translation>較新：%1</translation>
+    </message>
+    <message>
+        <source>compare.report.row</source>
+        <translation>%1. %2 · 頁面 %3</translation>
+    </message>
+    <message>
+        <source>compare.report.more</source>
+        <translation>…（另有 %1 個字詞）</translation>
+    </message>
+    <message>
+        <source>compare.report.author</source>
+        <translation>RawPage 比較</translation>
+    </message>
+    <message>
+        <source>compare.report.suggestedName</source>
+        <translation>%1 - 比較</translation>
+    </message>
+    <message>
+        <source>compare.report.summaryName</source>
+        <translation>%1 - 比較摘要</translation>
+    </message>
+    <message>
+        <source>compare.report.done</source>
+        <translation>已製作比較報告：%1 處差異，共 %2 頁，已開啟為新文件。</translation>
+    </message>
+    <message>
+        <source>compare.report.refused</source>
+        <translation>無法製作比較報告：%1</translation>
+    </message>
 </context>
 <context>
     <name>comments</name>

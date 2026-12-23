@@ -6,10 +6,12 @@
 #include "core/doc/TypedText.h"
 #include "pdf/cos/IncrementalWriter.h"
 #include "pdf/cos/XrefTable.h"
+#include "pdf/ops/AnnotationOps.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
 #include "pdf/ops/DocumentAssembler.h"
 #include "pdf/ops/FlattenOps.h"
 #include "pdf/ops/ObjectGraphCopier.h"
+#include "pdf/ops/OutlineOps.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/PageStamp.h"
 
@@ -353,6 +355,60 @@ core::Result<ReportBuilder::Payload> ReportBuilder::payload(cos::XrefTable& sour
         }
         content += "Q\n";
 
+        // T18 (D8-30): THE SHEET'S ANNOTATIONS, as RawPage writes one it creates -- the appearance Stage 6 draws, the
+        // dictionary Stage 6 writes, `/P` this sheet -- then its LINKS, their targets written as a link's are (`OutlineOps`).
+        const cos::CosRef self{3 + static_cast<long long>(s), 0};
+        std::vector<CosObject> annots;
+        for (std::size_t a = 0; a < sheet.annotations.size(); ++a) {
+            const core::Annotation& annotation = sheet.annotations[a];
+            const std::string key = "report:sheet:" + std::to_string(s) + ":annot:" + std::to_string(a);
+            std::optional<cos::CosRef> appearance;
+            if (!AppearanceStreamBuilder::drawsNothing(annotation)) {
+                auto drawn = AppearanceStreamBuilder::normal(annotation, objects);
+                if (!drawn) return drawn.error();
+                appearance = objects.sharedStream(key + ":ap", std::move(drawn.value().dictionary), std::move(drawn.value().data));
+            }
+            auto dictionary = AnnotationOps::createdDictionary(annotation, self, appearance);
+            if (!dictionary) return dictionary.error();
+            const cos::CosRef at = objects.shared(key, std::move(dictionary).value());
+            annots.push_back(CosObject::makeReference(at.number, at.generation));
+            out.annotationsWritten += 1;
+        }
+        for (std::size_t l = 0; l < sheet.links.size(); ++l) {
+            const core::ReportLink& link = sheet.links[l];
+            if (!finiteRect(link.rect)) return badSpec(QStringLiteral("link:%1").arg(s + 1));
+            core::OutlineAction action;
+            std::optional<CosObject> target;
+            action.destination.fit = core::Destination::Fit::XYZ;
+            action.destination.hasY = true;
+            action.destination.y = link.top;
+            if (!link.file.isEmpty()) {
+                action.kind = core::OutlineAction::Kind::GoToRemote;
+                action.file = link.file;
+                action.destination.pageIndex = std::max(0, link.filePage);
+            } else {
+                if (link.sheet < 0 || link.sheet >= static_cast<int>(sheets)) return badSpec(QStringLiteral("link:%1").arg(s + 1));
+                action.kind = core::OutlineAction::Kind::GoTo;
+                action.destination.pageIndex = link.sheet;
+                target = CosObject::makeReference(3 + link.sheet, 0);
+            }
+            const core::PdfRect& r = link.rect;
+            CosObject dictionary = CosObject::makeDictionary({
+                {"Type", CosObject::makeName("Annot")},
+                {"Subtype", CosObject::makeName("Link")},
+                {"Rect", CosObject::makeArray({CosObject::makeReal(r.left()), CosObject::makeReal(r.bottom()), CosObject::makeReal(r.right()),
+                                               CosObject::makeReal(r.top())})},
+                {"Border", CosObject::makeArray({CosObject::makeInteger(0), CosObject::makeInteger(0), CosObject::makeInteger(0)})},
+                {"F", CosObject::makeInteger(core::AnnotationFlag::Print)},
+                {"P", CosObject::makeReference(self.number, self.generation)},
+            });
+            auto targeted = OutlineOps::withTarget(std::move(dictionary), action, std::move(target));
+            if (!targeted) return targeted.error();
+            const cos::CosRef at = objects.shared("report:sheet:" + std::to_string(s) + ":link:" + std::to_string(l), std::move(targeted).value());
+            annots.push_back(CosObject::makeReference(at.number, at.generation));
+            out.linksWritten += 1;
+        }
+
         std::vector<CosObject::Entry> resources;
         if (!xobjects.empty()) resources.push_back({"XObject", CosObject::makeDictionary(std::move(xobjects))});
         if (!fontResources.empty()) resources.push_back({"Font", CosObject::makeDictionary(fontResources)});
@@ -368,6 +424,9 @@ core::Result<ReportBuilder::Payload> ReportBuilder::payload(cos::XrefTable& sour
                 {"Contents", CosObject::makeReference(stream.number, stream.generation)},
             }),
             std::nullopt};
+        if (!annots.empty())
+            made[3 + static_cast<long long>(s)].value = AnnotationOps::withEntry(made[3 + static_cast<long long>(s)].value, "Annots",
+                                                                                 CosObject::makeArray(std::move(annots)));
     }
 
     // THE FRAME: the catalog and the one node -- `DocumentAssembler::build` balances it.
@@ -400,6 +459,8 @@ core::Result<core::ReportDocument> ReportBuilder::build(cos::XrefTable& source, 
     out.pagesPlaced = made.value().pagesPlaced;
     out.appearancesDrawn = made.value().appearancesDrawn;
     out.appearancesMissing = made.value().appearancesMissing;
+    out.annotationsWritten = made.value().annotationsWritten;
+    out.linksWritten = made.value().linksWritten;
     return out;
 }
 

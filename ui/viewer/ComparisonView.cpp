@@ -538,6 +538,7 @@ void ComparisonView::buildBar()
     connect(cancelButton_, &QPushButton::clicked, this, &ComparisonView::cancel);
     row->addWidget(cancelButton_);
     rows->addLayout(row);
+    barRow_ = row;
 
     legend_ = new QLabel(catalog::translate(catalog::key::CompareViewOverlayLegend), bar);
     legend_->setObjectName(QStringLiteral("comparisonLegend"));
@@ -545,6 +546,13 @@ void ComparisonView::buildBar()
 
     static_cast<QVBoxLayout*>(layout())->addWidget(bar);
     syncBarFromSettings();
+}
+
+void ComparisonView::addToBar(QWidget* control)
+{
+    if (control == nullptr || barRow_ == nullptr) return;
+    control->setParent(barRow_->parentWidget());
+    barRow_->addWidget(control);
 }
 
 // =============================================================================================================

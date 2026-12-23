@@ -120,6 +120,9 @@ add_executable(rawpage_render_tests
     tst_summaryreport.cpp         # Stage 8 T17 -- guide A-94's read-back, A-95's raster, A-96 (D8-29): every comment's every
                                   #   line extracted by PDFium in each layout, numbers inside their tags, connectors' ink
                                   #   at 144 dpi on turned pages and an unsaved turn
+    tst_comparisonreport.cpp      # Stage 8 T18 -- guide A-99, A-100 (D8-30): every labelled change of corpus/compare/ in the
+                                  #   summary PDFium extracts and marked on its page of the report, links landing on the
+                                  #   marks, the summary alone linking into the files, both files byte-unchanged
     tst_impositionengine.cpp      # Stage 7 T16 -- guide A-103 (D7-8, D7-46): impositions through the shipped backend opened by
                                   #   PDFium with no repair, each identity it extracts in its planned cell, upright or turned
     tst_tagsengine.cpp            # Stage 7 T18 -- guide A-110 ... A-112's engine halves (D7-48): PDFium's structure API reads each
@@ -211,7 +214,10 @@ target_compile_definitions(rawpage_render_tests PRIVATE
     RAWPAGE_FLOW_EXPORT_DIR="${CMAKE_BINARY_DIR}/flow-export"
     # Stage 8 T15 (guide A-88): where the composition suite's by-hand "[A-88-word]" left Word's own conversions and its
     # word.json -- scored beside ours when they are there. NOT removed by the score's run: they are Word's, made by hand.
-    RAWPAGE_WORD_EXPORT_DIR="${CMAKE_BINARY_DIR}/word-export")
+    RAWPAGE_WORD_EXPORT_DIR="${CMAKE_BINARY_DIR}/word-export"
+    # Stage 8 T18 (guide A-99): the comparison reports, kept for `qpdf --check` (`tests/gates/check-qpdf.py`) -- the unit
+    # suite's own folder for the files it keeps.
+    RAWPAGE_WRITTEN_DIR="${CMAKE_BINARY_DIR}/written")
 
 target_include_directories(rawpage_render_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 

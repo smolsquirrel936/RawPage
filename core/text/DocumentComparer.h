@@ -165,6 +165,10 @@ struct Difference {
     int tokensAfter = 0;
     std::vector<PdfRect> baseRects;     // in `basePage`'s page space, one per line touched
     std::vector<PdfRect> revisedRects;  // in `revisedPage`'s
+    // Stage 8 T18 (D8-30): where a DELETION stood in `revisedPage` -- a line of no width at the left edge of the newer word
+    // the deleted words came before, or at the right edge of the page's last word when they came after it; none for every
+    // other kind, and for a page that kept no word. What the comparison report's note is put at.
+    std::optional<PdfRect> revisedPlace;
 };
 
 struct ComparisonResult {

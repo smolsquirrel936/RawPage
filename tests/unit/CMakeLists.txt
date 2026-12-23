@@ -221,6 +221,8 @@ add_executable(rawpage_tests
     tst_commentsummary.cpp        # Stage 8 T17 -- the comments summary (D8-29): the pane's query and every thread, the four
                                   #   layouts planned, connectors on their rectangles, code points counted, the CSV and
                                   #   I-51's inert cells, the document read back first-party and kept (S8 guide A-94 ... A-97)
+    tst_comparisonreport.cpp      # Stage 8 T18 -- the comparison's two documents planned (D8-30): every difference a row in
+                                  #   order with the pane's words, each kind marked as decided, links to the marks or the files
     tst_impositionops.cpp         # Stage 7 T16 -- impositions through pdf/ops, read back first-party: one revision, one form
                                   #   per page and what they share once, the marks' resources, annotations counted, the
                                   #   corpus swept and kept for qpdf (S7 guide A-104's first-party half, A-47 re-run)

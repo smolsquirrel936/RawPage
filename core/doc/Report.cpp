@@ -40,6 +40,73 @@ QString drawableText(QStringView text, int* replaced)
     return out;
 }
 
+// A WORD WIDER THAN THE LINE that holds code points (`‹U+0416›‹U+0430›`, which has no break opportunity) cut BETWEEN WHOLE
+// TOKENS onto lines of its own -- left to the layout's emergency break it was cut anywhere, `‹U+` on one line and `0416›`
+// on the next, and a code point split in two is not "shown as what it is" (T17, seen on the summary's golden sheet).
+namespace {
+
+QString tokensKeptWhole(const QString& text, double size, double width, TypedFont han)
+{
+    if (!text.contains(QChar(0x2039))) return text;
+    QString out;
+    const QStringList paragraphs = text.split(QLatin1Char('\n'));
+    for (qsizetype p = 0; p < paragraphs.size(); ++p) {
+        if (p > 0) out += QLatin1Char('\n');
+        const QStringList words = paragraphs[p].split(QLatin1Char(' '));
+        for (qsizetype w = 0; w < words.size(); ++w) {
+            if (w > 0) out += QLatin1Char(' ');
+            const QString& word = words[w];
+            if (!word.contains(QChar(0x203A)) || reportTextWidth(word, size, han) <= width) {
+                out += word;
+                continue;
+            }
+            // Pieces that end after a `›`, greedily as many as fit; a piece wider than the line alone is left to the layout.
+            QString line;
+            qsizetype start = 0;
+            for (qsizetype at = 0; at <= word.size(); ++at) {
+                const bool cut = at == word.size() || (at > 0 && word.at(at - 1) == QChar(0x203A));
+                if (!cut || at == start) continue;
+                const QString piece = word.mid(start, at - start);
+                if (!line.isEmpty() && reportTextWidth(line + piece, size, han) > width) {
+                    out += line + QLatin1Char('\n');
+                    line.clear();
+                }
+                line += piece;
+                start = at;
+            }
+            out += line;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+// `text` (drawable) broken into lines at most `width` points wide at `size` -- `layoutTypedText`'s breaks, each line's runs
+// joined. A paragraph break is a line of its own; nothing is ever dropped.
+std::vector<QString> reportLines(const QString& source, double size, double width, TypedFont han)
+{
+    const QString text = tokensKeptWhole(source, size, std::max(width, size * 2.0), han);
+    auto laid = layoutTypedText(text, size, std::max(width, size * 2.0), han);
+    std::vector<QString> out;
+    if (!laid) {
+        out.push_back(text);
+        return out;
+    }
+    for (const TypedLine& line : laid.value().lines) {
+        QString joined;
+        for (const TypedRun& run : line.runs) joined += run.text;
+        out.push_back(joined);
+    }
+    return out;
+}
+
+double reportTextWidth(const QString& text, double size, TypedFont han)
+{
+    auto laid = layoutTypedText(text, size, std::nullopt, han);
+    return laid ? laid.value().width : size * 0.6 * static_cast<double>(text.size());
+}
+
 std::array<double, 6> placedPageMatrix(const PdfRect& cropBox, int rotate, const PdfRect& placed) noexcept
 {
     // `pdf/ops/PageStamp::showMatrix`'s arithmetic, moved onto `placed`'s corner.

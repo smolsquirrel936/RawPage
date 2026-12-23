@@ -44,6 +44,7 @@ add_library(rawpage_ui STATIC
     shell/MainWindowConformance.cpp # Stage 8 T10 -- save.checkConformance: the report, its check, a row to its page (D8-18)
     shell/MainWindowPrint.cpp     # Stage 8 T13 -- file.print: the plan previewed, then drawn in bands onto the printer (D8-24, D8-25)
     shell/MainWindowSummary.cpp   # Stage 8 T17 -- comment.summarize: the comments summary, four layouts or a CSV (D8-29)
+    shell/MainWindowComparisonReport.cpp   # Stage 8 T18 -- compare.showReport: the comparison's summary and annotated report (D8-30)
     shell/MainWindowExport.cpp    # Stage 8 T12 -- export.image and export.images: pictures of pages, the document's own (D8-22, D8-23)
     # S6 T14 (D6-18): the window's half of a sound comment -- the recorder and the WAV asked, a sound played.
     shell/MainWindowAudio.cpp
@@ -395,6 +396,8 @@ add_library(rawpage_ui STATIC
     # Stage 8 T17 (D8-29): what comment.summarize asks -- the layout, and a new document or a CSV file.
     dialogs/CommentSummaryDialog.h
     dialogs/CommentSummaryDialog.cpp
+    dialogs/ComparisonReportDialog.h
+    dialogs/ComparisonReportDialog.cpp
     # Stage 8 T13 (D8-24, Q5): a print plan drawn side by side in bands, onto a QPrinter or the preview's images.
     print/PagePrinter.h
     print/PagePrinter.cpp

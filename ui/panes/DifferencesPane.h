@@ -58,6 +58,12 @@ public:
 
     // The words a row shows for a difference's kind, with its band: "Inserted", "Replaced (footer)".
     static QString kindText(const core::text::Difference& difference);
+    // Stage 8 T18 (D8-30): the row's other two columns, and the summary above them -- public so the comparison report's
+    // rows say exactly what the pane's say. The pages, "3 → 4" ("—" for a side with none); the words, whole -- a
+    // replacement's "“a” → “b”", an insertion's after, a deletion's before; the total and each kind's count.
+    static QString pagesText(const core::text::Difference& difference);
+    static QString wordsText(const core::text::Difference& difference);
+    static QString countsText(const std::vector<core::text::Difference>& differences);
 
 signals:
     void differenceChosen(int index);

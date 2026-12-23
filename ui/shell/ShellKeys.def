@@ -665,6 +665,22 @@ RAWPAGE_SHELL_STRING(CompareKindPageInserted,     "compare.kind.pageInserted")
 RAWPAGE_SHELL_STRING(CompareKindPageDeleted,      "compare.kind.pageDeleted")
 RAWPAGE_SHELL_STRING(CompareKindPageMoved,        "compare.kind.pageMoved")
 RAWPAGE_SHELL_STRING(CompareKindPageReplaced,     "compare.kind.pageReplaced")
+// S8 T18 (D8-30): the comparison's two documents -- `ui/dialogs/ComparisonReportDialog`, `MainWindowComparisonReport.cpp`.
+RAWPAGE_SHELL_STRING(CompareReportTitle, "compare.report.title")
+RAWPAGE_SHELL_STRING(CompareReportCount, "compare.report.count")
+RAWPAGE_SHELL_STRING(CompareReportAnnotated, "compare.report.annotated")
+RAWPAGE_SHELL_STRING(CompareReportSummary, "compare.report.summary")
+RAWPAGE_SHELL_STRING(CompareReportMake, "compare.report.make")
+RAWPAGE_SHELL_STRING(CompareReportHeading, "compare.report.heading")
+RAWPAGE_SHELL_STRING(CompareReportOlder, "compare.report.older")
+RAWPAGE_SHELL_STRING(CompareReportNewer, "compare.report.newer")
+RAWPAGE_SHELL_STRING(CompareReportRow, "compare.report.row")
+RAWPAGE_SHELL_STRING(CompareReportMore, "compare.report.more")
+RAWPAGE_SHELL_STRING(CompareReportAuthor, "compare.report.author")
+RAWPAGE_SHELL_STRING(CompareReportSuggestedName, "compare.report.suggestedName")
+RAWPAGE_SHELL_STRING(CompareReportSummaryName, "compare.report.summaryName")
+RAWPAGE_SHELL_STRING(CompareReportDone, "compare.report.done")
+RAWPAGE_SHELL_STRING(CompareReportRefused, "compare.report.refused")
 
 // --- The Comments pane (S6 T9, D6-12) -- `ui/panes/CommentsPane`, a new family, `comments.` ----------
 // A new namespace, as `search.` and `compare.` were, added to `tools/i18n-lint/rules.json` in the same change.

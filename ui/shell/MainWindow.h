@@ -49,6 +49,7 @@
 #include "core/doc/LinkActions.h"
 #include "core/doc/SaveCoordinator.h"
 #include "core/text/SearchEngine.h"
+#include "core/text/ComparisonReport.h"
 #include "ui/dialogs/CompareDialog.h"
 #include "ui/dialogs/CustomStampDialog.h"
 #include "ui/dialogs/DocumentPropertiesDialog.h"
@@ -811,6 +812,24 @@ public:
     };
     const std::optional<SummaryOutcome>& lastSummary() const { return lastSummary_; }
 
+    // THE COMPARISON'S TWO DOCUMENTS (Stage 8 T18, D8-30; `ui/shell/MainWindowComparisonReport.cpp` says the order). The open
+    // comparison's differences, as its Differences pane lists them, as a NEW document in an untitled tab: a summary, or the
+    // annotated report. Not a command: neither compared document is touched, and nothing is journalled.
+    core::Status showComparisonReport(ComparisonView* comparison, core::text::ComparisonReportKind kind);
+    // A case's answer (convention 16). Unset: a person is asked; offscreen, nobody, and `compare.showReport` is disabled.
+    static void setComparisonReportAnswerForTesting(std::optional<core::text::ComparisonReportKind> kind);
+    // What the last report made.
+    struct ComparisonReportOutcome {
+        int differences = 0;
+        int sheets = 0;
+        int summarySheets = 0;
+        int annotations = 0;
+        int links = 0;
+        int undrawable = 0;
+        core::DocumentHandle handle;
+    };
+    const std::optional<ComparisonReportOutcome>& lastComparisonReport() const { return lastComparisonReport_; }
+
     StatusBar*          statusBar() const { return status_; }
     MessageBar*         messageBar() const { return messageBar_; }
 
@@ -965,6 +984,7 @@ private:
     void registerExportActions();       // S8 T12 -- `ui/shell/MainWindowExport.cpp`
     void registerPrintActions();        // S8 T13 -- `ui/shell/MainWindowPrint.cpp`
     void registerSummaryActions();      // S8 T17 -- `ui/shell/MainWindowSummary.cpp`
+    void registerComparisonReportActions();   // S8 T18 -- `ui/shell/MainWindowComparisonReport.cpp`
     core::Status runImagesExport(DocumentWindow* document, core::EmbeddedImagesRequest request);   // S8 T12
     core::Status runFlowExport(DocumentWindow* document, core::FlowExportRequest request);         // S8 T14
     // S8 T9: the copy's runner, made on first use; the files other tabs hold; where a copy is proposed and asked for.
@@ -1064,6 +1084,7 @@ private:
     // S8 T17: the comments summary a print appends, open in no tab until the print lets go of it; and the last summary made.
     core::DocumentHandle printSummary_;
     std::optional<SummaryOutcome> lastSummary_;
+    std::optional<ComparisonReportOutcome> lastComparisonReport_;   // S8 T18
 
     Ribbon*             ribbon_ = nullptr;
     QuickAccessToolbar* qat_ = nullptr;
