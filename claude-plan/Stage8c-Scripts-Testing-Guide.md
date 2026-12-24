@@ -9,7 +9,7 @@
 > (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. T3 and T4 (2026-12-24): A-09 … A-12 and
 > A-14 … A-17 ✅; A-13 on Windows (its replay and the gates) ✅, its libFuzzer runs owed to CI. T5 and T6 (2026-12-24):
 > A-18, A-20 … A-26 ✅; A-19 read on `x64-release` (its `x64-debug` half, the golden suite's and the corpus's readings at
-> T9); A-03 owed — the product's link was blocked by an open window. No other case carries a result.**
+> T9); A-03 ✅ 2026-12-25, once the product could be relinked. No other case carries a result.**
 >
 > **36 automated** (A-01 … A-36) and **4 manual** (M-01 … M-04). Labels are this guide's own: *Stage 8c guide A-07*,
 > never *A-07*.
@@ -126,7 +126,7 @@ in one change) and `vcpkg-make` recorded `MIT` as a build-only tool, never linke
 warnings, unbuilt, as before); `THIRD-PARTY.md` regenerated with `icu 78.3#2 Unicode-3.0` and `vcpkg-make`. `gates`
 174/174. HarfBuzz: `harfbuzz:x64-mingw-dynamic@14.3.1`, core only, no `freetype` in the installed tree.
 
-**A-03 · The product carries ICU beside it** ☐ — *read at T6*
+**A-03 · The product carries ICU beside it** ✅ 2026-12-25
 **Steps** `objdump -p build\x64-release\bin\rawpage.exe`; the DLLs beside it.
 **Expect** ICU's common library is imported (by `rawpage_core`'s code) and its DLLs, the data DLL among them, are beside the executable; their sizes recorded. **If it fails** S2.
 **At T1 (2026-12-24), not yet readable, and why**: `rawpage_core` links `ICU::uc ICU::data` PRIVATE, but no code calls
@@ -139,6 +139,11 @@ only to turn this case green would prove nothing. **At T2 (2026-12-24)**: `rawpa
 which has no ICU, and its first caller of `ScriptFaces` is the layout of typed text: **read at T6**. The installed DLLs, for the size census: `icudt78.dll`
 33,143,632 bytes, `icuuc78.dll` 2,708,819, `icuin78.dll` 5,097,823 (not linked: `i18n`), `icuio78.dll` and `icutu78.dll`
 (the `tools` feature, the host build's, not linked).
+**Result 2026-12-25 (after T6; the product's link had waited on a window of it left open).** `objdump -p rawpage.exe`
+names `icuuc78.dll` among its 29 imports (beside `libharfbuzz-0.dll` and `libharfbuzz-subset-0.dll`), and `icuuc78.dll`
+imports `icudt78.dll`, the data; both are beside the executable — `icuuc78.dll` 2,708,819 bytes, `icudt78.dll`
+33,143,632 — and no other ICU DLL is. `rawpage.exe --version` runs (exit 0), and the cases that launch the product
+(`ui.screen_metrics_invariant`, `ui.diagnostics_ignore_the_bus`, the manifest's) re-run green on the relinked binary.
 
 **A-04 · The Linux build links ICU into `core/`** ☐
 **Steps** CI's `portable-asan` job, read from its log.
@@ -242,7 +247,7 @@ coverage and once more for its bytes, an absence remembered — **planted**: not
 **A-19 · Nothing before 8c moved** ☐
 **Steps** The whole suite on both presets; the golden suite; `python corpus/make-corpus.py --verify`.
 **Expect** Every prior case present by name and green; every golden baseline unchanged; the corpus byte-identical. **If it fails** S1.
-**Reading 2026-12-24 (T6), not yet the result.** `x64-release` whole, 2766/2767 (869 s), six named skips: the one red the Stage 6 case D8c-8 changed (A-22's amendment), its binary re-run 167/167 after. `rawpage.exe` was NOT relinked — a window of it was open — so a case launching the product ran T4's. The golden suite is in that run, green. The `x64-debug` half and `make-corpus.py --verify` are T9's.
+**Reading 2026-12-24 (T6), not yet the result.** `x64-release` whole, 2766/2767 (869 s), six named skips: the one red the Stage 6 case D8c-8 changed (A-22's amendment), its binary re-run 167/167 after. `rawpage.exe` was NOT relinked — a window of it was open — so a case launching the product ran T4's; relinked 2026-12-25 and those cases re-run green (A-03). The golden suite is in that run, green. The `x64-debug` half and `make-corpus.py --verify` are T9's.
 
 ### 5.6 Typed comments (T6)
 
