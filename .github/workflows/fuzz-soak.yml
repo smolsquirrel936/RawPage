@@ -91,6 +91,9 @@ jobs:
           # Stage 8 T4 (D8-32, S8 guide A-31): the copy pipeline and its writers.
           - target: fuzz_rewrite
             seeds: corpus/ordinary corpus/malformed corpus/signed
+          # Stage 8c T3 (D8c-4, S8c guide A-13): the shaper -- ICU's bidi and breaks, HarfBuzz's shaping.
+          - target: fuzz_text_shaper
+            seeds: tests/unicode/shaper-seeds
     env:
       SOAK_SECONDS: ${{ github.event.inputs.seconds || '600' }}
     steps:

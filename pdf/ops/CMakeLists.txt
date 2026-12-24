@@ -67,6 +67,10 @@ add_library(rawpage_ops STATIC
     # glyphs a font's codes reach.
     FontSubsetter.h
     FontSubsetter.cpp
+    # Stage 8c T4 (D8c-5): one face embedded as a Type0 font over a CIDFontType2, Identity-H, its subset, `/W` and
+    # `/ToUnicode` -- and a shaped run shown in it, `/ActualText` where its glyphs cannot carry its text.
+    EmbeddedFontWriter.h
+    EmbeddedFontWriter.cpp
     # S7 T16 (D7-8, D7-46): every page made one form, drawn onto sheets n-up or as a booklet as core/doc/Imposition plans
     # them, with the marks -- built and verified by the assembler.
     ImpositionOps.h

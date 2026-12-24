@@ -6,7 +6,9 @@
 >
 > **Status:** 🟡 **Written 2026-12-24, after the plan's §0 was answered (all four approved as proposed) and before any
 > Stage 8c code. T1 (2026-12-24): A-01 and A-02 ✅; A-03 read at T6; A-04 owed to CI. T2 (2026-12-24): A-05, A-06
-> (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. No other case carries a result.**
+> (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. T3 and T4 (2026-12-24): A-09 … A-12 and
+> A-14 … A-17 ✅; A-13 on Windows (its replay and the gates) ✅, its libFuzzer runs owed to CI. No other case carries a
+> result.**
 >
 > **36 automated** (A-01 … A-36) and **4 manual** (M-01 … M-04). Labels are this guide's own: *Stage 8c guide A-07*,
 > never *A-07*.
@@ -182,43 +184,52 @@ coverage and once more for its bytes, an absence remembered — **planted**: not
 
 ### 5.3 The shaper (T3)
 
-**A-09 · Bidi to the standard** ☐
+**A-09 · Bidi to the standard** ✅ 2026-12-24
 **Steps** `rawpage_tests "[8c-A-09]"`.
 **Expect** Every case of Unicode's `BidiCharacterTest.txt` for the ICU version linked: resolved levels and visual order equal. **The control**: L2 reordering skipped — the case red on every right-to-left line. **If it fails** S1.
+**Result 2026-12-24 (T3).** All **91,670** cases of the copy ICU 78.3 tests itself against (`tests/unicode/BidiCharacterTest.txt.gz`, its provenance `tests/unicode/README.md`; 81,810 of them with a right-to-left level): the paragraph level, every level and the display order equal — **one** case's levels excused under ICU's documented shortcut, exactly as ICU's own conformance test excuses it (`icu4c/source/test/intltest/bidiconf.cpp`, `checkLevels`): `a LRE b PDF ␠ 1 ␠ 2`, all even, is returned with every level the paragraph's (`b` 0, not 2), which reorders identically; excused only when the expected and the actual levels have the same direction bits, counted, and held under ten. **Planted**: L2 skipped — A-09's order red, and A-12's right-to-left paragraph red.
 
-**A-10 · Runs break where script, level and face change** ☐
+**A-10 · Runs break where script, level and face change** ✅ 2026-12-24
 **Steps** `rawpage_tests "[8c-A-10]"`.
-**Expect** Fixed strings — `Ali said: مرحبا`, `Цена: 25 €`, `क्षत्रिय (Kshatriya)`, `日本語とEnglish` — split into exactly the expected runs; digits, punctuation and combining marks in the run they sit in; `€` (WinAnsi) in Helvetica. **If it fails** S2.
+**Expect** Fixed strings — `Ali said: مرحبا`, `Цена: 25 €`, `क्षत्रिय (Kshatriya)`, `日本語とEnglish` — split into exactly the expected runs; digits, punctuation and combining marks in the run they sit in; `€` (WinAnsi) in Helvetica. *Corrected at T3: `日本語とEnglish` is `日本語のEnglish` — `tests/fonts/`' Japanese face holds `samples.txt`'s characters, and `と` is not one; `の` is. "Digits and punctuation in the run they sit in" holds for their SCRIPT (a Common character takes its neighbour's, a bracket its partner's); their FACE is D8c-1's — a Windows-1252 one is Helvetica wherever it sits, so `Цена: 25 €` is `Цена` in Segoe UI and `: 25 €` in Helvetica.* **If it fails** S2.
+**Result 2026-12-24 (T3).** The four strings, plus `Price: 25 €` (one Helvetica run), `café` with U+0301 (the cluster `é` embedded: a mark never leaves its letter), `◌॑` (Segoe UI draws the circle and not the stress sign, so the cluster is Nirmala UI's), `ok 🥰` (U+1F970 its own uncovered run), each split exactly as expected; and in `שלום (א)` the Helvetica `(` at level 1 is drawn as `)` and its run's glyphs are in display order (UAX #9 L4). **Planted**: a cluster's face chosen by its first character alone stayed GREEN first — `café`'s `e` and mark are both in Segoe UI, so the case did not exercise the rule (convention 7); `◌॑` was added and the plant then went red. Helvetica decided by a cluster's first character — red (`café` one Helvetica run); the mirroring removed — red.
 
-**A-11 · Shaping equals HarfBuzz's own** ☐
+**A-11 · Shaping equals HarfBuzz's own** ✅ 2026-12-24
 **Steps** `rawpage_tests "[8c-A-11]"`.
 **Expect** For Arabic joining (`مرحبا`), a Devanagari conjunct (`क्ष`), Thai with marks (`น้ำ`) and pointed Hebrew (`שָׁלוֹם`) on `tests/fonts/`'s faces: glyph ids, advances and clusters equal those recorded from `hb-shape` over the same face (recorded once at T3, the tool's version written beside). **The control**: the run shaped LTR — Arabic's glyphs differ. **If it fails** S1.
+**Result 2026-12-24 (T3).** Recorded by `tests/unicode/record-hb-shape.py` with **uharfbuzz 0.57.0, HarfBuzz 15.0.0** (RawPage links 14.3.1 through vcpkg), the same faces, direction and script and no language: for all four, every glyph id, cluster, advance and both offsets equal — six glyphs for `مرحبا` (a mark at an offset), one for `क्ष`, four for `น้ำ` in one cluster, seven for `שָׁלוֹם`. **Planted**: every run shaped LTR — A-11 red on ids, clusters, advances and offsets, and A-13's replay red on its cluster-order invariant.
 
-**A-12 · Lines break where the script allows** ☐
+**A-12 · Lines break where the script allows** ✅ 2026-12-24
 **Steps** `rawpage_tests "[8c-A-12]"`.
 **Expect** A Thai sentence wrapped at 60 pt breaks only at ICU's word boundaries, never inside a word; Latin at spaces and CJK between characters exactly as before (Stage 6's breaking cases unchanged); a right-to-left paragraph's lines each reordered on their own. **If it fails** S2.
+**Result 2026-12-24 (T3).** Six Latin and CJK strings (leading and trailing spaces, a word wider than the line, quotes and dashes, CJK beside Latin) break into the same lines as Stage 6's `layoutTypedText`, and every all-Helvetica line is the same width to 1e-6 pt; `ภาษาไทยไม่มีการเว้นวรรคระหว่างคำ` wrapped at 60 pt (12 pt) makes at least three lines, each starting at a boundary of ICU's WORD iterator — another iterator than the breaker's — each in Leelawadee UI, and, the control, one line with no width; an Arabic paragraph holding Latin words, wrapped, has each line's runs in display order, its first logical run at the right end. **Deviation (D8c-4, amended)**: where a line may break is Stage 6's rule wherever Stage 6 could lay text out, and UAX #14 only inside Thai, Lao, Khmer and Myanmar — UAX #14 everywhere breaks after a hyphen and refuses a break before `。`, which would move lines Stage 6 laid out. **Planted**: ICU's breaks inside Thai removed — red (lines starting inside words).
 
-**A-13 · The shaper fuzzed** ☐
+**A-13 · The shaper fuzzed** 🟡 2026-12-24 (Windows half; the libFuzzer runs owed to CI)
 **Steps** CI's `portable-fuzz` and the soak; `ctest --preset gates -R fuzz_count`.
 **Expect** `fuzz_text_shaper` builds and runs clean; the count assertion names **nine** targets and refuses eight (its control). **If it fails** S1 for a crash, S2 otherwise.
+**Result 2026-12-24 (T3), Windows.** `gates.fuzz_count.nine_of_nine_with_a_helper` and `eight_of_nine_fails` green; `gates.fuzz_workflows.repository` reads nine targets, each run by `ci.yml` and `fuzz-soak.yml` (seeds `tests/unicode/shaper-seeds/`, `samples.txt`'s lines behind an option byte). The body's replay in `rawpage_tests "[8c-A-13]"` — the 15 seeds, 14 hostile strings (lone surrogates, runs of bidi controls, marks with no base, joiners between scripts) each four ways, a 4,096-unit paragraph of alternating directions and scripts, 400 seeded random inputs — green. **Planted**: each line's last run dropped — the body red, *"a line's runs end before its ink"*. **Owed**: the target built and run by CI's `portable-fuzz` and the soak.
 
 ### 5.4 The embedded font (T4)
 
-**A-14 · Each script drawn and read back** ☐
+**A-14 · Each script drawn and read back** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-14]"`.
 **Expect** A page written by `EmbeddedFontWriter` for each script's sample: PDFium's extracted text equals the sample in logical order; every glyph's box holds ink; no glyph is `.notdef` (its id 0 never written). **If it fails** S1.
+**Result 2026-12-24 (T4).** The 14 lines of `samples.txt`, shaped over THIS machine's faces with no Helvetica — every character embedded, its spaces too — one page each, seven faces: the engine's characters equal each sample's (white space aside: the engine supplies its own), every glyph with an advance and a character that is not a space has ink, `<0000>` never written. **Found and fixed at T4**: `مرحبا بالعالم ع Ali said: مرحبا` read back as `مرحبا: Ali saidمرحبا بالعالم ع` — the engine extracts runs in the order they are drawn, so a line displayed out of its logical order is wrapped WHOLE in `/ActualText` (D8c-5, amended). **Planted**: one shown glyph dropped from the cut — the ink half red on four pages (the text still read back: `/ToUnicode` maps the code, which is why the case has an ink half); `/ToUnicode` emptied — every page's text red.
 
-**A-15 · The font is what D8c-5 says** ☐
+**A-15 · The font is what D8c-5 says** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-15]"`; `qpdf --check` on the written files.
 **Expect** `Type0`, `/Identity-H`, `CIDFontType2`, `/CIDToGIDMap /Identity`, `/W` equal to the face's advances for the glyphs used, a six-letter subset tag, a `/ToUnicode` CMap; the `FontFile2` reads as an sfnt whose glyph count ends at the highest glyph kept; `qpdf --check` clean. **If it fails** S2.
+**Result 2026-12-24 (T4).** For each of the seven faces A-14 writes: every field above; `/W` lists exactly the glyphs shown, each equal to the face's `hmtx` advance in thousandths of an em; `/Length1` the program's size; the program's glyph count ends at the highest glyph KEPT — the glyphs shown and the components of a composite among them, which HarfBuzz keeps and the case reads from `glyf` independently. `qpdf --check` (qpdf 11.9.1, the official Windows zip in the scratchpad, as CI's Ubuntu has) over the 394,940-byte file A-14 wrote: no syntax or stream encoding errors. **Planted**: the dropped glyph of A-17 — the glyph count red on all seven faces.
 
-**A-16 · `/ActualText` where a glyph cannot carry its text** ☐
+**A-16 · `/ActualText` where a glyph cannot carry its text** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-16]"`.
 **Expect** A right-to-left run and a run with a many-glyph cluster are each wrapped in a `/Span` with `/ActualText` holding their characters in logical order; a one-to-one left-to-right run is not wrapped. **If it fails** S2.
+**Result 2026-12-24 (T4).** `שלום` and `مرحبا` (right to left) and `น้ำ` (four glyphs, one cluster) each wrapped, their characters in logical order; `Привет` and `გამარჯობა` not. Added with D8c-5's amendment: `مرحبا Ali بالعالم`, a line displayed out of logical order, wrapped ONCE, whole, and none of its runs wrapped inside it.
 
-**A-17 · The subset holds exactly what is shown** ☐
+**A-17 · The subset holds exactly what is shown** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-17]"`.
-**Expect** The glyphs in the program are those shown plus `.notdef`. **Planted**: one shown glyph dropped from the cut — A-14's read-back of that page red. **If it fails** S1.
+**Expect** The glyphs in the program are those shown plus `.notdef`. **Planted**: one shown glyph dropped from the cut — A-14's read-back of that page red. *Corrected at T4: and the components a composite glyph among them draws with — a composite cut without its parts draws nothing, and HarfBuzz keeps them (Segoe UI: 28 such glyphs for A-14's samples, Nirmala UI 2).* **If it fails** S1.
+**Result 2026-12-24 (T4).** For each of the seven faces: every glyph that draws anything in the cut is shown, `.notdef` or such a component, and every one of those that draws in the face draws in the cut. **Planted**: the highest shown glyph dropped — A-14 red (above) and A-17 red on all seven faces. *A-17's first form walked only to the cut's end, so a dropped HIGHEST glyph was past it and the plant turned it red on one face of seven; it walks every glyph shown since.*
 
 ### 5.5 One emitter, nothing changed (T5)
 

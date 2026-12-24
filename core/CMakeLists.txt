@@ -451,6 +451,9 @@ add_library(rawpage_core STATIC
     text/FaceLibrary.cpp
     text/ScriptFaces.h
     text/ScriptFaces.cpp
+    # Stage 8c T3 (D8c-4, D8c-4a): order, itemize, shape and break -- ICU and HarfBuzz.
+    text/TextShaper.h
+    text/TextShaper.cpp
 )
 
 # The .def files are header-shaped includes, not translation units. Without this the generator
@@ -474,5 +477,9 @@ target_compile_definitions(rawpage_core PRIVATE RAWPAGE_VERSION="${PROJECT_VERSI
 find_package(ICU REQUIRED COMPONENTS uc data)
 target_link_libraries(rawpage_core PRIVATE ICU::uc ICU::data)
 target_compile_definitions(rawpage_core PRIVATE U_SHOW_CPLUSPLUS_API=0)
+# HarfBuzz's shaper (Stage 8c T3, D8c-4): PRIVATE, like ICU, for text/TextShaper -- the same library pdf/ops links for its
+# subsetter (Stage 8 T8), built with no default features (no FreeType, no ICU of its own: HarfBuzz's own Unicode data).
+find_package(harfbuzz CONFIG REQUIRED)
+target_link_libraries(rawpage_core PRIVATE harfbuzz::harfbuzz)
 
 rawpage_strict(rawpage_core)          # -Werror: no warning survives in core/

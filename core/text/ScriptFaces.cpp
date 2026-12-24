@@ -4,6 +4,7 @@
 
 #include "core/text/FaceLibrary.h"
 
+#include <unicode/uchar.h>
 #include <unicode/uscript.h>
 
 #include <array>
@@ -165,6 +166,33 @@ std::shared_ptr<const Face> faceFor(char32_t c, Script script, HanLanguage han, 
     for (const QString& name : allFamilies()) {
         auto face = faces.face(name);
         if (face && face->covers(c)) return face;
+    }
+    return nullptr;
+}
+
+bool defaultIgnorable(char32_t c) noexcept
+{
+    return u_hasBinaryProperty(static_cast<UChar32>(c), UCHAR_DEFAULT_IGNORABLE_CODE_POINT) != 0;
+}
+
+std::shared_ptr<const Face> faceFor(std::u32string_view cluster, Script script, HanLanguage han, FaceLibrary& faces)
+{
+    const auto drawsAll = [cluster](const Face& face) {
+        bool any = false;
+        for (const char32_t c : cluster) {
+            if (defaultIgnorable(c)) continue;
+            if (!face.covers(c)) return false;
+            any = true;
+        }
+        return any;
+    };
+    for (const QString& name : familiesFor(script, han)) {
+        auto face = faces.face(name);
+        if (face && drawsAll(*face)) return face;
+    }
+    for (const QString& name : allFamilies()) {
+        auto face = faces.face(name);
+        if (face && drawsAll(*face)) return face;
     }
     return nullptr;
 }

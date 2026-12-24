@@ -293,6 +293,7 @@ add_executable(rawpage_tests
     ../roundtrip/tst_roundtrip.cpp   # guide cases A-51 ... A-56
 
     tst_facelibrary.cpp           # Stage 8c T2 -- Stage 8c guide A-06, A-07, A-08 (D8c-3, D8c-3a): faces read and walked
+    tst_textshaper.cpp            # Stage 8c T3 -- Stage 8c guide A-09 ... A-12 (D8c-4): order, runs, shapes, lines
 
     # THE PARSER ITSELF, compiled in rather than linked from the executable.
     #
@@ -348,7 +349,9 @@ target_compile_definitions(rawpage_tests PRIVATE
     # Stage 8 T4 (guide A-25): checked-in baselines a case compares against, read at run time like the corpus.
     RAWPAGE_BASELINES_DIR="${CMAKE_SOURCE_DIR}/tests/baselines"
     # Stage 8c T2 (Q1): the OFL faces the stand-in lends under the table's family names (tests/support/TestFaces.h).
-    RAWPAGE_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/tests/fonts")
+    RAWPAGE_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/tests/fonts"
+    # Stage 8c T3: UAX #9's conformance file as ICU ships it (tests/unicode/README.md).
+    RAWPAGE_UNICODE_DIR="${CMAKE_SOURCE_DIR}/tests/unicode")
 
 target_include_directories(rawpage_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 
@@ -360,7 +363,15 @@ find_package(JPEG REQUIRED)
 # Stage 8 T12 (guide A-70): libpng's decoder reads every PNG the picture export writes.
 find_package(PNG REQUIRED)
 
+# Stage 8c T3 (guide A-09, A-12): zlib reads the gzipped conformance file; ICU's WORD iterator is the reference the
+# shaper's Thai line breaks are held to -- the test's own link, not core/'s PRIVATE one.
+find_package(ZLIB REQUIRED)
+find_package(ICU REQUIRED COMPONENTS uc data)
+
 target_link_libraries(rawpage_tests PRIVATE
+    ZLIB::ZLIB
+    ICU::uc
+    ICU::data
     rawpage_core
     rawpage_cos
     rawpage_ops        # Stage 3 T3 (D3-3): portable, no engine -- gates.headless_assert.ops_* prove it

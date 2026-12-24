@@ -104,6 +104,17 @@ ctest --preset gates -R fuzz_count                         # A-83(a): the fuzz t
 .\build\x64-release\bin\rawpage_tests.exe "[keybindings]"  # a binary directly, by TAG -- see Traps -> Planted controls
 ```
 
+**Stage 8c guide A-15's `qpdf --check` half is by hand.** `tst_embeddedfont` keeps the file it writes when
+`RAWPAGE_EMBEDDED_FONT_OUT` names an existing folder (outside the repository: the scratchpad); then run qpdf over it. qpdf
+is not on this machine: the official zip goes in the session scratchpad, as Stage 8 T4 first did (11.9.1, the version
+CI's Ubuntu has).
+
+```powershell
+$env:RAWPAGE_EMBEDDED_FONT_OUT = '<a scratch folder>'; .\build\x64-release\bin\rawpage_render_tests.exe "[8c-A-14]"
+Remove-Item Env:RAWPAGE_EMBEDDED_FONT_OUT
+<qpdf.exe> --check '<a scratch folder>\8c-A-14-scripts.pdf'   # "No syntax or stream encoding errors found"
+```
+
 **The real-desktop cases SKIP under `ctest`** and have their real run on `QT_QPA_PLATFORM=windows`.
 Run only these there, and ask the user to keep their hands off the desktop while they run (*Traps →
 The real desktop*):

@@ -678,9 +678,10 @@ jobs:
       # target tests/fuzz/CMakeLists.txt declares that this file or fuzz-soak.yml does not run.
       # SEVEN from Stage 8 T3 (D8-32): fuzz_content_stream, the content-stream parser and walker.
       # EIGHT from Stage 8 T4 (D8-32): fuzz_rewrite, the copy pipeline and its writers.
-      - name: A-25 / A-26 / A-83 / S5 A-40 / S6 A-23 / S7 A-46 / S8 A-23 / S8 A-31 -- all eight targets linked
+      # NINE from Stage 8c T3 (D8c-4): fuzz_text_shaper, ICU's bidi and breaks and HarfBuzz's shaping.
+      - name: A-25 / A-26 / A-83 / S5 A-40 / S6 A-23 / S7 A-46 / S8 A-23 / S8 A-31 / S8c A-13 -- all nine targets linked
         run: |
-          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly fuzz_content_stream fuzz_rewrite; do
+          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly fuzz_content_stream fuzz_rewrite fuzz_text_shaper; do
             path="build/portable-fuzz/bin/$target"
             if [ ! -x "$path" ]; then
               echo "::error::$path was not built -- a preset that has never linked anything has not been proven to link anything"
@@ -781,6 +782,15 @@ jobs:
         run: |
           mkdir -p fuzz-work/rewrite fuzz-artifacts
           ./build/portable-fuzz/bin/fuzz_rewrite fuzz-work/rewrite corpus/ordinary corpus/malformed corpus/signed \
+              -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
+
+      # Stage 8c T3, D8c-4 (S8c guide A-13): bytes as text through core/text/TextShaper -- ordered, itemized, shaped and
+      # broken into lines over tests/fonts/' faces (tests/fuzz/TextShaperFuzzBody.h). Seeded with tests/fonts/samples.txt's
+      # lines, one script each, behind an option byte (tests/unicode/shaper-seeds/).
+      - name: S8c A-13 -- fuzz_text_shaper
+        run: |
+          mkdir -p fuzz-work/shaper fuzz-artifacts
+          ./build/portable-fuzz/bin/fuzz_text_shaper fuzz-work/shaper tests/unicode/shaper-seeds \
               -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
 
       # A crashing input is what a red fuzz step delivers, and the runner is gone once the job ends: 41758087362's

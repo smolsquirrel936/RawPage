@@ -180,6 +180,8 @@ add_executable(rawpage_render_tests
     # suite and golden-update read the same one.
     ${CMAKE_SOURCE_DIR}/tests/golden/AppearanceCases.cpp
     tst_scriptfaces.cpp          # Stage 8c T2 -- Stage 8c guide A-05, A-06's Windows half (D8c-3a): the table on this machine
+    tst_embeddedfont.cpp         # Stage 8c T4 -- Stage 8c guide A-14 ... A-17 (D8c-5): shaped text in an embedded face,
+                                  #   read back and drawn by the engine
     tst_saveengine.cpp           # Stage 3 T8 -- guide cases A-54's real half, A-57's writing half, A-58:
                                   #   the shipped backend, the real WinDurableFiles, PDFium re-reading
                                   #   the saved file and drawing it as the unsaved delta drew it
@@ -193,6 +195,9 @@ add_executable(rawpage_render_tests
 # CTest happened to use.
 target_compile_definitions(rawpage_render_tests PRIVATE
     RAWPAGE_CORPUS_DIR="${CMAKE_SOURCE_DIR}/corpus"
+    # Stage 8c T4: the samples, one line a script (tests/fonts/samples.txt). Only the text is read: the faces are this
+    # machine's.
+    RAWPAGE_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/tests/fonts"
     # Stage 8 T2: the list of golden pages, which tst_rasterbands draws in bands and whole. The baselines are not read.
     RAWPAGE_GOLDEN_MANIFEST="${CMAKE_SOURCE_DIR}/golden/manifest.json"
     # Stage 3 T8: where A-57 saves the four signed files for OpenSSL and for M-03's product walk. The

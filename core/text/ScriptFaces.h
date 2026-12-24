@@ -41,6 +41,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace rawpage::core::text {
@@ -73,6 +74,12 @@ const std::vector<QString>& allFamilies();
 
 // The face that draws `c` in a run of `script`, by the walk above; null when no face of the table draws it.
 std::shared_ptr<const Face> faceFor(char32_t c, Script script, HanLanguage han, FaceLibrary& faces);
+// The same walk for a whole GRAPHEME CLUSTER (Stage 8c T3): the first face that draws EVERY character of it, so a
+// letter and its combining marks are never set in two faces. A default-ignorable character (a joiner, a variation
+// selector) need not be in the face -- HarfBuzz hides it.
+std::shared_ptr<const Face> faceFor(std::u32string_view cluster, Script script, HanLanguage han, FaceLibrary& faces);
+// Whether `c` is default-ignorable (Unicode's property, from ICU).
+bool defaultIgnorable(char32_t c) noexcept;
 
 } // namespace rawpage::core::text
 
