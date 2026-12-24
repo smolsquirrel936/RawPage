@@ -119,6 +119,12 @@ QColor ThemeManager::colorFor(ThemeToken token, Resolved theme)
     // 24.4 / 29.3 CIE76 units in light and 32.6 / 31.3 / 28.6 in dark, text at 11.5 : 1 and 11.1 : 1.
     case ThemeToken::ErrorBackground:     return dark ? QColor(0x5c, 0x20, 0x20) : QColor(0xf7, 0xc6, 0xc7);
     case ThemeToken::ErrorText:           return dark ? QColor(0xf2, 0xf2, 0xf2) : QColor(0x1a, 0x1a, 0x1a);
+    // A DOCUMENT TAB NOT IN FRONT (Stage 8 guide I-65, the user's request 2026-12-24): grey, and the tab in front
+    // `SurfaceBackground`, so which document is open reads at a glance (`DocumentTabBar` paints both). Darker than the
+    // window in both themes, so a tab stands out from the empty strip as well.
+    // Measured: 12.2 CIE76 units from the surface in light and 12.1 in dark, the window text on it 12.7 : 1 and
+    // 15.3 : 1. `tst_theme` asserts that distance and the contrast, never these hex values.
+    case ThemeToken::TabBackground:       return dark ? QColor(0x12, 0x12, 0x12) : QColor(0xdc, 0xdc, 0xdc);
     }
 
     // Unreachable for any declared token; returning an INVALID colour rather than a plausible one

@@ -17,12 +17,27 @@
 // what a ribbon does. A document strip has an unbounded, user-driven number of tabs whose names the
 // user chose, and every product with one -- browsers, editors, the reference at P-4 -- shrinks and
 // then scrolls. Copying the ribbon's chevron here would be consistency with the wrong thing.
+//
+// ---------------------------------------------------------------------------------------------
+// WHICH TAB IS IN FRONT IS PAINTED HERE, NOT LEFT TO THE STYLE (Stage 8 guide I-65, 2026-12-24).
+//
+// The user could not tell which tab was open. A tab NOT in front is filled with the `TabBackground`
+// token, grey, and the tab in front with `SurfaceBackground`, the page white -- the user's own
+// sketch. The fill is the TAB SHAPE of a proxy style set on this bar alone (`tabStyle()`), not a
+// `paintEvent` of our own: QTabBar's paint slides the other tabs while one is dragged and draws the
+// dragged tab from the style, and both keep working when only the shape is replaced. The label and
+// the close button are still the application style's. Not a palette (convention 21) and not a
+// style sheet, which would take over the whole tab's box model. `MainWindow` pushes the colours,
+// and again on every theme change, as it does the message bar's.
 
 #ifndef RAWPAGE_UI_SHELL_DOCUMENTTABBAR_H
 #define RAWPAGE_UI_SHELL_DOCUMENTTABBAR_H
 
+#include <QColor>
 #include <QPoint>
 #include <QTabBar>
+
+class QStyle;
 
 namespace rawpage::ui {
 
@@ -31,6 +46,15 @@ class DocumentTabBar : public QTabBar {
 
 public:
     explicit DocumentTabBar(QWidget* parent = nullptr);
+
+    // The fill of a tab not in front and of the tab in front. A pointer over a tab not in front
+    // fills it halfway between the two.
+    void setTabColors(const QColor& behind, const QColor& inFront);
+    QColor behindColor() const;
+    QColor inFrontColor() const;
+
+    // The proxy style that paints the fills -- for a case to check it is this bar's own.
+    QStyle* tabStyle() const;
 
     // How far the pointer must leave the strip before a drag stops being a reorder and becomes a
     // tear-off. Public so the manual case (M-03) and any later test describe the same number rather
@@ -60,6 +84,9 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+    class TabStyle;
+    TabStyle* tabStyle_ = nullptr;   // parented to this bar: a widget does not own its style
+
     int  pressedTab_ = -1;
 
     // The tab a tear-off gesture is carrying, or -1. Set when the drag first goes clear of the

@@ -54,9 +54,10 @@ enum class ThemeToken {
     MessageText,           // text drawn ON the banner
     ErrorBackground,       // the could-not-open banner -- red, and far from the condition tint too
     ErrorText,             // text drawn ON the error banner
+    TabBackground,         // a document tab NOT in front; the one in front is SurfaceBackground
 };
 
-inline constexpr std::size_t kThemeTokenCount = 15;
+inline constexpr std::size_t kThemeTokenCount = 16;
 
 constexpr std::string_view themeTokenName(ThemeToken token)
 {
@@ -76,6 +77,7 @@ constexpr std::string_view themeTokenName(ThemeToken token)
     case ThemeToken::MessageText:         return "messageText";
     case ThemeToken::ErrorBackground:     return "errorBackground";
     case ThemeToken::ErrorText:           return "errorText";
+    case ThemeToken::TabBackground:       return "tabBackground";
     }
     return "?";
 }

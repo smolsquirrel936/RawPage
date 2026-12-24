@@ -47,6 +47,7 @@ const std::vector<ui::ThemeToken>& allTokens()
         ui::ThemeToken::DisabledText,
         ui::ThemeToken::MessageBackground,   ui::ThemeToken::MessageText,
         ui::ThemeToken::ErrorBackground,     ui::ThemeToken::ErrorText,
+        ui::ThemeToken::TabBackground,
     };
     return tokens;
 }
@@ -169,6 +170,7 @@ TEST_CASE("every text token is legible against the surface it is drawn on", "[th
         {ui::ThemeToken::SelectionText,  ui::ThemeToken::SelectionBackground},
         {ui::ThemeToken::MessageText,    ui::ThemeToken::MessageBackground},
         {ui::ThemeToken::ErrorText,      ui::ThemeToken::ErrorBackground},
+        {ui::ThemeToken::WindowText,     ui::ThemeToken::TabBackground},   // a tab not in front (Stage 8 guide I-65)
     };
 
     // 3.0 is a floor, not a target: it is the level at which the reported defect stops being one,
@@ -419,4 +421,30 @@ TEST_CASE("a second window keeps the UI font scale rather than compounding it", 
     third.reset();
     second.reset();
     first.reset();
+}
+
+TEST_CASE("a tab not in front is told from the tab in front and from the empty strip", "[theme][I-65]")
+{
+    // STAGE 8 GUIDE I-65: the tab in front paints `SurfaceBackground` and the others `TabBackground`, so the pair must
+    // read as two surfaces at a glance -- a colour DISTANCE, as the banner's, in both themes. And from the window
+    // grey the strip shows beyond the last tab and between two tabs, more loosely: a tab beside the empty strip need
+    // only be seen to end, so half the floor.
+    //
+    // THE CONTROL (convention 7): the windows11 style's own grey for a tab not in front is no token, so the control is
+    // the nearest wrong choice -- the window grey itself, which is what a tab would be with no fill of its own. It
+    // fails the floor against the surface in light, for the reason the user gave.
+    CHECK(uitest::deltaE76(ui::ThemeManager::colorFor(ui::ThemeToken::WindowBackground, ui::ThemeManager::Resolved::Light),
+                           ui::ThemeManager::colorFor(ui::ThemeToken::SurfaceBackground, ui::ThemeManager::Resolved::Light))
+          < uitest::kDistinctSurfaceDeltaE);
+
+    for (const ui::ThemeManager::Resolved theme :
+         {ui::ThemeManager::Resolved::Light, ui::ThemeManager::Resolved::Dark}) {
+        const QColor tab = ui::ThemeManager::colorFor(ui::ThemeToken::TabBackground, theme);
+        const double fromFront = uitest::deltaE76(tab, ui::ThemeManager::colorFor(ui::ThemeToken::SurfaceBackground, theme));
+        const double fromStrip = uitest::deltaE76(tab, ui::ThemeManager::colorFor(ui::ThemeToken::WindowBackground, theme));
+        UNSCOPED_INFO((theme == ui::ThemeManager::Resolved::Dark ? "dark  " : "light ")
+                      << "tabBackground vs surface = " << fromFront << ", vs window = " << fromStrip);
+        CHECK(fromFront >= uitest::kDistinctSurfaceDeltaE);
+        CHECK(fromStrip >= uitest::kDistinctSurfaceDeltaE / 2);
+    }
 }

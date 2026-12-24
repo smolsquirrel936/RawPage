@@ -804,6 +804,14 @@ void MainWindow::buildCentralSurface()
     paintMessageBar();
     connect(theme_.get(), &ThemeManager::themeChanged, messageBar_, paintMessageBar);
 
+    // THE TAB IN FRONT IS THE PAGE'S WHITE AND THE OTHERS GREY (Stage 8 guide I-65), from this window's theme and
+    // following it, as the banner's colours do.
+    const auto paintTabs = [this] {
+        tabs_->setTabColors(theme_->color(ThemeToken::TabBackground), theme_->color(ThemeToken::SurfaceBackground));
+    };
+    paintTabs();
+    connect(theme_.get(), &ThemeManager::themeChanged, tabs_, paintTabs);
+
     // A SIGNED DOCUMENT'S WARNING, CLOSED BY THE PERSON, IS READ (Stage 7 guide I-29, D7-20): the tab in front's `Signed`
     // condition goes, so a tab switch away and back does not show it again; the document stays WARNED
     // (`DocumentWindow::signedWarned`), so no later page command raises it either. Only this kind: the others the

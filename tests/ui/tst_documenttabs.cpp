@@ -20,6 +20,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "app/Services.h"
+#include "tests/ui/ColorDistance.h"
 #include "tests/ui/ShellFixture.h"
 #include "core/cmd/ActionRegistry.h"
 #include "core/LogBuffer.h"
@@ -34,14 +35,22 @@
 #include "ui/shell/MainWindow.h"
 #include "ui/shell/Ribbon.h"
 #include "ui/shell/StatusBar.h"
+#include "ui/shell/ThemeManager.h"
 
+#include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFont>
+#include <QGuiApplication>
+#include <QHoverEvent>
+#include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QPalette>
 #include <QPoint>
+#include <QStyle>
 #include <QTemporaryDir>
 
 using namespace rawpage;
@@ -669,4 +678,141 @@ TEST_CASE("a window that does not own itself is emptied but not closed", "[tabs]
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     CHECK(ui::MainWindow::shellWindows().contains(&source));   // still there, and still visible
     CHECK(source.isVisible());
+}
+
+namespace {
+
+// The fill of a tab, read two pixels in from its left edge, halfway down: inside the fill and clear of the label and
+// of the close button at its right. In DEVICE pixels: a `windows`-platform grab on this machine's 150 % screen is
+// 1.5 device pixels to the logical one, and the first real-style run read the wrong tabs at logical coordinates.
+QColor tabFill(const ui::DocumentTabBar& bar, const QImage& image, int tab)
+{
+    const QRect rect = bar.tabRect(tab);
+    const qreal ratio = image.devicePixelRatio();
+    return image.pixelColor(qRound((rect.left() + 2) * ratio), qRound(rect.center().y() * ratio));
+}
+
+} // namespace
+
+// STAGE 8 GUIDE I-65, the user's request 2026-12-24: which tab is open could not be told at a glance. The tab in
+// front is filled with `SurfaceBackground` and every other with `TabBackground`, read back from the bar's own
+// pixels in BOTH themes (convention 20). The fill is this bar's own proxy style over the application's, so whether
+// that style hands the tab's SHAPE to the proxy at all is a property of the style: offscreen is one answer, and the
+// same case run on `QT_QPA_PLATFORM=windows` -- the windows11 style -- is the other (guide A-160). It reads the
+// fill only; the label's colour and the close button stay the style's and are read by eye.
+TEST_CASE("the tab in front is filled in the surface colour and the others in the tab grey", "[tabs][I-65]")
+{
+    ui::DocumentTabBar bar;
+    REQUIRE(bar.style() == bar.tabStyle());              // the bar's own style, and not the application's
+    REQUIRE(bar.tabStyle() != QApplication::style());
+    for (const QString& name : {QStringLiteral("main.pdf"), QStringLiteral("report.pdf"), QStringLiteral("thesis.pdf")})
+        bar.addTab(name);
+    bar.setCurrentIndex(1);
+    bar.resize(900, bar.sizeHint().height());
+    // Away from the pointer: offscreen it rests at (0, 0), and a bar there fills its first tab as HOVERED -- the
+    // first run of this case read that tab halfway between the two colours.
+    bar.move(300, 300);
+    bar.show();
+    QCoreApplication::processEvents();
+
+    for (const ui::ThemeManager::Resolved theme : {ui::ThemeManager::Resolved::Light, ui::ThemeManager::Resolved::Dark}) {
+        const QColor behind = ui::ThemeManager::colorFor(ui::ThemeToken::TabBackground, theme);
+        const QColor inFront = ui::ThemeManager::colorFor(ui::ThemeToken::SurfaceBackground, theme);
+        bar.setTabColors(behind, inFront);
+        const QImage image = bar.grab().toImage();
+        for (int tab = 0; tab < bar.count(); ++tab) {
+            const QColor seen = tabFill(bar, image, tab);
+            const QColor wanted = tab == bar.currentIndex() ? inFront : behind;
+            UNSCOPED_INFO((theme == ui::ThemeManager::Resolved::Dark ? "dark " : "light ")
+                          << "tab " << tab << " seen " << seen.name().toStdString() << " wanted " << wanted.name().toStdString());
+            CHECK(uitest::deltaE76(seen, wanted) < 2.0);
+        }
+        // AND THE ONE IN FRONT MOVES WITH THE CHOICE: a fill that marked index 1 whatever was chosen would pass above.
+        bar.setCurrentIndex(2);
+        const QImage moved = bar.grab().toImage();
+        CHECK(uitest::deltaE76(tabFill(bar, moved, 2), inFront) < 2.0);
+        CHECK(uitest::deltaE76(tabFill(bar, moved, 1), behind) < 2.0);
+        bar.setCurrentIndex(1);
+
+        // A POINTER OVER A TAB NOT IN FRONT fills it halfway: told from both, and the tab in front unmoved by it.
+        const QPoint over = bar.tabRect(0).center();
+        QHoverEvent enter(QEvent::HoverEnter, over, bar.mapToGlobal(over), QPointF(-1, -1));
+        QCoreApplication::sendEvent(&bar, &enter);
+        QHoverEvent move(QEvent::HoverMove, over, bar.mapToGlobal(over), QPointF(-1, -1));
+        QCoreApplication::sendEvent(&bar, &move);
+        const QImage hovered = bar.grab().toImage();
+        const QColor halfway = tabFill(bar, hovered, 0);
+        UNSCOPED_INFO("hovered " << halfway.name().toStdString());
+        CHECK(uitest::deltaE76(halfway, behind) >= 4.0);
+        CHECK(uitest::deltaE76(halfway, inFront) >= 4.0);
+        CHECK(uitest::deltaE76(tabFill(bar, hovered, 1), inFront) < 2.0);
+        QHoverEvent leave(QEvent::HoverLeave, QPointF(-1, -1), QPointF(-1, -1), over);
+        QCoreApplication::sendEvent(&bar, &leave);
+    }
+}
+
+// THE REAL windows11 STYLE, in the system's scheme: `QT_QPA_PLATFORM=windows` only, and nothing appears on the screen --
+// the bar is rendered, never shown, so no pointer hovers it. Whether that style hands the tab's shape to the proxy is
+// the question the offscreen case cannot answer.
+TEST_CASE("the tab in front is told from the others on the windows11 style", "[tabs][I-65][I-65-desktop]")
+{
+    if (QGuiApplication::platformName() != QStringLiteral("windows")) {
+        SUCCEED("runs on QT_QPA_PLATFORM=windows only");
+        return;
+    }
+    ui::DocumentTabBar bar;
+    for (const QString& name : {QStringLiteral("main.pdf"), QStringLiteral("report.pdf"), QStringLiteral("thesis.pdf")})
+        bar.addTab(name);
+    bar.setCurrentIndex(1);
+    bar.resize(900, bar.sizeHint().height());
+    const auto apart = [&bar] {
+        const QImage image = bar.grab().toImage();
+        const auto at = [&](int tab) { return tabFill(bar, image, tab); };
+        UNSCOPED_INFO("style " << bar.style()->name().toStdString() << ": behind " << at(0).name().toStdString()
+                      << ", in front " << at(1).name().toStdString() << ", behind " << at(2).name().toStdString());
+        return uitest::deltaE76(at(0), at(1));
+    };
+
+    // THE CONTROL: the application's own style, as the user saw it -- the tab in front not told from the others.
+    QStyle* ours = bar.style();
+    bar.setStyle(nullptr);
+    CHECK(apart() < uitest::kDistinctSurfaceDeltaE);
+    bar.setStyle(ours);
+
+    const ui::ThemeManager::Resolved theme = ui::ThemeManager::systemTheme();
+    bar.setTabColors(ui::ThemeManager::colorFor(ui::ThemeToken::TabBackground, theme),
+                     ui::ThemeManager::colorFor(ui::ThemeToken::SurfaceBackground, theme));
+    CHECK(apart() >= uitest::kDistinctSurfaceDeltaE);
+}
+
+TEST_CASE("a window's tabs take its theme's colours and follow a change of theme", "[tabs][I-65]")
+{
+    // `ThemeManager::apply` writes the application's palette and font; both are put back when the case ends, as
+    // `tst_theme` does, so no later case in this process lays out in the dark theme.
+    struct RestoreAppLook {
+        QFont font = QApplication::font();
+        QPalette palette = QApplication::palette();
+        ~RestoreAppLook()
+        {
+            QApplication::setFont(font);
+            QApplication::setPalette(palette);
+        }
+    } restore;
+    Fixture fixture;
+    fixture.settings.set(core::keys::general::theme, core::Theme::Light);
+    ui::MainWindow window(fixture.services());
+    REQUIRE(window.theme()->resolved() == ui::ThemeManager::Resolved::Light);
+    CHECK(window.documentTabs()->behindColor()
+          == ui::ThemeManager::colorFor(ui::ThemeToken::TabBackground, ui::ThemeManager::Resolved::Light));
+    CHECK(window.documentTabs()->inFrontColor()
+          == ui::ThemeManager::colorFor(ui::ThemeToken::SurfaceBackground, ui::ThemeManager::Resolved::Light));
+
+    fixture.settings.set(core::keys::general::theme, core::Theme::Dark);
+    QCoreApplication::processEvents();
+    REQUIRE(window.theme()->resolved() == ui::ThemeManager::Resolved::Dark);
+    CHECK(window.documentTabs()->behindColor()
+          == ui::ThemeManager::colorFor(ui::ThemeToken::TabBackground, ui::ThemeManager::Resolved::Dark));
+    CHECK(window.documentTabs()->inFrontColor()
+          == ui::ThemeManager::colorFor(ui::ThemeToken::SurfaceBackground, ui::ThemeManager::Resolved::Dark));
+    fixture.settings.set(core::keys::general::theme, core::Theme::FollowSystem);
 }

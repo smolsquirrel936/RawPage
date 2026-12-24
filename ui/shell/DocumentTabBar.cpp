@@ -1,15 +1,56 @@
 #include "ui/shell/DocumentTabBar.h"
 
 #include "ui/shell/Catalog.h"
+#include "ui/shell/ThemeManager.h"
 
 #include <QCursor>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QProxyStyle>
+#include <QStyleOptionTab>
 
 namespace rawpage::ui {
+
+// The tab's SHAPE alone, filled flat; everything else -- the label, the close button, the base line
+// under the strip -- is the application style's. The header says why a proxy style.
+class DocumentTabBar::TabStyle final : public QProxyStyle {
+public:
+    using QProxyStyle::QProxyStyle;
+
+    QColor behind;
+    QColor inFront;
+
+    void drawControl(ControlElement element, const QStyleOption* option, QPainter* painter,
+                     const QWidget* widget) const override
+    {
+        if (element == CE_TabBarTabShape && qstyleoption_cast<const QStyleOptionTab*>(option) != nullptr) {
+            QColor fill = behind;
+            if (option->state.testFlag(State_Selected)) {
+                fill = inFront;
+            } else if (option->state.testFlag(State_MouseOver)) {
+                fill = QColor::fromRgbF((behind.redF() + inFront.redF()) / 2, (behind.greenF() + inFront.greenF()) / 2,
+                                        (behind.blueF() + inFront.blueF()) / 2);
+            }
+            // One pixel short on the right, so two grey tabs side by side are two tabs: the strip shows between them.
+            painter->fillRect(option->rect.adjusted(0, 0, -1, 0), fill);
+            return;
+        }
+        QProxyStyle::drawControl(element, option, painter, widget);
+    }
+};
 
 DocumentTabBar::DocumentTabBar(QWidget* parent) : QTabBar(parent)
 {
     setObjectName(QStringLiteral("documentTabs"));
+
+    // A proxy with no base style makes its own instance of the application's style; the application's own is not
+    // touched. The colours are the system theme's until `MainWindow` pushes its window's (`setTabColors`).
+    tabStyle_ = new TabStyle;
+    tabStyle_->setParent(this);
+    tabStyle_->behind = ThemeManager::colorFor(ThemeToken::TabBackground, ThemeManager::systemTheme());
+    tabStyle_->inFront = ThemeManager::colorFor(ThemeToken::SurfaceBackground, ThemeManager::systemTheme());
+    setStyle(tabStyle_);
+    setAttribute(Qt::WA_Hover);   // State_MouseOver on the tab under the pointer
     setMovable(true);          // reorder by dragging
     setTabsClosable(true);
     setUsesScrollButtons(true);
@@ -23,6 +64,28 @@ DocumentTabBar::DocumentTabBar(QWidget* parent) : QTabBar(parent)
     // signal so that a tab closed two ways is a tab closed one way.
     connect(this, &QTabBar::tabCloseRequested, this,
             [this](int index) { emit closeRequested(index); });
+}
+
+void DocumentTabBar::setTabColors(const QColor& behind, const QColor& inFront)
+{
+    tabStyle_->behind = behind;
+    tabStyle_->inFront = inFront;
+    update();
+}
+
+QColor DocumentTabBar::behindColor() const
+{
+    return tabStyle_->behind;
+}
+
+QColor DocumentTabBar::inFrontColor() const
+{
+    return tabStyle_->inFront;
+}
+
+QStyle* DocumentTabBar::tabStyle() const
+{
+    return tabStyle_;
 }
 
 void DocumentTabBar::mousePressEvent(QMouseEvent* event)
