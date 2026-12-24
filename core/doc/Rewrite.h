@@ -347,6 +347,12 @@ public:
     // `height` the picture's pixels. A page the engine could not draw is left out and counted in `left`; no renderer,
     // every page left. Never refused. Any thread, once at a time, as `write`.
     virtual Result<FlowPictures> pageBackdrops(const std::vector<int>& pages, int dpi) = 0;
+
+    // Stage 8 guide I-62: each REGION drawn as printed (`RewriteEngine::pages`) at `dpi` and cut out of its page -- a
+    // figure a flow document places as a picture -- each a PNG whose `box` is the region. A region the engine could not
+    // draw is left out and counted in `left`; no renderer, every region left. Never refused. Any thread, once at a time,
+    // as `write`.
+    virtual Result<FlowPictures> pageRegions(const std::vector<FlowRegion>& regions, int dpi) = 0;
 };
 
 } // namespace rawpage::core

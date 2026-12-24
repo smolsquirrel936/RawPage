@@ -250,6 +250,8 @@
     { "file": "export/invoice.pdf", "pages": [0] },
     { "file": "export/slides.pdf", "pages": [0, 4, 5],
       "note": "Stage 8 T1. Slides of text, a picture and a table" },
+    { "file": "export/paper.pdf", "pages": [0, 1, 2],
+      "note": "Stage 8 guide I-57, I-58, I-62, I-63. A tight abstract, a figure of paths, invisible scanned words" },
     { "file": "export/comments-many.pdf", "pages": [0, 7],
       "note": "Stage 8 T1. Page 7 is the crowded one" }
   ],

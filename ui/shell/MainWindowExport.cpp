@@ -177,43 +177,52 @@ core::Status MainWindow::exportPictures(DocumentWindow* document)
     offer.folder = folderOfDocument(*document);
     offer.namePattern = catalog::translate(catalog::key::ExportsNamePatternDefault);
     QPointer<DocumentWindow> tab(document);
-    std::optional<ExportDialog::Choice> choice = answers().choice;
-    if (!choice) {
-        if (!ExportDialog::canAsk()) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.revert.nobodyToAsk"), QString()});
-        ExportDialog dialog(offer, this);
-        if (dialog.exec() != QDialog::Accepted || !tab) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
-        choice = dialog.choice();
-    }
-    services_.settings.set(core::keys::convertFrom::exportFormat, choice->encoding.format);
-    services_.settings.set(core::keys::convertFrom::exportColourSpace, choice->encoding.colour);
-    services_.settings.set(core::keys::convertFrom::exportDpi, choice->encoding.dpi);
-
-    core::Result<std::vector<int>> pages = ExportDialog::pagesOf(*choice, offer);
-    if (!pages) return refuse(pages.error());
+    // ASKED UNTIL THE NAMES ARE SETTLED (Stage 8 guide I-55): a person who will not replace what is there is given the
+    // same dialog back, every choice as it was, to choose other names; only Cancel there ends the export.
+    std::unique_ptr<ExportDialog> dialog;
     core::PictureRequest request;
-    request.pages = std::move(pages).value();
-    if (choice->pages == ExportDialog::Pages::Region) {
-        if (!region) return refuse(core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.emptyRegion"), QString()});
-        request.region = region->rect;
-    }
-    request.encoding = choice->encoding;
-    request.antialias = choice->antialias;
-    request.multiPage = choice->multiPage;
-    request.folder = choice->folder;
-    request.pattern = choice->namePattern;
-    request.stem = stemOfDocument(*document);
-
-    // 3. The names, and the ones the folder holds.
     std::vector<QString> labels;
     for (int page = 0; page < model->count(); ++page) labels.push_back(model->at(page) ? model->at(page)->label() : QString());
-    const core::Result<std::vector<core::PlannedPicture>> planned = core::exporting::plan(request, labels);
-    if (!planned) return refuse(planned.error());
-    if (!QDir(request.folder).exists()) return refuse(core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), request.folder});
-    const QDir folder(request.folder);
-    const std::vector<QString> there = core::exporting::existing(planned.value(), [&folder](const QString& name) { return folder.exists(name); });
-    if (!there.empty()) {
-        if (!askReplace(this, there)) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
-        request.overwrite = true;
+    for (;;) {
+        std::optional<ExportDialog::Choice> choice = answers().choice;
+        if (!choice) {
+            if (!ExportDialog::canAsk()) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.revert.nobodyToAsk"), QString()});
+            if (dialog) dialog->chooseAnotherName();
+            else dialog = std::make_unique<ExportDialog>(offer, this);
+            if (dialog->exec() != QDialog::Accepted || !tab) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
+            choice = dialog->choice();
+        }
+        services_.settings.set(core::keys::convertFrom::exportFormat, choice->encoding.format);
+        services_.settings.set(core::keys::convertFrom::exportColourSpace, choice->encoding.colour);
+        services_.settings.set(core::keys::convertFrom::exportDpi, choice->encoding.dpi);
+
+        core::Result<std::vector<int>> pages = ExportDialog::pagesOf(*choice, offer);
+        if (!pages) return refuse(pages.error());
+        request = core::PictureRequest{};
+        request.pages = std::move(pages).value();
+        if (choice->pages == ExportDialog::Pages::Region) {
+            if (!region) return refuse(core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.export.emptyRegion"), QString()});
+            request.region = region->rect;
+        }
+        request.encoding = choice->encoding;
+        request.antialias = choice->antialias;
+        request.multiPage = choice->multiPage;
+        request.folder = choice->folder;
+        request.pattern = choice->namePattern;
+        request.stem = stemOfDocument(*document);
+
+        // 3. The names, and the ones the folder holds.
+        const core::Result<std::vector<core::PlannedPicture>> planned = core::exporting::plan(request, labels);
+        if (!planned) return refuse(planned.error());
+        if (!QDir(request.folder).exists()) return refuse(core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), request.folder});
+        const QDir folder(request.folder);
+        const std::vector<QString> there = core::exporting::existing(planned.value(), [&folder](const QString& name) { return folder.exists(name); });
+        if (there.empty()) break;
+        if (askReplace(this, there)) {
+            request.overwrite = true;
+            break;
+        }
+        if (!dialog) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
     }
 
     // 4. The run.
@@ -392,13 +401,36 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     offer.wordAvailable = bridge != nullptr && bridge->isAvailable(platform::IOfficeBridge::Application::Word);
     offer.sheetPerPage = services_.settings.get(core::keys::convertFrom::excelSheetPerPage);
     QPointer<DocumentWindow> tab(document);
-    std::optional<TextExportDialog::Choice> choice = answers().flow;
-    if (!choice) {
-        if (!TextExportDialog::canAsk()) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.revert.nobodyToAsk"), QString()});
-        TextExportDialog dialog(offer, this);
-        if (dialog.exec() != QDialog::Accepted || !tab) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
-        choice = dialog.choice();
+    // ASKED UNTIL THE NAME IS SETTLED (Stage 8 guide I-55): the file there is asked about BEFORE a page is read, and a
+    // person who will not replace it is given the same dialog back, every choice as it was, the name chosen to change.
+    std::unique_ptr<TextExportDialog> dialog;
+    std::optional<TextExportDialog::Choice> choice;
+    bool overwrite = false;
+    for (;;) {
+        choice = answers().flow;
+        if (!choice) {
+            if (!TextExportDialog::canAsk()) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.revert.nobodyToAsk"), QString()});
+            if (dialog) dialog->chooseAnotherName();
+            else dialog = std::make_unique<TextExportDialog>(offer, this);
+            if (dialog->exec() != QDialog::Accepted || !tab) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
+            choice = dialog->choice();
+        }
+        if (choice->path.isEmpty() || !QFileInfo::exists(choice->path)) break;
+        if (askReplace(this, {QFileInfo(choice->path).fileName()})) {
+            overwrite = true;
+            break;
+        }
+        if (!dialog) {
+            if (aPersonCanRead() || answers().replace.has_value()) {
+                if (status_) status_->setMessage(catalog::translateError(QStringLiteral("error.export.cancelled"), QString()));
+                return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
+            }
+            break;   // nobody to ask: the worker refuses it by name, as before
+        }
     }
+    // A new stop and count per export (I-59, I-60): a Cancel pressed on a finished export's window reaches nothing.
+    flowStop_ = std::make_shared<std::atomic<bool>>(false);
+    flowPagesRead_ = std::make_shared<std::atomic<int>>(0);
     if (format == core::FlowFormat::Text) services_.settings.set(core::keys::convertFrom::textLayoutPreserving, choice->layoutPreserving);
     const bool office = format == core::FlowFormat::Docx || format == core::FlowFormat::Rtf;
     if (office) services_.settings.set(core::keys::convertFrom::officeEngine, choice->engine);
@@ -410,6 +442,7 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
         return refuse(core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), choice->path});
 
     core::FlowExportRequest request;
+    request.overwrite = overwrite;
     request.format = format;
     request.textMode = choice->layoutPreserving ? core::TextWriter::Mode::Layout : core::TextWriter::Mode::ReadingOrder;
     request.pictures = choice->picturesBeside ? core::HtmlWriter::Pictures::Beside : core::HtmlWriter::Pictures::Inside;
@@ -423,9 +456,12 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     // WORD'S OWN CONVERSION (D8-27): the whole document, no page read here -- Word reads the copy it is handed.
     if (office && choice->engine == core::OfficeEngine::OfficeBridge) {
         if (!offer.wordAvailable) return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.office.unavailable"), QString()});
-        request.office = [bridge](const QString& pdf, const QString& output) {
-            return bridge->convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output);
+        // Stage 8 guide I-59: Word asked to stop when the person presses Cancel; its own backstop is ten minutes.
+        auto stop = flowStop_;
+        request.office = [bridge, stop](const QString& pdf, const QString& output) {
+            return bridge->convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output, [stop] { return stop->load(); });
         };
+        openFlowProgress(format);
         return runFlowExport(document, std::move(request));
     }
 
@@ -442,8 +478,8 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
         }
         for (const std::size_t at : model.annotations().onPage(page)) {
             const core::Annotation& annotation = model.annotations().at(at);
-            if (annotation.subtype == core::AnnotationSubtype::Link && annotation.action.kind == core::OutlineAction::Kind::Uri)
-                flowPage.links.push_back(core::FlowLink{annotation.rect, annotation.action.uri});
+            // A web address, or a place in this document (Stage 8 guide I-58).
+            if (std::optional<core::FlowLink> link = core::FlowBuilder::linkOf(annotation)) flowPage.links.push_back(std::move(*link));
         }
         hints->emplace(page, model.tags().headingsOn(page));
         request.pages.push_back(std::move(flowPage));
@@ -462,9 +498,10 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
     if (!pageWork_) pageWork_ = std::make_unique<core::PageWorkRunner>(services_.renderScheduler);
     QPointer<MainWindow> self(this);
     auto held = std::make_shared<core::FlowExportRequest>(std::move(request));
+    std::shared_ptr<std::atomic<int>> counted = flowPagesRead_;
     const core::Status started = pageWork_->start(
         handle, pages.value(),
-        [backend, handle, read, hints](int page) {
+        [backend, handle, read, hints, counted](int page) {
             std::vector<core::HeadingLine> lines;
             const auto asked = hints->find(page);
             if (asked != hints->end() && !asked->second.empty()) (void)backend->structureHeadings(handle, page, asked->second, lines);
@@ -475,16 +512,19 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
             if (readText) read->models[page] = std::move(text);
             for (const core::HeadingLine& line : lines)
                 read->headings[page].push_back(core::FlowHeadingHint{line.level, core::PdfPoint{line.left, line.top}});
+            counted->fetch_add(1);
         },
         [self, tab, read, held, revision](core::Status done) {
             if (!self) return;
             self->flowReading_ = false;
             const auto failed = [&](const core::Error& error) {
                 RAWPAGE_LOG_WARNING(LogSubsystem::Ui) << "flow export: refused --" << error.messageKey << error.context;
-                self->tellCopyFailed(catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context)),
-                                     error);
+                self->endFlowProgress(error);
             };
-            if (!tab) return;
+            if (!tab) {
+                if (self->flowProgress_) self->flowProgress_->dismiss();
+                return;
+            }
             if (!done) return failed(done.error());
             // A COMMAND IN BETWEEN: the text read is no longer the document's.
             if (tab->revision() != revision) return failed(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.pages.documentChanged"), QString()});
@@ -503,9 +543,14 @@ core::Status MainWindow::exportFlow(DocumentWindow* document, core::FlowFormat f
         if (pageWork_ && pageWork_->isRunning() && pageWork_->runningFor() == handle) {
             pageWork_->cancel();
             flowReading_ = false;
+            if (flowProgress_) flowProgress_->dismiss();
         }
     }, Qt::SingleShotConnection);
-    if (status_) status_->setMessage(catalog::translate(catalog::key::ExportsFlowReading).arg(static_cast<int>(pages.value().size())));
+    const int total = static_cast<int>(pages.value().size());
+    const QString reading = catalog::translate(catalog::key::ExportsFlowReading).arg(total);
+    if (status_) status_->setMessage(reading);
+    openFlowProgress(format);
+    if (flowProgress_) flowProgress_->setStep(reading, total, [counted] { return counted->load(); });
     return {};
 }
 
@@ -529,13 +574,11 @@ core::Status MainWindow::runFlowExport(DocumentWindow* document, core::FlowExpor
                     return;
                 }
                 if (someoneAsked) {
-                    if (self->status_) self->status_->setMessage(catalog::translateError(QStringLiteral("error.export.cancelled"), QString()));
+                    self->endFlowProgress(core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()});
                     return;
                 }
             }
-            self->tellCopyFailed(catalog::translate(catalog::key::ExportsRefused)
-                                     .arg(catalog::translateError(QString(made.error().messageKey), made.error().context)),
-                                 made.error());
+            self->endFlowProgress(made.error());
             return;
         }
         const core::FlowExportReport& report = made.value();
@@ -549,6 +592,7 @@ core::Status MainWindow::runFlowExport(DocumentWindow* document, core::FlowExpor
         if (report.unmapped > 0) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowUnmapped).arg(report.unmapped);
         if (!report.tablesFound) text += QLatin1Char(' ') + catalog::translate(catalog::key::ExportsFlowNoTables);
         self->tellCopyDone(text);
+        if (self->flowProgress_) self->flowProgress_->finish(text, report.path);
         self->lastFlowReport_ = report;
     });
     if (!started) {
@@ -558,8 +602,54 @@ core::Status MainWindow::runFlowExport(DocumentWindow* document, core::FlowExpor
         return started;
     }
     flowPending_ = true;
-    if (status_) status_->setMessage(catalog::translate(asked->office ? catalog::key::ExportsFlowWorkingWord : catalog::key::ExportsFlowWorking));
+    const QString working = catalog::translate(asked->office ? catalog::key::ExportsFlowWorkingWord : catalog::key::ExportsFlowWorking);
+    if (status_) status_->setMessage(working);
+    if (flowProgress_)
+        flowProgress_->setStep(working, 0, {}, asked->office ? catalog::translate(catalog::key::ExportsProgressWordHint) : QString());
     return {};
+}
+
+void MainWindow::openFlowProgress(core::FlowFormat format)
+{
+    // One at a time: the last export's window, finished and still open, makes way for this one's.
+    if (flowProgress_) flowProgress_->dismiss();
+    auto* window = new ExportProgressDialog(TextExportDialog::titleOf(format), this);
+    connect(window, &ExportProgressDialog::cancelRequested, this, &MainWindow::cancelFlowExport);
+    connect(window, &ExportProgressDialog::openFileRequested, this, [this](const QString& path) {
+        if (services_.openExternally) (void)services_.openExternally(path);
+    });
+    connect(window, &ExportProgressDialog::openFolderRequested, this, [this](const QString& folder) {
+        if (services_.openExternally) (void)services_.openExternally(folder);
+    });
+    flowProgress_ = window;
+    window->show();
+}
+
+void MainWindow::cancelFlowExport()
+{
+    flowStop_->store(true);   // Word's wait reads it (I-59)
+    if (flowReading_ && pageWork_ && pageWork_->isRunning()) {
+        // A cancelled page run calls nothing (`PageWorkRunner`): its end is said here.
+        pageWork_->cancel();
+        flowReading_ = false;
+        endFlowProgress(core::Error{core::ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()});
+        return;
+    }
+    if (flowPending_) copyRunner().cancel();   // the writer reads it between its steps; `done` says the end
+}
+
+void MainWindow::endFlowProgress(const core::Error& error)
+{
+    // The person's own stop: said on the status bar, the window closed, never painted red (Stage 8 guide I-37).
+    if (QLatin1String(error.messageKey) == QLatin1String("error.export.cancelled")
+        || QLatin1String(error.messageKey) == QLatin1String("error.office.cancelled")) {
+        if (status_) status_->setMessage(catalog::translateError(QStringLiteral("error.export.cancelled"), QString()));
+        if (flowProgress_) flowProgress_->dismiss();
+        return;
+    }
+    const QString text = catalog::translate(catalog::key::ExportsRefused).arg(catalog::translateError(QString(error.messageKey), error.context));
+    tellCopyFailed(text, error);
+    if (flowProgress_) flowProgress_->fail(text);
 }
 
 void MainWindow::registerExportActions()

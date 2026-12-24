@@ -54,7 +54,9 @@
 #include <QByteArray>
 #include <QString>
 
+#include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -65,6 +67,8 @@ class PageTextModel;
 }
 
 namespace rawpage::core {
+
+struct Annotation;
 
 // ------------------------------------------------------------------------------------------------------------------
 // WHAT THE CALLER HANDS IN, A PAGE AT A TIME
@@ -88,10 +92,22 @@ struct FlowPictures {
     int left = 0;
 };
 
-// A link's rectangle and where it goes. Only web, mail and FTP addresses are kept (`isKeptAddress`).
+// A link's rectangle and where it goes. Only web, mail and FTP addresses are kept (`isKeptAddress`). Stage 8 guide
+// I-58: or a place IN THE DOCUMENT -- `uri` empty, `page` the page it goes to (0-based) and `top` how far down, in that
+// page's space (NaN: its top) -- which a writer that can hold one makes a jump to a bookmark there.
 struct FlowLink {
     PdfRect rect;
     QString uri;
+    int page = -1;
+    double top = std::numeric_limits<double>::quiet_NaN();
+
+    bool isInternal() const noexcept { return uri.isEmpty() && page >= 0; }
+};
+
+// Stage 8 guide I-62: a part of a page, drawn as a picture (`RewriteSource::pageRegions`).
+struct FlowRegion {
+    int page = 0;                // 0-based
+    PdfRect box;                 // page space, before its /Rotate
 };
 
 // A heading the structure tree names, where its text starts (`IDocumentBackend::structureHeadings`' `HeadingLine`).
@@ -111,6 +127,10 @@ struct FlowPage {
     // Stage 8 T16 (D8-27): the page drawn as printed WITHOUT ITS TEXT, as shown (its /Rotate applied) -- what a slide is
     // laid on, under its text boxes (`RewriteSource::pageBackdrops`). Absent where none was asked or none could be drawn.
     std::optional<FlowPicture> backdrop;
+    // Stage 8 guide I-62: the FIGURES placed as pictures -- `FlowBuilder::figuresOf`'s regions, each drawn and put in
+    // `pictures` by the caller. The text inside one is the picture's and is left out of the flow. Empty where no picture
+    // of the page could be drawn: then the figure's text stays, as before.
+    std::vector<PdfRect> figures;
 };
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -124,10 +144,16 @@ struct FlowRun {
     bool bold = false;
     bool italic = false;
     QString link;                // a web address, or empty
+    // Stage 8 guide I-58: a jump to a place in the document -- `FlowBlock::anchor` of the block it lands on -- or empty.
+    QString anchor;
+    // Stage 8 guide I-56, I-61: the colour its first character is filled with, 0xAARRGGBB. A writer uses it only where
+    // it can also keep what the text is read against (`FlowBlock::shading`), or over the page itself (PowerPoint).
+    std::uint32_t colour = 0xFF000000u;
 
     bool sameStyle(const FlowRun& other) const noexcept
     {
-        return face == other.face && size == other.size && bold == other.bold && italic == other.italic && link == other.link;
+        return face == other.face && size == other.size && bold == other.bold && italic == other.italic && link == other.link
+               && anchor == other.anchor && colour == other.colour;
     }
 };
 
@@ -160,6 +186,12 @@ struct FlowBlock {
 
     int picture = -1;            // Picture: into `FlowDocument::pictures`
 
+    // Stage 8 guide I-61: Heading, Paragraph, ListItem -- the colour of the filled rectangle the block stands on, when
+    // the page sets it on one that is not white (0xAARRGGBB); absent otherwise. Its runs keep their own colours.
+    std::optional<std::uint32_t> shading;
+    // Stage 8 guide I-58: a name a jump in the document lands on (`FlowRun::anchor`), or empty.
+    QString anchor;
+
     QString text() const;        // the runs, or the cells a row at a time
 };
 
@@ -181,6 +213,10 @@ struct FlowPiece {
     QString text;
     double left = 0.0;
     double right = 0.0;
+    // Stage 8 guide I-56, I-63: its first drawn character's fill colour (0xAARRGGBB), and whether every character of
+    // it is drawn invisible -- a scan's OCR layer, which a slide keeps as text nobody sees.
+    std::uint32_t colour = 0xFF000000u;
+    bool invisible = false;
 };
 
 // The page's lines where they stand, for plain text that keeps the layout (`TextWriter`'s second mode) and for a slide's
@@ -251,10 +287,26 @@ public:
 
     static FlowDocument build(const std::vector<FlowPage>& pages, const QString& title);
 
+    // Stage 8 guide I-62: the parts of `page` that are FIGURES drawn as vector graphics -- each drawing the page holds
+    // (`PageTextModel::drawings`, a form XObject of paths) of at least `kFigureMinPaths` paths and `kFigureMinSide`
+    // points a side, inside the page, at most `kFigureMaxShare` of it, and whose text covers at most `kFigureMaxText`
+    // of it (a chart's labels, not a column of prose a producer wrapped in a form); overlapping ones made one. Empty
+    // for a page with no model.
+    static constexpr int kFigureMinPaths = 3;
+    static constexpr double kFigureMinSide = 36.0;
+    static constexpr double kFigureMaxShare = 0.6;
+    static constexpr double kFigureMaxText = 0.15;
+    static std::vector<PdfRect> figuresOf(const FlowPage& page);
+
     // A web, mail or FTP address: what a link may carry out of the document. Never `javascript:`, `file:` or `data:`.
     static bool isKeptAddress(const QString& uri);
     // `ABCDEF+Helvetica-Bold` -> `Helvetica-Bold`.
     static QString faceOf(const QString& engineName);
+
+    // What a page's annotation gives a flow as a link -- a web address (`/URI`), or, since Stage 8 guide I-58, a place
+    // in the document a `GoTo` or a resolved named destination goes to -- or nothing. One reading for the window and
+    // every case that reads pages as it does.
+    static std::optional<FlowLink> linkOf(const Annotation& annotation);
 };
 
 // THE DUMP the scorer reads (`tools/export-fidelity/score.py --format flow`): UTF-8 JSON, the blocks as written, every

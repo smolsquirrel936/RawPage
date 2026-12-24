@@ -63,6 +63,7 @@
 #include "ui/dialogs/ConformanceCopyDialog.h"
 #include "ui/dialogs/ExportDialog.h"
 #include "ui/dialogs/TextExportDialog.h"   // S8 T14
+#include "ui/dialogs/ExportProgressDialog.h"   // S8 guide I-60
 #include "core/export/ExportRunner.h"
 #include "ui/dialogs/PrintDialog.h"   // S8 T13
 #include "ui/dialogs/CommentSummaryDialog.h"   // S8 T17
@@ -80,6 +81,7 @@
 #include <QPointer>
 #include <QStringList>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -781,6 +783,10 @@ public:
     // A case's answers (convention 16): the dialog's choice and whether to replace a file there. Unset: a person is asked.
     static void setFlowExportAnswerForTesting(std::optional<TextExportDialog::Choice> choice, std::optional<bool> replace);
     const std::optional<core::FlowExportReport>& lastFlowReport() const { return lastFlowReport_; }
+    // Stage 8 guide I-60: what the export's own window says and does -- Cancel while its pages are read, while its file is
+    // written, or while Word converts (I-59) stops it, and nothing is written. Null when no export window is open.
+    ExportProgressDialog* flowProgress() const { return flowProgress_.data(); }
+    void cancelFlowExport();
     // PRINTING (Stage 8 T13, D8-24, D8-25; `ui/shell/MainWindowPrint.cpp` says the order). Print not allowed refuses it by
     // key; `PrintDialog` (or a case's answer) chooses and previews the plan; `ui/print/PagePrinter` draws it side by side
     // in bands onto the printer, a non-modal window's Cancel aborting the job within a band; the status bar says how many
@@ -1084,6 +1090,13 @@ private:
     bool flowReading_ = false;
     bool flowPending_ = false;
     std::optional<core::FlowExportReport> lastFlowReport_;
+    // Stage 8 guide I-60, I-59: the export's window, and the stop its Cancel sets -- read by the page reading, the writer
+    // and Word's wait. A new one per export, so a stop from a finished export cannot reach the next.
+    QPointer<ExportProgressDialog> flowProgress_;
+    std::shared_ptr<std::atomic<bool>> flowStop_ = std::make_shared<std::atomic<bool>>(false);
+    std::shared_ptr<std::atomic<int>> flowPagesRead_ = std::make_shared<std::atomic<int>>(0);
+    void openFlowProgress(core::FlowFormat format);
+    void endFlowProgress(const core::Error& error);
     // S8 T13: the print in progress, if any -- its printer, sheets and runner -- the window that shows it, and what the
     // last print answered.
     std::unique_ptr<PrinterJob> printJob_;

@@ -39,13 +39,14 @@ bool FontIdentity::isItalic() const
 }
 
 PageTextModel::PageTextModel(const PageTextModel& other)
-    : pageIndex_(other.pageIndex()), chars_(other.chars_), fonts_(other.fonts_), rules_(other.rules_)
+    : pageIndex_(other.pageIndex()), chars_(other.chars_), fonts_(other.fonts_), rules_(other.rules_),
+      fills_(other.fills_), drawings_(other.drawings_)
 {
 }
 
 PageTextModel::PageTextModel(PageTextModel&& other) noexcept
     : pageIndex_(other.pageIndex()), chars_(std::move(other.chars_)), fonts_(std::move(other.fonts_)),
-      rules_(std::move(other.rules_))
+      rules_(std::move(other.rules_)), fills_(std::move(other.fills_)), drawings_(std::move(other.drawings_))
 {
 }
 
@@ -56,6 +57,8 @@ PageTextModel& PageTextModel::operator=(const PageTextModel& other)
     chars_ = other.chars_;
     fonts_ = other.fonts_;
     rules_ = other.rules_;
+    fills_ = other.fills_;
+    drawings_ = other.drawings_;
     return *this;
 }
 
@@ -65,6 +68,8 @@ PageTextModel& PageTextModel::operator=(PageTextModel&& other) noexcept
     chars_ = std::move(other.chars_);
     fonts_ = std::move(other.fonts_);
     rules_ = std::move(other.rules_);
+    fills_ = std::move(other.fills_);
+    drawings_ = std::move(other.drawings_);
     return *this;
 }
 
@@ -99,6 +104,25 @@ void PageTextModel::addRule(const PdfRect& rule)
     const bool horizontal = h <= kRuleMaxThickness && w >= kRuleMinLength;
     const bool vertical = w <= kRuleMaxThickness && h >= kRuleMinLength;
     if (horizontal || vertical) rules_.push_back(rule);
+}
+
+void PageTextModel::addFill(const PageFill& fill)
+{
+    const double w = fill.box.size.width;
+    const double h = fill.box.size.height;
+    if (!(w >= kFillMinSide) || !(h >= kFillMinSide) || fills_.size() >= kMaxGraphics) return;
+    // Near white: every channel at 0xF0 or more. An export's page is white already.
+    const auto channel = [&fill](int shift) { return (fill.argb >> shift) & 0xFFu; };
+    if (channel(16) >= 0xF0u && channel(8) >= 0xF0u && channel(0) >= 0xF0u) return;
+    if (channel(24) == 0u) return;   // fully transparent
+    fills_.push_back(fill);
+}
+
+void PageTextModel::addDrawing(const PageDrawing& drawing)
+{
+    if (drawing.paths <= 0 || !(drawing.box.size.width > 0.0) || !(drawing.box.size.height > 0.0)) return;
+    if (drawings_.size() >= kMaxGraphics) return;
+    drawings_.push_back(drawing);
 }
 
 const FontIdentity* PageTextModel::fontOf(const TextChar& character) const noexcept

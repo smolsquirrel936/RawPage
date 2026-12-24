@@ -4522,6 +4522,10 @@
         <translation>Word 未在 %1 秒內完成，已停止。</translation>
     </message>
     <message>
+        <source>error.office.cancelled</source>
+        <translation>Word 在完成前已被停止。</translation>
+    </message>
+    <message>
         <source>error.office.failed</source>
         <translation>Word 無法轉換此文件（%1）。</translation>
     </message>
@@ -10465,6 +10469,34 @@
     <message>
         <source>exports.flowNoTables</source>
         <translation>未找到表格，因此每頁一張工作表。</translation>
+    </message>
+    <message>
+        <source>exports.progressElapsed</source>
+        <translation>已用時間 %1</translation>
+    </message>
+    <message>
+        <source>exports.progressStopping</source>
+        <translation>正在停止…</translation>
+    </message>
+    <message>
+        <source>exports.progressOpenFile</source>
+        <translation>開啟檔案</translation>
+    </message>
+    <message>
+        <source>exports.progressOpenFolder</source>
+        <translation>開啟資料夾</translation>
+    </message>
+    <message>
+        <source>exports.progressClose</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>exports.progressWordHint</source>
+        <translation>Word 會一次轉換整份文件，完成前不會回報進度。大型文件可能需要數分鐘；按「取消」可停止 Word。</translation>
+    </message>
+    <message>
+        <source>exports.progressFailed</source>
+        <translation>匯出未完成。</translation>
     </message>
 </context>
 <context>

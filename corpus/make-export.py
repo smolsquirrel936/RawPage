@@ -2361,13 +2361,27 @@ class Flow:
         self.line(x, y, 8, [(text, False, False)], len(self.items))
         self.item(kind, text=text, size=8)
 
+    def goto(self, rect, page, left, top):
+        """A jump to a place in this document (Stage 8 guide I-58): `page` 0-based, `left` and `top` its /XYZ."""
+        self.links.append((rect, ("goto", page, left, top)))
+
     def finish(self, name, title, **label):
-        for ops, _, used, links in self.pages:
-            page = self.doc.pdf.reserve()
+        # A document with a jump in it names pages not yet written, so ITS page objects are reserved first; one without
+        # keeps the order every earlier fixture was generated in, byte for byte.
+        jumps = any(isinstance(uri, tuple) for _, _, _, links in self.pages for _, uri in links)
+        numbers = [self.doc.pdf.reserve() for _ in self.pages] if jumps else None
+
+        def action(uri):
+            if isinstance(uri, tuple):
+                _, target, left, top = uri
+                return pb.dictionary([(b"/S", b"/GoTo"), (b"/D", b"[%s /XYZ %s %s null]" % (pb.ref(numbers[target]), pb.num(left), pb.num(top)))])
+            return pb.dictionary([(b"/S", b"/URI"), (b"/URI", pb.literal(uri))])
+        for at, (ops, _, used, links) in enumerate(self.pages):
+            page = numbers[at] if numbers else self.doc.pdf.reserve()
             annots = [self.doc.pdf.add(pb.dictionary([
                 (b"/Type", b"/Annot"), (b"/Subtype", b"/Link"), (b"/Rect", pb.rect(*[r3(v) for v in rect])), (b"/F", b"4"),
                 (b"/P", pb.ref(page)), (b"/Border", b"[ 0 0 0 ]"),
-                (b"/A", pb.dictionary([(b"/S", b"/URI"), (b"/URI", pb.literal(uri))]))])) for rect, uri in links]
+                (b"/A", action(uri))])) for rect, uri in links]
             self.doc.page(ops, [self.images.resources(used)] if used else [], media=self.media, number=page,
                           extra=[(b"/Annots", pb.array([pb.ref(a) for a in annots]))] if annots else [])
         body = {"units": "PDF points, page space", "media": [r3(v) for v in self.media],
@@ -2477,6 +2491,114 @@ def slides():
             f.bullets(40, 310, 620, [prose(8400 + at * 10 + n, 7) for n in range(4)], size=18)
         f.furniture("footer", 40, 18, "Slide %d of 8" % (at + 1))
     return f.finish("slides.pdf", "Stage 8 corpus: eight slides", slideSize=list(media))
+
+
+@generator("paper.pdf")
+def paper():
+    """Stage 8 guide I-57, I-58, I-62 and I-63 (M-06, 2026-12-24): what a typeset paper did to the exports, each in
+    the smallest form that does it. Lines ten points on twelve with one glyph from a face declaring a descent of -960
+    (a math face's, CMSY10's), whose loose box reaches into the line beneath; a jump to a heading two pages on; a web
+    address broken over two lines, a link over each half; a figure drawn as a form of paths with its own words in it;
+    and a scanned picture with the words read from it set invisibly (`3 Tr`) over it."""
+    f = Flow()
+    pdf = f.doc.pdf
+    left = 56
+    # The tall-descent face: Helvetica's glyphs, a descriptor declaring CMSY10's descent. One glyph, the multiplication
+    # sign, at WinAnsi 0xD7.
+    deep = pdf.add(pb.dictionary([(b"/Type", b"/FontDescriptor"), (b"/FontName", b"/Helvetica"), (b"/Flags", b"32"),
+                                  (b"/FontBBox", b"[ -30 -960 1100 750 ]"), (b"/ItalicAngle", b"0"), (b"/Ascent", b"750"),
+                                  (b"/Descent", b"-960"), (b"/CapHeight", b"683"), (b"/StemV", b"40")]))
+    f.doc.faces.append((b"/F9", pb.ref(pdf.add(pb.dictionary([
+        (b"/Type", b"/Font"), (b"/Subtype", b"/Type1"), (b"/BaseFont", b"/Helvetica"), (b"/Encoding", b"/WinAnsiEncoding"),
+        (b"/FirstChar", b"215"), (b"/LastChar", b"215"), (b"/Widths", b"[ 584 ]"), (b"/FontDescriptor", pb.ref(deep))])))))
+
+    # PAGE 0: the abstract, set tight; a jump; an address over two lines.
+    f.page()
+    y = f.heading(1, left, 770, "A paper of awkward shape")
+    y = f.heading(3, left, y, "Abstract")
+    tight = ["We measure how a reader sees lines set close together, as a paper sets its",
+             ("abstract: ten points on twelve, with a symbol such as ", "\u00d7", " from a face whose"),
+             "declared descent reaches almost a whole size below the line it sits on, so a",
+             "box drawn from it overlaps the line beneath and the two lines can be mixed."]
+    entry = f.item("paragraph", text=" ".join(t if isinstance(t, str) else "".join(t) for t in tight), size=10,
+                   runs=[{"text": " ".join(t if isinstance(t, str) else "".join(t) for t in tight), "bold": False, "italic": False,
+                          "size": 10}])
+    texts = []
+    for line in tight:
+        if isinstance(line, str):
+            f.line(left, y, 10, [(line, False, False)], entry["id"])
+            texts.append(line)
+        else:
+            before, symbol, after = line
+            x = f.line(left, y, 10, [(before, False, False)], entry["id"])
+            f.ops.append(pb.show_text(x, y, 10, b"\xd7", b"/F9"))
+            f.lines.append({"text": symbol, "x0": r3(x), "x1": r3(x + 5.84), "baseline": r3(y), "size": 10, "item": entry["id"],
+                            "face": "F9"})
+            f.line(x + 5.84, y, 10, [(after, False, False)], entry["id"])
+            texts.append(before + symbol + after)
+        y -= 12
+    y -= 14
+    before = "The results are in "
+    x = f.line(left, y, 10.5, [(before, False, False)], len(f.items))
+    f.ops.append(b"0.1 0.3 0.8 rg")
+    end = f.line(x, y, 10.5, [("Section 3", False, False)], len(f.items))
+    f.ops.append(b"0 g")
+    after = " on the third page."
+    f.line(end, y, 10.5, [(after, False, False)], len(f.items))
+    jump = {"page": 0, "rect": [r3(x), r3(y - 3), r3(end), r3(y + 10.5)], "text": "Section 3", "target": {"page": 2, "left": left, "top": 792}}
+    f.item("paragraph", text=before + "Section 3" + after, size=10.5,
+           runs=[{"text": before + "Section 3" + after, "bold": False, "italic": False, "size": 10.5}], jump=jump)
+    f.goto((x, y - 3, end, y + 10.5), 2, left, 792)
+    y -= 24
+    address = "https://github.com/example/paper-tools"
+    first, second = ("The tools are published at ", "https://github."), ("com/example/paper-tools", " for anyone to read.")
+    item = len(f.items)
+    x = f.line(left, y, 10.5, [(first[0], False, False)], item)
+    f.ops.append(b"0.1 0.3 0.8 rg")
+    end = f.line(x, y, 10.5, [(first[1], False, False)], item)
+    f.links.append(((x, y - 3, end, y + 10.5), address))
+    halves = [[r3(x), r3(y - 3), r3(end), r3(y + 10.5)]]
+    y -= 14
+    end = f.line(left, y, 10.5, [(second[0], False, False)], item)
+    f.ops.append(b"0 g")
+    f.links.append(((left, y - 3, end, y + 10.5), address))
+    halves.append([r3(left), r3(y - 3), r3(end), r3(y + 10.5)])
+    f.line(end, y, 10.5, [(second[1], False, False)], item)
+    f.item("paragraph", text="".join(first) + "".join(second), size=10.5,
+           runs=[{"text": "".join(first) + "".join(second), "bold": False, "italic": False, "size": 10.5}],
+           address={"uri": address, "halves": halves})
+
+    # PAGE 1: a figure of paths, its own words inside it.
+    f.page()
+    y = f.heading(2, left, 770, "2 Method")
+    y = f.paragraph(left, y, 480, prose(8501, 40))
+    box = (96, 330, 496, 590)                             # 400 by 260, in page space
+    w, h = box[2] - box[0], box[3] - box[1]
+    bars = [(40 + 60 * n, 20, 30, 40 + 35 * n) for n in range(5)]
+    figure_ops = [b"0.2 G 1 w 30 20 m 30 250 l S", b"30 20 m 390 20 l S"] + \
+                 [b"0.3 0.5 0.8 rg %s %s %s %s re f" % tuple(pb.num(v) for v in bar) for bar in bars] + \
+                 [b"0.8 0.2 0.2 RG 2 w 30 30 m 120 200 200 120 380 230 c S"]
+    words = ["Accuracy", "Epoch", "0", "50", "100"]
+    figure_ops += [b"0 g", pb.show_text(4, 130, 9, "Accuracy"), pb.show_text(190, 6, 9, "Epoch"), pb.show_text(20, 8, 7, "0"),
+                   pb.show_text(14, 130, 7, "50"), pb.show_text(10, 245, 7, "100")]
+    form = f.doc.form((0, 0, w, h), figure_ops, resources=[f.doc.fonts()])
+    f.images.by_name["Figure"] = {"object": form}
+    f.used.append("Figure")
+    f.ops.append(b"q 1 0 0 1 %s %s cm /Figure Do Q" % (pb.num(box[0]), pb.num(box[1])))
+    figure = {"page": 1, "box": [r3(v) for v in box], "paths": 2 + len(bars) + 1, "words": words}
+    y = f.paragraph(left, box[1] - 20, 480, "Figure 1: accuracy by epoch, drawn as lines and bars rather than a picture.")
+
+    # PAGE 2: the jump's heading, and a scan with its words set invisibly over it.
+    f.page()
+    y = f.heading(2, left, 770, "3 Results")
+    y = f.paragraph(left, y, 480, prose(8502, 50))
+    f.picture("Scan", 300, 120, jpeg(300, 120), JPEG_PAIRS, left, y, 300, "a generated scan")
+    read = "Words a scanner read from the picture"
+    f.ops += [b"3 Tr", pb.show_text(left + 10, y - 60, 12, read), b"0 Tr"]
+    invisible = {"page": 2, "text": read, "baseline": r3(y - 60), "size": 12}
+    return f.finish("paper.pdf", "Stage 8 corpus: a paper", tight={"page": 0, "lines": texts, "leading": 12, "size": 10,
+                                                                    "descent": -960},
+                    figure=figure, invisible=invisible)
 
 
 # ---------------------------------------------------------------------------------------------

@@ -359,3 +359,39 @@ TEST_CASE("the text pipeline fuzz body holds its invariants on adversarial bytes
         CHECK(verdict.ok);
     }
 }
+
+// Stage 8 guide I-57 (M-06): lines ten points on twelve, one glyph in the second from a face declaring a descent of -960
+// -- CMSY10's -- whose LOOSE box therefore reaches 9.6 pt below its baseline, into the line beneath. The bands that hold
+// lines apart grew by that box, the second and third lines became one band, and their words were read interleaved. Its
+// control is the same page with the glyph's box as an ordinary face's: read in order before the fix and after it.
+TEST_CASE("layout keeps tight lines apart when one glyph declares a deep descent", "[core][text][S8-I-57]")
+{
+    for (const bool deep : {false, true}) {
+        INFO((deep ? "a deep glyph" : "the control"));
+        PageTextModel model;
+        run(model, U"first line of the abstract", 50, 700.0);
+        run(model, U"second line with", 50, 688.0);
+        TextChar times;
+        times.codepoint = U'\u00D7';
+        times.fontSize = 10.0;
+        times.origin = PdfPoint{138.0, 688.0};
+        times.box = deep ? PdfRect{PdfPoint{138.0, 688.0 - 9.6}, PdfSize{5.84, 9.6 + 7.5}}
+                         : PdfRect{PdfPoint{138.0, 688.0 - 2.1}, PdfSize{5.84, 11.1}};
+        model.append(times);
+        run(model, U" a symbol", 143.84, 688.0);
+        run(model, U"third line beneath it", 50, 676.0);
+        run(model, U"fourth line to close", 50, 664.0);
+        const PageLayout layout = LayoutAnalyzer::analyze(model, nullptr);
+        CHECK(layout.lines.size() == 4);
+        // Each line whole, and the four in order.
+        const QString read = text(model, layout);
+        const qsizetype first = read.indexOf(QStringLiteral("first line of the abstract"));
+        const qsizetype second = read.indexOf(QStringLiteral("second line with\u00D7 a symbol"));
+        const qsizetype third = read.indexOf(QStringLiteral("third line beneath it"));
+        const qsizetype fourth = read.indexOf(QStringLiteral("fourth line to close"));
+        CHECK(first >= 0);
+        CHECK(second > first);
+        CHECK(third > second);
+        CHECK(fourth > third);
+    }
+}

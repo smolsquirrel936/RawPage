@@ -77,6 +77,15 @@ public:
 
     static bool canAsk();
 
+    // Stage 8 guide I-54: the user's size on the 4K screen, in Qt's units as I-48's was -- 1125 x 675 device pixels at
+    // 150 %. The window opens at its content's size where that is larger, capped to its screen (`DialogSizer`).
+    static QSize openingSize() { return QSize(750, 450); }
+    QSize sizeHint() const override;
+
+    // Stage 8 guide I-55: shown again after a person declined to replace files the names would write over -- the same dialog, every choice
+    // as it was left, the name to change chosen and focused.
+    void chooseAnotherName();
+
 private:
     void follow();
     void browse();

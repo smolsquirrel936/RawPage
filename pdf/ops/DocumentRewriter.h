@@ -131,6 +131,8 @@ public:
         core::Result<core::FlowPictures> flowPictures(const std::vector<int>& pages) override;
         // Stage 8 T16 (D8-27): this source as a save would write it, each page drawn without its text (`ExportOps`).
         core::Result<core::FlowPictures> pageBackdrops(const std::vector<int>& pages, int dpi) override;
+        // Stage 8 guide I-62: this source as a save would write it, regions of its pages drawn as pictures (`ExportOps`).
+        core::Result<core::FlowPictures> pageRegions(const std::vector<core::FlowRegion>& regions, int dpi) override;
 
     private:
         Source() = default;

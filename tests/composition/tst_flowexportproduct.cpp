@@ -21,6 +21,7 @@
 #include "ui/dialogs/TextExportDialog.h"
 #include "ui/shell/Catalog.h"
 #include "ui/shell/DocumentWindow.h"
+#include "ui/dialogs/ExportProgressDialog.h"
 #include "ui/shell/MainWindow.h"
 #include "ui/shell/MessageBar.h"
 #include "ui/shell/StatusBar.h"
@@ -99,10 +100,15 @@ TEST_CASE("text export through the window: each format written, the switch writt
                                                                          .arg(QDir::toNativeSeparators(text))
                                                                          .arg(document->pageCount())));
 
-    // THE SAME NAME AGAIN: asked -- answered no, nothing written and nothing painted red; answered yes, replaced.
+    // THE SAME NAME AGAIN: asked -- answered no, nothing written and nothing painted red; answered yes, replaced. Since
+    // Stage 8 guide I-55 it is asked BEFORE a page is read, so a no starts no run at all, and with a person (not this
+    // answer) the dialog comes back -- which this case cannot reach offscreen (convention 19): M-06's re-walk does.
     ui::MainWindow::setFlowExportAnswerForTesting(choice(text, false), false);
-    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Text));
-    waitUntil([&] { return !product.window->isExportingFlow(); });
+    const core::Status declined = product.window->exportFlow(document, core::FlowFormat::Text);
+    REQUIRE_FALSE(declined);
+    CHECK(QLatin1String(declined.error().messageKey) == QLatin1String("error.export.cancelled"));
+    CHECK_FALSE(product.window->isExportingFlow());   // no page read, no run
+    CHECK((product.window->flowProgress() == nullptr || product.window->flowProgress()->state() != ui::ExportProgressDialog::State::Working));
     CHECK(readAll(text) == kept);
     CHECK_FALSE(product.window->messageBar()->isShowing(ui::MessageBar::Kind::CopyFailed));
     CHECK(product.window->statusBar()->message()->text() == ui::catalog::translateError(QStringLiteral("error.export.cancelled"), QString()));

@@ -1,0 +1,487 @@
+{
+ "file": "export/paper.pdf",
+ "generator": "corpus/make-export.py",
+ "units": "PDF points, page space",
+ "media": [
+  595.276,
+  841.89
+ ],
+ "pages": [
+  {
+   "index": 0,
+   "lines": [
+    {
+     "text": "A paper of awkward shape",
+     "x0": 56,
+     "x1": 308.3,
+     "baseline": 770,
+     "size": 20,
+     "item": 0
+    },
+    {
+     "text": "Abstract",
+     "x0": 56,
+     "x1": 104.672,
+     "baseline": 742,
+     "size": 12,
+     "item": 1
+    },
+    {
+     "text": "We measure how a reader sees lines set close together, as a paper sets its",
+     "x0": 56,
+     "x1": 389.48,
+     "baseline": 722,
+     "size": 10,
+     "item": 2
+    },
+    {
+     "text": "abstract: ten points on twelve, with a symbol such as ",
+     "x0": 56,
+     "x1": 291.66,
+     "baseline": 710,
+     "size": 10,
+     "item": 2
+    },
+    {
+     "text": "×",
+     "x0": 291.66,
+     "x1": 297.5,
+     "baseline": 710,
+     "size": 10,
+     "item": 2,
+     "face": "F9"
+    },
+    {
+     "text": " from a face whose",
+     "x0": 297.5,
+     "x1": 381.98,
+     "baseline": 710,
+     "size": 10,
+     "item": 2
+    },
+    {
+     "text": "declared descent reaches almost a whole size below the line it sits on, so a",
+     "x0": 56,
+     "x1": 388.37,
+     "baseline": 698,
+     "size": 10,
+     "item": 2
+    },
+    {
+     "text": "box drawn from it overlaps the line beneath and the two lines can be mixed.",
+     "x0": 56,
+     "x1": 390.05,
+     "baseline": 686,
+     "size": 10,
+     "item": 2
+    },
+    {
+     "text": "The results are in ",
+     "x0": 56,
+     "x1": 140.031,
+     "baseline": 660,
+     "size": 10.5,
+     "item": 3
+    },
+    {
+     "text": "Section 3",
+     "x0": 140.031,
+     "x1": 183.806,
+     "baseline": 660,
+     "size": 10.5,
+     "item": 3
+    },
+    {
+     "text": " on the third page.",
+     "x0": 183.806,
+     "x1": 268.447,
+     "baseline": 660,
+     "size": 10.5,
+     "item": 3
+    },
+    {
+     "text": "The tools are published at ",
+     "x0": 56,
+     "x1": 179.732,
+     "baseline": 636,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "https://github.",
+     "x0": 179.732,
+     "x1": 242.774,
+     "baseline": 636,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": "com/example/paper-tools",
+     "x0": 56,
+     "x1": 173.873,
+     "baseline": 622,
+     "size": 10.5,
+     "item": 4
+    },
+    {
+     "text": " for anyone to read.",
+     "x0": 173.873,
+     "x1": 264.929,
+     "baseline": 622,
+     "size": 10.5,
+     "item": 4
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "lines": [
+    {
+     "text": "2 Method",
+     "x0": 56,
+     "x1": 121.835,
+     "baseline": 770,
+     "size": 15,
+     "item": 5
+    },
+    {
+     "text": "Object facade filter tile outline table kerning boundary incremental monitor logical thread revision",
+     "x0": 56,
+     "x1": 503.016,
+     "baseline": 747,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "permission tag baseline document schedule raster tile outline glyph kerning layer resolution report",
+     "x0": 56,
+     "x1": 510.02,
+     "baseline": 733.0,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "logical stream revision permission invalidate baseline document facade raster tile outline table repair",
+     "x0": 56,
+     "x1": 521.675,
+     "baseline": 719.0,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "boundary.",
+     "x0": 56,
+     "x1": 102.694,
+     "baseline": 705.0,
+     "size": 10.5,
+     "item": 6
+    },
+    {
+     "text": "Figure 1: accuracy by epoch, drawn as lines and bars rather than a picture.",
+     "x0": 56,
+     "x1": 404.411,
+     "baseline": 310,
+     "size": 10.5,
+     "item": 7
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "lines": [
+    {
+     "text": "3 Results",
+     "x0": 56,
+     "x1": 122.69,
+     "baseline": 770,
+     "size": 15,
+     "item": 8
+    },
+    {
+     "text": "Scope page monitor logical thread revision scaling interface budget worker journal filter append trailer",
+     "x0": 56,
+     "x1": 526.946,
+     "baseline": 747,
+     "size": 10.5,
+     "item": 9
+    },
+    {
+     "text": "throughput frame layer page typeface viewport thread annotation cache tag offset object journal latency",
+     "x0": 56,
+     "x1": 535.755,
+     "baseline": 733.0,
+     "size": 10.5,
+     "item": 9
+    },
+    {
+     "text": "append outline table frame layer incremental report signature render annotation scaling tag budget",
+     "x0": 56,
+     "x1": 512.981,
+     "baseline": 719.0,
+     "size": 10.5,
+     "item": 9
+    },
+    {
+     "text": "worker journal raster tile percentile throughput frame layer resolution.",
+     "x0": 56,
+     "x1": 376.365,
+     "baseline": 705.0,
+     "size": 10.5,
+     "item": 9
+    }
+   ]
+  }
+ ],
+ "flow": [
+  {
+   "id": 0,
+   "kind": "heading",
+   "page": 0,
+   "level": 1,
+   "text": "A paper of awkward shape",
+   "size": 20,
+   "runs": [
+    {
+     "text": "A paper of awkward shape",
+     "bold": true,
+     "italic": false,
+     "size": 20
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "kind": "heading",
+   "page": 0,
+   "level": 3,
+   "text": "Abstract",
+   "size": 12,
+   "runs": [
+    {
+     "text": "Abstract",
+     "bold": true,
+     "italic": false,
+     "size": 12
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "kind": "paragraph",
+   "page": 0,
+   "text": "We measure how a reader sees lines set close together, as a paper sets its abstract: ten points on twelve, with a symbol such as × from a face whose declared descent reaches almost a whole size below the line it sits on, so a box drawn from it overlaps the line beneath and the two lines can be mixed.",
+   "size": 10,
+   "runs": [
+    {
+     "text": "We measure how a reader sees lines set close together, as a paper sets its abstract: ten points on twelve, with a symbol such as × from a face whose declared descent reaches almost a whole size below the line it sits on, so a box drawn from it overlaps the line beneath and the two lines can be mixed.",
+     "bold": false,
+     "italic": false,
+     "size": 10
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "kind": "paragraph",
+   "page": 0,
+   "text": "The results are in Section 3 on the third page.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "The results are in Section 3 on the third page.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "jump": {
+    "page": 0,
+    "rect": [
+     140.031,
+     657,
+     183.806,
+     670.5
+    ],
+    "text": "Section 3",
+    "target": {
+     "page": 2,
+     "left": 56,
+     "top": 792
+    }
+   }
+  },
+  {
+   "id": 4,
+   "kind": "paragraph",
+   "page": 0,
+   "text": "The tools are published at https://github.com/example/paper-tools for anyone to read.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "The tools are published at https://github.com/example/paper-tools for anyone to read.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ],
+   "address": {
+    "uri": "https://github.com/example/paper-tools",
+    "halves": [
+     [
+      179.732,
+      633,
+      242.774,
+      646.5
+     ],
+     [
+      56,
+      619,
+      173.873,
+      632.5
+     ]
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "kind": "heading",
+   "page": 1,
+   "level": 2,
+   "text": "2 Method",
+   "size": 15,
+   "runs": [
+    {
+     "text": "2 Method",
+     "bold": true,
+     "italic": false,
+     "size": 15
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "kind": "paragraph",
+   "page": 1,
+   "text": "Object facade filter tile outline table kerning boundary incremental monitor logical thread revision permission tag baseline document schedule raster tile outline glyph kerning layer resolution report logical stream revision permission invalidate baseline document facade raster tile outline table repair boundary.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Object facade filter tile outline table kerning boundary incremental monitor logical thread revision permission tag baseline document schedule raster tile outline glyph kerning layer resolution report logical stream revision permission invalidate baseline document facade raster tile outline table repair boundary.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "kind": "paragraph",
+   "page": 1,
+   "text": "Figure 1: accuracy by epoch, drawn as lines and bars rather than a picture.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Figure 1: accuracy by epoch, drawn as lines and bars rather than a picture.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "kind": "heading",
+   "page": 2,
+   "level": 2,
+   "text": "3 Results",
+   "size": 15,
+   "runs": [
+    {
+     "text": "3 Results",
+     "bold": true,
+     "italic": false,
+     "size": 15
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "kind": "paragraph",
+   "page": 2,
+   "text": "Scope page monitor logical thread revision scaling interface budget worker journal filter append trailer throughput frame layer page typeface viewport thread annotation cache tag offset object journal latency append outline table frame layer incremental report signature render annotation scaling tag budget worker journal raster tile percentile throughput frame layer resolution.",
+   "size": 10.5,
+   "runs": [
+    {
+     "text": "Scope page monitor logical thread revision scaling interface budget worker journal filter append trailer throughput frame layer page typeface viewport thread annotation cache tag offset object journal latency append outline table frame layer incremental report signature render annotation scaling tag budget worker journal raster tile percentile throughput frame layer resolution.",
+     "bold": false,
+     "italic": false,
+     "size": 10.5
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "kind": "picture",
+   "page": 2,
+   "name": "Scan",
+   "object": 9,
+   "width": 300,
+   "height": 120,
+   "encodedSha256": "3eb1de5b539637a74f2e947bf8bcfd0dd01a3e402971f78e93137542ad6cb7f2",
+   "box": [
+    56,
+    565.0,
+    356,
+    685.0
+   ]
+  }
+ ],
+ "readingOrder": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "tight": {
+  "page": 0,
+  "lines": [
+   "We measure how a reader sees lines set close together, as a paper sets its",
+   "abstract: ten points on twelve, with a symbol such as × from a face whose",
+   "declared descent reaches almost a whole size below the line it sits on, so a",
+   "box drawn from it overlaps the line beneath and the two lines can be mixed."
+  ],
+  "leading": 12,
+  "size": 10,
+  "descent": -960
+ },
+ "figure": {
+  "page": 1,
+  "box": [
+   96,
+   330,
+   496,
+   590
+  ],
+  "paths": 8,
+  "words": [
+   "Accuracy",
+   "Epoch",
+   "0",
+   "50",
+   "100"
+  ]
+ },
+ "invisible": {
+  "page": 2,
+  "text": "Words a scanner read from the picture",
+  "baseline": 625.0,
+  "size": 12
+ }
+}

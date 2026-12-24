@@ -471,3 +471,41 @@ TEST_CASE("convertFrom/officeEngine defaults to RawPage's own and is kept by nam
     CHECK(tokens == std::vector<std::string>{"firstParty", "officeBridge"});
     CHECK(labels == std::vector<std::string>{"prefs.choice.officeEngine.firstParty", "prefs.choice.officeEngine.officeBridge"});
 }
+
+// Stage 8 guide I-61 and I-58 (M-06): Word's paragraph and run properties are a SEQUENCE in the schema -- an element out
+// of its place is a file Word "repairs". A shaded heading: `w:shd` after the numbering and before `w:bidi`; its white run:
+// `w:color` after the weight and slant and before `w:sz`. A jump: a `w:hyperlink` by `w:anchor` over the run, and the bookmark it names
+// around the target's runs. The control: an unshaded block's runs say no colour, whatever colour they carry -- a white
+// run on Word's white page would be invisible.
+TEST_CASE("docxwriter shades a block with its colour and links a jump to a bookmark", "[core][export][docx][S8-I-58][S8-I-61]")
+{
+    FlowDocument flow;
+    FlowRun white = textRun(QStringLiteral("A white title"), 26.0, true);
+    white.colour = 0xFFFFFFFFu;
+    FlowBlock title = textBlock(FlowKind::Heading, {white});
+    title.level = 1;
+    title.shading = 0xFF1F3361u;
+    title.rightToLeft = true;
+    flow.blocks.push_back(title);
+    FlowRun jump = textRun(QStringLiteral("Section 3"));
+    jump.anchor = QStringLiteral("_RawPage1");
+    FlowRun pale = textRun(QStringLiteral(" in white on no shading"));
+    pale.colour = 0xFFFFFFFFu;
+    flow.blocks.push_back(textBlock(FlowKind::Paragraph, {textRun(QStringLiteral("See ")), jump, pale}));
+    FlowBlock target = textBlock(FlowKind::Heading, {textRun(QStringLiteral("3 Results"), 15.0, true)});
+    target.level = 2;
+    target.anchor = QStringLiteral("_RawPage1");
+    flow.blocks.push_back(target);
+
+    const QString document = partText(DocxWriter::package(flow), "word/document.xml");
+    CHECK(xmlError(*DocxWriter::package(flow).part(QStringLiteral("word/document.xml"))).isEmpty());
+    CHECK(document.contains(QStringLiteral("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"1F3361\"/><w:bidi/>")));
+    CHECK(document.contains(QStringLiteral("<w:b/><w:bCs/><w:color w:val=\"FFFFFF\"/><w:sz w:val=\"52\"/>")));
+    CHECK(document.count(QStringLiteral("<w:color ")) == 1);   // the control: the unshaded white run says none
+    CHECK(document.contains(QStringLiteral("<w:hyperlink w:anchor=\"_RawPage1\" w:history=\"1\"><w:r>")));
+    const QRegularExpression bookmark(QStringLiteral("<w:bookmarkStart w:id=\"(\\d+)\" w:name=\"_RawPage1\"/>(.*)<w:bookmarkEnd w:id=\"\\1\"/>"));
+    const QRegularExpressionMatch around = bookmark.match(document);
+    REQUIRE(around.hasMatch());
+    CHECK(around.captured(2).contains(QStringLiteral("3 Results")));
+    CHECK_FALSE(around.captured(2).contains(QStringLiteral("Section 3")));
+}

@@ -3474,6 +3474,96 @@
         },
         {
             "dpi": 96,
+            "file": "export/paper.pdf",
+            "height": 1123,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 794
+        },
+        {
+            "dpi": 144,
+            "file": "export/paper.pdf",
+            "height": 1684,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1191
+        },
+        {
+            "dpi": 192,
+            "file": "export/paper.pdf",
+            "height": 2246,
+            "page": 0,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1588
+        },
+        {
+            "dpi": 96,
+            "file": "export/paper.pdf",
+            "height": 1123,
+            "page": 1,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 794
+        },
+        {
+            "dpi": 144,
+            "file": "export/paper.pdf",
+            "height": 1684,
+            "page": 1,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1191
+        },
+        {
+            "dpi": 192,
+            "file": "export/paper.pdf",
+            "height": 2246,
+            "page": 1,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1588
+        },
+        {
+            "dpi": 96,
+            "file": "export/paper.pdf",
+            "height": 1123,
+            "page": 2,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 794
+        },
+        {
+            "dpi": 144,
+            "file": "export/paper.pdf",
+            "height": 1684,
+            "page": 2,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1191
+        },
+        {
+            "dpi": 192,
+            "file": "export/paper.pdf",
+            "height": 2246,
+            "page": 2,
+            "substitutions": [
+                "Helvetica -> (engine) [standard-declined]"
+            ],
+            "width": 1588
+        },
+        {
+            "dpi": 96,
             "file": "export/report.pdf",
             "height": 1123,
             "page": 0,
@@ -6695,7 +6785,7 @@
             "width": 1588
         }
     ],
-    "capturedUtc": "2026-12-23T03:19:53Z",
+    "capturedUtc": "2026-12-23T23:03:53Z",
     "pdfiumVersion": "153.0.8009.0",
-    "reason": "Stage 8 T17 (D8-29, guide A-94): a run of code points cut between whole tokens, never inside one -- recaptured, looked at"
+    "reason": "Stage 8 guide I-57, I-58, I-62, I-63 (M-06): first capture of export/paper.pdf's three pages, each looked at before it was kept; additions only"
 }

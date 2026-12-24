@@ -387,8 +387,11 @@ public:
 
     virtual bool isAvailable(Application) const = 0;
     virtual Result<QString> convertToPdf(const QString& sourcePath, Application) = 0;
+    // `stopped` is asked while the suite works (Stage 8 guide I-59): true, and the conversion is ended and answers
+    // `error.office.cancelled`. Empty means nobody can stop it but the implementation's own deadline.
+    using Stopped = std::function<bool()>;
     virtual Result<QString> convertFromPdf(const QString& pdfPath, Application,
-                                           const QString& targetPath) = 0;
+                                           const QString& targetPath, const Stopped& stopped) = 0;
 };
 
 // =======================================================================================

@@ -22,7 +22,9 @@
 #include "core/doc/AnnotationStore.h"
 #include "core/doc/OutlineGenerator.h"
 #include "core/doc/TagTree.h"
+#include "core/export/DocxWriter.h"
 #include "core/export/FlowExport.h"
+#include "core/export/OpcPackage.h"
 #include "core/export/PptxWriter.h"
 #include "core/text/TextSelection.h"
 #include "pdf/ops/ExportOps.h"
@@ -34,6 +36,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QStringList>
 #include <QTemporaryDir>
 
 #include <cmath>
@@ -62,8 +65,7 @@ std::vector<core::FlowPage> readPages(Opened& opened, const std::vector<int>& in
         if (annotations != nullptr)
             for (const std::size_t at : annotations->onPage(index)) {
                 const core::Annotation& annotation = annotations->at(at);
-                if (annotation.subtype == core::AnnotationSubtype::Link && annotation.action.kind == core::OutlineAction::Kind::Uri)
-                    page.links.push_back(core::FlowLink{annotation.rect, annotation.action.uri});
+                if (std::optional<core::FlowLink> link = core::FlowBuilder::linkOf(annotation)) page.links.push_back(std::move(*link));
             }
         if (tags != nullptr) {
             std::vector<core::HeadingLine> headings;
@@ -768,4 +770,199 @@ TEST_CASE("flowexport PowerPoint draws each labelled line where the page did", "
     QFile out(drawn.filePath(QStringLiteral("powerpoint-drawn.json")));
     REQUIRE(out.open(QIODevice::WriteOnly));
     REQUIRE(out.write(QJsonDocument(results).toJson()) > 0);
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// STAGE 8 GUIDE I-56 ... I-63 (M-06, 2026-12-24): `export/paper.pdf` and the slides, through the engine.
+// ------------------------------------------------------------------------------------------------------------------
+
+namespace {
+
+QJsonObject paperItem(const QJsonObject& label, const char* key)
+{
+    for (const QJsonValue& item : label.value(QStringLiteral("flow")).toArray())
+        if (item.toObject().contains(QLatin1String(key))) return item.toObject();
+    return {};
+}
+
+const core::FlowBlock* blockStarting(const core::FlowDocument& flow, const QString& start)
+{
+    for (const core::FlowBlock& block : flow.blocks)
+        if (block.text().startsWith(start)) return &block;
+    return nullptr;
+}
+
+// What `FlowExport::run` hands the disk, kept instead: the main file's bytes.
+core::Result<core::FlowExportReport> exportInMemory(Opened& opened, const std::vector<int>& indices, core::FlowFormat format,
+                                                   std::string& out)
+{
+    core::FlowExportRequest request;
+    request.format = format;
+    request.path = QStringLiteral("memory");
+    request.pages = readPages(opened, indices);
+    auto source = opened.backend.rewriteSource(opened.handle);
+    REQUIRE(source);
+    return core::FlowExport::run(std::move(request), source.value().get(), QString(),
+                                 [&out](const core::FlowFiles& files, const QString&, bool) -> core::Result<qint64> {
+                                     out = files.main;
+                                     return static_cast<qint64>(files.main.size());
+                                 });
+}
+
+} // namespace
+
+// I-57: an abstract set ten points on twelve, with one glyph from a face declaring a descent of -960, comes out as its
+// four lines in order. Before the fix the glyph's loose box reached into the line beneath, the two lines were one band,
+// and their words were interleaved. The control is the same paragraph's lines read from the label, not from the engine.
+TEST_CASE("flowexport I-57: lines set tight around a deep glyph are read in order", "[flowexport][S8-I-57]")
+{
+    auto opened = openCorpus("export/paper.pdf");
+    const QJsonObject label = readLabel("export-paper");
+    const core::FlowDocument flow = core::FlowBuilder::build(readPages(*opened, {0}), QStringLiteral("paper"));
+    QStringList lines;
+    for (const QJsonValue& line : label.value(QStringLiteral("tight")).toObject().value(QStringLiteral("lines")).toArray())
+        lines << line.toString();
+    REQUIRE(lines.size() == 4);
+    const core::FlowBlock* abstract = blockStarting(flow, QStringLiteral("We measure"));
+    REQUIRE(abstract != nullptr);
+    CHECK(abstract->text() == lines.join(QLatin1Char(' ')));
+}
+
+// I-58: a jump to a heading two pages on lands there -- the run carries an anchor and the heading is named by it -- and
+// an address broken over two lines is one address, no space where the line broke.
+TEST_CASE("flowexport I-58: a jump in the document lands on its heading and a broken address is whole", "[flowexport][S8-I-58]")
+{
+    auto opened = openCorpus("export/paper.pdf");
+    const QJsonObject label = readLabel("export-paper");
+    const QString address = paperItem(label, "address").value(QStringLiteral("address")).toObject().value(QStringLiteral("uri")).toString();
+    std::vector<core::FlowPage> read = readPages(*opened, {0, 1, 2});
+    int jumps = 0;
+    for (const core::FlowLink& link : read[0].links) jumps += link.isInternal() ? 1 : 0;
+    REQUIRE(jumps == 1);
+    const core::FlowDocument flow = core::FlowBuilder::build(read, QStringLiteral("paper"));
+    QString anchor;
+    for (const core::FlowBlock& block : flow.blocks)
+        for (const core::FlowRun& run : block.runs)
+            if (!run.anchor.isEmpty()) {
+                CHECK(run.text.contains(QStringLiteral("Section 3")));
+                anchor = run.anchor;
+            }
+    REQUIRE_FALSE(anchor.isEmpty());
+    const core::FlowBlock* results = blockStarting(flow, QStringLiteral("3 Results"));
+    REQUIRE(results != nullptr);
+    CHECK(results->anchor == anchor);
+    const core::FlowBlock* tools = blockStarting(flow, QStringLiteral("The tools are published"));
+    REQUIRE(tools != nullptr);
+    CHECK(tools->text().contains(address));
+    QString linked;
+    for (const core::FlowRun& run : tools->runs)
+        if (run.link == address) linked += run.text;
+    CHECK(linked.trimmed() == address);
+
+    // And as HTML: the jump an in-page link to the heading's id, the address one link.
+    std::string html;
+    REQUIRE(exportInMemory(*opened, {0, 1, 2}, core::FlowFormat::Html, html));
+    const QString page = QString::fromStdString(html);
+    CHECK(page.contains(QStringLiteral("href=\"#%1\"").arg(anchor)));
+    CHECK(page.contains(QStringLiteral("id=\"%1\"").arg(anchor)));
+    CHECK(page.contains(QStringLiteral("href=\"%1\"").arg(address)));
+    CHECK_FALSE(page.contains(QStringLiteral("github. com")));
+}
+
+// I-62: a figure drawn as paths becomes a picture where it stood, and its own words leave the text. Its control: the
+// caption beneath it, which is text, stays text.
+TEST_CASE("flowexport I-62: a figure of paths is placed as a picture and its words leave the text", "[flowexport][S8-I-62]")
+{
+    auto opened = openCorpus("export/paper.pdf");
+    const QJsonObject figure = readLabel("export-paper").value(QStringLiteral("figure")).toObject();
+    const QJsonArray box = figure.value(QStringLiteral("box")).toArray();
+    std::vector<core::FlowPage> read = readPages(*opened, {1});
+    REQUIRE(read.front().model != nullptr);
+    CHECK_FALSE(read.front().model->drawings().empty());
+    const std::vector<core::PdfRect> found = core::FlowBuilder::figuresOf(read.front());
+    REQUIRE(found.size() == 1);
+    // What is DRAWN, not the form's declared box: inside the box, and holding every path -- the axes from (30, 20) to
+    // (390, 250) of the form's space, which stands at the box's lower left (`make-export.py`'s `paper`).
+    const double x0 = box[0].toDouble();
+    const double y0 = box[1].toDouble();
+    CHECK(found.front().left() >= x0 - 1.0);
+    CHECK(found.front().bottom() >= y0 - 1.0);
+    CHECK(found.front().right() <= box[2].toDouble() + 1.0);
+    CHECK(found.front().top() <= box[3].toDouble() + 1.0);
+    CHECK(found.front().left() <= x0 + 30.0);
+    CHECK(found.front().bottom() <= y0 + 20.0);
+    CHECK(found.front().right() >= x0 + 390.0);
+    CHECK(found.front().top() >= y0 + 250.0);
+    // No figure on a page of text and a JPEG: the scan is a picture already, and nothing else is drawn.
+    CHECK(core::FlowBuilder::figuresOf(readPages(*opened, {2}).front()).empty());
+
+    std::string html;
+    const auto report = exportInMemory(*opened, {1}, core::FlowFormat::Html, html);
+    REQUIRE(report);
+    CHECK(report.value().figures == 1);
+    CHECK(report.value().pictures == 1);
+    const QString page = QString::fromStdString(html);
+    CHECK(page.contains(QStringLiteral("<img")));
+    CHECK_FALSE(page.contains(QStringLiteral("Accuracy")));
+    CHECK(page.contains(QStringLiteral("Figure 1: accuracy by epoch")));
+}
+
+// I-63: words set invisibly over a scan are read as invisible, and a slide keeps them as text nobody sees -- in RawPage's
+// reading of the page, the flow; in PowerPoint's, a run filled at no opacity. Its control: the visible heading's runs
+// are not.
+TEST_CASE("flowexport I-63: a scan's invisible words stay invisible on a slide", "[flowexport][S8-I-63]")
+{
+    auto opened = openCorpus("export/paper.pdf");
+    const QString words = readLabel("export-paper").value(QStringLiteral("invisible")).toObject().value(QStringLiteral("text")).toString();
+    std::vector<core::FlowPage> read = readPages(*opened, {2});
+    REQUIRE(read.front().model != nullptr);
+    QString invisible;
+    for (const core::text::TextChar& c : read.front().model->chars())
+        if (c.isInvisible()) invisible += QString::fromUcs4(&c.codepoint, 1);
+    CHECK(invisible.remove(QLatin1Char(' ')) == QString(words).remove(QLatin1Char(' ')));
+    const core::FlowDocument flow = core::FlowBuilder::build(read, QStringLiteral("paper"));
+    bool hidden = false;
+    bool shown = false;
+    for (const core::FlowLayoutPage& page : flow.layout)
+        for (const core::FlowLine& line : page.lines)
+            for (const core::FlowPiece& piece : line.pieces) {
+                if (piece.text.contains(QStringLiteral("scanner"))) hidden = piece.invisible;
+                if (piece.text.contains(QStringLiteral("Results"))) shown = !piece.invisible;
+            }
+    CHECK(hidden);
+    CHECK(shown);
+    const core::OpcPackage deck = core::PptxWriter::package(flow);
+    const std::string* slide = deck.part(QStringLiteral("ppt/slides/slide1.xml"));
+    REQUIRE(slide != nullptr);
+    CHECK(QString::fromStdString(*slide).contains(QStringLiteral("<a:alpha val=\"0\"/>")));
+}
+
+// I-56 AND I-61: a slide's white title on its blue bar. PowerPoint keeps the title's colour over the page's own picture;
+// Word, which has no picture behind, keeps it only with the bar's colour as the paragraph's shading -- both or neither.
+TEST_CASE("flowexport I-56 I-61: a white title on a coloured bar keeps both its colour and the bar", "[flowexport][S8-I-56][S8-I-61]")
+{
+    auto opened = openCorpus("export/slides.pdf");
+    const core::FlowDocument flow = core::FlowBuilder::build(readPages(*opened, {0}), QStringLiteral("slides"));
+    const core::FlowBlock* title = blockStarting(flow, QStringLiteral("Getting documents out"));
+    REQUIRE(title != nullptr);
+    REQUIRE(title->shading.has_value());
+    // `0.12 0.2 0.38 rg`, to the nearest of 255.
+    CHECK(*title->shading == 0xFF1F3361u);
+    REQUIRE_FALSE(title->runs.empty());
+    CHECK(title->runs.front().colour == 0xFFFFFFFFu);
+    // Control: a bullet beneath, on the white page, is black and unshaded.
+    const core::FlowBlock* bullet = nullptr;
+    for (const core::FlowBlock& block : flow.blocks)
+        if (block.kind == core::FlowKind::ListItem) bullet = bullet ? bullet : &block;
+    REQUIRE(bullet != nullptr);
+    CHECK_FALSE(bullet->shading.has_value());
+    CHECK(bullet->runs.front().colour == 0xFF000000u);
+
+    const core::OpcPackage deck = core::PptxWriter::package(flow);
+    const QString slide = QString::fromStdString(*deck.part(QStringLiteral("ppt/slides/slide1.xml")));
+    CHECK(slide.contains(QStringLiteral("<a:srgbClr val=\"FFFFFF\"")));
+    const core::OpcPackage document = core::DocxWriter::package(flow);
+    const QString body = QString::fromStdString(*document.part(QStringLiteral("word/document.xml")));
+    CHECK(body.contains(QStringLiteral("w:fill=\"1F3361\"")));
+    CHECK(body.contains(QStringLiteral("<w:color w:val=\"FFFFFF\"/>")));
 }

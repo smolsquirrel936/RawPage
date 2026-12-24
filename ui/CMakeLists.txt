@@ -394,6 +394,8 @@ add_library(rawpage_ui STATIC
     dialogs/ExportDialog.cpp
     dialogs/TextExportDialog.h
     dialogs/TextExportDialog.cpp
+    dialogs/ExportProgressDialog.h
+    dialogs/ExportProgressDialog.cpp
     # Stage 8 T13 (D8-24, D8-25): what to print, on what, how -- and the plan previewed by drawing it.
     dialogs/PrintDialog.h
     dialogs/PrintDialog.cpp

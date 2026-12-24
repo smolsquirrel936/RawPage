@@ -42,6 +42,15 @@
 // colour, and a table drawn inside a form XObject is not seen. That is the bound the table detector
 // inherits.
 //
+// AND, SINCE STAGE 8 GUIDE I-56 … I-63 (2026-12-24), WHAT AN EXPORT NEEDS TO KEEP THE PAGE'S LOOK:
+//   * each character's FILL COLOUR (`TextChar::fill`, ARGB) and whether it is drawn at all -- a scan's
+//     OCR layer is text in render mode 3, INVISIBLE (`CharFlag::Invisible`), there to be found and not seen;
+//   * the page's FILLED RECTANGLES that are not white (`fills()`): a title bar under white text (I-61);
+//   * the page's DRAWINGS (`drawings()`): each top-level form XObject that holds paths -- a figure a
+//     typesetter included, as pdfTeX includes a chart (I-62). Only forms: a figure drawn straight on the
+//     page, path by path, is not one, and that is the bound the figure finder inherits.
+// None of these is read by selection, find or the comparison; they are facts, and the export decides.
+//
 // It is not a reading order: lines, blocks, columns and the order a person reads them in are
 // `core/text/LayoutAnalyzer`'s (Stage 5 T4, D5-6). It is not a normalized string: NFKC, case
 // folding and diacritics are `core/text/TextNormalizer`'s (T4, D5-5). And it holds no engine type
@@ -73,6 +82,7 @@ enum class CharFlag : std::uint8_t {
     Generated = 1u << 0,
     Hyphen = 1u << 1,
     Unmapped = 1u << 2,
+    Invisible = 1u << 3,   // Stage 8 guide I-63: drawn in text render mode 3 -- an OCR layer
 };
 
 constexpr std::uint8_t operator|(CharFlag a, CharFlag b) noexcept
@@ -129,6 +139,11 @@ struct TextChar {
 
     std::uint8_t flags = 0;
 
+    // Stage 8 guide I-56: the colour the glyph is FILLED with, as 0xAARRGGBB -- opaque black where the
+    // engine could not say. A stroked-only glyph reports its fill all the same; that is the bound.
+    std::uint32_t fill = 0xFF000000u;
+
+    bool isInvisible() const noexcept { return has(CharFlag::Invisible); }
     bool isGenerated() const noexcept { return has(CharFlag::Generated); }
     bool isHyphen() const noexcept { return has(CharFlag::Hyphen); }
     bool isUnmapped() const noexcept { return has(CharFlag::Unmapped); }
@@ -136,6 +151,19 @@ struct TextChar {
     {
         return (flags & static_cast<std::uint8_t>(flag)) != 0;
     }
+};
+
+// Stage 8 guide I-61: a filled, axis-aligned rectangle the page draws, and its colour (0xAARRGGBB).
+struct PageFill {
+    PdfRect box;
+    std::uint32_t argb = 0xFF000000u;
+};
+
+// Stage 8 guide I-62: a form XObject the page draws at its top level that holds paths -- where it lands
+// on the page, and how many paths it holds at any depth.
+struct PageDrawing {
+    PdfRect box;
+    int paths = 0;
 };
 
 class PageTextModel {
@@ -170,6 +198,14 @@ public:
     void addRule(const PdfRect& rule);
     const std::vector<PdfRect>& rules() const noexcept { return rules_; }
 
+    // Stage 8 guide I-61, I-62 (see the header). A fill that is near white, or smaller than a character
+    // (`kFillMinSide` in either direction), is refused -- white is what an export lays text on anyway; a
+    // drawing of no paths or of no area is refused. Each list is bounded (`kMaxGraphics`).
+    void addFill(const PageFill& fill);
+    const std::vector<PageFill>& fills() const noexcept { return fills_; }
+    void addDrawing(const PageDrawing& drawing);
+    const std::vector<PageDrawing>& drawings() const noexcept { return drawings_; }
+
     // --- Reading ------------------------------------------------------------------------------
     const std::vector<TextChar>& chars() const noexcept { return chars_; }
     const std::vector<FontIdentity>& fonts() const noexcept { return fonts_; }
@@ -200,7 +236,12 @@ private:
     std::vector<TextChar> chars_;
     std::vector<FontIdentity> fonts_;
     std::vector<PdfRect> rules_;
+    std::vector<PageFill> fills_;
+    std::vector<PageDrawing> drawings_;
 };
+
+inline constexpr double kFillMinSide = 4.0;
+inline constexpr std::size_t kMaxGraphics = 2000;
 
 // The thickness a path may have and still be a rule, and the length it needs to be one. A table's
 // rules are hairlines to a point or two; a character-sized dash is not a rule.

@@ -8,8 +8,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "ui/dialogs/ExportProgressDialog.h"
 #include "ui/dialogs/TextExportDialog.h"
 
+#include <QLineEdit>
+#include <QPointer>
+#include <QPushButton>
 #include <QRadioButton>
 
 using namespace rawpage;
@@ -116,4 +120,88 @@ TEST_CASE("text export dialog: Excel offers its sheets and PowerPoint nothing of
     CHECK(slides.choice().engine == core::OfficeEngine::FirstParty);
     // Control: the same buttons are found and shown where they belong, so isHidden is not true of every button.
     CHECK_FALSE(button(slides, "flowPagesAll")->isHidden());
+}
+
+// Stage 8 guide I-54, the user's at M-06: every export dialog opens at least 750 by 450 of Qt's units -- what the user
+// asked for on the 4K monitor -- its content's size where that is more, and the dialog sizer still caps it to its screen
+// (A-148's rule, I-48's precedent). The control: what each format's own layout asks is less, which is the size it opened at.
+TEST_CASE("text export dialog I-54: every format asks to open at 750 by 450 at least", "[textexportdialog][S8-I-54]")
+{
+    CHECK(TextExportDialog::openingSize() == QSize(750, 450));
+    for (const core::FlowFormat format : {core::FlowFormat::Text, core::FlowFormat::Html, core::FlowFormat::Rtf, core::FlowFormat::Docx,
+                                          core::FlowFormat::Xlsx, core::FlowFormat::Pptx}) {
+        INFO("format " << static_cast<int>(format));
+        TextExportDialog dialog(offerOf(format, core::OfficeEngine::FirstParty, true));
+        CHECK(dialog.sizeHint().width() >= 750);
+        CHECK(dialog.sizeHint().height() >= 450);
+        // The control: the layout alone asks less in one direction at least, so the floor is what made it larger.
+        const QSize own = dialog.QDialog::sizeHint();
+        CHECK((own.width() < 750 || own.height() < 450));
+    }
+}
+
+// Stage 8 guide I-55, the user's at M-06: a person who will not replace the file there is given the SAME dialog back --
+// every choice as they left it -- with the name, not its folder or extension, chosen to type over.
+// NOT COVERED (convention 19): that `MainWindow::exportFlow` shows it again on a no -- `exec()` offscreen shows nobody;
+// M-06's re-walk does, and `tst_flowexportproduct.cpp` holds that an answered no starts no run.
+TEST_CASE("text export dialog I-55: shown again, the choices kept and the name chosen", "[textexportdialog][S8-I-55]")
+{
+    TextExportDialog dialog(offerOf(core::FlowFormat::Docx, core::OfficeEngine::FirstParty, true));
+    button(dialog, "flowPagesCurrent")->setChecked(true);
+    auto* path = dialog.findChild<QLineEdit*>(QStringLiteral("flowPath"));
+    REQUIRE(path != nullptr);
+    dialog.chooseAnotherName();
+    CHECK(path->selectedText() == QStringLiteral("report"));
+    CHECK(path->selectionStart() == QStringLiteral("C:/nowhere/").size());
+    CHECK(path->text() == QStringLiteral("C:/nowhere/report.docx"));
+    CHECK(dialog.choice().pages == TextExportDialog::Pages::Current);   // kept
+}
+
+// Stage 8 guide I-60: the export's own window, alone. Closed while it works -- Escape, the cross -- it asks once to
+// cancel and is gone; closed when finished, or dismissed by its owner, it asks nothing. Its first build overrode
+// `reject` to call `close()`, which `QDialog::closeEvent` calls back into: the nested close was refused and the window
+// stayed open (found by `[I-60]`'s product case on its first run).
+TEST_CASE("export progress window I-60: closing it while it works is one cancel, and it closes", "[textexportdialog][S8-I-60]")
+{
+    int asked = 0;
+    {
+        // On the heap, as the window makes it: it deletes itself on close (`WA_DeleteOnClose`).
+        QPointer<ui::ExportProgressDialog> held(new ui::ExportProgressDialog(QStringLiteral("Export to Word")));
+        ui::ExportProgressDialog& window = *held;
+        QObject::connect(&window, &ui::ExportProgressDialog::cancelRequested, [&asked] { ++asked; });
+        window.show();
+        window.setStep(QStringLiteral("Reading"), 4, [] { return 2; });
+        CHECK(window.state() == ui::ExportProgressDialog::State::Working);
+        CHECK(window.stepText() == QStringLiteral("Reading"));
+        window.reject();
+        CHECK(asked == 1);
+        CHECK_FALSE(window.isVisible());
+        delete held.data();
+    }
+    {
+        // On the heap, as the window makes it: it deletes itself on close (`WA_DeleteOnClose`).
+        QPointer<ui::ExportProgressDialog> held(new ui::ExportProgressDialog(QStringLiteral("Export to Word")));
+        ui::ExportProgressDialog& window = *held;
+        QObject::connect(&window, &ui::ExportProgressDialog::cancelRequested, [&asked] { ++asked; });
+        window.show();
+        window.finish(QStringLiteral("Exported."), QString());
+        CHECK(window.state() == ui::ExportProgressDialog::State::Done);
+        CHECK(window.outcomeText() == QStringLiteral("Exported."));
+        CHECK(window.findChild<QPushButton*>(QStringLiteral("flowProgressClose"))->isVisibleTo(&window));
+        CHECK_FALSE(window.findChild<QPushButton*>(QStringLiteral("flowProgressOpenFile"))->isVisibleTo(&window));   // no file
+        window.findChild<QPushButton*>(QStringLiteral("flowProgressClose"))->click();
+        CHECK_FALSE(window.isVisible());
+        delete held.data();
+    }
+    {
+        // On the heap, as the window makes it: it deletes itself on close (`WA_DeleteOnClose`).
+        QPointer<ui::ExportProgressDialog> held(new ui::ExportProgressDialog(QStringLiteral("Export to Word")));
+        ui::ExportProgressDialog& window = *held;
+        QObject::connect(&window, &ui::ExportProgressDialog::cancelRequested, [&asked] { ++asked; });
+        window.show();
+        window.dismiss();
+        CHECK_FALSE(window.isVisible());
+        delete held.data();
+    }
+    CHECK(asked == 1);   // the first window's, and no other
 }

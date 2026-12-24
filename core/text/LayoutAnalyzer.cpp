@@ -15,6 +15,8 @@ namespace {
 constexpr double kLineGapEm = 0.8;          // a horizontal gap wider than this ends a line
 constexpr double kWordGapEm = 0.15;         // ... and one wider than this, between non-spaces, is a word gap
 constexpr double kBandOverlap = 0.5;        // share of the smaller height two boxes must overlap
+constexpr double kGlyphReachBelow = 0.35;   // Stage 8 guide I-57: how far below its baseline an upright glyph's
+constexpr double kGlyphReachAbove = 1.1;    // box may reach, and above, in sizes, for the bands
 constexpr double kVerticalColumnEm = 0.2;   // centre-line tolerance for a vertical line
 constexpr double kVerticalGapEm = 0.5;      // the most a vertical line's glyphs may be apart
 constexpr double kSquareRatio = 0.6;        // a vertical glyph is at least this wide for its height
@@ -360,11 +362,21 @@ PageLayout LayoutAnalyzer::analyze(const PageTextModel& model, const TagTree* ta
         g.x1 = std::max(b.left(), b.right());
         g.y0 = std::min(b.bottom(), b.top());
         g.y1 = std::max(b.bottom(), b.top());
+        g.size = glyphSize(c);
+        // A LOOSE BOX IS THE FONT'S, NOT THE GLYPH'S (Stage 8 guide I-57). The engine sizes it from the font's declared
+        // ascent and descent, and a math font declares the reach of its tallest sign: TeX's `CMSY10` says `/Descent
+        // -960`, so a `×` at 10 pt reaches 9.6 pt below its baseline -- into the next line, 12 pt down -- and the band
+        // below took both lines and read their letters left to right, interleaved. An upright glyph's extent is
+        // therefore held to a text line's own reach about its baseline; a box inside that reach is unchanged, which is
+        // every ordinary font's.
+        if (finite(c.angle) && std::abs(c.angle) < 1e-3 && c.origin.y >= g.y0 && c.origin.y <= g.y1) {
+            g.y0 = std::max(g.y0, c.origin.y - kGlyphReachBelow * g.size);
+            g.y1 = std::min(g.y1, c.origin.y + kGlyphReachAbove * g.size);
+        }
         g.cx = (g.x0 + g.x1) / 2.0;
         g.cy = (g.y0 + g.y1) / 2.0;
         g.ox = c.origin.x;
         g.oy = c.origin.y;
-        g.size = glyphSize(c);
         g.cp = c.codepoint;
         g.space = isSpaceCodepoint(c.codepoint);
         // A DEGENERATE BOX is given a height from the origin and the size. PDFium reports a space

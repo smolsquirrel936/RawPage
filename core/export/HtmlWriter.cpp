@@ -36,9 +36,12 @@ QString runsHtml(const std::vector<FlowRun>& runs, double base)
     while (i < runs.size()) {
         // A link holds every run that carries it, one after another.
         const QString link = runs[i].link;
+        const QString anchor = link.isEmpty() ? runs[i].anchor : QString();   // Stage 8 guide I-58: a jump in the document
         std::size_t end = i + 1;
         if (!link.isEmpty())
             while (end < runs.size() && runs[end].link == link) ++end;
+        else if (!anchor.isEmpty())
+            while (end < runs.size() && runs[end].link.isEmpty() && runs[end].anchor == anchor) ++end;
         QString inner;
         for (std::size_t r = i; r < end; ++r) {
             const FlowRun& run = runs[r];
@@ -51,6 +54,8 @@ QString runsHtml(const std::vector<FlowRun>& runs, double base)
         }
         if (!link.isEmpty() && FlowBuilder::isKeptAddress(link))
             inner = QStringLiteral("<a href=\"%1\">%2</a>").arg(HtmlWriter::escaped(link.trimmed()), inner);
+        else if (!anchor.isEmpty())
+            inner = QStringLiteral("<a href=\"#%1\">%2</a>").arg(HtmlWriter::escaped(anchor), inner);
         out += inner;
         i = end;
     }
@@ -62,6 +67,7 @@ QString attributes(const FlowBlock& block, double base)
     QString out;
     if (base > 0.0) out += QStringLiteral(" style=\"font-size:%1\"").arg(points(base));
     if (block.rightToLeft) out += QStringLiteral(" dir=\"rtl\"");
+    if (!block.anchor.isEmpty()) out += QStringLiteral(" id=\"%1\"").arg(HtmlWriter::escaped(block.anchor));   // Stage 8 guide I-58
     return out;
 }
 
@@ -117,6 +123,9 @@ FlowFiles HtmlWriter::write(const FlowDocument& flow, Pictures pictures, const Q
     int pictureNumber = 0;
     for (const FlowBlock& block : flow.blocks) {
         if (block.kind != FlowKind::ListItem) closeList();
+        // A table or a picture a jump lands on: the place named before it (Stage 8 guide I-58).
+        if (!block.anchor.isEmpty() && (block.kind == FlowKind::Table || block.kind == FlowKind::Picture))
+            body += QStringLiteral("<a id=\"%1\"></a>\n").arg(HtmlWriter::escaped(block.anchor));
         switch (block.kind) {
         case FlowKind::Heading: {
             const double base = baseSize(block.runs);

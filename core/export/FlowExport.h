@@ -13,6 +13,10 @@
 // the caller -- the window through `PageWorkRunner`, a case from the engine -- because the text extractor is the
 // engine's, and so are its threads.
 //
+// FIGURES (Stage 8 guide I-62): in HTML, RTF and Word, each part of a page `FlowBuilder::figuresOf` finds drawn as vector
+// graphics is placed as a picture of itself (`RewriteSource::pageRegions`, at `figureDpi`), the pictures inside it and its
+// own text left to that picture. A figure that could not be drawn keeps its text, and is counted in `picturesLeft`.
+//
 // WITHOUT PICTURES, AND SAID: a document no snapshot is taken of -- an encrypted one (`error.pdf.encrypted`, D8-35), one
 // whose two readings disagree -- is still exported, its text whole, and the report names why its pictures are not there
 // (`picturesRefused`). Plain text carries no picture, so it asks for none.
@@ -31,6 +35,7 @@
 
 #include <QString>
 
+#include <atomic>
 #include <functional>
 #include <vector>
 
@@ -57,6 +62,8 @@ struct FlowExportRequest {
     XlsxWriter::Names sheetNames;
     // Stage 8 T16: PowerPoint's pictures without text, in dots per inch.
     int backdropDpi = 150;
+    // Stage 8 guide I-62: a figure drawn as vector graphics, placed as a picture in HTML, RTF and Word, in dots per inch.
+    int figureDpi = 200;
 };
 
 struct FlowExportReport {
@@ -65,7 +72,8 @@ struct FlowExportReport {
     int pages = 0;
     int blocks = 0;               // headings, paragraphs, list items, tables and pictures
     int pictures = 0;             // PowerPoint: the pages drawn behind its slides
-    int picturesLeft = 0;         // placements whose image could not be read; PowerPoint: pages not drawn
+    int picturesLeft = 0;         // placements whose image could not be read, and figures not drawn; PowerPoint: pages not drawn
+    int figures = 0;              // Stage 8 guide I-62: figures drawn as vector graphics, placed as pictures
     QString picturesRefused;      // the key the snapshot was refused by; empty when pictures were read or not asked
     int unmapped = 0;
     int furnitureLeftOut = 0;
@@ -84,8 +92,10 @@ public:
     using WriteFiles = std::function<Result<qint64>(const FlowFiles& files, const QString& path, bool overwrite)>;
 
     // `source` may be null -- or `sourceRefusal` set -- for a document no snapshot was taken of: no pictures, said.
+    // `cancelled` (Stage 8 guide I-60), when given, is read between the steps -- the pictures, the figures, the build,
+    // the write -- and true answers `error.export.cancelled` with nothing written; once the write has begun it finishes.
     static Result<FlowExportReport> run(FlowExportRequest request, RewriteSource* source, const QString& sourceRefusal,
-                                        const WriteFiles& write);
+                                        const WriteFiles& write, const std::atomic<bool>* cancelled = nullptr);
 
     // The bytes alone: what `run` writes, and what a case reads without a disk. Refused only as a package is
     // (`OpcPackage::bytes`).

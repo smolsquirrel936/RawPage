@@ -4522,6 +4522,10 @@
         <translation>Word did not finish within %1 seconds and was stopped.</translation>
     </message>
     <message>
+        <source>error.office.cancelled</source>
+        <translation>Word was stopped before it finished.</translation>
+    </message>
+    <message>
         <source>error.office.failed</source>
         <translation>Word could not convert the document (%1).</translation>
     </message>
@@ -10465,6 +10469,34 @@
     <message>
         <source>exports.flowNoTables</source>
         <translation>No table was found, so each page is a sheet.</translation>
+    </message>
+    <message>
+        <source>exports.progressElapsed</source>
+        <translation>Elapsed %1</translation>
+    </message>
+    <message>
+        <source>exports.progressStopping</source>
+        <translation>Stopping…</translation>
+    </message>
+    <message>
+        <source>exports.progressOpenFile</source>
+        <translation>Open File</translation>
+    </message>
+    <message>
+        <source>exports.progressOpenFolder</source>
+        <translation>Open Folder</translation>
+    </message>
+    <message>
+        <source>exports.progressClose</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>exports.progressWordHint</source>
+        <translation>Word converts the whole document in one go and says nothing until it has finished. A large document can take several minutes; Cancel stops Word.</translation>
+    </message>
+    <message>
+        <source>exports.progressFailed</source>
+        <translation>The export did not finish.</translation>
     </message>
 </context>
 <context>

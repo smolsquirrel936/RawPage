@@ -1,5 +1,7 @@
 #include "core/export/FlowDocument.h"
 
+#include "core/doc/Annotation.h"
+
 #include "core/text/LayoutAnalyzer.h"
 #include "core/text/PageTextModel.h"
 #include "core/text/TextSelection.h"
@@ -43,6 +45,12 @@ double roundHalf(double size)
     return std::round(size * 2.0) / 2.0;
 }
 
+// Where a jump in the document lands, until `Builder::resolveAnchors` names the block there (Stage 8 guide I-58).
+QString targetKey(const FlowLink& link)
+{
+    return QStringLiteral("@%1:%2").arg(link.page).arg(std::isfinite(link.top) ? QString::number(link.top, 'f', 2) : QStringLiteral("top"));
+}
+
 // The runs a span of the reading makes -- `ReflowText`'s rules (D5-5's hyphen, one space for a drawn one, a break inside
 // a block a space) with what reflow leaves out kept: the face, the link, and an unmapped glyph as a PLACEHOLDER.
 class RunBuilder {
@@ -74,11 +82,12 @@ public:
             if (lastHyphen_ && lineBreak) {
                 // `exam-` / `ple` joins; `North-` / `West` keeps its hyphen and takes no space (D5-5).
                 if (!c.isUnmapped() && QChar::isLower(c.codepoint)) dropTrailingHyphen();
-            } else if (pendingSpace_) {
-                appendSeparator();
             }
-            pendingSpace_ = false;
             const FlowRun style = styleOf(c);
+            // A WEB ADDRESS BROKEN OVER TWO LINES is one word (Stage 8 guide I-58): where the link goes on across the
+            // break and the address holds its two halves joined, the break is no space.
+            if (!(lastHyphen_ && lineBreak) && pendingSpace_ && !(lineBreak && continuesAddress(style, c))) appendSeparator();
+            pendingSpace_ = false;
             if (c.isUnmapped()) {
                 append(style, scalarOf(kPlaceholder));
                 lastHyphen_ = false;
@@ -92,10 +101,22 @@ public:
     }
 
 private:
+    // `c`, after a line break, goes on with the address of the run before: same link, and the run's last word with `c`
+    // joined to it is in the address.
+    bool continuesAddress(const FlowRun& style, const TextChar& c) const
+    {
+        if (style.link.isEmpty() || c.isUnmapped() || runs_.empty() || runs_.back().link != style.link) return false;
+        const QString& before = runs_.back().text;
+        const qsizetype space = before.lastIndexOf(QLatin1Char(' '));
+        const QString word = (space < 0 ? before : before.mid(space + 1)) + scalarOf(c.codepoint);
+        return word.size() > 1 && style.link.contains(word);
+    }
+
     FlowRun styleOf(const TextChar& c) const
     {
         FlowRun style;
         style.size = roundHalf(c.fontSize);
+        style.colour = c.fill;
         if (const text::FontIdentity* font = reading_.model().fontOf(c)) {
             style.bold = font->isBold();
             style.italic = font->isItalic();
@@ -104,7 +125,8 @@ private:
         const PdfPoint centre{c.box.left() + c.box.size.width / 2.0, c.box.bottom() + c.box.size.height / 2.0};
         for (const FlowLink& link : page_.links)
             if (link.rect.contains(centre)) {
-                style.link = link.uri;
+                if (link.isInternal()) style.anchor = targetKey(link);
+                else style.link = link.uri;
                 break;
             }
         return style;
@@ -244,8 +266,9 @@ public:
             PageWork work;
             work.in = &page;
             if (page.model) {
-                work.reading = PageReading::build(page.model);
-                flow_.unmapped += static_cast<int>(page.model->unmappedCount());
+                const std::shared_ptr<const PageTextModel> model = page.figures.empty() ? page.model : withoutFigures(*page.model, page.figures);
+                work.reading = PageReading::build(model);
+                flow_.unmapped += static_cast<int>(model->unmappedCount());
             } else {
                 ++flow_.pagesUnread;
             }
@@ -259,10 +282,81 @@ public:
             emitLayout(work);
             emitPage(work);
         }
+        resolveAnchors();
         return std::move(flow_);
     }
 
 private:
+    // THE PAGE WITHOUT ITS FIGURES' TEXT (Stage 8 guide I-62): every character whose centre stands in a figure placed as
+    // a picture is the picture's. The fonts keep their indices -- each is added in order, and they are distinct already.
+    static std::shared_ptr<const PageTextModel> withoutFigures(const PageTextModel& model, const std::vector<PdfRect>& figures)
+    {
+        auto out = std::make_shared<PageTextModel>(model.pageIndex());
+        for (const text::FontIdentity& font : model.fonts()) (void)out->addFont(font);
+        for (const TextChar& c : model.chars()) {
+            const PdfPoint centre{c.box.left() + c.box.size.width / 2.0, c.box.bottom() + c.box.size.height / 2.0};
+            if (std::none_of(figures.begin(), figures.end(), [&](const PdfRect& figure) { return figure.contains(centre); }))
+                out->append(c);
+        }
+        for (const PdfRect& rule : model.rules()) out->addRule(rule);
+        for (const text::PageFill& fill : model.fills()) out->addFill(fill);
+        return out;
+    }
+
+    // THE JUMPS IN THE DOCUMENT (Stage 8 guide I-58): each place a run jumps to is given to the block that stands there --
+    // the nearest whose top is at or below the place, on its page; the page's first when the place is its top or above
+    // every block -- and named; a place on a page not exported is no jump.
+    void resolveAnchors()
+    {
+        std::map<QString, QString> names;   // target key -> block anchor, empty for none
+        const auto nameOf = [&](const QString& key) -> QString {
+            if (const auto known = names.find(key); known != names.end()) return known->second;
+            const qsizetype colon = key.indexOf(QLatin1Char(':'));
+            const int page = key.mid(1, colon - 1).toInt();
+            bool finiteTop = false;
+            const double top = key.mid(colon + 1).toDouble(&finiteTop);
+            FlowBlock* first = nullptr;
+            FlowBlock* best = nullptr;
+            for (FlowBlock& block : flow_.blocks) {
+                if (block.page != page || block.kind == FlowKind::PageBreak) continue;
+                if (first == nullptr) first = &block;
+                if (finiteTop && block.box.top() <= top + 1.0 && (best == nullptr || block.box.top() > best->box.top())) best = &block;
+            }
+            FlowBlock* target = best != nullptr ? best : first;
+            QString name;
+            if (target != nullptr) {
+                if (target->anchor.isEmpty()) target->anchor = QStringLiteral("_RawPage%1").arg(++anchors_);
+                name = target->anchor;
+            }
+            names.emplace(key, name);
+            return name;
+        };
+        const auto resolve = [&](std::vector<FlowRun>& runs) {
+            for (FlowRun& run : runs)
+                if (run.anchor.startsWith(QLatin1Char('@'))) run.anchor = nameOf(run.anchor);
+        };
+        for (std::size_t b = 0; b < flow_.blocks.size(); ++b) {
+            resolve(flow_.blocks[b].runs);
+            for (FlowCell& cell : flow_.blocks[b].cells) resolve(cell.runs);
+        }
+    }
+
+    // THE FILL A BLOCK STANDS ON (Stage 8 guide I-61): the smallest filled rectangle holding nine tenths of its box.
+    static std::optional<std::uint32_t> shadingOf(const PageTextModel& model, const PdfRect& box)
+    {
+        const double area = box.size.width * box.size.height;
+        if (!(area > 0.0)) return std::nullopt;
+        const text::PageFill* best = nullptr;
+        for (const text::PageFill& fill : model.fills()) {
+            const double w = std::min(box.right(), fill.box.right()) - std::max(box.left(), fill.box.left());
+            const double h = std::min(box.top(), fill.box.top()) - std::max(box.bottom(), fill.box.bottom());
+            if (w <= 0.0 || h <= 0.0 || w * h < 0.9 * area) continue;
+            if (best == nullptr || fill.box.size.width * fill.box.size.height < best->box.size.width * best->box.size.height) best = &fill;
+        }
+        if (best == nullptr) return std::nullopt;
+        return best->argb | 0xFF000000u;
+    }
+
     // The size most mapped, shown characters are set in, every page counted.
     double bodySize() const
     {
@@ -444,6 +538,8 @@ private:
                     if (!c.isGenerated()) {
                         piece.left = placed ? std::min(piece.left, c.box.left()) : c.box.left();
                         piece.right = placed ? std::max(piece.right, c.box.right()) : c.box.right();
+                        if (!placed) piece.colour = c.fill;
+                        piece.invisible = placed ? piece.invisible && c.isInvisible() : c.isInvisible();
                         placed = true;
                         previous = &c;
                     }
@@ -738,6 +834,11 @@ private:
                 emitLines(block, start, b.lines.size() - 1, marker);
             }
         }
+        // Stage 8 guide I-61: a block set on a filled rectangle keeps the fill.
+        if (work.reading && !work.reading->model().fills().empty())
+            for (FlowBlock& block : blocks)
+                if (block.kind == FlowKind::Heading || block.kind == FlowKind::Paragraph || block.kind == FlowKind::ListItem)
+                    block.shading = shadingOf(work.reading->model(), block.box);
         // Pictures, each before the first block that starts below its top.
         for (const FlowPicture& picture : work.in->pictures) {
             FlowBlock out;
@@ -934,6 +1035,7 @@ private:
     FlowDocument flow_;
     std::map<double, int> levels_;
     bool tagged_ = false;
+    int anchors_ = 0;
 };
 
 QJsonArray boxJson(const PdfRect& box)
@@ -948,6 +1050,7 @@ QJsonArray runsJson(const std::vector<FlowRun>& runs)
         QJsonObject one{{QStringLiteral("text"), run.text}, {QStringLiteral("size"), run.size}, {QStringLiteral("bold"), run.bold},
                         {QStringLiteral("italic"), run.italic}, {QStringLiteral("face"), run.face}};
         if (!run.link.isEmpty()) one.insert(QStringLiteral("link"), run.link);
+        if (!run.anchor.isEmpty()) one.insert(QStringLiteral("anchor"), run.anchor);
         out.append(one);
     }
     return out;
@@ -990,6 +1093,62 @@ FlowDocument FlowBuilder::build(const std::vector<FlowPage>& pages, const QStrin
 {
     Builder builder(pages);
     return builder.run(title);
+}
+
+std::vector<PdfRect> FlowBuilder::figuresOf(const FlowPage& page)
+{
+    std::vector<PdfRect> out;
+    if (!page.model) return out;
+    const double pageArea = page.box.size.width * page.box.size.height;
+    for (const text::PageDrawing& drawing : page.model->drawings()) {
+        // Inside the page: what a drawing reaches past the crop box is not shown.
+        const double left = std::max(drawing.box.left(), page.box.left()), right = std::min(drawing.box.right(), page.box.right());
+        const double bottom = std::max(drawing.box.bottom(), page.box.bottom()), top = std::min(drawing.box.top(), page.box.top());
+        if (drawing.paths < kFigureMinPaths || right - left < kFigureMinSide || top - bottom < kFigureMinSide) continue;
+        const PdfRect box{{left, bottom}, {right - left, top - bottom}};
+        const double area = box.size.width * box.size.height;
+        if (pageArea > 0.0 && area > kFigureMaxShare * pageArea) continue;
+        // How much of it text covers: a chart's labels, not prose.
+        double inked = 0.0;
+        for (const TextChar& c : page.model->chars()) {
+            if (c.isGenerated()) continue;
+            const PdfPoint centre{c.box.left() + c.box.size.width / 2.0, c.box.bottom() + c.box.size.height / 2.0};
+            if (box.contains(centre)) inked += c.box.size.width * c.box.size.height;
+        }
+        if (inked > kFigureMaxText * area) continue;
+        out.push_back(box);
+    }
+    // Overlapping figures made one, until none overlaps another.
+    for (bool merged = true; merged;) {
+        merged = false;
+        for (std::size_t i = 0; i < out.size() && !merged; ++i)
+            for (std::size_t j = i + 1; j < out.size() && !merged; ++j) {
+                const PdfRect& a = out[i];
+                const PdfRect& b = out[j];
+                if (a.right() <= b.left() || b.right() <= a.left() || a.top() <= b.bottom() || b.top() <= a.bottom()) continue;
+                const double left = std::min(a.left(), b.left()), bottom = std::min(a.bottom(), b.bottom());
+                const double right = std::max(a.right(), b.right()), top = std::max(a.top(), b.top());
+                out[i] = PdfRect{{left, bottom}, {right - left, top - bottom}};
+                out.erase(out.begin() + static_cast<std::ptrdiff_t>(j));
+                merged = true;
+            }
+    }
+    return out;
+}
+
+std::optional<FlowLink> FlowBuilder::linkOf(const Annotation& annotation)
+{
+    if (annotation.subtype != AnnotationSubtype::Link) return std::nullopt;
+    if (annotation.action.kind == OutlineAction::Kind::Uri) return FlowLink{annotation.rect, annotation.action.uri};
+    if ((annotation.action.kind == OutlineAction::Kind::GoTo || annotation.action.kind == OutlineAction::Kind::GoToNamed)
+        && annotation.action.destination.isResolved()) {
+        FlowLink link;
+        link.rect = annotation.rect;
+        link.page = annotation.action.destination.pageIndex;
+        if (annotation.action.destination.hasY) link.top = annotation.action.destination.y;
+        return link;
+    }
+    return std::nullopt;
 }
 
 bool FlowBuilder::isKeptAddress(const QString& uri)
@@ -1063,6 +1222,8 @@ QByteArray flowJson(const FlowDocument& flow)
         QJsonObject one{{QStringLiteral("kind"), QLatin1String(kindName(block.kind))}, {QStringLiteral("page"), block.page}};
         if (block.kind != FlowKind::PageBreak) one.insert(QStringLiteral("box"), boxJson(block.box));
         if (block.rightToLeft) one.insert(QStringLiteral("rtl"), true);
+        if (!block.anchor.isEmpty()) one.insert(QStringLiteral("anchor"), block.anchor);   // Stage 8 guide I-58
+        if (block.shading) one.insert(QStringLiteral("shading"), QString::number(*block.shading & 0xFFFFFFu, 16).rightJustified(6, QLatin1Char('0')));
         switch (block.kind) {
         case FlowKind::Heading:
             one.insert(QStringLiteral("level"), block.level);

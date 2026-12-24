@@ -145,3 +145,9 @@
 - **PDFium** 153.0.8009.0
 - **Images regenerated** 2 (filtered on `summary-comments-only`)
 - **Reason** Stage 8 T17 (D8-29, guide A-94): a run of code points cut between whole tokens, never inside one -- recaptured, looked at
+
+## 2026-12-23T23:03:53Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 9 (filtered on `export/paper`)
+- **Reason** Stage 8 guide I-57, I-58, I-62, I-63 (M-06): first capture of export/paper.pdf's three pages, each looked at before it was kept; additions only

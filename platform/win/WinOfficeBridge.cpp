@@ -10,6 +10,8 @@
 #include <oleauto.h>
 #include <tlhelp32.h>
 
+#include <algorithm>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <set>
@@ -229,7 +231,8 @@ Result<QString> WinOfficeBridge::convertToPdf(const QString&, Application)
     return Error{ErrorCode::Unsupported, QLatin1String("error.office.unavailable"), QString()};
 }
 
-Result<QString> WinOfficeBridge::convertFromPdf(const QString& pdfPath, Application application, const QString& targetPath)
+Result<QString> WinOfficeBridge::convertFromPdf(const QString& pdfPath, Application application, const QString& targetPath,
+                                                const Stopped& stopped)
 {
     if (application != Application::Word || !isAvailable(application))
         return Error{ErrorCode::Unavailable, QLatin1String("error.office.unavailable"), QString()};
@@ -252,14 +255,34 @@ Result<QString> WinOfficeBridge::convertFromPdf(const QString& pdfPath, Applicat
         shared.done.notify_all();
     });
     bool timedOut = false;
+    bool cancelled = false;
     {
+        // In quarters of a second, so a person's Cancel is heard while Word works (I-59); the deadline is the backstop.
+        const auto until = std::chrono::steady_clock::now() + deadline_;
         std::unique_lock<std::mutex> lock(shared.mutex);
-        timedOut = !shared.done.wait_for(lock, deadline_, [&shared] { return shared.finished; });
+        while (!shared.finished) {
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= until) {
+                timedOut = true;
+                break;
+            }
+            if (stopped) {
+                lock.unlock();
+                cancelled = stopped();
+                lock.lock();
+                if (cancelled && !shared.finished) break;
+                cancelled = false;
+            }
+            shared.done.wait_for(lock, std::min<std::chrono::steady_clock::duration>(until - now, std::chrono::milliseconds(250)));
+        }
     }
     std::vector<DWORD> started = appearedSince(before);
-    if (timedOut) {
-        RAWPAGE_LOG_WARNING(core::LogSubsystem::Batch) << "office: Word passed its deadline of" << static_cast<qint64>(deadline_.count())
-                                                       << "ms; ending" << static_cast<int>(started.size()) << "process(es)";
+    if (timedOut || cancelled) {
+        if (timedOut)
+            RAWPAGE_LOG_WARNING(core::LogSubsystem::Batch) << "office: Word passed its deadline of" << static_cast<qint64>(deadline_.count())
+                                                           << "ms; ending" << static_cast<int>(started.size()) << "process(es)";
+        else
+            RAWPAGE_LOG_INFO(core::LogSubsystem::Batch) << "office: cancelled; ending" << static_cast<int>(started.size()) << "process(es)";
         for (const DWORD pid : started) endProcess(pid);
     }
     worker.join();
@@ -268,6 +291,8 @@ Result<QString> WinOfficeBridge::convertFromPdf(const QString& pdfPath, Applicat
         if (!waitGone(pid, 5000)) endProcess(pid);
 
     if (timedOut) return Error{ErrorCode::Cancelled, QLatin1String("error.office.timedOut"), QString::number(deadline_.count() / 1000)};
+    // Whatever Word got as far as writing is in `pdf/ops/`'s scratch folder, which that layer empties: never the person's.
+    if (cancelled) return Error{ErrorCode::Cancelled, QLatin1String("error.office.cancelled"), QString()};
     if (!shared.why.isEmpty()) return failure("error.office.failed", shared.why);
     if (!QFileInfo::exists(targetPath)) return failure("error.office.notWritten");
     return targetPath;

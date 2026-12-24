@@ -52,8 +52,10 @@ Result<FlowFiles> FlowExport::render(const FlowDocument& flow, const FlowExportR
 }
 
 Result<FlowExportReport> FlowExport::run(FlowExportRequest request, RewriteSource* source, const QString& sourceRefusal,
-                                         const WriteFiles& write)
+                                         const WriteFiles& write, const std::atomic<bool>* cancelled)
 {
+    const auto stopped = [cancelled] { return cancelled != nullptr && cancelled->load(); };
+    const Error stop{ErrorCode::Cancelled, QLatin1String("error.export.cancelled"), QString()};
     FlowExportReport report;
     int left = 0;
     // Plain text and Excel hold no picture; PowerPoint holds each page's own, without its text.
@@ -85,9 +87,36 @@ Result<FlowExportReport> FlowExport::run(FlowExportRequest request, RewriteSourc
                 for (FlowPicture& picture : pictures.value().pictures)
                     if (const auto at = byPage.find(picture.page); at != byPage.end()) at->second->pictures.push_back(std::move(picture));
                 left = pictures.value().left;
+                // FIGURES (Stage 8 guide I-62).
+                std::vector<FlowRegion> regions;
+                for (const FlowPage& page : request.pages)
+                    for (const PdfRect& box : FlowBuilder::figuresOf(page)) regions.push_back(FlowRegion{page.page, box});
+                if (stopped()) return stop;
+                if (!regions.empty()) {
+                    Result<FlowPictures> drawn = source->pageRegions(regions, request.figureDpi);
+                    if (!drawn) {
+                        left += static_cast<int>(regions.size());
+                    } else {
+                        left += drawn.value().left;
+                        for (FlowPicture& figure : drawn.value().pictures) {
+                            const auto at = byPage.find(figure.page);
+                            if (at == byPage.end()) continue;
+                            FlowPage& page = *at->second;
+                            const PdfRect box = figure.box;
+                            std::erase_if(page.pictures, [&box](const FlowPicture& inside) {
+                                return box.contains(PdfPoint{inside.box.left() + inside.box.size.width / 2.0,
+                                                             inside.box.bottom() + inside.box.size.height / 2.0});
+                            });
+                            page.figures.push_back(box);
+                            page.pictures.push_back(std::move(figure));
+                            ++report.figures;
+                        }
+                    }
+                }
             }
         }
     }
+    if (stopped()) return stop;
     FlowDocument flow = FlowBuilder::build(request.pages, request.title);
     flow.picturesLeft = left;
     Result<FlowFiles> files = FlowFiles{};
@@ -109,6 +138,7 @@ Result<FlowExportReport> FlowExport::run(FlowExportRequest request, RewriteSourc
         files = render(flow, request);
     }
     if (!files) return files.error();
+    if (stopped()) return stop;
     Result<qint64> written = write(files.value(), request.path, request.overwrite);
     if (!written) return written.error();
     report.path = request.path;

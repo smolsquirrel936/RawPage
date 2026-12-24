@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace rawpage::core {
@@ -35,6 +36,15 @@ std::string relationship(const std::string& id, const std::string& type, const s
 }
 
 // A box's text: what XML holds, every control character a space -- a box is one line.
+// 0xAARRGGBB as DrawingML's `RRGGBB` (Stage 8 guide I-56).
+std::string rgbHex(std::uint32_t argb)
+{
+    static const char* digits = "0123456789ABCDEF";
+    std::string out;
+    for (int shift = 20; shift >= 0; shift -= 4) out += digits[(argb >> shift) & 0xFu];
+    return out;
+}
+
 std::string boxText(const QString& text)
 {
     QString clean = text;
@@ -160,7 +170,14 @@ private:
         for (const FlowLine& line : page.lines) {
             // A box for each piece of the line (`FlowLine::pieces`); a line built with none is one piece.
             std::vector<FlowPiece> pieces = line.pieces;
-            if (pieces.empty() || line.vertical) pieces = {FlowPiece{line.text, line.left, line.right}};
+            if (pieces.empty() || line.vertical) {
+                FlowPiece whole{line.text, line.left, line.right};
+                if (!line.pieces.empty()) {
+                    whole.colour = line.pieces.front().colour;
+                    whole.invisible = line.pieces.front().invisible;
+                }
+                pieces = {whole};
+            }
             for (const FlowPiece& piece : pieces) {
                 if (piece.text.trimmed().isEmpty()) continue;
                 const double size = line.size > 0.0 ? line.size : 10.0;
@@ -194,7 +211,13 @@ private:
                 std::string properties = "<a:rPr lang=\"en-US\" sz=\"" + number(std::min(points, 400000LL)) + "\"";
                 if (line.bold) properties += " b=\"1\"";
                 if (line.italic) properties += " i=\"1\"";
-                properties += " dirty=\"0\"><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>";
+                // ITS OWN COLOUR (Stage 8 guide I-56): the slide's backdrop keeps what the text was set on, so the text
+                // keeps its fill -- white over a navy bar stays white. INVISIBLE TEXT STAYS INVISIBLE (I-63): a scan's
+                // OCR layer is in the slide as text, found and selected, its letters fully transparent over the picture
+                // that shows them. A colour's own alpha is the page's; drawn text is opaque in a slide.
+                properties += " dirty=\"0\"><a:solidFill><a:srgbClr val=\"" + rgbHex(piece.colour) + "\">";
+                if (piece.invisible) properties += "<a:alpha val=\"0\"/>";
+                properties += "</a:srgbClr></a:solidFill>";
                 if (!line.face.isEmpty()) {
                     const std::string face = DocxWriter::escaped(line.face);
                     properties += "<a:latin typeface=\"" + face + "\"/><a:ea typeface=\"" + face + "\"/><a:cs typeface=\"" + face + "\"/>";

@@ -22,7 +22,7 @@ from xml.etree import ElementTree
 
 import fixturecheck as fc
 
-LABELS = 78   # 27 from Stage 8 T1, 43 conformance bad files from T10, 2 more from T11 (jpx, xmpSchema), 5 from guide I-26, 1 from I-47
+LABELS = 79   # 27 from Stage 8 T1, 43 conformance bad files from T10, 2 more from T11 (jpx, xmpSchema), 5 from guide I-26, 1 from I-47, 1 from I-57
 
 # ISO 32000-1 Table A.1, every content-stream operator.
 OPERATORS = """b B b* B* BDC BI BMC BT BX c cm CS cs d d0 d1 Do DP EI EMC ET EX f F f* G g gs h i ID j J K k l m M
@@ -561,6 +561,40 @@ def check_flow(claim, name, label, data, bodies, pages):
                 claim(name, b"/URI (%s)" % item["link"].encode() in data, "no link to %s" % item["link"])
 
 
+def check_paper(claim, name, label, data, bodies, pages):
+    """Stage 8 guide I-57, I-58, I-62, I-63: each of the paper's faults is in the bytes where its label says -- read
+    from the file, never from the generator."""
+    claim(name, len(pages) == len(label["pages"]) == 3, "%d pages" % len(pages))
+    contents = [page_contents(bodies, page) for page in pages]
+    # I-57: one glyph shown in a face whose descriptor declares a descent of -960, on the tight page.
+    tight = label["tight"]
+    deep = [n for n, b in bodies.items() if b"/FontDescriptor" in head(b) and b"/Descent %d" % tight["descent"] in head(b)]
+    claim(name, len(deep) == 1, "%d descriptors declare a descent of %d" % (len(deep), tight["descent"]))
+    claim(name, b"/F9 10 Tf" in contents[tight["page"]] and b"\\327" in contents[tight["page"]], "no glyph in the deep face")
+    claim(name, len(tight["lines"]) == 4, "%d tight lines" % len(tight["lines"]))
+    # I-58: a jump, its destination the third page's object; and two links over the halves of one address.
+    links = {n: b for n, b in fc.annotation_bodies(data).items() if b"/Subtype /Link" in b}
+    jumps = [b for b in links.values() if b"/S /GoTo" in b]
+    jump = [i["jump"] for i in label["flow"] if "jump" in i][0]
+    claim(name, len(jumps) == 1 and b"/D [%d 0 R /XYZ" % pages[jump["target"]["page"]] in jumps[0], "the jump does not land on its page")
+    address = [i["address"] for i in label["flow"] if "address" in i][0]
+    halves = [b for b in links.values() if b"/URI (%s)" % address["uri"].encode() in b]
+    claim(name, len(halves) == len(address["halves"]) == 2, "%d links to the address" % len(halves))
+    # I-62: a form drawn on its page, holding the paths and the words its label lists.
+    figure = label["figure"]
+    forms = [n for n, b in bodies.items() if b"/Subtype /Form" in head(b)]
+    claim(name, len(forms) == 1 and b"/Figure Do" in contents[figure["page"]], "%d forms" % len(forms))
+    if forms:
+        drawn = decode(bodies[forms[0]]) or b""
+        paths = len(re.findall(rb"(?:\bre f|\bl S|\bc S)\b", drawn))
+        claim(name, paths == figure["paths"], "the form draws %d paths" % paths)
+        claim(name, all(b"(%s) Tj" % w.encode() in drawn for w in figure["words"]), "the form lacks its words")
+    # I-63: the read words, invisible, over the scan.
+    invisible = label["invisible"]
+    claim(name, b"3 Tr" in contents[invisible["page"]] and b"(%s) Tj" % invisible["text"].encode() in contents[invisible["page"]],
+          "the read words are not set invisibly")
+
+
 def check_comments(claim, name, label, data, bodies, pages):
     import pdfbuild
     comments = {n: b for n, b in fc.annotation_bodies(data).items() if b"/T (" in b and b"/StateModel" not in b}
@@ -620,7 +654,7 @@ def family(name):
     return {"images-every-kind.pdf": check_images, "image-jbig2.pdf": check_images, "operators.pdf": check_operators,
             "dead-weight.pdf": check_dead_weight, "flatten-annots.pdf": check_annots, "flatten-fields.pdf": check_fields,
             "flatten-need-appearances.pdf": check_fields, "transparent-page.pdf": check_transparent, "report.pdf": check_flow,
-            "invoice.pdf": check_flow, "slides.pdf": check_flow, "comments-many.pdf": check_comments}[name]
+            "invoice.pdf": check_flow, "slides.pdf": check_flow, "comments-many.pdf": check_comments, "paper.pdf": check_paper}[name]
 
 
 def check(files):

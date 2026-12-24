@@ -145,3 +145,23 @@ TEST_CASE("exportdialog black and white asks how, a threshold asks how much, and
     child<QCheckBox>(dialog, "exportAntialias")->setChecked(false);
     CHECK_FALSE(dialog.choice().antialias);
 }
+
+// Stage 8 guide I-54 and I-55, the user's at M-06, the picture export's half: it opens at least 750 by 450 of Qt's units,
+// and shown again after a person would not replace the files there, its choices are kept and the names' pattern is chosen
+// to type over. NOT COVERED (convention 19): that `MainWindow::exportPictures` shows it again on a no -- `exec()` offscreen
+// shows nobody; M-06's re-walk does.
+TEST_CASE("exportdialog I-54 I-55: 750 by 450 at least, and shown again with the pattern chosen", "[exportdialog][S8-I-54][S8-I-55]")
+{
+    ExportDialog dialog(offer());
+    CHECK(ExportDialog::openingSize() == QSize(750, 450));
+    CHECK(dialog.sizeHint().width() >= 750);
+    CHECK(dialog.sizeHint().height() >= 450);
+    const QSize own = dialog.QDialog::sizeHint();
+    CHECK((own.width() < 750 || own.height() < 450));   // the control: the floor is what made it larger
+    auto* pattern = child<QLineEdit>(dialog, "exportPattern");
+    pattern->setText(QStringLiteral("{name}-x-{page}"));
+    dialog.chooseAnotherName();
+    CHECK(pattern->selectedText() == QStringLiteral("{name}-x-{page}"));
+    CHECK(dialog.choice().namePattern == QStringLiteral("{name}-x-{page}"));
+    CHECK(dialog.choice().folder == QStringLiteral("C:/out"));
+}

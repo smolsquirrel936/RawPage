@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <map>
 #include <vector>
 
@@ -102,21 +103,23 @@ private:
             pendingPage = false;
             switch (block.kind) {
             case FlowKind::Heading:
-                body += paragraph(block.runs, "Heading" + std::to_string(std::clamp(block.level, 1, 6)), breakBefore, block.rightToLeft);
+                body += paragraph(block.runs, "Heading" + std::to_string(std::clamp(block.level, 1, 6)), breakBefore, block.rightToLeft, 0,
+                                  &block);
                 break;
-            case FlowKind::Paragraph: body += paragraph(block.runs, std::string(), breakBefore, block.rightToLeft); break;
+            case FlowKind::Paragraph: body += paragraph(block.runs, std::string(), breakBefore, block.rightToLeft, 0, &block); break;
             case FlowKind::ListItem:
                 if (!inList) {
                     lists_.push_back(FlowListStyle::of(block));
                     list = static_cast<int>(lists_.size());
                     inList = true;
                 }
-                body += paragraph(block.runs, "ListParagraph", breakBefore, block.rightToLeft, list);
+                body += paragraph(block.runs, "ListParagraph", breakBefore, block.rightToLeft, list, &block);
                 break;
             case FlowKind::Table:
                 // A break before a table is a paragraph of its own; two tables in a row are kept apart by an empty one,
                 // or Word reads them as one.
-                if (breakBefore) body += "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>";
+                if (breakBefore) body += "<w:p>" + bookmarkStart(block) + "<w:r><w:br w:type=\"page\"/></w:r>" + bookmarkEnd(block) + "</w:p>";
+                else if (!block.anchor.isEmpty()) body += "<w:p>" + bookmarkStart(block) + bookmarkEnd(block) + "</w:p>";
                 else if (lastWasTable) body += "<w:p/>";
                 body += table(block);
                 break;
@@ -139,20 +142,51 @@ private:
                + body + section + "</w:body></w:document>";
     }
 
-    std::string paragraph(const std::vector<FlowRun>& runs, const std::string& style, bool breakBefore, bool rightToLeft, int list = 0)
+    // `block`, where given, says what the paragraph is set on (Stage 8 guide I-61) and what lands on it (I-58). The
+    // properties in the schema's order -- Word refuses another as a damaged file.
+    std::string paragraph(const std::vector<FlowRun>& runs, const std::string& style, bool breakBefore, bool rightToLeft, int list = 0,
+                          const FlowBlock* block = nullptr)
     {
         std::string properties;
         if (!style.empty()) properties += "<w:pStyle w:val=\"" + style + "\"/>";
         if (breakBefore) properties += "<w:pageBreakBefore/>";
         if (list > 0) properties += "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"" + number(list) + "\"/></w:numPr>";
+        // A FILL AND ITS TEXT'S COLOURS GO TOGETHER OR NOT AT ALL (I-61, the user's rule, 2026-12-24): white text kept
+        // without the bar it stood on is no text, which is what Word's own conversion made of `slides.pdf`'s titles.
+        const bool shaded = block != nullptr && block->shading.has_value();
+        if (shaded) properties += "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + hex(*block->shading) + "\"/>";
         if (rightToLeft) properties += "<w:bidi/>";
         std::string out = "<w:p>";
         if (!properties.empty()) out += "<w:pPr>" + properties + "</w:pPr>";
-        out += this->runs(runs);
+        if (block != nullptr) out += bookmarkStart(*block);
+        out += this->runs(runs, shaded);
+        if (block != nullptr) out += bookmarkEnd(*block);
         return out + "</w:p>";
     }
 
-    std::string runXml(const FlowRun& run, bool link) const
+    // Stage 8 guide I-58: a block a jump lands on holds a bookmark of its name -- one whose name starts with `_`, which
+    // Word keeps out of its list of bookmarks, as it does its own `_Toc` ones.
+    std::string bookmarkStart(const FlowBlock& block)
+    {
+        if (block.anchor.isEmpty()) return {};
+        const auto id = bookmarks_.emplace(block.anchor, static_cast<int>(bookmarks_.size())).first->second;
+        return "<w:bookmarkStart w:id=\"" + number(id) + "\" w:name=\"" + attr(block.anchor) + "\"/>";
+    }
+    std::string bookmarkEnd(const FlowBlock& block)
+    {
+        if (block.anchor.isEmpty()) return {};
+        return "<w:bookmarkEnd w:id=\"" + number(bookmarks_.at(block.anchor)) + "\"/>";
+    }
+
+    static std::string hex(std::uint32_t argb)
+    {
+        static const char* digits = "0123456789ABCDEF";
+        std::string out;
+        for (int shift = 20; shift >= 0; shift -= 4) out += digits[(argb >> shift) & 0xFu];
+        return out;
+    }
+
+    std::string runXml(const FlowRun& run, bool link, bool coloured = false) const
     {
         std::string properties;
         if (link) properties += "<w:rStyle w:val=\"Hyperlink\"/>";
@@ -162,6 +196,7 @@ private:
         }
         if (run.bold) properties += "<w:b/><w:bCs/>";
         if (run.italic) properties += "<w:i/><w:iCs/>";
+        if (coloured) properties += "<w:color w:val=\"" + hex(run.colour) + "\"/>";
         if (run.size > 0.0) {
             const std::string half = number(std::max(2L, std::lround(run.size * 2.0)));
             properties += "<w:sz w:val=\"" + half + "\"/><w:szCs w:val=\"" + half + "\"/>";
@@ -190,19 +225,23 @@ private:
         return out + "</w:r>";
     }
 
-    std::string runs(const std::vector<FlowRun>& runs)
+    std::string runs(const std::vector<FlowRun>& runs, bool coloured = false)
     {
         std::string out;
         std::size_t i = 0;
         while (i < runs.size()) {
             const QString link = runs[i].link;
+            const QString anchor = link.isEmpty() ? runs[i].anchor : QString();   // Stage 8 guide I-58
             std::size_t end = i + 1;
             if (!link.isEmpty())
                 while (end < runs.size() && runs[end].link == link) ++end;
+            else if (!anchor.isEmpty())
+                while (end < runs.size() && runs[end].link.isEmpty() && runs[end].anchor == anchor) ++end;
             const bool kept = !link.isEmpty() && FlowBuilder::isKeptAddress(link);
             std::string inner;
-            for (std::size_t r = i; r < end; ++r) inner += runXml(runs[r], kept);
+            for (std::size_t r = i; r < end; ++r) inner += runXml(runs[r], kept || !anchor.isEmpty(), coloured);
             if (kept) out += "<w:hyperlink r:id=\"" + hyperlink(link.trimmed()) + "\" w:history=\"1\">" + inner + "</w:hyperlink>";
+            else if (!anchor.isEmpty()) out += "<w:hyperlink w:anchor=\"" + attr(anchor) + "\" w:history=\"1\">" + inner + "</w:hyperlink>";
             else out += inner;
             i = end;
         }
@@ -273,6 +312,7 @@ private:
         const std::string n = number(++drawings_);
         std::string out = "<w:p>";
         if (breakBefore) out += "<w:pPr><w:pageBreakBefore/></w:pPr>";
+        out += bookmarkStart(block);
         out += "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"" + cx + "\" cy=\"" + cy
                + "\"/><wp:docPr id=\"" + n + "\" name=\"Picture " + n
                + "\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>"
@@ -280,7 +320,7 @@ private:
                  "<pic:cNvPr id=\"" + n + "\" name=\"" + attr(media_[block.picture]) + "\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>"
                  "<a:blip r:embed=\"" + id + "\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/>"
                  "<a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>"
-                 "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
+                 "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>" + bookmarkEnd(block) + "</w:p>";
         return out;
     }
 
@@ -413,6 +453,7 @@ private:
     bool jpeg_ = false;
     bool png_ = false;
     std::vector<FlowListStyle> lists_;
+    std::map<QString, int> bookmarks_;                      // Stage 8 guide I-58: a block's anchor, and its bookmark's id
     std::map<QString, std::string> linkIds_;                // an address, and its relationship
     std::vector<std::pair<std::string, QString>> links_;    // the same, in the order first met
     std::map<int, std::string> mediaIds_;     // a picture of the flow, and its relationship

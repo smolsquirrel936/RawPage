@@ -38,6 +38,7 @@ takes it.
 | **DW-3** | **Typed comments in scripts outside WinAnsi and the four CJK collections** — `Features.md` §4.1's text box, callout, typewriter and dynamic stamp showing Cyrillic, Greek, Hebrew, Arabic, Thai, Devanagari and every other script a font must be embedded for — **and, since 2026-10-29, the text Stage 7 draws on pages**: headers, footers, watermarks, Bates prefixes and suffixes, the table-of-contents page (`Stage7-Assembly-Plan.md` §0 **Q5(e)**) | `Stage6-Annotations-Plan.md` §0 **Q3** and **D6-7**, written 2026-10-04 before any Stage 6 code | ⚪ **Deferred** by the user, 2026-10-04 (Q3 approved as proposed) | **Unassigned** — no stage's plan names it |
 | **DW-4** | **An annotation burst inside A2's frame budget** -- `Stage6-Annotations-Testing-Guide.md` §3.1's scale for *A2 at Stage 6*, which neither T4's bench nor T15's product reading met | `Stage6-Annotations-Plan.md` **D6-24**, Stage 6 T4 (2026-10-05) and T15 (guide **A-104**), 2026-10-20 | ⚪ **Deferred** by the user, 2026-10-20 (the first of three options); **split 2026-10-29** | **Cause (2), the show step: taken by Stage 7** -- `Stage7-Assembly-Plan.md` §0 **Q4**, task **T4** (approved by the user 2026-10-29); **BUILT at T4, 2026-10-31** (D7-26, D7-27), its verdict -- `Stage7-Assembly-Testing-Guide.md` §3.7 -- read at T5 and T11 by the user's choice -- **both halves NOT TAKEN**: T5's (2026-10-31: +20.9 … +23.8 ms after ~3,600 copied objects) and T11's (2026-11-10: a bookmark rename +16.8 … +18.5 ms), one cause, the inserted pages' dictionaries built again by every compose -- no plan owns that work. **Read again at Stage 7 T14 (2026-11-23), the same cause for decorations** (`Stage7-Assembly-Plan.md` D7-44(j)): with a header on all 900 pages of `pages-900.pdf` NOT yet saved, a rotation's run and compose 16.5 … 18.1 ms against 0.77 with none, the decorations built again by every compose; once saved, 0.78 ms -- a save lets go of every page whose layers the file lists. Measured headless, by a probe not kept. **And at T15 (2026-11-23), for watermarks** (`Stage7-Assembly-Plan.md` D7-45(k)): a text watermark on all 900 pages NOT yet saved, 18.4 … 19.0 ms a later rotation's run and compose, the same cause; saved, 0.85 ms (always shown) and 0.78 ms (print-only) -- the latter after the task read each saved page's watermark groups once a revision instead of every compose (11.84 ms before). Measured headless, by a probe not kept. **Cause (1), the annotated page's tile: unassigned** -- no stage's plan names it |
 | **DW-5** | **Form fields with pages inserted into an open document** -- `Features.md` §5.2's insert and replace, and §5.3's *preserve form fields* for every page command that brings pages from another file, not only a merge | `Stage7-Assembly-Plan.md` **D7-4** as amended at T5 (*the fields come with D7-16 at T10, for merge and insert together*), Stage 7 T10, 2026-11-09 | ⚪ **Deferred** by the user, 2026-11-09 (*merge only*, the first of two options) | **Unassigned** -- no stage's plan names it |
+| **DW-6** | **Word's PDF converter ended with Word** -- after a Cancel or the backstop, no `PDFREFLOW.EXE` left running and RawPage's scratch copy of the document removed from `%TEMP%` | `Stage8-SaveExport-Testing-Guide.md` §8 **I-64** (S3), M-06's re-walk, 2026-12-24 | ⚪ **Deferred** by the user, 2026-12-24 -- to be fixed beside some later change to the same code | **Unassigned** -- no stage's plan names it |
 
 ---
 
@@ -288,5 +289,34 @@ both at T10, **the user chose merge only**.
 **What is absent:** any union of a payload's `/AcroForm` into an open document's, its undo, and its recovery
 replay; the sink's knowledge of which fields a payload added; a rename that does not change the target
 document's own field names. The stage that takes this decides.
+
+**Taken by:** --
+
+### DW-6 · Word's PDF converter ended with Word
+
+**The capability.** When RawPage ends a conversion through Word -- a person's Cancel, or the 600 s backstop
+(`Stage8-SaveExport-Plan.md` D8-27 as amended by Stage 8 guide I-59) -- nothing Word started for it is left
+running, and the scratch folder holding RawPage's copy of the document is removed.
+
+**Why it was deferred.** Found after the user's Cancel during M-06's re-walk, 2026-12-24 (Stage 8 guide **I-64**):
+a person sees nothing wrong -- the export ends, nothing is written, the status bar says so -- while a converter
+process and 53 MB stay behind for each stalled conversion. Offered as a fix then or later, **the user chose
+later**: *"fix it when you're fixing something else in the future"* -- that is, beside the next change to the same
+code, with no stage of its own.
+
+**What exists today** (checked 2026-12-24):
+
+- `platform/win/WinOfficeBridge.cpp` takes a Toolhelp snapshot of `WINWORD.EXE` processes before the run
+  (`wordProcesses`) and ends those that appeared since (`appearedSince`), on the deadline and on `stopped()`.
+  It matches one image name.
+- Word converts a PDF through `PDFREFLOW.EXE -Embedding`, a COM server the system starts, not Word's child;
+  measured 2026-12-24, one from 05:31 still running at 09:20 after its Word was ended.
+- `pdf/ops/ExportOps.cpp`'s `convertThroughOffice` copies the document into a `QTemporaryDir` named
+  `RawPage-office-XXXXXX`, whose removal fails silently while a file in it is held open.
+- No case reads what is left after a conversion is ended: the stand-in Word starts no converter.
+
+**What is absent:** ending the converter a run caused, and a case -- by hand, with Word -- that finds no
+`PDFREFLOW.EXE` from the run and no `RawPage-office-*` folder after a Cancel. The cause of the small
+`RawPage-office-*` folders seen beside the two large ones (0 … 0.3 MB) was not read.
 
 **Taken by:** --

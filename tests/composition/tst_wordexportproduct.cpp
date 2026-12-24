@@ -19,6 +19,7 @@
 #include "platform/platform.h"
 #include "platform/win/WinOfficeBridge.h"
 #include "tests/render/TextOracle.h"
+#include "ui/dialogs/ExportProgressDialog.h"
 #include "ui/dialogs/TextExportDialog.h"
 #include "ui/shell/Catalog.h"
 #include "ui/shell/DocumentWindow.h"
@@ -34,12 +35,17 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QPointer>
+#include <QPushButton>
 
 #include <windows.h>
 #include <tlhelp32.h>
 
+#include <atomic>
+#include <chrono>
 #include <mutex>
 #include <set>
+#include <thread>
 
 using namespace rawpage;
 using annot_product::Product;
@@ -83,6 +89,12 @@ struct Answers {
 struct StandInWord final : platform::IOfficeBridge {
     bool available = true;
     const char* fails = nullptr;   // a key of static storage
+    // Stage 8 guide I-59: a Word that works until it is asked to stop -- as a real one over a large deck -- and answers
+    // as the bridge does when it is (`error.office.cancelled`). 30 s without a stop and it gives up, so a case fails
+    // rather than hangs.
+    bool untilStopped = false;
+    std::atomic<bool> working{false};
+    std::atomic<bool> wasStopped{false};
     mutable std::mutex mutex;
     std::vector<QString> pdfs;
     std::vector<QByteArray> heads;
@@ -93,13 +105,23 @@ struct StandInWord final : platform::IOfficeBridge {
     {
         return core::Error{core::ErrorCode::Unsupported, QLatin1String("error.office.unavailable"), QString()};
     }
-    core::Result<QString> convertFromPdf(const QString& pdf, Application, const QString& target) override
+    core::Result<QString> convertFromPdf(const QString& pdf, Application, const QString& target, const Stopped& stopped) override
     {
         {
             const std::lock_guard<std::mutex> lock(mutex);
             pdfs.push_back(pdf);
             heads.push_back(bytesOf(pdf).left(5));
             pdfExisted.push_back(QFileInfo::exists(pdf));
+        }
+        if (untilStopped) {
+            working = true;
+            QElapsedTimer waited;
+            waited.start();
+            while (!(stopped && stopped()) && waited.elapsed() < 30000) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            working = false;
+            wasStopped = stopped && stopped();
+            if (wasStopped) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.office.cancelled"), QString()};
+            return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.office.timedOut"), QStringLiteral("30")};
         }
         if (fails != nullptr) return core::Error{core::ErrorCode::IoFailure, QLatin1String(fails), QStringLiteral("planted")};
         QFile out(target);
@@ -209,15 +231,141 @@ TEST_CASE("word export through the window: RawPage's docx, then Word's own conve
     bundle.officeBridge = std::move(real);
 }
 
+// STAGE 8 GUIDE I-60 AND I-59, THROUGH THE WINDOW: an export opens its own window -- the step, the time, Cancel -- and
+// says its outcome there, with the file to open; a failure is said there too; and Cancel pressed while Word works stops
+// Word (the stand-in hears `stopped`), writes nothing, closes the window and says the person's no on the status bar,
+// never in red. Its control is the run beside it that is NOT cancelled: the same stand-in, finishing.
+// NOT COVERED (convention 19): the real Word ended by a cancel -- `[A-88-cancel]`, by hand; and the window on a real
+// desktop, which M-06's re-walk sees.
+TEST_CASE("word export I-60: the export's window shows the step, the outcome, and a cancel that stops Word",
+          "[wordexportproduct][I-59][I-60]")
+{
+    Answers reset;
+    std::vector<QString> shelled;
+    Product product([&shelled](app::CompositionRoot::Options& options, const QString&) {
+        options.openExternally = [&shelled](const QString& path) {
+            shelled.push_back(path);
+            return true;
+        };
+    });
+    product.open("export/report.pdf");
+    ui::DocumentWindow* document = product.document();
+
+    // RAWPAGE'S OWN, FINISHED: the window says the outcome the status bar says, and Open File and Open Folder hand the
+    // file and its folder to the shell.
+    const QString ours = QDir(product.scratch.path()).filePath(QStringLiteral("window.docx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(ours, core::OfficeEngine::FirstParty), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    ui::ExportProgressDialog* window = product.window->flowProgress();
+    REQUIRE(window != nullptr);
+    CHECK(window->isVisible());
+    CHECK(window->state() == ui::ExportProgressDialog::State::Working);
+    CHECK(window->windowTitle() == ui::catalog::translate(ui::catalog::key::ExportsFlowTitleWord));
+    CHECK(window->stepText() == ui::catalog::translate(ui::catalog::key::ExportsFlowReading).arg(document->pageCount()));
+    CHECK(window->findChild<QPushButton*>(QStringLiteral("flowProgressCancel"))->isVisible());
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    REQUIRE(product.window->flowProgress() == window);
+    CHECK(window->state() == ui::ExportProgressDialog::State::Done);
+    CHECK(window->outcomeText() == product.window->statusBar()->message()->text());
+    CHECK(window->path() == ours);
+    CHECK_FALSE(window->findChild<QPushButton*>(QStringLiteral("flowProgressCancel"))->isVisible());
+    window->findChild<QPushButton*>(QStringLiteral("flowProgressOpenFile"))->click();
+    window->findChild<QPushButton*>(QStringLiteral("flowProgressOpenFolder"))->click();
+    REQUIRE(shelled.size() == 2);
+    CHECK(QFileInfo(shelled[0]) == QFileInfo(ours));
+    CHECK(QFileInfo(shelled[1]) == QFileInfo(QFileInfo(ours).absolutePath()));
+
+    platform::Platform& bundle = product.root->platform();
+    std::unique_ptr<platform::IOfficeBridge> real = std::move(bundle.officeBridge);
+    auto* word = new StandInWord;
+    bundle.officeBridge.reset(word);
+
+    // CONTROL: Word, not cancelled, finishing -- the window says Word's own outcome.
+    const QString finished = QDir(product.scratch.path()).filePath(QStringLiteral("finished.docx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(finished, core::OfficeEngine::OfficeBridge), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    window = product.window->flowProgress();
+    REQUIRE(window != nullptr);
+    CHECK(window->stepText() == ui::catalog::translate(ui::catalog::key::ExportsFlowWorkingWord));
+    CHECK(window->findChild<QLabel*>(QStringLiteral("flowProgressHint"))->text()
+          == ui::catalog::translate(ui::catalog::key::ExportsProgressWordHint));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    CHECK(window->state() == ui::ExportProgressDialog::State::Done);
+    CHECK(QFileInfo::exists(finished));
+
+    // CANCEL WHILE WORD WORKS: the stand-in hears the stop, nothing is written, the window closes, the no is not red.
+    word->untilStopped = true;
+    product.window->messageBar()->dismiss(ui::MessageBar::Kind::CopyFailed);
+    const QString stopped = QDir(product.scratch.path()).filePath(QStringLiteral("stopped.docx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(stopped, core::OfficeEngine::OfficeBridge), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    waitUntil([&] { return word->working.load(); }, 30000);
+    QElapsedTimer stopping;
+    stopping.start();
+    QPointer<ui::ExportProgressDialog> cancelled(product.window->flowProgress());
+    REQUIRE(cancelled);
+    cancelled->findChild<QPushButton*>(QStringLiteral("flowProgressCancel"))->click();
+    waitUntil([&] { return !product.window->isExportingFlow(); }, 30000);
+    CHECK(stopping.elapsed() < 10000);
+    CHECK(word->wasStopped.load());
+    CHECK_FALSE(QFileInfo::exists(stopped));
+    // Closed: `deleteLater` runs only in an event loop, which this case's pump is not.
+    waitUntil([&] { return cancelled.isNull() || !cancelled->isVisible(); }, 5000);
+    CHECK_FALSE(product.window->messageBar()->isShowing(ui::MessageBar::Kind::CopyFailed));
+    CHECK(product.window->statusBar()->message()->text() == ui::catalog::translateError(QStringLiteral("error.export.cancelled"), QString()));
+
+    // A FAILURE: said in the window, and in the red banner as before.
+    word->untilStopped = false;
+    word->fails = "error.office.failed";
+    const QString broken = QDir(product.scratch.path()).filePath(QStringLiteral("broken.docx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(broken, core::OfficeEngine::OfficeBridge), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    window = product.window->flowProgress();
+    REQUIRE(window != nullptr);
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    CHECK(window->state() == ui::ExportProgressDialog::State::Failed);
+    CHECK(window->outcomeText() == product.window->messageBar()->textFor(ui::MessageBar::Kind::CopyFailed));
+
+    bundle.officeBridge = std::move(real);
+}
+
+// STAGE 8 GUIDE I-60, THE READING HALF: Cancel while the pages are read stops the run -- nothing written, no run left,
+// the window closed -- and the next export runs as if none had been cancelled.
+TEST_CASE("flow export I-60: a cancel while the pages are read stops the export", "[wordexportproduct][I-60]")
+{
+    Answers reset;
+    Product product;
+    product.open("export/report.pdf");
+    ui::DocumentWindow* document = product.document();
+    const QString target = QDir(product.scratch.path()).filePath(QStringLiteral("reading.docx"));
+    ui::MainWindow::setFlowExportAnswerForTesting(choice(target, core::OfficeEngine::FirstParty), std::nullopt);
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    QPointer<ui::ExportProgressDialog> window(product.window->flowProgress());
+    REQUIRE(window);
+    REQUIRE(product.window->isExportingFlow());
+    window->findChild<QPushButton*>(QStringLiteral("flowProgressCancel"))->click();   // before the pump runs a page's task
+    CHECK_FALSE(product.window->isExportingFlow());
+    waitUntil([&] { return window.isNull() || !window->isVisible(); }, 5000);   // closed
+    QElapsedTimer settle;
+    settle.start();
+    while (settle.elapsed() < 500) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    CHECK_FALSE(QFileInfo::exists(target));
+    CHECK_FALSE(product.window->messageBar()->isShowing(ui::MessageBar::Kind::CopyFailed));
+    // Control: the same export, not cancelled, is written.
+    REQUIRE(product.window->exportFlow(document, core::FlowFormat::Docx));
+    waitUntil([&] { return !product.window->isExportingFlow(); });
+    CHECK(QFileInfo::exists(target));
+}
+
 TEST_CASE("word export: the bridge refuses what is not Word's before it starts Word", "[wordexportproduct][A-88]")
 {
     platform::win::WinOfficeBridge bridge;
     const std::set<DWORD> before = wordProcesses();
-    const auto excel = bridge.convertFromPdf(QStringLiteral("x.pdf"), platform::IOfficeBridge::Application::Excel, QStringLiteral("x.xlsx"));
+    const auto excel = bridge.convertFromPdf(QStringLiteral("x.pdf"), platform::IOfficeBridge::Application::Excel, QStringLiteral("x.xlsx"), {});
     REQUIRE_FALSE(excel);
     CHECK(QLatin1String(excel.error().messageKey) == QLatin1String("error.office.unavailable"));
     CHECK_FALSE(bridge.isAvailable(platform::IOfficeBridge::Application::Excel));
-    const auto text = bridge.convertFromPdf(QStringLiteral("x.pdf"), platform::IOfficeBridge::Application::Word, QStringLiteral("x.txt"));
+    const auto text = bridge.convertFromPdf(QStringLiteral("x.pdf"), platform::IOfficeBridge::Application::Word, QStringLiteral("x.txt"), {});
     REQUIRE_FALSE(text);
     // Where Word is installed the extension is what refuses; where it is not, Word's absence.
     CHECK(QLatin1String(text.error().messageKey)
@@ -234,7 +382,9 @@ TEST_CASE("word export: the bridge refuses what is not Word's before it starts W
 // Held here: the corpus file and the opened copy unchanged, and no Word left by any run.
 TEST_CASE("word export A-88: the real Word over the guide's files", "[.][A-88-word]")
 {
-    platform::win::WinOfficeBridge bridge;
+    // §3.2's rule 1 is this case's to apply: the scorer reads no time, and the product's backstop is ten minutes since
+    // Stage 8 guide I-59 -- so Word is given the 60 s the verdict was measured with (A-89).
+    platform::win::WinOfficeBridge bridge(std::chrono::milliseconds(60000));
     if (!bridge.isAvailable(platform::IOfficeBridge::Application::Word)) SKIP("Microsoft Word is not installed");
     const QString out = QStringLiteral(RAWPAGE_WORD_EXPORT_DIR);
     QDir(out).removeRecursively();
@@ -264,7 +414,7 @@ TEST_CASE("word export A-88: the real Word over the guide's files", "[.][A-88-wo
             core::Result<qint64> made = source ? backend.convertThroughOffice(
                                                      *source.value(),
                                                      [&bridge](const QString& pdf, const QString& output) {
-                                                         return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output);
+                                                         return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output, {});
                                                      },
                                                      target, true)
                                                : core::Result<qint64>(source.error());
@@ -301,7 +451,7 @@ TEST_CASE("word export A-88: a planted hang is ended by the deadline", "[.][A-88
     const core::Result<qint64> made = product.root->services().backend.convertThroughOffice(
         *source.value(),
         [&bridge](const QString& pdf, const QString& output) {
-            return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output);
+            return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output, {});
         },
         target, true);
     WARN("ended after " << timer.elapsed() << " ms");
@@ -309,5 +459,42 @@ TEST_CASE("word export A-88: a planted hang is ended by the deadline", "[.][A-88
     CHECK(QLatin1String(made.error().messageKey) == QLatin1String("error.office.timedOut"));
     CHECK_FALSE(QFileInfo::exists(target));
     CHECK(timer.elapsed() < 30000);
+    CHECK(wordProcesses() == before);
+}
+
+// STAGE 8 GUIDE I-59, BY HAND (`"[A-88-cancel]"`): a person's Cancel while Word works -- `stopped` answering true after
+// 1.5 s, the deadline left at its ten-minute backstop -- ends Word within a second of being asked, answers
+// `error.office.cancelled` (not `timedOut`), writes nothing, and leaves no Word. Its control is `[A-88-hang]` above: the
+// same Word ended by the deadline answers the other key.
+TEST_CASE("word export I-59: a cancel ends Word and answers cancelled", "[.][A-88-cancel]")
+{
+    platform::win::WinOfficeBridge bridge;
+    REQUIRE(bridge.deadlineForTesting() == std::chrono::milliseconds(600000));
+    if (!bridge.isAvailable(platform::IOfficeBridge::Application::Word)) SKIP("Microsoft Word is not installed");
+    const std::set<DWORD> before = wordProcesses();
+    Product product;
+    product.open("export/report.pdf");
+    const QString target = QDir(product.scratch.path()).filePath(QStringLiteral("cancelled.docx"));
+    auto source = product.root->services().backend.rewriteSource(product.document()->handle());
+    REQUIRE(source);
+    QElapsedTimer timer;
+    timer.start();
+    qint64 askedAt = -1;
+    const core::Result<qint64> made = product.root->services().backend.convertThroughOffice(
+        *source.value(),
+        [&bridge, &timer, &askedAt](const QString& pdf, const QString& output) {
+            return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output, [&timer, &askedAt] {
+                if (timer.elapsed() < 1500) return false;
+                if (askedAt < 0) askedAt = timer.elapsed();
+                return true;
+            });
+        },
+        target, true);
+    WARN("asked at " << askedAt << " ms, ended after " << timer.elapsed() << " ms");
+    REQUIRE_FALSE(made);
+    CHECK(QLatin1String(made.error().messageKey) == QLatin1String("error.office.cancelled"));
+    CHECK(askedAt >= 1500);
+    CHECK(timer.elapsed() - askedAt < 10000);   // ending Word and joining its thread, not Word's whole conversion
+    CHECK_FALSE(QFileInfo::exists(target));
     CHECK(wordProcesses() == before);
 }

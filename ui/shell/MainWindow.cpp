@@ -593,6 +593,8 @@ MainWindow::~MainWindow()
     // And the thumbnails pane's (D7-41's menu among them): a row chosen, or a set changed, while `~QWidget` takes the
     // sidebar down would reach a lambda on a half-destroyed MainWindow.
     if (thumbnails_) disconnect(thumbnails_, nullptr, this, nullptr);
+    // And the export's window (Stage 8 guide I-60): its Cancel, Open File and Open Folder reach this window's members.
+    if (flowProgress_) disconnect(flowProgress_, nullptr, this, nullptr);
 
     // AND EVERY PANE'S TOOL (S6 guide I-24, convention 10). A note's editor COMMITS when the focus leaves it, and a
     // commit puts the tool away -- so a window taken down with an editor open would reach `followTool`'s lambda

@@ -24,7 +24,11 @@
 namespace rawpage::ui {
 namespace {
 
-QString titleOf(core::FlowFormat format)
+QString filterOf(core::FlowFormat format);
+
+} // namespace
+
+QString TextExportDialog::titleOf(core::FlowFormat format)
 {
     switch (format) {
     case core::FlowFormat::Text: return catalog::translate(catalog::key::ExportsFlowTitleText);
@@ -36,6 +40,8 @@ QString titleOf(core::FlowFormat format)
     }
     return QString();
 }
+
+namespace {
 
 QString filterOf(core::FlowFormat format)
 {
@@ -252,6 +258,21 @@ QString TextExportDialog::extensionOf(core::FlowFormat format)
     case core::FlowFormat::Pptx: return QStringLiteral(".pptx");
     }
     return QString();
+}
+
+QSize TextExportDialog::sizeHint() const
+{
+    return QDialog::sizeHint().expandedTo(openingSize());
+}
+
+void TextExportDialog::chooseAnotherName()
+{
+    // The name without its extension chosen, as a Save dialog chooses it.
+    const QString text = path_->text();
+    const QFileInfo file(text);
+    const qsizetype start = text.size() - file.fileName().size();
+    path_->setFocus(Qt::OtherFocusReason);
+    path_->setSelection(static_cast<int>(start), static_cast<int>(file.completeBaseName().size()));
 }
 
 bool TextExportDialog::canAsk()

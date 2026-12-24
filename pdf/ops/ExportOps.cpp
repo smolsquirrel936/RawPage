@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -670,6 +671,64 @@ core::Result<core::FlowPictures> ExportOps::pageBackdrops(std::string_view file,
         one.bytes.assign(reinterpret_cast<const char*>(jpeg.value().data()), jpeg.value().size());
         one.mime = QStringLiteral("image/jpeg");
         out.pictures.push_back(std::move(one));
+    }
+    return out;
+}
+
+core::Result<core::FlowPictures> ExportOps::pageRegions(std::string_view file, const std::vector<core::FlowRegion>& regions, int dpi,
+                                                        const core::EnginePageRenderer& engine)
+{
+    core::FlowPictures out;
+    if (!engine) {
+        out.left = static_cast<int>(regions.size());
+        return out;
+    }
+    const int at = std::clamp(dpi, 72, 600);
+    const std::string whole(file);
+    std::map<int, std::vector<core::PdfRect>> byPage;
+    for (const core::FlowRegion& region : regions) byPage[region.page].push_back(region.box);
+    for (const auto& [page, boxes] : byPage) {
+        auto drawn = engine(whole, page, at, {});
+        if (!drawn || drawn.value().width <= 0 || drawn.value().height <= 0) {
+            out.left += static_cast<int>(boxes.size());
+            continue;
+        }
+        const core::EnginePage& picture = drawn.value();
+        // The page's picture is unturned, its top row the crop box's top (`EnginePage`).
+        const double scaleX = picture.width / picture.box.size.width;
+        const double scaleY = picture.height / picture.box.size.height;
+        for (const core::PdfRect& box : boxes) {
+            const int x0 = std::clamp(static_cast<int>(std::floor((box.left() - picture.box.left()) * scaleX)), 0, picture.width);
+            const int x1 = std::clamp(static_cast<int>(std::ceil((box.right() - picture.box.left()) * scaleX)), 0, picture.width);
+            const int y0 = std::clamp(static_cast<int>(std::floor((picture.box.top() - box.top()) * scaleY)), 0, picture.height);
+            const int y1 = std::clamp(static_cast<int>(std::ceil((picture.box.top() - box.bottom()) * scaleY)), 0, picture.height);
+            if (x1 - x0 < 1 || y1 - y0 < 1) {
+                ++out.left;
+                continue;
+            }
+            ImageWriter::Samples samples;
+            samples.kind = ImageWriter::Samples::Kind::Rgb;
+            samples.width = x1 - x0;
+            samples.height = y1 - y0;
+            samples.data.reserve(static_cast<std::size_t>(samples.width) * static_cast<std::size_t>(samples.height) * 3u);
+            for (int y = y0; y < y1; ++y) {
+                const unsigned char* row = picture.rgb.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) + static_cast<std::size_t>(x0)) * 3u;
+                samples.data.insert(samples.data.end(), row, row + static_cast<std::size_t>(samples.width) * 3u);
+            }
+            auto png = ImageWriter::pngBytes(samples);
+            if (!png) {
+                ++out.left;
+                continue;
+            }
+            core::FlowPicture one;
+            one.page = page;
+            one.box = box;
+            one.width = samples.width;
+            one.height = samples.height;
+            one.bytes = std::move(png.value());
+            one.mime = QStringLiteral("image/png");
+            out.pictures.push_back(std::move(one));
+        }
     }
     return out;
 }

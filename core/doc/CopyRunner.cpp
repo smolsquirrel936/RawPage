@@ -262,11 +262,11 @@ Status CopyRunner::exportFlow(DocumentHandle document, FlowExportRequest request
                                          << (request.overwrite ? "(replacing)" : "") << (refusal.isEmpty() ? "" : "-- no pictures:") << refusal;
     IDocumentBackend* backend = &backend_;
     launch<FlowExportReport>(
-        [source, refusal, backend, request = std::move(request)](const RewriteProgress&, const std::atomic<bool>&) mutable {
-            return FlowExport::run(std::move(request), source.get(), refusal,
-                                   [backend](const FlowFiles& files, const QString& path, bool overwrite) {
-                                       return backend->writeFlowFiles(files, path, overwrite);
-                                   });
+        [source, refusal, backend, request = std::move(request)](const RewriteProgress&, const std::atomic<bool>& cancelled) mutable {
+            return FlowExport::run(
+                std::move(request), source.get(), refusal,
+                [backend](const FlowFiles& files, const QString& path, bool overwrite) { return backend->writeFlowFiles(files, path, overwrite); },
+                &cancelled);
         },
         {}, std::move(done), [](const Result<FlowExportReport>& answer) {
             if (!answer) {

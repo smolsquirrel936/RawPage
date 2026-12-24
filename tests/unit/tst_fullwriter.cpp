@@ -644,15 +644,15 @@ TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the by
     std::vector<tests::saveas_baseline::Row> recovered;   // Stage 8 guide I-17's: a rebuilt trailer that keeps /Info now
     std::size_t compared = 0;
     std::size_t hashes = 0;
-    // NEWER THAN THE BASELINE (convention 19): Stage 8 T10's 43 `export/conform/bad-<rule>.pdf` files did not exist when
-    // `37f67bc`'s code wrote the baseline, so nothing here says what Stage 7's writer made of them; they are named, counted
-    // and NOT compared. Any other row with no baseline is a difference.
+    // NEWER THAN THE BASELINE (convention 19): Stage 8 T10's 43 `export/conform/bad-<rule>.pdf` files, and guide I-57's
+    // `export/paper.pdf`, did not exist when `37f67bc`'s code wrote the baseline, so nothing here says what Stage 7's writer
+    // made of them; they are named, counted and NOT compared. Any other row with no baseline is a difference.
     std::size_t newer = 0;
     for (const tests::saveas_baseline::Row& row : tests::saveas_baseline::compute()) {
         const std::string key = row.kind + ' ' + row.file;
         const auto found = before.find(key);
         if (found == before.end()) {
-            if (row.file.rfind("export/conform/bad-", 0) == 0) ++newer;
+            if (row.file.rfind("export/conform/bad-", 0) == 0 || row.file == "export/paper.pdf") ++newer;
             else differences.push_back(key + ": no baseline row");
             continue;
         }
@@ -682,7 +682,8 @@ TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the by
     for (const std::string& d : differences) UNSCOPED_INFO(d);
     CHECK(differences.empty());
     CHECK(compared == before.size());
-    CHECK(newer == 2 * 51);   // a rewrite and a Save As of each bad file (43 at T10, 45 at T11, 50 since guide I-26, 51 since I-47)
+    CHECK(newer == 2 * 52);   // a rewrite and a Save As of each newer file (43 at T10, 45 at T11, 50 since guide I-26, 51 since
+                              // I-47, 52 since I-57's `paper.pdf`)
     CHECK(hashes > 290);
     CHECK(recovered.size() == 20);   // I-17's ten files (`[S8-I-17]` counts them), each a rewrite and a Save As
 

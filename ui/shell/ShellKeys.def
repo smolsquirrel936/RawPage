@@ -1459,6 +1459,14 @@ RAWPAGE_SHELL_STRING(ExportsSheetsPerPage, "exports.sheetsPerPage")
 RAWPAGE_SHELL_STRING(ExportsSheetTable, "exports.sheetTable")
 RAWPAGE_SHELL_STRING(ExportsSheetPage, "exports.sheetPage")
 RAWPAGE_SHELL_STRING(ExportsFlowNoTables, "exports.flowNoTables")
+// Stage 8 guide I-60: the export's own window -- its step, the time it has taken, and the outcome.
+RAWPAGE_SHELL_STRING(ExportsProgressElapsed, "exports.progressElapsed")
+RAWPAGE_SHELL_STRING(ExportsProgressStopping, "exports.progressStopping")
+RAWPAGE_SHELL_STRING(ExportsProgressOpenFile, "exports.progressOpenFile")
+RAWPAGE_SHELL_STRING(ExportsProgressOpenFolder, "exports.progressOpenFolder")
+RAWPAGE_SHELL_STRING(ExportsProgressClose, "exports.progressClose")
+RAWPAGE_SHELL_STRING(ExportsProgressWordHint, "exports.progressWordHint")
+RAWPAGE_SHELL_STRING(ExportsProgressFailed, "exports.progressFailed")
 
 // Stage 8 T13 (D8-24, D8-25): printing -- the print dialog, its preview, and what is said after.
 RAWPAGE_SHELL_STRING(PrintingTitle, "printing.title")

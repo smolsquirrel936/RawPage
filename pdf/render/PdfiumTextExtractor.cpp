@@ -65,6 +65,60 @@ core::text::FontIdentity fontIdentity(FPDF_TEXTPAGE page, int index)
     return font;
 }
 
+// Stage 8 guide I-61: `object` as an axis-aligned rectangle in page space -- one subpath of straight lines whose every
+// point is a corner of its bounds (a `re`, or four `l`s). Anything else -- a curve, a second subpath, a turned box -- is
+// not one.
+bool rectangleOf(FPDF_PAGEOBJECT object, core::PdfRect& out)
+{
+    const int segments = FPDFPath_CountSegments(object);
+    if (segments < 4 || segments > 6) return false;
+    FS_MATRIX m{1, 0, 0, 1, 0, 0};
+    if (!FPDFPageObj_GetMatrix(object, &m)) return false;
+    std::vector<std::pair<double, double>> points;
+    for (int s = 0; s < segments; ++s) {
+        FPDF_PATHSEGMENT segment = FPDFPath_GetPathSegment(object, s);
+        if (segment == nullptr) return false;
+        const int type = FPDFPathSegment_GetType(segment);
+        if ((s == 0) != (type == FPDF_SEGMENT_MOVETO) || type == FPDF_SEGMENT_BEZIERTO) return false;
+        float x = 0.0F, y = 0.0F;
+        if (!FPDFPathSegment_GetPoint(segment, &x, &y)) return false;
+        points.emplace_back(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+    }
+    double x0 = points.front().first, x1 = x0, y0 = points.front().second, y1 = y0;
+    for (const auto& [x, y] : points) {
+        x0 = std::min(x0, x);
+        x1 = std::max(x1, x);
+        y0 = std::min(y0, y);
+        y1 = std::max(y1, y);
+    }
+    for (const auto& [x, y] : points)
+        if ((std::abs(x - x0) > 0.01 && std::abs(x - x1) > 0.01) || (std::abs(y - y0) > 0.01 && std::abs(y - y1) > 0.01))
+            return false;
+    out = rectFrom(x0, y0, x1, y1);
+    return true;
+}
+
+// Stage 8 guide I-62: the paths a form object holds, at any depth -- bounded, as a hostile file can nest forms deep.
+int pathsIn(FPDF_PAGEOBJECT form, int depth, int& budget)
+{
+    if (depth > 8) return 0;
+    int paths = 0;
+    const int count = FPDFFormObj_CountObjects(form);
+    for (int i = 0; i < count && budget > 0; ++i, --budget) {
+        FPDF_PAGEOBJECT inner = FPDFFormObj_GetObject(form, static_cast<unsigned long>(i));
+        if (inner == nullptr) continue;
+        const int type = FPDFPageObj_GetType(inner);
+        if (type == FPDF_PAGEOBJ_PATH) ++paths;
+        else if (type == FPDF_PAGEOBJ_FORM) paths += pathsIn(inner, depth + 1, budget);
+    }
+    return paths;
+}
+
+std::uint32_t argbOf(unsigned int r, unsigned int g, unsigned int b, unsigned int a)
+{
+    return ((a & 0xFFu) << 24) | ((r & 0xFFu) << 16) | ((g & 0xFFu) << 8) | (b & 0xFFu);
+}
+
 } // namespace
 
 // THE PAGE'S CHARACTERS AND RULES, from a page the caller loaded and holds the engine lock over. Shared since Stage 8 T11
@@ -117,7 +171,13 @@ bool PdfiumTextExtractor::readPage(void* enginePage, core::text::PageTextModel& 
                 character.font = model.addFont(fontIdentity(textPage, index));
                 fontOfObject.emplace(object, character.font);
             }
+            // Stage 8 guide I-63: a scan's OCR layer is text nobody is to see.
+            if (FPDFTextObj_GetTextRenderMode(object) == FPDF_TEXTRENDERMODE_INVISIBLE)
+                flags |= static_cast<std::uint8_t>(core::text::CharFlag::Invisible);
         }
+        // Stage 8 guide I-56: its fill colour, kept as the engine says it.
+        unsigned int red = 0, green = 0, blue = 0, alpha = 255;
+        if (FPDFText_GetFillColor(textPage, index, &red, &green, &blue, &alpha)) character.fill = argbOf(red, green, blue, alpha);
 
         // ONE ENTRY PER UNICODE SCALAR (D5-2). The engine's unit is UTF-16 on this platform, so
         // a character above U+FFFF arrives as two entries; they are joined here, the boxes
@@ -159,6 +219,30 @@ bool PdfiumTextExtractor::readPage(void* enginePage, core::text::PageTextModel& 
     // carry a hundred thousand paths and a table detector needs a few dozen.
     constexpr int kMaxRules = 10000;
     const int objects = FPDFPage_CountObjects(page);
+
+    // Stage 8 guide I-61, I-62: the page's filled rectangles and its drawings -- top-level objects only, each list bounded
+    // by the model (`kMaxGraphics`).
+    int budget = 200000;
+    for (int i = 0; i < objects; ++i) {
+        FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, i);
+        if (object == nullptr) continue;
+        const int type = FPDFPageObj_GetType(object);
+        if (type == FPDF_PAGEOBJ_PATH) {
+            int fill = 0;
+            FPDF_BOOL stroke = 0;
+            core::PdfRect box;
+            unsigned int red = 0, green = 0, blue = 0, alpha = 255;
+            if (FPDFPath_GetDrawMode(object, &fill, &stroke) && fill != FPDF_FILLMODE_NONE && rectangleOf(object, box)
+                && FPDFPageObj_GetFillColor(object, &red, &green, &blue, &alpha))
+                model.addFill(core::text::PageFill{box, argbOf(red, green, blue, alpha)});
+        } else if (type == FPDF_PAGEOBJ_FORM && budget > 0) {
+            float left = 0.0F, bottom = 0.0F, right = 0.0F, top = 0.0F;
+            const int paths = pathsIn(object, 0, budget);
+            if (paths > 0 && FPDFPageObj_GetBounds(object, &left, &bottom, &right, &top))
+                model.addDrawing(core::text::PageDrawing{rectFrom(left, bottom, right, top), paths});
+        }
+    }
+
     int rules = 0;
     for (int i = 0; i < objects && rules < kMaxRules; ++i) {
         FPDF_PAGEOBJECT object = FPDFPage_GetObject(page, i);

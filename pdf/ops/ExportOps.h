@@ -76,6 +76,13 @@ public:
     static core::Result<core::FlowPictures> pageBackdrops(std::string_view file, const std::vector<int>& pages, int dpi,
                                                           const core::EnginePageRenderer& engine);
 
+    // Stage 8 guide I-62: each region of `regions` (`core::FlowRegion`) cut out of its page drawn as printed by `engine`
+    // at `dpi` -- clamped to 72 ... 600 -- each page drawn once however many regions it holds, and kept as a PNG: a
+    // figure's picture, whose `box` is the region. A region the engine refuses, outside its page, or whose samples do
+    // not encode, is counted in `left`; an empty `engine` leaves every region. Never refused.
+    static core::Result<core::FlowPictures> pageRegions(std::string_view file, const std::vector<core::FlowRegion>& regions, int dpi,
+                                                        const core::EnginePageRenderer& engine);
+
     // Stage 8 T14: a writer's files (`core::FlowFiles`) put at `path`, and its pictures in the folder beside it. Every
     // name is checked BEFORE anything is written: `path`, or one of the folder's names, already there and `overwrite`
     // false refuses by `error.export.exists` (the name). Each file written to a part file and renamed; a failure is

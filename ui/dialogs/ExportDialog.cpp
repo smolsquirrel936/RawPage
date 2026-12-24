@@ -211,6 +211,18 @@ core::Result<std::vector<int>> ExportDialog::pagesOf(const Choice& choice, const
     return std::vector<int>{};
 }
 
+QSize ExportDialog::sizeHint() const
+{
+    return QDialog::sizeHint().expandedTo(openingSize());
+}
+
+void ExportDialog::chooseAnotherName()
+{
+    // The names' pattern is what makes the names; the folder is beside it.
+    pattern_->setFocus(Qt::OtherFocusReason);
+    pattern_->selectAll();
+}
+
 bool ExportDialog::canAsk()
 {
     return QGuiApplication::platformName() != QLatin1String("offscreen");
