@@ -61,6 +61,12 @@ const std::vector<std::string> kSpdxAllowlist = {
     "Zlib",
     "BSL-1.0",
     "Unicode-DFS-2016",
+    // Unicode-3.0 -- ICU 78, linked PRIVATE by `core/` from Stage 8c T1 (the `shaping` feature). The Unicode License V3
+    // is the text ICU 74 and later carry, the successor of Unicode-DFS-2016 above and no stronger in condition:
+    // permission without fee, the notice kept with the files -- no copyleft, no source-disclosure obligation. Approved by
+    // the user 2026-12-24 (Stage8c-Scripts-Plan.md T1). Added with the spdx-map.json row and the Tech-Stack-Plan.md 8.2
+    // line, in one change.
+    "Unicode-3.0",
     "FTL",
     "LGPL-3.0",
     "libpng-2.0",

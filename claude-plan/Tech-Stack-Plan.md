@@ -1397,7 +1397,7 @@ for later, and its fixture set must include "a build that links Qt Charts" as a 
 | libpng | libpng | PNG import/export |
 | FreeType | FTL or GPL-2 → **take FTL** | Document glyph rasterization for embedded fonts |
 | HarfBuzz | `MIT-Modern-Variant AND MIT` *(settled with its text at Stage 8 T8, 2026-12-09, before anything linked it: the "Old MIT" text and Microsoft's MIT for the shaping data; §8.2)* | Font subsetting in `pdf/ops/` (Stage 8, `Stage8-SaveExport-Plan.md` Q3); complex-script shaping in the reflow engine (Stage 13) |
-| ICU | Unicode-DFS | Collation, boundary analysis, transliteration, encoding conversion |
+| ICU | `Unicode-3.0` *(settled with its text at Stage 8c T1, 2026-12-24, the first time anything built it: ICU 78's Unicode License V3, the successor of Unicode-DFS-2016; §8.2)* | Bidirectional order, script and line breaks for drawn text (Stage 8c); later collation, boundary analysis, transliteration, encoding conversion |
 | Hunspell | **LGPL-3.0** — upstream is `MPL-1.1 OR LGPL-2.1-or-later OR GPL-2.0-or-later`; **we elect the LGPL branch, taken as 3.0** (see note) | Spell checking in Write mode and in comments |
 | OpenSSL 3.x | Apache-2.0 | PDF encryption primitives, PKCS#7/CMS signatures, OCSP, timestamps |
 | Tesseract + Leptonica | Apache-2.0 / BSD-2 | OCR (a later stage; interface declared early) |
@@ -1614,8 +1614,9 @@ unfinished is not. §8.3 is where it stops being acceptable — the release gate
 into a URL that must resolve and serve the exact shipped version.
 The build fails if a dependency's SPDX identifier is not on the allowlist
 (`BSD-2-Clause, BSD-3-Clause, MIT, 0BSD, bzip2-1.0.6, MIT-Modern-Variant AND MIT, Apache-2.0, Zlib, BSL-1.0, Unicode-DFS-2016,
-FTL, LGPL-3.0, libpng-2.0, libtiff, IJG, MS-RL, ZPL-2.1, GPL-3.0-or-later WITH
-GCC-exception-3.1`) — which is what mechanically enforces D4. **`0BSD` was added at Stage 2 T7** with
+Unicode-3.0, FTL, LGPL-3.0, libpng-2.0, libtiff, IJG, MS-RL, ZPL-2.1, GPL-3.0-or-later WITH
+GCC-exception-3.1`) — which is what mechanically enforces D4. **`Unicode-3.0` was added at Stage 8c T1** (2026-12-24, the user's approval) with ICU 78, whose licence text it is: the
+Unicode License V3, the permissive successor of `Unicode-DFS-2016` — the notice kept, no copyleft. **`0BSD` was added at Stage 2 T7** with
 `liblzma`, which arrives transitively with `tiff` under the `codecs` feature; it is BSD-2-Clause with
 the attribution requirement removed, so it is strictly more permissive than two entries already here.
 That same task made the gate audit the **resolved closure** rather than the declared manifest (issue

@@ -99,9 +99,13 @@
     },
 
     "shaping": {
-      "description": "Complex-script shaping and collation (Stage 5)",
+      "description": "Shaping, bidirectional order and line breaking for text RawPage draws (Stage 8c, Stage8c-Scripts-Plan.md Q3 and D8c-4): HarfBuzz's shaper and ICU, linked PRIVATE into rawpage_core",
       "dependencies": [
-        "harfbuzz",
+        {
+          "name": "harfbuzz",
+          "default-features": false,
+          "$comment": "NO default features, as `subsetting`'s: HarfBuzz's own Unicode functions shape, and no FreeType is wanted. ICU is linked by core/ directly for bidi and line breaks (UAX #9, #14), not through HarfBuzz's `icu` feature."
+        },
         "icu"
       ]
     },

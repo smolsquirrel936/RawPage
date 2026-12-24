@@ -115,9 +115,17 @@
     },
 
     "icu": {
-      "spdx": "Unicode-DFS-2016",
+      "spdx": "Unicode-3.0",
       "origin": "vcpkg",
-      "upstream": "https://icu.unicode.org/"
+      "upstream": "https://icu.unicode.org/",
+      "election": "Re-read at Stage 8c T1 (2026-12-24), the first time anything built it (Stage8c-Scripts-Plan.md Q3): this row said Unicode-DFS-2016 and the port's manifest says `ICU` (the ICU License of ICU 1.8.1 to 57.1). The installed copyright file of ICU 78.3 opens with the UNICODE LICENSE V3 and its own line `SPDX-License-Identifier: Unicode-3.0`, so that is the row. Its third-party section is permissive throughout: the old ICU License (MIT-style), BSD for the Chinese/Japanese, Lao and Burmese word-break dictionaries and Google's double-conversion, MIT for a JSON library, the public-domain Time Zone Database. It also names aclocal.m4's pkg.m4 macros, GPL-2.0-or-later with the Autoconf exception -- a BUILD-SYSTEM file, in no binary. Linked PRIVATE by rawpage_core (bidi, script and line breaks); the DLLs, the 33 MB data DLL among them, ship beside the product with their notice."
+    },
+
+    "vcpkg-make": {
+      "spdx": "MIT",
+      "origin": "vcpkg",
+      "upstream": "https://github.com/microsoft/vcpkg/tree/master/ports/vcpkg-make",
+      "election": "A HOST BUILD TOOL, never linked and never shipped: vcpkg's autotools helper, which ICU's port uses to build (Stage 8c T1, 2026-12-24). vcpkg concludes `LicenseRef-vcpkg-null` because the port is SPLIT: its copyright file says its CMake scripts are under vcpkg's MIT licence and that it also installs shell scripts from GNU Automake under GPL-2.0-or-later -- four wrappers (`compile`, `ar-lib`, `cl_cpp_wrapper`, `windres-rc`) under installed/<triplet>/share/vcpkg-make/wrappers/, run only while a port builds. The row says MIT, what the tree uses as a library of build functions; THE USER DECIDED 2026-12-24 that the GPL wrappers are build-time scripts and no breach of D4, as libiconv's `iconv.exe` (that port's row). WHAT WE MUST NEVER SHIP is anything under share/vcpkg-make/ -- Stage 15's MSI/MSIX work must not sweep a vcpkg share/ or tools/ directory."
     },
 
     "$comment-completeness": [
