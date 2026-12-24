@@ -56,7 +56,7 @@
 > 
 > **8b: T20 (the re-measurement, the census, CI, lockstep) done 2026-12-24: every whole-stage case carries its whole reading but A-23's and A-31's soak halves** -- **A-103's export half inside every bound of `go`** through the shipped export path (`bench_surface --stage8`, its new export block: p95 0.50 … 0.62 ms with PNG pages written beside, the longest gap between two pages 622 ms; the print block re-read inside too, its command 357 … 617 ms on the UI thread, more than T13's); clean builds of both presets with 0 warnings, 703 objects (A-01); both presets 2722/2722 and `gates` 174/174, every Stage 7 name but T15's rename (A-105); the census *404 declared, 254 registered, 150 unregistered*, all fourteen of the plan's ids registered, the minted list re-derived -- `save.auditSpace` never minted (A-104); A-04 and A-06 from CI run 51392324717's log; **A-107 five of eight, its reds I-28's, read more often than at 8a** (I-28's row). Before it, **CI run 51369967993 (T19's push) raised I-53** (S3: clang's `-Wshadow` refused two of T17's lambda captures, so the libFuzzer job built nothing), fixed and closed 2026-12-24 on run 51392324717. **Owed for 8b's sign-off:** the soak over `0ce64f1` (A-23, A-31), and the walks M-06, M-09, M-10 and M-11 (M-07 until P-3).
 >
-> **M-06 walked by the user 2026-12-24 (Word, Excel and PowerPoint): ten issues raised, I-54 … I-63, all fixed the same day on the user's instruction and CLOSED by the user's re-walk the same day** -- A-150 … A-159 carry their results (§5.55), each fix's planted fault in its row (§8); I-63 confirmed by its fixture and given S2. The re-walk raised **I-64** (S3, Word's converter left running after a Cancel), deferred by the user as `DW-6` (`Deferred-Work.md`). M-06 itself is not signed off.
+> **M-06 walked by the user 2026-12-24 (Word, Excel and PowerPoint): ten issues raised, I-54 … I-63, all fixed the same day on the user's instruction and CLOSED by the user's re-walk the same day, and M-06 signed off by the user 2026-12-24** -- A-150 … A-159 carry their results (§5.55), each fix's planted fault in its row (§8); I-63 confirmed by its fixture and given S2. The re-walk raised **I-64** (S3, Word's converter left running after a Cancel), deferred by the user as `DW-6` (`Deferred-Work.md`).
 >
 > **159 automated** (A-01 … A-159) and **11 manual** (M-01 … M-11).
 >
@@ -1735,7 +1735,7 @@ Three things about the state you will be walking, so a planned absence is not re
   `documents/flattenTargets` (D8-33, §4's table) is declared by no `SettingsKeys.def` row and read by nothing --
   `ui/dialogs/FlattenDialog.cpp` opens with both *Comments* and *Form fields* ticked every time; the user's at 8a.
 
-**M-06 · In Word, Excel and PowerPoint** ☐ — the judgement half of §3.2 *(walked by the user 2026-12-24, raising I-54 … I-63; walked again the same day over their fixes, the user finding all ten fixed -- I-59's deck stalling in Word itself and I-61's title in Word's own file left as Word's, both the user's choice -- and I-64 raised, deferred as `DW-6`. Not signed off: the case's mark is the user's at 8b's sign-off)*
+**M-06 · In Word, Excel and PowerPoint** ✅ *signed off by the user 2026-12-24* — the judgement half of §3.2 *(walked by the user 2026-12-24, raising I-54 … I-63; walked again the same day over their fixes, the user finding all ten fixed -- I-59's deck stalling in Word itself and I-61's title in Word's own file left as Word's, both the user's choice -- and I-64 raised, deferred as `DW-6`. The Expect's choice of a Word engine for each file was not stated)*
 - **Goal** Whether you would rather edit this than retype it.
 - **Pre** T15 for Word, T16 for the rest. `report.pdf`, `invoice.pdf`, `slides.pdf` and **two real documents of yours** in `tests\manual\M-06`; P-1.
 - **Steps**
@@ -1921,7 +1921,7 @@ own (**Stage 8a**, after which Stages 9 and 10 may start), then to the rest (**S
    §5.22), the Linux halves from CI's logs; the 20 without one, A-83 … A-102, are 8b's (T14 … T19), the by-hand halves among them.
    **8b, read at T20 (2026-12-24): all but two halves.** A-83 … A-102 carry their results from T14 … T19, the by-hand halves (A-88, A-90, A-92, A-93) run on this machine; the whole-stage cases their whole readings (§5.1, §5.2, §5.22), the Linux halves from CI run 51392324717's log. **Owed: A-23's and A-31's soak halves**, to the scheduled soak of 2026-12-24, the first over `0ce64f1`.
 3. ☐ M-01 … M-11 walked and signed off **by you** (M-07 once P-3 is cleared). I do not mark a manual case. **For 8a:** M-01 … M-05 and M-08 signed off; **M-07 skipped by the user 2026-12-22 -- no printer to hand (P-3)**, left open at 8a's sign-off as Stage 7b left its M-04. **At 8a's sign-off, 2026-12-22, the user left M-07 open**: 8a is signed off with this item unmet, and M-07 is walked when a printer is to hand.
-   **8b: ☐ -- M-06, M-09, M-10 and M-11 not yet walked** (all walkable now); M-07 still open until P-3.
+   **8b: ☐ -- M-06 signed off by the user 2026-12-24; M-09, M-10 and M-11 not yet walked** (all walkable now); M-07 still open until P-3.
 4. ☐ `checks` clean — `mutation-lint` naming 45 commands (A-08), **15** waivers (A-09), the licence closure with
    HarfBuzz in it (A-11).
    **8a ✅ 2026-12-22:** `checks` exit 0 over the tree signed off -- `mutation-lint` 45 commands (A-08), `layer-lint` 1006 files,
