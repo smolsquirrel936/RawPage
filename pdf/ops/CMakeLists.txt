@@ -71,6 +71,9 @@ add_library(rawpage_ops STATIC
     # `/ToUnicode` -- and a shaped run shown in it, `/ActualText` where its glyphs cannot carry its text.
     EmbeddedFontWriter.h
     EmbeddedFontWriter.cpp
+    # Stage 8c T5: the ONE emitter of laid-out typed text -- every writer above and below that draws text goes through it.
+    TypedTextWriter.h
+    TypedTextWriter.cpp
     # S7 T16 (D7-8, D7-46): every page made one form, drawn onto sheets n-up or as a booklet as core/doc/Imposition plans
     # them, with the marks -- built and verified by the assembler.
     ImpositionOps.h

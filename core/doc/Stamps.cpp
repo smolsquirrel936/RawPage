@@ -176,7 +176,7 @@ Result<PdfSize> stampNaturalSize(const Annotation& a, TypedFont han)
         double widest = *title;
         const QStringList lines = a.contents.split(QLatin1Char('\n'));
         for (const QString& line : lines) {
-            Result<TypedLayout> laid = layoutTypedText(line, kDynamicLineSize, std::nullopt, han);
+            Result<TypedLayout> laid = layoutTypedText(line, kDynamicLineSize, std::nullopt, han, TypedFaces::Embedded);
             if (!laid) return laid.error();
             widest = std::max(widest, laid.value().width);
         }

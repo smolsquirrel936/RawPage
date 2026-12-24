@@ -70,6 +70,10 @@
 // 300 and 600 dpi, as an export or a print will draw it (D8-20) -- see the phase's own header, below phase 8. The
 // product's own reading, through the shipped surfaces, is T13's and T20's (guide A-103).
 //
+// **PHASE 10, `--stage8c`** (Stage 8c T6) is a typed comment's cost in every script: a 200-character comment's
+// appearance rebuilt after one keystroke, 200 times per script, against `Stage8c-Scripts-Testing-Guide.md` §3.1 -- see
+// the phase's own header, below phase 9.
+//
 // **O7** -- is the render cache's disk tier shared between documents or per-document? D2-14 says
 // that is answered by MEASUREMENT over the corpus rather than by preference, and `CacheStats` plus
 // `crossDocumentEvictions()` exist in `RenderCache` for it (T11) rather than being bolted on here.
@@ -135,6 +139,7 @@
 #include "core/doc/PageMap.h"
 #include "core/doc/PageTree.h"
 #include "core/doc/Revision.h"
+#include "core/doc/TypedText.h"
 #include "core/render/DiskTileStore.h"
 #include "core/render/DpiPolicy.h"
 #include "core/render/PageRasterJob.h"
@@ -143,12 +148,16 @@
 #include "core/render/RenderScheduler.h"
 #include "core/render/TileGrid.h"
 #include "core/text/DocumentIndex.h"
+#include "core/text/FaceLibrary.h"
 #include "core/text/FolderSearch.h"
 #include "core/text/PageTextModel.h"
 #include "core/text/SearchEngine.h"
 #include "pdf/BackendFactory.h"
 #include "pdf/DocumentBackendImpl.h"
+#include "pdf/ops/AppearanceStreamBuilder.h"
+#include "pdf/render/FontResolverBridge.h"
 #include "pdf/render/PdfiumInit.h"
+#include "platform/win/WinFontResolver.h"
 #include "tests/bench/StallWatch.h"
 
 #include <QCoreApplication>
@@ -2659,6 +2668,123 @@ int runStage8Workload(core::IDocumentBackend& backend, const OpenFn& open, const
     return 0;
 }
 
+// ============================================================================================================
+// PHASE 10 -- A TYPED COMMENT'S COST IN EVERY SCRIPT (Stage 8c T6), `--stage8c`
+// ============================================================================================================
+// `Stage8c-Scripts-Testing-Guide.md` §3.1 and A-25: a 200-character comment's appearance REBUILT after one keystroke,
+// 200 times per script -- `core::fittedFreeText` and `pdf::ops::AppearanceStreamBuilder::normal`, the two steps an edit
+// of a typed comment runs, the embedded face's subset and its `/W` and `/ToUnicode` written each time. The faces are
+// this machine's, lent as `app/CompositionRoot` lends them (D8c-4). The CONTROL column -- the same length in
+// Windows-1252, Stage 6's Helvetica path, which 8c does not touch (D8c-1) -- is printed and read FIRST: this machine
+// reads at two speeds (`Runbook.md` -> *Measuring*). WHAT IT DOES NOT MEASURE: the tiles the edit then invalidates,
+// which are phase 7's (`--stage6`), nor the editor's own typing, which is Qt's.
+constexpr int kStage8cLength = 200;
+constexpr int kStage8cKeystrokes = 200;
+constexpr double kStage8cBoundMs = 20.0;
+
+int runStage8cWorkload(core::IDocumentBackend& backend)
+{
+    std::printf("\n  phase 10 -- A TYPED COMMENT'S COST (Stage 8c T6; Stage8c-Scripts-Testing-Guide.md 3.1, A-25)\n");
+    platform::win::WinFontResolver resolver;
+    if (!pdf::render::FontResolverBridge::install(resolver)) {
+        std::fprintf(stderr, "A-25: the font bridge would not install\n");
+        return 1;
+    }
+    core::text::FaceLibrary faces(backend.fontSource());
+    core::setTypedTextFaces(&faces);
+
+    QFile file(QStringLiteral(RAWPAGE_TEST_FONTS_DIR "/samples.txt"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        std::fprintf(stderr, "A-25: tests/fonts/samples.txt not found\n");
+        return 1;
+    }
+    std::vector<std::pair<QString, QString>> scripts{
+        {QStringLiteral("control (1252)"), QStringLiteral("The quick brown fox jumps over the lazy dog \u2014 caf\u00E9 \u20AC 25 \u00BE ")}};
+    for (const QString& line : QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'))) {
+        const qsizetype colon = line.indexOf(QStringLiteral(": "));
+        if (colon > 0) scripts.emplace_back(line.left(colon), line.mid(colon + 2).trimmed() + QLatin1Char(' '));
+    }
+
+    struct Row {
+        QString script;
+        double p50 = 0, p95 = 0, max = 0;
+        double fitP95 = 0;   // of which, the layout and the box (`fittedFreeText`) -- the rest is the appearance's
+        std::size_t bytes = 0;   // §3.2: the appearance's streams and its fonts' (each as written, compressed or not)
+        bool built = true;
+    };
+    std::vector<Row> rows;
+    for (const auto& [script, sample] : scripts) {
+        QString base;
+        while (base.size() < kStage8cLength) base += sample;
+        base.truncate(kStage8cLength);
+        if (base.at(base.size() - 1).isHighSurrogate()) base.chop(1);
+        core::Annotation a = core::newAnnotation(core::AnnotationSubtype::FreeText, 0, QStringLiteral("Bench"), 1'800'000'000);
+        a.color = {0.0, 0.0, 0.6};
+        a.borderWidth = 1.0;
+        a.defaultAppearance = core::freeTextDefaultAppearance(core::TypedFont::Helvetica, 12.0, {0.0});
+        a.rect = core::freeTextBoxAt(core::PdfPoint{72, 720}, 300.0, 12 * 1.2 + 2 * (1.0 + core::kFreeTextPadding), 0);
+        Row row;
+        row.script = script;
+        std::vector<double> times, fits;
+        for (int k = -5; k < kStage8cKeystrokes; ++k) {   // five unrecorded, to warm the faces and the shaper
+            core::Annotation typed = a;
+            typed.contents = base + base.at(static_cast<qsizetype>((k + 5) % 50));
+            const auto start = std::chrono::steady_clock::now();
+            const core::Result<core::Annotation> fitted = core::fittedFreeText(typed, core::TypedFont::Simplified);
+            const double fitMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            bool ok = static_cast<bool>(fitted);
+            if (ok) {
+                pdf::ops::CollectedAppearanceObjects objects(100);
+                const auto appearance = pdf::ops::AppearanceStreamBuilder::normal(fitted.value(), objects);
+                ok = static_cast<bool>(appearance);
+                if (ok && k == 0) {
+                    row.bytes = appearance.value().data.size();
+                    for (const auto& entry : objects.entries())
+                        if (entry.data) row.bytes += entry.data->size();
+                }
+            }
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            if (!ok) {
+                row.built = false;
+                break;
+            }
+            if (k >= 0) {
+                times.push_back(ms);
+                fits.push_back(fitMs);
+            }
+        }
+        if (row.built) {
+            row.p50 = percentile(times, 0.50);
+            row.p95 = percentile(times, 0.95);
+            row.max = percentile(times, 1.00);
+            row.fitP95 = percentile(fits, 0.95);
+        }
+        rows.push_back(row);
+        std::printf("    %-20s p50 %7.3f  p95 %7.3f  max %7.3f ms   (fit alone p95 %7.3f)%s\n", row.script.toUtf8().constData(),
+                    row.p50, row.p95, row.max, row.fitP95, row.built ? "" : "   NOT BUILT -- refused or failed");
+    }
+    core::setTypedTextFaces(nullptr);
+    pdf::render::FontResolverBridge::uninstall();
+
+    std::printf("\n    Stage8c-Scripts-Testing-Guide.md 3.2 (NOT GRADED) -- the stream bytes one %d-character comment's appearance"
+                " writes, its embedded faces' programs included:\n", kStage8cLength);
+    const Row* largest = nullptr;
+    for (const Row& r : rows) {
+        std::printf("      %-20s %8zu bytes\n", r.script.toUtf8().constData(), r.bytes);
+        if (largest == nullptr || r.bytes > largest->bytes) largest = &r;
+    }
+    if (largest != nullptr) std::printf("      the largest: %s\n", largest->script.toUtf8().constData());
+    std::printf("\n    AGAINST Stage8c-Scripts-Testing-Guide.md 3.1 -- p95 <= %.0f ms in each script (read the control first):\n",
+                kStage8cBoundMs);
+    for (const Row& r : rows)
+        std::printf("      %-20s p95 %7.3f ms   %s\n", r.script.toUtf8().constData(), r.p95,
+                    !r.built ? "NOT BUILT" : r.p95 <= kStage8cBoundMs ? "inside" : "OUTSIDE");
+    std::printf("\n    This bench never fails on speed: its exit code is about whether the measurement was possible.\n\n");
+    for (const Row& r : rows)
+        if (!r.built) return 1;
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -2676,6 +2802,7 @@ int main(int argc, char** argv)
     bool stage6 = false;
     bool stage7 = false;
     bool stage8 = false;
+    bool stage8c = false;
     const QStringList arguments = QCoreApplication::arguments();
     for (int at = 1; at < arguments.size(); ++at) {
         if (arguments.at(at) == QLatin1String("--whole-page")) {
@@ -2700,6 +2827,10 @@ int main(int argc, char** argv)
         }
         if (arguments.at(at) == QLatin1String("--stage8")) {
             stage8 = true;
+            continue;
+        }
+        if (arguments.at(at) == QLatin1String("--stage8c")) {
+            stage8c = true;
             continue;
         }
         // Phase 9's own, each of which makes its figures not the graded ones -- the phase's header.
@@ -2892,6 +3023,11 @@ int main(int argc, char** argv)
             // Stage 8 T2 (D8-21). Phase 0 has run; the rest is phase 9.
             backend->close(document->handle);
             return runStage8Workload(*backend, open, a2);
+        }
+        if (stage8c) {
+            // Stage 8c T6 (A-25). Phase 0 has run; the rest is phase 10, which opens no document.
+            backend->close(document->handle);
+            return runStage8cWorkload(*backend);
         }
 
         std::printf("\n  phase 1 -- A2's configuration, the probe's subject\n");

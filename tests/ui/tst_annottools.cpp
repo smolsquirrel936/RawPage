@@ -15,6 +15,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/cmd/ActionRegistry.h"
+#include "tests/support/TestFaces.h"
 #include "tests/ui/ShellFixture.h"
 #include "ui/shell/Catalog.h"
 #include "ui/shell/MainWindow.h"
@@ -212,6 +213,58 @@ TEST_CASE("a typed editor refuses an input method's commit and a paste it cannot
     any.setCommitString(QStringLiteral("\u03A9"));
     QCoreApplication::sendEvent(&note, &any);
     CHECK(note.toPlainText() == QStringLiteral("\u03A9"));
+}
+
+// Stage 8c T6 (D8c-8; Stage 8c guide A-23): with faces lent -- as `app/CompositionRoot` lends Windows' -- the editor takes
+// every script by each of its three ways in, and still refuses by name a character in no face. The faces are
+// tests/fonts' stand-ins under the table's families (`tests/support/TestFaces.h`). WHAT IT DOES NOT COVER (convention 19):
+// Windows' own input methods and clipboard -- the commit and the paste arrive as Qt's events, written here.
+TEST_CASE("a typed editor with faces lent takes every script typed pasted and committed and refuses one in no face",
+          "[annottools][8c-A-23]")
+{
+    const tests::LentTypedFaces lent;
+    struct OpenEditor : ui::AnnotationTextEditor {
+        using ui::AnnotationTextEditor::insertFromMimeData;
+    };
+    OpenEditor editor;
+    editor.setRefusesUnshowable(true);
+    std::vector<uint> refused;
+    QObject::connect(&editor, &ui::AnnotationTextEditor::characterRefused, [&refused](uint c) { refused.push_back(c); });
+    editor.show();
+    QCoreApplication::processEvents();
+    const auto type = [&editor](const QString& text) {
+        QKeyEvent event(QEvent::KeyPress, Qt::Key_unknown, Qt::NoModifier, text);
+        QCoreApplication::sendEvent(&editor, &event);
+    };
+    const auto commit = [&editor](const QString& text) {
+        QInputMethodEvent event(QString(), {});
+        event.setCommitString(text);
+        QCoreApplication::sendEvent(&editor, &event);
+    };
+    const auto paste = [&editor](const QString& text) {
+        QMimeData data;
+        data.setText(text);
+        editor.insertFromMimeData(&data);
+    };
+
+    QString expected;
+    for (const QString& text : {QStringLiteral("Привет"), QStringLiteral("مرحبا"), QStringLiteral("नमस्ते"), QStringLiteral("สวัสดี")}) {
+        INFO(text.toStdString());
+        type(text.left(1));
+        commit(text.mid(1, 2));
+        paste(text.mid(3));
+        expected += text;
+        CHECK(editor.toPlainText() == expected);
+    }
+    CHECK(refused.empty());
+
+    // THE CONTROL: U+1F970, in no face, is refused by name by each way in, and leaves the text as it was.
+    const QString none = QStringLiteral("\U0001F970");
+    type(none);
+    commit(none);
+    paste(QStringLiteral(" ok ") + none);
+    CHECK(editor.toPlainText() == expected);
+    CHECK(refused == std::vector<uint>{0x1F970, 0x1F970, 0x1F970});
 }
 
 // S6 guide I-38: Backspace was refused as an unshowable character, so a typed comment could not be corrected.

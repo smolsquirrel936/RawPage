@@ -45,7 +45,27 @@
 // (guide case A-57). A line is `kTypedLeading` ems tall and its baseline `kTypedAscent` ems below its top:
 // a block of n lines is exactly n × 1.2 ems, which is what a box is fitted to.
 //
-// Pure: QtCore and std only -- `tst_typedtext` in `rawpage_tests`; against the ENGINE, `render.`'s.
+// ===========================================================================================
+// STAGE 8c: EVERY SCRIPT, IN AN EMBEDDED FACE (`Stage8c-Scripts-Plan.md` D8c-1, D8c-3a, D8c-4, D8c-8; T6)
+// ===========================================================================================
+// A layout asked for `TypedFaces::Embedded` sets text that is ENTIRELY in Windows-1252 exactly as above (D8c-1:
+// its bytes do not move), and any other text through `core::text::TextShaper` -- ICU's bidi, a face of D8c-3a's
+// table per grapheme cluster, HarfBuzz -- in the faces this machine LENDS: a character in Windows-1252 still
+// Helvetica, every other one in an embedded face, Chinese, Japanese and Korean included (Q2: no predefined collection).
+// A line's runs then come in DISPLAY order, and an embedded run carries its glyphs (`TypedRun::face`, the line's
+// `paragraph`). Refused, by name, is only a character NO face covers (D8c-8) -- an emoji with no face, a lone surrogate.
+//
+// WHERE THE FACES COME FROM. One `core::text::FaceLibrary` for the process, which the composition root installs here
+// (`setTypedTextFaces`) -- the host lends the bytes, this file keeps the rule (convention 11). None installed -- a host
+// that lends no faces, and every case that does not lend them -- Embedded is Standard: Stage 6's five faces, the four
+// predefined collections included, and its refusals. Measured at T6 (Stage 8c guide A-22): refusing CJK there instead
+// would have turned every Stage 6 case of typed CJK red for a host the product never is.
+//
+// WHO ASKS FOR WHICH. At T6 the typed COMMENTS -- a free text, a callout, a typewriter, a dynamic stamp, a redaction's
+// overlay -- and the editor's refusal ask for `Embedded`; every other writer still asks for `Standard`, Stage 6's five
+// faces, until its own task takes it (T7, T8).
+//
+// QtCore, std, and `core/text/` -- `tst_typedtext` in `rawpage_tests`; against the ENGINE, `render.`'s.
 
 #ifndef RAWPAGE_CORE_DOC_TYPEDTEXT_H
 #define RAWPAGE_CORE_DOC_TYPEDTEXT_H
@@ -61,8 +81,15 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
+
+namespace rawpage::core::text {
+class Face;
+class FaceLibrary;
+struct ShapedParagraph;
+} // namespace rawpage::core::text
 
 namespace rawpage::core {
 
@@ -103,9 +130,15 @@ double typedAdvance(TypedFont font, char32_t character) noexcept;
 // undefined: 127, 129, 141, 143, 144, 157). What an appearance writes as `/Widths`.
 int helveticaWidth(std::uint8_t code) noexcept;
 
+// Which faces a layout may set text in (see the header): Stage 6's five, or Windows-1252 in Helvetica and every
+// other script in a face of D8c-3a's table, embedded.
+enum class TypedFaces : std::uint8_t { Standard, Embedded };
+
 // The first character of `text` no face can show, or none. A line break is not one; a tab is shown as a
-// space. A lone surrogate, and anything past U+FFFF, is refused.
-std::optional<char32_t> firstRefusedCharacter(QStringView text) noexcept;
+// space. Standard: a lone surrogate, and anything past U+FFFF, is refused. Embedded: what `layoutTypedText` refuses --
+// a character in no face this machine lends (a cluster's characters are judged together, as they are drawn), a lone
+// surrogate.
+std::optional<char32_t> firstRefusedCharacter(QStringView text, TypedFaces faces = TypedFaces::Standard);
 // `“Ω” (U+03A9)` -- how a refusal names a character, the context of `error.edit.typedCharacterRefused`.
 QString describeCharacter(char32_t character);
 
@@ -116,16 +149,28 @@ inline constexpr double kTypedAscent = 0.9;    // a line's baseline below its to
 
 struct TypedRun {
     TypedFont font = TypedFont::Helvetica;
-    QString text;
+    QString text;         // what it draws; an embedded run's, its characters in LOGICAL order
     double width = 0.0;   // in points at the layout's size
+    // Stage 8c (Embedded): the face it is drawn in, embedded -- `font` is then the Han preference it was set with for a
+    // Chinese, Japanese or Korean run and Helvetica for any other, and names no resource -- and the run as shaped, its
+    // index in its line's `paragraph->lines[shapedLine].runs`. Null and -1 for a run in one of Stage 6's faces.
+    std::shared_ptr<const text::Face> face;
+    int shaped = -1;
+    bool embedded() const noexcept { return face != nullptr && shaped >= 0; }
 };
 struct TypedLine {
-    std::vector<TypedRun> runs;
+    std::vector<TypedRun> runs;   // in DISPLAY order, left to right
     double width = 0.0;   // in points, trailing spaces NOT counted -- what a box is fitted to
+    // Stage 8c: the paragraph this line was shaped from, and which of its lines it is -- set for every line of a layout
+    // that went through the shaper (its Helvetica runs' lines too), so the emitter can tell a line drawn out of its
+    // logical order (D8c-5 (a)). Null and -1 otherwise.
+    std::shared_ptr<const text::ShapedParagraph> paragraph;
+    int shapedLine = -1;
 };
 struct TypedLayout {
     std::vector<TypedLine> lines;   // at least one
     TypedFont primary = TypedFont::Helvetica;   // the first CJK run's face, else Helvetica
+    QString primaryFamily;   // Stage 8c: the family of the first EMBEDDED run, logically; empty when none (D8c-7)
     bool hasCjk = false;
     double size = 0.0;
     double width = 0.0;    // the widest line
@@ -136,7 +181,22 @@ struct TypedLayout {
 // points, each line's characters grouped into runs of one face. `error.edit.typedCharacterRefused`, the
 // character named, for one no face can show.
 Result<TypedLayout> layoutTypedText(QStringView text, double size, std::optional<double> wrapWidth,
-                                    TypedFont hanPreference);
+                                    TypedFont hanPreference, TypedFaces faces = TypedFaces::Standard);
+
+// ---- Stage 8c: the faces lent, and an embedded face's resource -------------------------------------
+
+// The library `Embedded` layouts draw from: the composition root's, or a test's; null uninstalls. Not owned -- the
+// installer keeps it alive until it installs another or null. Safe to read from any thread.
+void setTypedTextFaces(text::FaceLibrary* faces);
+text::FaceLibrary* typedTextFaces() noexcept;
+
+// The resource an embedded face is named by in an appearance, and in a free text's `/DA` (D8c-7): `RP` and the
+// family's letters and digits (`RPSegoeUI`). Which family a name means: one of D8c-3a's table, else none.
+QString embeddedFontResource(const QString& family);
+std::optional<QString> embeddedFamilyByResource(QStringView resource);
+// The Han preference a family of the table means: Microsoft YaHei Simplified, JhengHei Traditional, Yu Gothic and
+// Meiryo Japanese, Malgun Gothic Korean; none for any other.
+std::optional<TypedFont> hanOfFamily(const QString& family) noexcept;
 
 // ---- The default appearance string (`/DA`) ---------------------------------------------------------
 

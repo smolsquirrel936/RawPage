@@ -98,7 +98,7 @@ std::string EmbeddedFont::code(unsigned glyph)
 core::Result<EmbeddedFont> EmbeddedFont::make(QString family, std::shared_ptr<const std::string> bytes)
 {
     if (!bytes) return refused(QStringLiteral("%1: no bytes").arg(family));
-    auto program = FontProgram::read(*bytes, ProgramKind::Sfnt);
+    auto program = FontProgram::read(bytes);   // T6: in place, not copied (FontSubsetter.h)
     if (!program) return program.error();
     if (!program.value().hasGlyf()) return refused(QStringLiteral("%1: cff").arg(family));
     if (const auto fs = program.value().fsType(); fs && !core::text::fsTypePermitsSubsetEmbedding(*fs))
@@ -241,7 +241,7 @@ core::Result<cos::CosRef> EmbeddedFont::write(AppearanceObjects& objects, const 
     if (widths_.empty()) return refused(QStringLiteral("%1: nothing shown").arg(family_));
     std::set<unsigned> glyphs;
     for (const auto& [glyph, w] : widths_) glyphs.insert(glyph);
-    auto cut = program_->subset(glyphs);
+    auto cut = program_->subset(glyphs, FontProgram::Keep::Outlines);   // T6: no cmap -- the code is the glyph
     if (!cut) return cut.error();
     const std::string program = std::move(cut).value();
     const std::optional<std::string> packed = flated(program);

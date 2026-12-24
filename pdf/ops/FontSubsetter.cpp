@@ -187,6 +187,15 @@ std::string wrapCff(const std::string& cff, unsigned glyphs)
     return out;
 }
 
+// A table's length, without copying it.
+unsigned tableLength(hb_face_t* face, hb_tag_t tag)
+{
+    hb_blob_t* blob = hb_face_reference_table(face, tag);
+    const unsigned length = hb_blob_get_length(blob);
+    hb_blob_destroy(blob);
+    return length;
+}
+
 std::string tableOf(hb_face_t* face, hb_tag_t tag)
 {
     hb_blob_t* blob = hb_face_reference_table(face, tag);
@@ -205,7 +214,8 @@ std::string tableOf(hb_face_t* face, hb_tag_t tag)
 struct FontProgram::Data {
     ProgramKind kind = ProgramKind::Sfnt;
     std::string cff;    // a bare CFF's own bytes
-    std::string sfnt;   // what HarfBuzz reads
+    std::string sfnt;   // what HarfBuzz reads -- or, read in place,
+    std::shared_ptr<const std::string> shared;   // the bytes it reads, kept alive
     hb_blob_t* blob = nullptr;
     hb_face_t* face = nullptr;
     hb_font_t* font = nullptr;
@@ -248,12 +258,29 @@ core::Result<FontProgram> FontProgram::read(std::string bytes, ProgramKind kind)
     } else {
         data->sfnt = std::move(bytes);
     }
-    data->blob = hb_blob_create(data->sfnt.data(), static_cast<unsigned>(data->sfnt.size()), HB_MEMORY_MODE_READONLY, nullptr, nullptr);
+    const std::string_view sfnt = data->sfnt;   // read before `data` moves: arguments are evaluated in no set order
+    return finish(std::move(data), sfnt);
+}
+
+core::Result<FontProgram> FontProgram::read(std::shared_ptr<const std::string> sfnt)
+{
+    if (!sfnt) return refused(QStringLiteral("glyphs"));
+    auto data = std::make_unique<Data>();
+    data->kind = ProgramKind::Sfnt;
+    data->shared = std::move(sfnt);
+    const std::string_view bytes = *data->shared;
+    return finish(std::move(data), bytes);
+}
+
+core::Result<FontProgram> FontProgram::finish(std::unique_ptr<Data> data, std::string_view sfnt)
+{
+    const ProgramKind kind = data->kind;
+    data->blob = hb_blob_create(sfnt.data(), static_cast<unsigned>(sfnt.size()), HB_MEMORY_MODE_READONLY, nullptr, nullptr);
     data->face = hb_face_create(data->blob, 0);
     data->glyphs = hb_face_get_glyph_count(data->face);
     if (data->glyphs == 0) return refused(QStringLiteral("glyphs"));
-    if (kind == ProgramKind::Sfnt && tableOf(data->face, HB_TAG('g', 'l', 'y', 'f')).empty()
-        && tableOf(data->face, HB_TAG('C', 'F', 'F', ' ')).empty())
+    if (kind == ProgramKind::Sfnt && tableLength(data->face, HB_TAG('g', 'l', 'y', 'f')) == 0
+        && tableLength(data->face, HB_TAG('C', 'F', 'F', ' ')) == 0)
         return refused(QStringLiteral("outlines"));
     data->font = hb_font_create(data->face);
     data->cmap = tableOf(data->face, HB_TAG('c', 'm', 'a', 'p'));
@@ -272,7 +299,7 @@ core::Result<FontProgram> FontProgram::read(std::string bytes, ProgramKind kind)
 ProgramKind FontProgram::kind() const noexcept { return d_->kind; }
 unsigned FontProgram::glyphCount() const noexcept { return d_->glyphs; }
 bool FontProgram::cidKeyed() const noexcept { return d_->cidKeyed; }
-bool FontProgram::hasGlyf() const noexcept { return !tableOf(d_->face, HB_TAG('g', 'l', 'y', 'f')).empty(); }
+bool FontProgram::hasGlyf() const noexcept { return tableLength(d_->face, HB_TAG('g', 'l', 'y', 'f')) != 0; }
 unsigned FontProgram::unitsPerEm() const noexcept { return hb_face_get_upem(d_->face); }
 
 std::optional<unsigned> FontProgram::fsType() const noexcept
@@ -447,7 +474,7 @@ bool FontProgram::drawsSomething(unsigned glyph) const
     return extents.width != 0 && extents.height != 0;
 }
 
-core::Result<std::string> FontProgram::subset(const std::set<unsigned>& glyphs) const
+core::Result<std::string> FontProgram::subset(const std::set<unsigned>& glyphs, Keep keep) const
 {
     hb_subset_input_t* input = hb_subset_input_create_or_fail();
     if (input == nullptr) return refused(QStringLiteral("input"));
@@ -455,14 +482,30 @@ core::Result<std::string> FontProgram::subset(const std::set<unsigned>& glyphs) 
     hb_set_add(wanted, 0);
     for (const unsigned glyph : glyphs)
         if (glyph < d_->glyphs) hb_set_add(wanted, glyph);
-    hb_set_t* whole = hb_subset_input_set(input, HB_SUBSET_SETS_NO_SUBSET_TABLE_TAG);
-    hb_set_add(whole, HB_TAG('c', 'm', 'a', 'p'));
-    hb_set_add(whole, HB_TAG('O', 'S', '/', '2'));
-    hb_subset_input_set_flags(input, HB_SUBSET_FLAGS_RETAIN_GIDS
-                                         | HB_SUBSET_FLAGS_NOTDEF_OUTLINE | HB_SUBSET_FLAGS_GLYPH_NAMES
-                                         | HB_SUBSET_FLAGS_PASSTHROUGH_UNRECOGNIZED | HB_SUBSET_FLAGS_NAME_LEGACY
-                                         | HB_SUBSET_FLAGS_NO_PRUNE_UNICODE_RANGES | HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE
-                                         | HB_SUBSET_FLAGS_NO_BIDI_CLOSURE);
+    if (keep == Keep::ForReaders) {
+        hb_set_t* whole = hb_subset_input_set(input, HB_SUBSET_SETS_NO_SUBSET_TABLE_TAG);
+        hb_set_add(whole, HB_TAG('c', 'm', 'a', 'p'));
+        hb_set_add(whole, HB_TAG('O', 'S', '/', '2'));
+        hb_subset_input_set_flags(input, HB_SUBSET_FLAGS_RETAIN_GIDS
+                                             | HB_SUBSET_FLAGS_NOTDEF_OUTLINE | HB_SUBSET_FLAGS_GLYPH_NAMES
+                                             | HB_SUBSET_FLAGS_PASSTHROUGH_UNRECOGNIZED | HB_SUBSET_FLAGS_NAME_LEGACY
+                                             | HB_SUBSET_FLAGS_NO_PRUNE_UNICODE_RANGES | HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE
+                                             | HB_SUBSET_FLAGS_NO_BIDI_CLOSURE);
+    } else {
+        hb_set_t* drop = hb_subset_input_set(input, HB_SUBSET_SETS_DROP_TABLE_TAG);
+        for (const hb_tag_t tag : {HB_TAG('c', 'm', 'a', 'p'), HB_TAG('G', 'S', 'U', 'B'), HB_TAG('G', 'P', 'O', 'S'),
+                                   HB_TAG('G', 'D', 'E', 'F'), HB_TAG('B', 'A', 'S', 'E'), HB_TAG('J', 'S', 'T', 'F'),
+                                   HB_TAG('M', 'A', 'T', 'H'), HB_TAG('k', 'e', 'r', 'n'), HB_TAG('m', 'o', 'r', 'x'),
+                                   HB_TAG('k', 'e', 'r', 'x'), HB_TAG('v', 'h', 'e', 'a'), HB_TAG('v', 'm', 't', 'x'),
+                                   HB_TAG('V', 'O', 'R', 'G'), HB_TAG('E', 'B', 'D', 'T'), HB_TAG('E', 'B', 'L', 'C'),
+                                   HB_TAG('E', 'B', 'S', 'C'), HB_TAG('C', 'B', 'D', 'T'), HB_TAG('C', 'B', 'L', 'C'),
+                                   HB_TAG('s', 'b', 'i', 'x'), HB_TAG('S', 'V', 'G', ' '), HB_TAG('C', 'O', 'L', 'R'),
+                                   HB_TAG('C', 'P', 'A', 'L'), HB_TAG('h', 'd', 'm', 'x'), HB_TAG('L', 'T', 'S', 'H'),
+                                   HB_TAG('V', 'D', 'M', 'X'), HB_TAG('D', 'S', 'I', 'G'), HB_TAG('m', 'e', 't', 'a')})
+            hb_set_add(drop, tag);
+        hb_subset_input_set_flags(input, HB_SUBSET_FLAGS_RETAIN_GIDS | HB_SUBSET_FLAGS_NOTDEF_OUTLINE
+                                             | HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE | HB_SUBSET_FLAGS_NO_BIDI_CLOSURE);
+    }
     hb_face_t* cut = hb_subset_or_fail(d_->face, input);
     hb_subset_input_destroy(input);
     if (cut == nullptr) return refused(QStringLiteral("subset"));

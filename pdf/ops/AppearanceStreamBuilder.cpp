@@ -3,6 +3,7 @@
 // every appearance, and how each is drawn.
 
 #include "pdf/ops/AppearanceStreamBuilder.h"
+#include "pdf/ops/TypedTextWriter.h"
 
 #include "core/Measure.h"
 #include "core/doc/AnnotationGeometry.h"
@@ -821,17 +822,29 @@ core::Result<Appearance> ink(const core::Annotation& a)
     return Appearance{formDictionary(a.rect, opacityState(opacityOf(a), *blend)), content.bytes()};
 }
 
+// Whether a run of `layout` is set in Stage 6's face `face`.
+bool usesFace(const core::TypedLayout& layout, core::TypedFont face)
+{
+    for (const core::TypedLine& line : layout.lines) {
+        for (const core::TypedRun& run : line.runs) {
+            if (!run.embedded() && run.font == face) return true;
+        }
+    }
+    return false;
+}
+
 core::Result<Appearance> freeText(const core::Annotation& a, AppearanceObjects& objects)
 {
     const QLatin1String name = core::annotationSubtypeName(a.subtype);
     const std::optional<core::FreeTextFrame> frame = core::freeTextFrame(a);
     if (!frame || !finiteRect(a)) return appearanceError("error.pdf.appearanceGeometry", name);
     const core::FreeTextStyle style = core::freeTextStyle(a);
-    // `/DA` names the face; one this build does not draw is refused, never set in another (see the header).
+    // `/DA` names the face; one this build does not draw is refused, never set in another (see the header). Stage 8c
+    // (D8c-7): an embedded face of the table is one it draws -- its resource is in the appearance when a run is in it.
     std::optional<core::TypedFont> daFace;
     if (!style.font.isEmpty()) {
         daFace = core::typedFontByResource(style.font);
-        if (!daFace) return appearanceError("error.pdf.appearanceUnsupported", name);
+        if (!daFace && !core::embeddedFamilyByResource(style.font)) return appearanceError("error.pdf.appearanceUnsupported", name);
     }
     const core::FreeTextKind kind = core::freeTextKind(a);
     const std::optional<std::vector<double>> lineColour = colourOf(a, {0.0});
@@ -848,25 +861,22 @@ core::Result<Appearance> freeText(const core::Annotation& a, AppearanceObjects& 
     const std::optional<double> wrap = kind == core::FreeTextKind::Typewriter
                                            ? std::nullopt
                                            : std::optional<double>(std::max(frame->width - 2.0 * inset, 0.0));
-    core::Result<core::TypedLayout> laid =
-        core::layoutTypedText(a.contents, style.size, wrap, style.han.value_or(core::TypedFont::Simplified));
+    core::Result<core::TypedLayout> laid = core::layoutTypedText(a.contents, style.size, wrap,
+                                                                 style.han.value_or(core::TypedFont::Simplified),
+                                                                 core::TypedFaces::Embedded);
     if (!laid) return laid.error();
     const core::TypedLayout& layout = laid.value();
 
     // The fonts: every face the text uses, and the one `/DA` names -- under its own name, so `/DA` resolves
-    // against the appearance's resources as written (`Helvetica` as well as `Helv`).
-    std::vector<CosObject::Entry> fonts;
-    std::vector<std::string> named;
-    const auto addFont = [&](core::TypedFont face, const std::string& resource) {
-        if (std::find(named.begin(), named.end(), resource) != named.end()) return;
-        named.push_back(resource);
-        const cos::CosRef at = AppearanceStreamBuilder::fontObject(face, objects);
-        fonts.push_back({resource, CosObject::makeReference(at.number, at.generation)});
-    };
-    if (daFace) addFont(*daFace, style.font.toStdString());
-    for (const core::TypedLine& line : layout.lines) {
-        for (const core::TypedRun& run : line.runs) addFont(run.font, core::typedFontSpec(run.font).resource);
-    }
+    // against the appearance's resources as written (`Helvetica` as well as `Helv`). Stage 8c (Q2): a CJK collection
+    // `/DA` names is written only when a run is set in it -- an Embedded layout sets none, so a comment written before
+    // 8c and redrawn now carries no predefined collection; its `/DA` names one again only until `fittedFreeText` next
+    // rewrites it (D8c-7).
+    TypedTextWriter writer;
+    if (daFace && (!core::isCjk(*daFace) || usesFace(layout, *daFace))) writer.use(*daFace, style.font.toStdString());
+    if (core::Status used = writer.use(layout); !used) return used.error();
+    std::vector<CosObject::Entry> fonts = writer.fonts(objects);
+    if (writer.error()) return *writer.error();
 
     cos::ContentStreamBuilder content;
     content.save().graphicsState("GS0");
@@ -909,7 +919,7 @@ core::Result<Appearance> freeText(const core::Annotation& a, AppearanceObjects& 
     content.rectangle(0.0, 0.0, frame->width, frame->height).clip().endPath();
     content.beginText().fillColor(textColour.data(), static_cast<int>(textColour.size()));
     const double available = std::max(frame->width - 2.0 * inset, 0.0);
-    std::optional<core::TypedFont> current;
+    std::string current;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         const core::TypedLine& line = layout.lines[i];
         if (line.runs.empty()) continue;
@@ -919,15 +929,8 @@ core::Result<Appearance> freeText(const core::Annotation& a, AppearanceObjects& 
         const double y = frame->height - inset - core::kTypedAscent * layout.size
                          - static_cast<double>(i) * core::kTypedLeading * layout.size;
         content.textMatrix(1.0, 0.0, 0.0, 1.0, x, y);
-        for (const core::TypedRun& run : line.runs) {
-            if (current != run.font) {
-                content.font(core::typedFontSpec(run.font).resource, layout.size);
-                current = run.font;
-            }
-            const std::string codes = AppearanceStreamBuilder::encodeText(run.font, run.text);
-            if (codes.empty()) return appearanceError("error.pdf.appearanceGeometry", name);
-            content.showText(codes);
-        }
+        if (!writer.line(content, line, layout.size, TypedTextWriter::Empty::Refuse, current))
+            return appearanceError("error.pdf.appearanceGeometry", name);
     }
     content.endText().restore().restore();
     return Appearance{formDictionary(a.rect, opacityState(opacityOf(a), blendOf(a).value_or(QString())), std::move(fonts)), content.bytes()};
@@ -1016,28 +1019,21 @@ core::Result<Appearance> wordStamp(const core::Annotation& a, AppearanceObjects&
     const std::optional<double> titleWidth = core::helveticaBoldTextWidth(title, titleSize);
     if (!titleWidth) return appearanceError("error.edit.stampNotRedrawable", name);
 
-    std::vector<CosObject::Entry> fonts;
-    std::vector<std::string> named;
-    const auto addFont = [&](const std::string& resource, cos::CosRef at) {
-        if (std::find(named.begin(), named.end(), resource) != named.end()) return;
-        named.push_back(resource);
-        fonts.push_back({resource, CosObject::makeReference(at.number, at.generation)});
-    };
-    addFont("HeBo", helveticaBoldObject(objects));
+    TypedTextWriter writer;
+    writer.name("HeBo", helveticaBoldObject(objects));
 
     std::vector<core::TypedLayout> lines;
     if (dynamic) {
         for (const QString& line : a.contents.split(QLatin1Char('\n'))) {
-            core::Result<core::TypedLayout> laid =
-                core::layoutTypedText(line, core::kDynamicLineSize, std::nullopt, core::TypedFont::Simplified);
+            core::Result<core::TypedLayout> laid = core::layoutTypedText(line, core::kDynamicLineSize, std::nullopt,
+                                                                         core::TypedFont::Simplified, core::TypedFaces::Embedded);
             if (!laid) return laid.error();
-            for (const core::TypedLine& typed : laid.value().lines) {
-                for (const core::TypedRun& run : typed.runs)
-                    addFont(core::typedFontSpec(run.font).resource, AppearanceStreamBuilder::fontObject(run.font, objects));
-            }
+            if (core::Status used = writer.use(laid.value()); !used) return used.error();
             lines.push_back(std::move(laid).value());
         }
     }
+    std::vector<CosObject::Entry> fonts = writer.fonts(objects);
+    if (writer.error()) return *writer.error();
 
     const double border = core::kStampBorder;
     const double inner = core::kStampBorder + core::kStampPadding;
@@ -1062,12 +1058,9 @@ core::Result<Appearance> wordStamp(const core::Annotation& a, AppearanceObjects&
             top -= core::kTypedLeading * layout.size;
             if (line.runs.empty()) continue;
             content.textMatrix(1.0, 0.0, 0.0, 1.0, (natural.width - line.width) / 2.0, baseline);
-            for (const core::TypedRun& run : line.runs) {
-                content.font(core::typedFontSpec(run.font).resource, layout.size);
-                const std::string codes = AppearanceStreamBuilder::encodeText(run.font, run.text);
-                if (codes.empty()) return appearanceError("error.pdf.appearanceGeometry", name);
-                content.showText(codes);
-            }
+            std::string face;   // set for every line
+            if (!writer.line(content, line, layout.size, TypedTextWriter::Empty::Refuse, face))
+                return appearanceError("error.pdf.appearanceGeometry", name);
         }
     }
     content.endText().restore();
@@ -1254,7 +1247,7 @@ core::Result<Appearance> redactionOverlayOf(const core::Annotation& a, Appearanc
     std::optional<core::TypedFont> daFace;
     if (!style.font.isEmpty()) {
         daFace = core::typedFontByResource(style.font);
-        if (!daFace) return appearanceError("error.pdf.appearanceUnsupported", name);
+        if (!daFace && !core::embeddedFamilyByResource(style.font)) return appearanceError("error.pdf.appearanceUnsupported", name);
     }
     std::vector<double> textColour = style.textColour;
     if (textColour.size() != 1 && textColour.size() != 3 && textColour.size() != 4) textColour.assign(1, 0.0);
@@ -1267,26 +1260,20 @@ core::Result<Appearance> redactionOverlayOf(const core::Annotation& a, Appearanc
     if (!a.overlayText.isEmpty()) {
         QString line = a.overlayText;
         line.replace(QLatin1Char('\r'), QLatin1Char(' ')).replace(QLatin1Char('\n'), QLatin1Char(' '));
-        core::Result<core::TypedLayout> laid =
-            core::layoutTypedText(line, style.size, std::nullopt, style.han.value_or(core::TypedFont::Simplified));
+        core::Result<core::TypedLayout> laid = core::layoutTypedText(line, style.size, std::nullopt,
+                                                                     style.han.value_or(core::TypedFont::Simplified),
+                                                                     core::TypedFaces::Embedded);
         if (!laid) return laid.error();
         layout = std::move(laid).value();
     }
 
-    std::vector<CosObject::Entry> fonts;
-    std::vector<std::string> named;
-    const auto addFont = [&](core::TypedFont face, const std::string& resource) {
-        if (std::find(named.begin(), named.end(), resource) != named.end()) return;
-        named.push_back(resource);
-        const cos::CosRef at = AppearanceStreamBuilder::fontObject(face, objects);
-        fonts.push_back({resource, CosObject::makeReference(at.number, at.generation)});
-    };
+    TypedTextWriter writer;
     if (layout) {
-        if (daFace) addFont(*daFace, style.font.toStdString());
-        for (const core::TypedLine& line : layout->lines) {
-            for (const core::TypedRun& run : line.runs) addFont(run.font, core::typedFontSpec(run.font).resource);
-        }
+        if (daFace && (!core::isCjk(*daFace) || usesFace(*layout, *daFace))) writer.use(*daFace, style.font.toStdString());
+        if (core::Status used = writer.use(*layout); !used) return used.error();
     }
+    std::vector<CosObject::Entry> fonts = writer.fonts(objects);
+    if (writer.error()) return *writer.error();
 
     cos::ContentStreamBuilder content;
     content.save().graphicsState("GS0");
@@ -1297,12 +1284,9 @@ core::Result<Appearance> redactionOverlayOf(const core::Annotation& a, Appearanc
     }
     const auto setLine = [&](const core::TypedLine& line, double x, double y) -> std::optional<core::Error> {
         content.textMatrix(1.0, 0.0, 0.0, 1.0, x, y);
-        for (const core::TypedRun& run : line.runs) {
-            content.font(core::typedFontSpec(run.font).resource, layout->size);
-            const std::string codes = AppearanceStreamBuilder::encodeText(run.font, run.text);
-            if (codes.empty()) return appearanceError("error.pdf.appearanceGeometry", name);
-            content.showText(codes);
-        }
+        std::string face;   // set for every copy of the line
+        if (!writer.line(content, line, layout->size, TypedTextWriter::Empty::Refuse, face))
+            return appearanceError("error.pdf.appearanceGeometry", name);
         return std::nullopt;
     };
     if (layout && !layout->lines.empty() && !layout->lines.front().runs.empty()) {

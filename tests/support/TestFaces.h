@@ -15,6 +15,8 @@
 #define RAWPAGE_TESTS_SUPPORT_TESTFACES_H
 
 #include "core/doc/Rewrite.h"
+#include "core/doc/TypedText.h"
+#include "core/text/FaceLibrary.h"
 
 #include <QFile>
 #include <QString>
@@ -70,6 +72,17 @@ struct StandInSource {
             return read;
         };
     }
+};
+
+// Stage 8c T6: these faces LENT to typed text (`core::setTypedTextFaces`) for as long as this lives -- what the
+// composition root does with the backend's real source. One at a time; it uninstalls on the way out.
+struct LentTypedFaces {
+    StandInSource standIn{tableLending(), {}, std::make_shared<int>(0)};
+    core::text::FaceLibrary faces{standIn.source()};
+    LentTypedFaces() { core::setTypedTextFaces(&faces); }
+    ~LentTypedFaces() { core::setTypedTextFaces(nullptr); }
+    LentTypedFaces(const LentTypedFaces&) = delete;
+    LentTypedFaces& operator=(const LentTypedFaces&) = delete;
 };
 
 } // namespace rawpage::tests

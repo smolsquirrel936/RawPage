@@ -66,6 +66,10 @@ class FontProgram {
 public:
     // Refused where HarfBuzz reads no glyph in it, or a CFF does not parse. `bytes` are the program, decoded.
     static core::Result<FontProgram> read(std::string bytes, ProgramKind kind);
+    // An sfnt read IN PLACE, the bytes shared rather than copied (Stage 8c T6, `EmbeddedFontWriter`: a face this machine
+    // lends is held once by `core::text::FaceLibrary`, and an appearance reads it each time it is drawn -- measured at T6,
+    // Stage 8c guide A-25, a Chinese, Japanese or Korean face's copy was most of what was left of a keystroke's cost).
+    static core::Result<FontProgram> read(std::shared_ptr<const std::string> sfnt);
     ~FontProgram();
     FontProgram(FontProgram&&) noexcept;
     FontProgram& operator=(FontProgram&&) noexcept;
@@ -102,13 +106,23 @@ public:
     };
     Metrics metrics() const;
 
+    // What a cut keeps besides the glyphs. `ForReaders` (Stage 8, the optimizer): everything a reader might look a glyph
+    // up through -- the `cmap` whole, glyph names, every table HarfBuzz does not know (the header's paragraph). `Outlines`
+    // (Stage 8c T6, `EmbeddedFontWriter`): a CIDFontType2 shown through `Identity-H` and `/CIDToGIDMap /Identity`, whose
+    // code IS the glyph -- ISO 32000-1 9.9 names `glyf`, `loca`, `head`, `hhea`, `hmtx`, `maxp`, `cvt `, `fpgm` and `prep`
+    // as what a reader uses then, so no `cmap`, no names, no layout, no vertical metrics, no bitmaps or colour, no table
+    // HarfBuzz does not know. Measured at T6 (Stage 8c guide A-25): Yu Gothic cut to 25 glyphs was 313 KB with its `cmap`
+    // and took 12 ms to compress, the most of a keystroke's 23 ms.
+    enum class Keep : std::uint8_t { ForReaders, Outlines };
+
     // The program holding `glyphs` (and `.notdef`) at their own numbers, in this program's kind. Refused where
     // HarfBuzz will not cut it.
-    core::Result<std::string> subset(const std::set<unsigned>& glyphs) const;
+    core::Result<std::string> subset(const std::set<unsigned>& glyphs, Keep keep = Keep::ForReaders) const;
 
 private:
     struct Data;
     explicit FontProgram(std::unique_ptr<Data> data);
+    static core::Result<FontProgram> finish(std::unique_ptr<Data> data, std::string_view sfnt);
     std::unique_ptr<Data> d_;
 };
 

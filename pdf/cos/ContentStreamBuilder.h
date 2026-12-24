@@ -78,6 +78,10 @@ public:
     // Shows `bytes` -- codes in the current font's encoding -- written as a hexadecimal string, which no
     // byte can break out of.
     ContentStreamBuilder& showText(std::string_view bytes);         // <…> Tj
+    // Stage 8c T6: operators another writer has already spelled, each ending its line -- an embedded run's `TJ`
+    // arrays and text rise (`pdf/ops/EmbeddedFont::show`), a marked-content `/Span` round a line. Appended as given;
+    // `check()` still reads them.
+    ContentStreamBuilder& raw(std::string_view operators);
 
     // Stage 6 T10: paints the XObject the resources name `resource` -- an image stamp's picture.
     ContentStreamBuilder& paintXObject(std::string_view resource);   // /resource Do

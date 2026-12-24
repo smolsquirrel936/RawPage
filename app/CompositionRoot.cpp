@@ -1,5 +1,7 @@
 #include "app/CompositionRoot.h"
 
+#include "core/doc/TypedText.h"
+
 #include "app/BackendRasterizer.h"
 #include "app/BackendTextExtractor.h"
 #include "app/CrashHandler.h"
@@ -178,6 +180,9 @@ CompositionRoot::CompositionRoot(Options options)
     // Stage 8c T2 (D8c-3): the faces drawn text is set in, lent by the backend as bytes. Nothing is read here: a face
     // is loaded the first time a character asks for it.
     faces_ = std::make_unique<core::text::FaceLibrary>(backend_->fontSource());
+    // Stage 8c T6 (D8c-4): the same library is what a typed comment's layout draws from, so the editor's refusal, the
+    // box's fitting and the appearance all see one set of faces. Uninstalled in the destructor, before `faces_` goes.
+    core::setTypedTextFaces(faces_.get());
 
     // --- The render pipeline (Stage 2 T13, configured from settings at T15) -------------------
     // One cache and one scheduler for the process. Both are `core/` types and neither knows what
@@ -327,6 +332,8 @@ CompositionRoot::CompositionRoot(Options options)
 
 CompositionRoot::~CompositionRoot()
 {
+    // Stage 8c T6: no layout draws from `faces_` once this begins (see its install above).
+    core::setTypedTextFaces(nullptr);
     // THE RENDER PIPELINE GOES FIRST, and the order inside it matters twice over. Dropping the
     // wake handler stops new posts; releasing `pumpAlive_` makes any post already in Qt's queue a
     // no-op; destroying the scheduler joins its worker, which is what guarantees no thread is

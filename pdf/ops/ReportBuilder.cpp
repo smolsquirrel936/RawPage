@@ -14,6 +14,7 @@
 #include "pdf/ops/OutlineOps.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/PageStamp.h"
+#include "pdf/ops/TypedTextWriter.h"
 
 #include <QString>
 
@@ -66,17 +67,6 @@ std::string colour(const core::ReportColour& c)
 std::string matrix(const std::array<double, 6>& m)
 {
     return num(m[0]) + ' ' + num(m[1]) + ' ' + num(m[2]) + ' ' + num(m[3]) + ' ' + num(m[4]) + ' ' + num(m[5]) + " cm";
-}
-
-std::string hexOf(const std::string& bytes)
-{
-    static const char* digits = "0123456789ABCDEF";
-    std::string out = "<";
-    for (const unsigned char c : bytes) {
-        out += digits[c >> 4];
-        out += digits[c & 15];
-    }
-    return out + '>';
 }
 
 bool finiteRect(const core::PdfRect& r)
@@ -285,7 +275,7 @@ core::Result<ReportBuilder::Payload> ReportBuilder::payload(cos::XrefTable& sour
 
     // THE FACES THE TEXT NEEDS, laid out first: a character none can show refuses the report before anything is drawn.
     std::vector<std::vector<std::vector<core::TypedRun>>> runs(spec.sheets.size());
-    std::set<core::TypedFont> faces;
+    TypedTextWriter writer(TypedTextWriter::Order::ByFace);
     for (std::size_t s = 0; s < spec.sheets.size(); ++s) {
         for (const core::ReportText& text : spec.sheets[s].texts) {
             auto laid = core::layoutTypedText(text.text, text.size, std::nullopt, spec.han);
@@ -293,15 +283,11 @@ core::Result<ReportBuilder::Payload> ReportBuilder::payload(cos::XrefTable& sour
             std::vector<core::TypedRun> line;
             for (const core::TypedLine& l : laid.value().lines)
                 for (const core::TypedRun& run : l.runs) line.push_back(run);
-            for (const core::TypedRun& run : line) faces.insert(run.font);
+            writer.use(line);
             runs[s].push_back(std::move(line));
         }
     }
-    std::vector<CosObject::Entry> fontResources;
-    for (const core::TypedFont face : faces) {
-        const cos::CosRef at = AppearanceStreamBuilder::fontObject(face, objects);
-        fontResources.push_back({core::typedFontSpec(face).resource, CosObject::makeReference(at.number, at.generation)});
-    }
+    const std::vector<CosObject::Entry> fontResources = writer.fonts(objects);
 
     // EACH SHEET A PAGE.
     for (std::size_t s = 0; s < spec.sheets.size(); ++s) {
@@ -344,14 +330,7 @@ core::Result<ReportBuilder::Payload> ReportBuilder::payload(cos::XrefTable& sour
         }
         for (std::size_t t = 0; t < sheet.texts.size(); ++t) {
             const core::ReportText& text = sheet.texts[t];
-            double x = text.at.x;
-            for (const core::TypedRun& run : runs[s][t]) {
-                const std::string codes = AppearanceStreamBuilder::encodeText(run.font, run.text);
-                if (!codes.empty())
-                    content += "BT /" + std::string(core::typedFontSpec(run.font).resource) + ' ' + num(text.size) + " Tf " + colour(text.colour)
-                               + " rg " + num(x) + ' ' + num(text.at.y) + " Td " + hexOf(codes) + " Tj ET\n";
-                x += run.width;
-            }
+            TypedTextWriter::placed(content, runs[s][t], text.at.x, text.at.y, text.size, num, colour(text.colour) + " rg ");
         }
         content += "Q\n";
 

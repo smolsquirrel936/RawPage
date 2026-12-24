@@ -3,6 +3,10 @@
 
 #include "core/doc/TypedText.h"
 
+#include "core/text/FaceLibrary.h"
+#include "core/text/ScriptFaces.h"
+#include "core/text/TextShaper.h"
+
 #include <QChar>
 
 #include <algorithm>
@@ -10,6 +14,7 @@
 #include <charconv>
 #include <cmath>
 #include <memory>
+#include <mutex>
 
 namespace rawpage::core {
 namespace {
@@ -210,7 +215,11 @@ std::vector<Piece> piecesOf(const std::vector<char32_t>& chars, const std::vecto
 
 void appendRun(TypedLine& line, TypedFont face, char32_t c, double advance)
 {
-    if (line.runs.empty() || line.runs.back().font != face) line.runs.push_back(TypedRun{face, QString(), 0.0});
+    if (line.runs.empty() || line.runs.back().font != face) {
+        TypedRun run;
+        run.font = face;
+        line.runs.push_back(std::move(run));
+    }
     TypedRun& run = line.runs.back();
     if (c > 0xFFFF) {
         const char16_t high = QChar::highSurrogate(c);
@@ -341,7 +350,185 @@ double typedAdvance(TypedFont font, char32_t c) noexcept
     return cjkCovers(font, c) ? 1000.0 : 0.0;
 }
 
-std::optional<char32_t> firstRefusedCharacter(QStringView text) noexcept
+namespace {
+
+// ---- Stage 8c: the faces lent, and the shaper over them ---------------------------------------------
+
+struct Lent {
+    std::mutex mutex;
+    text::FaceLibrary* faces = nullptr;
+    std::shared_ptr<text::TextShaper> shaper;
+};
+Lent& lent()
+{
+    static Lent instance;
+    return instance;
+}
+std::shared_ptr<text::TextShaper> lentShaper()
+{
+    Lent& l = lent();
+    const std::lock_guard<std::mutex> lock(l.mutex);
+    return l.shaper;
+}
+
+text::HanLanguage hanLanguageOf(TypedFont font) noexcept
+{
+    switch (font) {
+    case TypedFont::Traditional: return text::HanLanguage::Traditional;
+    case TypedFont::Japanese: return text::HanLanguage::Japanese;
+    case TypedFont::Korean: return text::HanLanguage::Korean;
+    case TypedFont::Helvetica:
+    case TypedFont::Simplified: break;
+    }
+    return text::HanLanguage::Simplified;
+}
+
+TypedFont typedFontOf(text::HanLanguage han) noexcept
+{
+    switch (han) {
+    case text::HanLanguage::Traditional: return TypedFont::Traditional;
+    case text::HanLanguage::Japanese: return TypedFont::Japanese;
+    case text::HanLanguage::Korean: return TypedFont::Korean;
+    case text::HanLanguage::Simplified: break;
+    }
+    return TypedFont::Simplified;
+}
+
+bool cjkScript(text::Script script) noexcept
+{
+    switch (script) {
+    case text::Script::Han:
+    case text::Script::Hiragana:
+    case text::Script::Katakana:
+    case text::Script::Hangul:
+    case text::Script::Bopomofo: return true;
+    default: return false;
+    }
+}
+
+text::ShapeOptions shapeOptions(TypedFont preference)
+{
+    text::ShapeOptions options;
+    options.han = hanLanguageOf(preference);
+    options.helvetica = [](char32_t c) -> std::optional<int> {
+        const std::optional<std::uint8_t> code = winAnsiCode(c);
+        if (!code) return std::nullopt;
+        return helveticaWidth(*code);
+    };
+    return options;
+}
+
+// The paragraphs of `text`: a line break ends one, `\r\n` is one break; a tab made a space.
+std::vector<QString> paragraphsOf(QStringView text)
+{
+    std::vector<QString> out(1);
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const QChar c = text[i];
+        if (c == QLatin1Char('\r') && i + 1 < text.size() && text[i + 1] == QLatin1Char('\n')) continue;
+        if (c == QLatin1Char('\n') || c == QLatin1Char('\r')) out.emplace_back();
+        else out.back() += c == QLatin1Char('\t') ? QLatin1Char(' ') : c;
+    }
+    return out;
+}
+
+// Whether Windows-1252 holds every character of `text`, line breaks and tabs aside: D8c-1's text set as Stage 6 set it.
+bool allWinAnsi(QStringView text) noexcept
+{
+    for (const QChar c : text) {
+        const char32_t u = c.unicode();
+        if (isBreak(u) || u == U'\t' || (!c.isSurrogate() && winAnsiCode(u))) continue;
+        return false;
+    }
+    return true;
+}
+
+// The code point at UTF-16 index `at` of `text`, a pair read whole.
+char32_t codePointAt(const QString& text, int at) noexcept
+{
+    const QChar c = text[at];
+    if (c.isHighSurrogate() && at + 1 < text.size() && text[at + 1].isLowSurrogate()) return QChar::surrogateToUcs4(c, text[at + 1]);
+    return c.unicode();
+}
+
+// The first character of `paragraph` no face draws: the start of its first uncovered run, logically.
+std::optional<char32_t> firstUncovered(const text::ShapedParagraph& paragraph)
+{
+    for (const text::ShapedRun& run : paragraph.runs) {
+        if (run.kind == text::RunKind::Uncovered && run.start < paragraph.text.size()) return codePointAt(paragraph.text, run.start);
+    }
+    return std::nullopt;
+}
+
+std::optional<char32_t> firstRefusedStandard(QStringView text) noexcept;
+
+
+} // namespace
+
+void setTypedTextFaces(text::FaceLibrary* faces)
+{
+    Lent& l = lent();
+    std::shared_ptr<text::TextShaper> shaper = faces != nullptr ? std::make_shared<text::TextShaper>(*faces) : nullptr;
+    const std::lock_guard<std::mutex> lock(l.mutex);
+    l.faces = faces;
+    l.shaper = std::move(shaper);
+}
+
+text::FaceLibrary* typedTextFaces() noexcept
+{
+    Lent& l = lent();
+    const std::lock_guard<std::mutex> lock(l.mutex);
+    return l.faces;
+}
+
+QString embeddedFontResource(const QString& family)
+{
+    QString out = QStringLiteral("RP");
+    for (const QChar c : family) {
+        if ((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z'))
+            || (c >= QLatin1Char('0') && c <= QLatin1Char('9')))
+            out += c;
+    }
+    return out;
+}
+
+std::optional<QString> embeddedFamilyByResource(QStringView resource)
+{
+    if (!resource.startsWith(QLatin1String("RP"))) return std::nullopt;
+    for (const QString& family : text::allFamilies()) {
+        if (embeddedFontResource(family) == resource) return family;
+    }
+    return std::nullopt;
+}
+
+std::optional<TypedFont> hanOfFamily(const QString& family) noexcept
+{
+    if (family == QLatin1String("Microsoft YaHei")) return TypedFont::Simplified;
+    if (family == QLatin1String("Microsoft JhengHei")) return TypedFont::Traditional;
+    if (family == QLatin1String("Yu Gothic") || family == QLatin1String("Meiryo")) return TypedFont::Japanese;
+    if (family == QLatin1String("Malgun Gothic")) return TypedFont::Korean;
+    return std::nullopt;
+}
+
+std::optional<char32_t> firstRefusedCharacter(QStringView text, TypedFaces faces)
+{
+    if (faces == TypedFaces::Embedded) {
+        if (allWinAnsi(text)) return std::nullopt;
+        const std::shared_ptr<text::TextShaper> shaper = lentShaper();
+        if (!shaper) return firstRefusedStandard(text);   // no faces lent: Stage 6's rule (D8c-4)
+        const text::ShapeOptions options = shapeOptions(TypedFont::Simplified);
+        for (const QString& paragraph : paragraphsOf(text)) {
+            if (allWinAnsi(paragraph)) continue;
+            if (const std::optional<char32_t> c = firstUncovered(shaper->shape(paragraph, options))) return c;
+        }
+        return std::nullopt;
+    }
+    return firstRefusedStandard(text);
+}
+
+namespace {
+
+// Stage 6's refusal (D6-7): outside Windows-1252 and every CJK collection.
+std::optional<char32_t> firstRefusedStandard(QStringView text) noexcept
 {
     for (qsizetype i = 0; i < text.size(); ++i) {
         const QChar c = text[i];
@@ -357,6 +544,8 @@ std::optional<char32_t> firstRefusedCharacter(QStringView text) noexcept
     }
     return std::nullopt;
 }
+
+} // namespace
 
 QString describeCharacter(char32_t c)
 {
@@ -374,8 +563,10 @@ QString describeCharacter(char32_t c)
 
 // ---- Layout --------------------------------------------------------------------------------------------
 
-Result<TypedLayout> layoutTypedText(QStringView text, double size, std::optional<double> wrapWidth,
-                                    TypedFont preference)
+namespace {
+
+// Stage 6's layout (D6-7), and Embedded mode's for text entirely in Windows-1252 (D8c-1).
+Result<TypedLayout> layoutStandard(QStringView text, double size, std::optional<double> wrapWidth, TypedFont preference)
 {
     if (!(size > 0.0) || !std::isfinite(size))
         return Error{ErrorCode::InvalidArgument, QLatin1String("error.pdf.appearanceGeometry"), QStringLiteral("FreeText")};
@@ -459,6 +650,84 @@ Result<TypedLayout> layoutTypedText(QStringView text, double size, std::optional
     for (const TypedLine& line : out.lines) out.width = std::max(out.width, line.width);
     out.height = static_cast<double>(out.lines.size()) * kTypedLeading * size;
     return out;
+}
+
+// Stage 8c (D8c-4): `text` through the shaper -- each paragraph itemized, ordered, shaped and broken by
+// `core::text::TextShaper`, its lines taken as they come, in display order.
+Result<TypedLayout> layoutShaped(QStringView text, double size, std::optional<double> wrapWidth, TypedFont preference,
+                                 text::TextShaper& shaper)
+{
+    if (!isCjk(preference)) preference = TypedFont::Simplified;
+    const text::ShapeOptions options = shapeOptions(preference);
+    const std::optional<double> ems = wrapWidth ? std::optional<double>(*wrapWidth / size) : std::nullopt;
+
+    TypedLayout out;
+    out.size = size;
+    std::optional<TypedFont> firstCjk;
+    QString firstCjkFamily;
+    for (const QString& paragraphText : paragraphsOf(text)) {
+        auto paragraph = std::make_shared<const text::ShapedParagraph>(shaper.shape(paragraphText, options, ems));
+        if (const std::optional<char32_t> c = firstUncovered(*paragraph)) return refusedError(*c);
+        for (const text::ShapedRun& run : paragraph->runs) {
+            if (run.kind != text::RunKind::Embedded || !run.face) continue;
+            if (out.primaryFamily.isEmpty()) out.primaryFamily = run.face->family();
+            if (cjkScript(run.script) && !firstCjk) {
+                firstCjk = typedFontOf(run.han);
+                firstCjkFamily = run.face->family();
+            }
+        }
+        if (paragraph->lines.empty()) {
+            out.lines.emplace_back();
+            continue;
+        }
+        for (std::size_t li = 0; li < paragraph->lines.size(); ++li) {
+            const text::ShapedLine& shapedLine = paragraph->lines[li];
+            TypedLine line;
+            line.width = shapedLine.width * size;
+            line.paragraph = paragraph;
+            line.shapedLine = static_cast<int>(li);
+            for (std::size_t ri = 0; ri < shapedLine.runs.size(); ++ri) {
+                const text::ShapedRun& run = shapedLine.runs[ri];
+                TypedRun typed;
+                typed.width = run.width * size;
+                if (run.kind == text::RunKind::Embedded) {
+                    typed.font = cjkScript(run.script) ? typedFontOf(run.han) : TypedFont::Helvetica;
+                    typed.text = paragraph->text.mid(run.start, run.end - run.start);
+                    typed.face = run.face;
+                    typed.shaped = static_cast<int>(ri);
+                } else {
+                    // Helvetica: what it draws, in display order -- a mirrored bracket as drawn.
+                    typed.font = TypedFont::Helvetica;
+                    for (const text::ShapedGlyph& g : run.glyphs) typed.text += QChar(static_cast<char16_t>(g.glyph));
+                }
+                line.runs.push_back(std::move(typed));
+            }
+            out.lines.push_back(std::move(line));
+        }
+    }
+    // The primary face (D8c-7, D6-34): the first Chinese, Japanese or Korean run's, so `/DA` keeps the Han preference;
+    // else the first embedded run's.
+    if (firstCjk) {
+        out.primary = *firstCjk;
+        out.primaryFamily = firstCjkFamily;
+        out.hasCjk = true;
+    }
+    for (const TypedLine& line : out.lines) out.width = std::max(out.width, line.width);
+    out.height = static_cast<double>(out.lines.size()) * kTypedLeading * size;
+    return out;
+}
+
+} // namespace
+
+Result<TypedLayout> layoutTypedText(QStringView text, double size, std::optional<double> wrapWidth, TypedFont preference,
+                                    TypedFaces faces)
+{
+    if (faces == TypedFaces::Standard || allWinAnsi(text)) return layoutStandard(text, size, wrapWidth, preference);
+    if (!(size > 0.0) || !std::isfinite(size))
+        return Error{ErrorCode::InvalidArgument, QLatin1String("error.pdf.appearanceGeometry"), QStringLiteral("FreeText")};
+    const std::shared_ptr<text::TextShaper> shaper = lentShaper();
+    if (!shaper) return layoutStandard(text, size, wrapWidth, preference);   // no faces lent: Stage 6's (D8c-4)
+    return layoutShaped(text, size, wrapWidth, preference, *shaper);
 }
 
 // ---- `/DA` ---------------------------------------------------------------------------------------------
@@ -552,6 +821,8 @@ FreeTextStyle freeTextStyle(const Annotation& a)
         if (!da->colour.empty()) style.textColour = da->colour;
         style.font = da->font;
         if (const std::optional<TypedFont> face = typedFontByResource(da->font); face && isCjk(*face)) style.han = face;
+        // Stage 8c (D8c-7): `/DA` naming an embedded face names its language too, when it is a CJK family.
+        else if (const std::optional<QString> family = embeddedFamilyByResource(da->font)) style.han = hanOfFamily(*family);
     }
     return style;
 }
@@ -644,7 +915,7 @@ Result<Annotation> fittedFreeText(const Annotation& a, TypedFont hanFallback)
     const double size = style.size;
     const std::optional<double> wrap =
         kind == FreeTextKind::Typewriter ? std::nullopt : std::optional<double>(std::max(frame->width - 2.0 * frame->inset, size));
-    Result<TypedLayout> layout = layoutTypedText(a.contents, size, wrap, style.han.value_or(hanFallback));
+    Result<TypedLayout> layout = layoutTypedText(a.contents, size, wrap, style.han.value_or(hanFallback), TypedFaces::Embedded);
     if (!layout) return layout.error();
 
     const double width = kind == FreeTextKind::Typewriter
@@ -657,7 +928,8 @@ Result<Annotation> fittedFreeText(const Annotation& a, TypedFont hanFallback)
     Annotation out = a;
     // `/DA`'s font is the layout's primary face; its size and colour are kept as `/DA` had them.
     DefaultAppearance da = DefaultAppearance::parse(a.defaultAppearance).value_or(DefaultAppearance{});
-    da.font = QLatin1String(typedFontSpec(layout.value().primary).resource);
+    da.font = layout.value().primaryFamily.isEmpty() ? QString(QLatin1String(typedFontSpec(layout.value().primary).resource))
+                                                     : embeddedFontResource(layout.value().primaryFamily);
     da.size = size;
     if (da.colour.empty()) da.colour = style.textColour;
     out.defaultAppearance = da.toString();

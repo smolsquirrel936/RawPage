@@ -7,8 +7,9 @@
 > **Status:** 🟡 **Written 2026-12-24, after the plan's §0 was answered (all four approved as proposed) and before any
 > Stage 8c code. T1 (2026-12-24): A-01 and A-02 ✅; A-03 read at T6; A-04 owed to CI. T2 (2026-12-24): A-05, A-06
 > (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. T3 and T4 (2026-12-24): A-09 … A-12 and
-> A-14 … A-17 ✅; A-13 on Windows (its replay and the gates) ✅, its libFuzzer runs owed to CI. No other case carries a
-> result.**
+> A-14 … A-17 ✅; A-13 on Windows (its replay and the gates) ✅, its libFuzzer runs owed to CI. T5 and T6 (2026-12-24):
+> A-18, A-20 … A-26 ✅; A-19 read on `x64-release` (its `x64-debug` half, the golden suite's and the corpus's readings at
+> T9); A-03 owed — the product's link was blocked by an open window. No other case carries a result.**
 >
 > **36 automated** (A-01 … A-36) and **4 manual** (M-01 … M-04). Labels are this guide's own: *Stage 8c guide A-07*,
 > never *A-07*.
@@ -233,43 +234,52 @@ coverage and once more for its bytes, an absence remembered — **planted**: not
 
 ### 5.5 One emitter, nothing changed (T5)
 
-**A-18 · Every writer's output byte for byte as before** ☐
+**A-18 · Every writer's output byte for byte as before** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-18]"`.
 **Expect** Recorded BEFORE T5's change and compared after: the content streams and resources each of the five writers produces over its corpus fixtures (annotated, decorated, imposed, a comments summary, a comparison report) identical. **If it fails** S1 (D8c-1).
+**Result 2026-12-24 (T5, T6).** 65 fixtures recorded from the code BEFORE T5 (`tests/render/typed-text-a18.txt`; two records taken in a row equal), each a whole written file's SHA-256 with its `/ID` blanked: every golden appearance case and each typed one again with CJK in it, a header and footer, Bates, a watermark plain and with CJK, an imposition's labels in English and Chinese, the comments summary in its four layouts and a hand-made sheet in two languages, the contents page plain and in Korean. Equal after T5, and after T6 — which leaves Embedded mode Stage 6's when no faces are lent (D8c-4 (g)), as here. Through **eight emitters in five files, not five writers** (D8c-5's file row). The comparison report is reached as a report sheet, not through `planComparisonReport` (convention 19, at the case). **Planted, each red for its reason**: the ByFace order ignored (2 fixtures), a run's width not advanced (5), the first-use order reversed (6), a report's fill dropped (6), `Tf` written only for a line's first run (7). A `Select` option T5 had first given the emitter was **removed**: its plant stayed GREEN, because a layout starts a run only where the face changes.
 
 **A-19 · Nothing before 8c moved** ☐
 **Steps** The whole suite on both presets; the golden suite; `python corpus/make-corpus.py --verify`.
 **Expect** Every prior case present by name and green; every golden baseline unchanged; the corpus byte-identical. **If it fails** S1.
+**Reading 2026-12-24 (T6), not yet the result.** `x64-release` whole, 2766/2767 (869 s), six named skips: the one red the Stage 6 case D8c-8 changed (A-22's amendment), its binary re-run 167/167 after. `rawpage.exe` was NOT relinked — a window of it was open — so a case launching the product ran T4's. The golden suite is in that run, green. The `x64-debug` half and `make-corpus.py --verify` are T9's.
 
 ### 5.6 Typed comments (T6)
 
-**A-20 · A comment in each script** ☐
+**A-20 · A comment in each script** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-20]"`.
 **Expect** A text box, a callout, a typewriter and a dynamic stamp whose author is `Зоя Мюллер`, each in each script: the appearance drawn (ink in every glyph box) and its text extracted equal to the comment's `/Contents`. **If it fails** S1.
+**Result 2026-12-24 (T6).** `tests/render/tst_typedcomments.cpp`, this machine's faces lent as the composition root lends them: the 14 lines of `samples.txt` as a box, a callout and a typewriter, and each as a dynamic stamp's last line under `Зоя Мюллер`'s name — each appearance drawn onto a page as a form, mapped onto its rectangle as ISO 32000-1 12.5.5 maps it (PDFium extracts no annotation's text); the engine's text equal to the comment's (white space aside), 936 glyph boxes each with ink, no predefined collection written. Not covered (convention 19, at the case): how a reader shows an annotation's appearance rather than a page's form. **Planted**: a line drawn out of its order not wrapped in `/ActualText` — red on the right-to-left samples' text.
 
-**A-21 · A mixed line keeps Latin in Helvetica and orders the rest** ☐
+**A-21 · A mixed line keeps Latin in Helvetica and orders the rest** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-21]"`.
 **Expect** `Ali said: مرحبا`: `Ali said: ` in `/Helv`, not embedded; the Arabic in the embedded face; its glyphs' x positions decreasing in logical order. **If it fails** S1.
+**Result 2026-12-24 (T6).** `/Helv 14 Tf` and `<416C6920736169643A20> Tj`, then `/RPSegoeUI 14 Tf` and a `TJ` array; one Helvetica with no descriptor, one Type0 over Segoe UI; the Arabic run's glyphs in drawing order have DEcreasing clusters (the same statement as x decreasing in logical order); the engine's text equal.
 
-**A-22 · Chinese, Japanese and Korean embedded** (Q2) ☐
+**A-22 · Chinese, Japanese and Korean embedded** (Q2) ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-22]"`; Stage 6's typed-text cases.
 **Expect** No predefined CJK collection written by a new appearance; kana drawn in the Japanese face, Hangul in Korean, an ideograph in the language rule's face (D6-34 kept); **each Stage 6 case amended for Q2 listed here by name** with what changed. **If it fails** S2.
+**Result 2026-12-24 (T6).** Engine half (`[8c-A-22]`, render): `漢字` in YaHei, JhengHei, Yu Gothic or Malgun Gothic by the person's language; `かな` Yu Gothic under Simplified, `한글` Malgun Gothic under Traditional, `日本語のテキスト` all Yu Gothic; none writes a predefined collection; each read back. File half (`[8c-A-22]`, unit, `tests/fonts`' faces): `/DA` names `RPMicrosoftJhengHei`, `RPMicrosoftYaHei`, `RPYuGothic`, `RPMalgunGothic`; the language read back from the family; every non-Helvetica font a Type0 over a CIDFontType2 with `FontFile2` and `ToUnicode`. **Stage 6 cases amended — ONE**, by D8c-8 rather than Q2: `ui.composition.a character no face can show is refused as it is typed and named` (`tests/composition/tst_typedink.cpp`), whose Omega the product now draws (Segoe UI) — it types U+1F970 for the refusal and keeps Omega in the text; its CJK half unchanged and now embedded. Its helper `type()` sends a surrogate pair as one key, as Qt's Windows plugin does, and its refusals outlive the product (a failed `REQUIRE` had segfaulted in teardown). **Every other Stage 6 case stands unamended**: with no faces lent, Embedded is Stage 6's (D8c-4 (g)) — which means their CJK cases now cover the path a host lending no faces takes, and the product's is this case's (convention 19, written at `tst_annotfreetext.cpp`'s A-56 case). **Planted**: Embedded treated as Standard — red in every T6 case; `/DA` naming Stage 6's resource — red here and in A-26.
 
-**A-23 · The refusal is narrowed, not gone** ☐
+**A-23 · The refusal is narrowed, not gone** ✅ 2026-12-24
 **Steps** `rawpage_ui_tests "[8c-A-23]"`; `rawpage_tests "[8c-A-23]"`.
 **Expect** The comment editor accepts Cyrillic, Arabic, Devanagari and Thai typed, pasted and committed by an input method; **the control** U+1F970 still refused by name in all three ways (U+1F600 is drawn: Segoe UI Symbol has it, measured at T2). **If it fails** S2.
+**Result 2026-12-24 (T6).** UI half (`tests/ui/tst_annottools.cpp`, `tests/fonts`' faces lent): each script's first letter typed, the next two committed, the rest pasted — all in, none refused; U+1F970 refused by each way, three refusals, the text unchanged. Unit half: the four scripts and CJK pass `firstRefusedCharacter` and `fittedFreeText`; U+1F970 refused by key and named in a box and in a dynamic stamp's author, which `Зоя Мюллер` passes. Through the product (`tst_typedink`, A-22's amendment): Omega drawn, U+1F970 refused. Not covered: Windows' own input methods and clipboard. **Planted**: the editor judging by Stage 6's rule — red.
 
-**A-24 · Undo, redo, recovery and the round trip** ☐
+**A-24 · Undo, redo, recovery and the round trip** ✅ 2026-12-24
 **Steps** `rawpage_tests "[8c-A-24]"`; the reversibility and round-trip suites.
 **Expect** A Cyrillic comment added, undone, redone and replayed from the recovery journal draws the same appearance (its text and glyph count); saved and reopened, read back equal. **If it fails** S1.
+**Result 2026-12-24 (T6).** `Привет, мир — комментарий в рамке`: the appearance's `TJ` glyphs equal the shaper's (at least the 26 letters), in `RPSegoeUI`; the revision composed after undo equal to before the add, after redo equal to after it, and replayed from the recovery journal into a fresh copy equal again (SHA-256); saved and read back, `/Contents` and `/DA` equal, the font a Type0. The reversibility and round-trip suites green in the whole run.
 
-**A-25 · The cost of a keystroke** ☐
+**A-25 · The cost of a keystroke** ✅ 2026-12-24
 **Steps** `bench_pipeline --stage8c`, alone, to a file.
 **Expect** §3.1's bound in each script; the control column read first. **If it fails** S3.
+**Result 2026-12-24 (T6), `bench_pipeline --stage8c` alone, to a file (phase 10, new).** Control 0.022 ms p95; every script inside — Latin to Thai 0.51–0.87 ms, Chinese, Japanese, Korean and CJK punctuation 1.51–2.07 ms (Traditional the most). **Found and fixed before it was graded**: the first reading had Traditional Chinese at 20.6 and Japanese at 25.4 ms p95, OUTSIDE. The fitting was under 0.4 ms everywhere; a probe in `EmbeddedFont::write` found compressing the cut face 12 ms of Japanese's cost — Yu Gothic cut to 25 glyphs was 313 KB, its `cmap` kept whole for Stage 8's optimizer — and the rest copying the 20 MB face and its `glyf` table per appearance. The cut now keeps outlines and metrics only, the face is read in place (D8c-5 (f), (g)). §3.2 (not graded), stream bytes per 200-character comment: 613 in the control, 8,630 (Armenian) to 18,013 (Traditional Chinese, the largest).
 
-**A-26 · An old appearance is left alone** ☐
+**A-26 · An old appearance is left alone** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-26]"`.
 **Expect** `corpus/annotations/` files with CJK typed comments opened, a different page rotated and saved: the comments' appearance streams byte-identical (D8c-2); the comment edited: regenerated, embedded. **If it fails** S1.
+**Result 2026-12-24 (T6).** **No corpus file holds a typed CJK comment, and `corpus/annotations/` does not exist**: the case writes one from Stage 6's own pieces — a free text in STSong-Light and Helvetica, not embedded, its `/DA` `/STSong` — on the first of two pages. The second page turned and saved: the file before is a byte-for-byte prefix of the file after, and what the save appended holds neither the annotation nor its form. Edited and saved: the appended revision holds the free text, `FontFile2`, `Identity-H` and `RPMicrosoftYaHei`, and no `STSong` (D8c-7 as amended). The edit half is the untouched half's positive control: the same reader sees a rewrite. **Planted**: Embedded as Standard, and `/DA` kept on Stage 6's resource — both red.
 
 ### 5.7 Drawn text (T7)
 

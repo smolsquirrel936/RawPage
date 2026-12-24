@@ -11,6 +11,7 @@
 #include "pdf/ops/ObjectGraphCopier.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/PageStamp.h"
+#include "pdf/ops/TypedTextWriter.h"
 
 #include <QString>
 
@@ -50,17 +51,6 @@ std::string num(double value)
 std::string rect(const core::PdfRect& r)
 {
     return num(r.left()) + ' ' + num(r.bottom()) + ' ' + num(r.size.width) + ' ' + num(r.size.height) + " re";
-}
-
-std::string hexOf(const std::string& bytes)
-{
-    static const char* digits = "0123456789ABCDEF";
-    std::string out = "<";
-    for (const unsigned char c : bytes) {
-        out += digits[c >> 4];
-        out += digits[c & 15];
-    }
-    return out + '>';
 }
 
 core::PdfRect clipped(const core::PdfRect& a, const core::PdfRect& b)
@@ -249,18 +239,15 @@ core::Result<ImpositionOps::Payload> ImpositionOps::payload(cos::XrefTable& sour
     std::vector<std::vector<core::TypedRun>> labels(plan.sides.size());
     std::vector<CosObject::Entry> fontResources;
     if (spec.sheetLabels) {
-        std::set<core::TypedFont> faces;
+        TypedTextWriter writer(TypedTextWriter::Order::ByFace);
         for (std::size_t k = 0; k < plan.sides.size(); ++k) {
             const QString label = core::sheetLabel(text.labels, spec, plan.sides[k], plan.sheets);
             auto laid = core::layoutTypedText(label, core::kSheetLabelSize, std::nullopt, text.han);
             if (!laid) return laid.error();
             labels[k] = laid.value().lines.front().runs;
-            for (const core::TypedRun& run : labels[k]) faces.insert(run.font);
+            writer.use(labels[k]);
         }
-        for (const core::TypedFont face : faces) {
-            const cos::CosRef at = AppearanceStreamBuilder::fontObject(face, objects);
-            fontResources.push_back({core::typedFontSpec(face).resource, CosObject::makeReference(at.number, at.generation)});
-        }
+        fontResources = writer.fonts(objects);
     }
 
     // EACH SIDE A PAGE.
@@ -305,14 +292,7 @@ core::Result<ImpositionOps::Payload> ImpositionOps::payload(cos::XrefTable& sour
         }
         if (spec.sheetLabels) {
             content += "q 0 g\n";
-            double x = plan.labelOrigin.x;
-            for (const core::TypedRun& run : labels[k]) {
-                const std::string codes = AppearanceStreamBuilder::encodeText(run.font, run.text);
-                if (!codes.empty())
-                    content += "BT /" + std::string(core::typedFontSpec(run.font).resource) + ' ' + num(core::kSheetLabelSize) + " Tf "
-                               + num(x) + ' ' + num(plan.labelOrigin.y) + " Td " + hexOf(codes) + " Tj ET\n";
-                x += run.width;
-            }
+            TypedTextWriter::placed(content, labels[k], plan.labelOrigin.x, plan.labelOrigin.y, core::kSheetLabelSize, num);
             content += "Q\n";
         }
         content += "Q\n";

@@ -186,6 +186,15 @@ ContentStreamBuilder& ContentStreamBuilder::textMatrix(double a, double b, doubl
     return op("Tm");
 }
 
+ContentStreamBuilder& ContentStreamBuilder::raw(std::string_view operators)
+{
+    if (operators.empty()) return *this;
+    separate();
+    bytes_ += operators;
+    if (bytes_.back() != '\n') bytes_ += '\n';
+    return *this;
+}
+
 ContentStreamBuilder& ContentStreamBuilder::showText(std::string_view bytes)
 {
     static constexpr char kHex[] = "0123456789ABCDEF";

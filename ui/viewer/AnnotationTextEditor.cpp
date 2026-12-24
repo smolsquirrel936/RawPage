@@ -104,7 +104,8 @@ void AnnotationTextEditor::keyPressEvent(QKeyEvent* event)
 bool AnnotationTextEditor::admits(const QString& text)
 {
     if (!refuses_) return true;
-    const std::optional<char32_t> refused = core::firstRefusedCharacter(text);
+    // Stage 8c (D8c-8, D8c-9): what the comment's layout can draw -- every script a lent face covers.
+    const std::optional<char32_t> refused = core::firstRefusedCharacter(text, core::TypedFaces::Embedded);
     if (!refused) return true;
     emit characterRefused(static_cast<uint>(*refused));
     return false;

@@ -14,6 +14,7 @@
 #include "pdf/ops/OutlineOps.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/ReferenceRepair.h"
+#include "pdf/ops/TypedTextWriter.h"
 
 #include <QString>
 
@@ -1055,17 +1056,6 @@ core::Result<core::CopiedPages> ObjectGraphCopier::imagePage(const core::StampIm
 
 namespace {
 
-std::string hexOf(const std::string& bytes)
-{
-    static const char* digits = "0123456789ABCDEF";
-    std::string out = "<";
-    for (const char c : bytes) {
-        out += digits[(static_cast<unsigned char>(c) >> 4) & 0xF];
-        out += digits[static_cast<unsigned char>(c) & 0xF];
-    }
-    return out + ">";
-}
-
 std::string pdfNumber(double value)
 {
     char buffer[32];
@@ -1073,17 +1063,11 @@ std::string pdfNumber(double value)
     return buffer;
 }
 
-// One line of runs drawn from (x, y): each run in its own face, the next where it ends.
+// One line of runs drawn from (x, y): each run in its own face, the next where it ends -- `TypedTextWriter`'s, its
+// numbers to two decimals as this page has always written them.
 void drawRuns(std::string& content, const std::vector<core::TypedRun>& runs, double x, double y, double size)
 {
-    for (const core::TypedRun& run : runs) {
-        const std::string codes = AppearanceStreamBuilder::encodeText(run.font, run.text);
-        if (!codes.empty()) {
-            content += "BT /" + std::string(core::typedFontSpec(run.font).resource) + " " + pdfNumber(size) + " Tf "
-                       + pdfNumber(x) + " " + pdfNumber(y) + " Td " + hexOf(codes) + " Tj ET\n";
-        }
-        x += run.width;
-    }
+    TypedTextWriter::placed(content, runs, x, y, size, pdfNumber);
 }
 
 QString singleLine(QString text)
@@ -1125,8 +1109,9 @@ core::Result<core::CopiedPages> ObjectGraphCopier::tableOfContents(const core::T
         double labelWidth = 0.0;
     };
     std::vector<Laid> laid;
-    std::set<core::TypedFont> faces{core::TypedFont::Helvetica};
-    for (const core::TypedRun& run : heading.value().lines.front().runs) faces.insert(run.font);
+    TypedTextWriter writer(TypedTextWriter::Order::ByFace);
+    writer.use(core::TypedFont::Helvetica);   // the dot leaders'
+    writer.use(heading.value().lines.front().runs);
     for (const core::TableOfContentsEntry& entry : toc.entries) {
         auto title = core::layoutTypedText(singleLine(entry.title), kSize, std::nullopt, toc.hanPreference);
         if (!title) return title.error();
@@ -1137,9 +1122,8 @@ core::Result<core::CopiedPages> ObjectGraphCopier::tableOfContents(const core::T
         line.titleWidth = title.value().lines.front().width;
         line.label = label.value().lines.front().runs;
         line.labelWidth = label.value().lines.front().width;
-        for (const auto* runs : {&line.title, &line.label}) {
-            for (const core::TypedRun& run : *runs) faces.insert(run.font);
-        }
+        writer.use(line.title);
+        writer.use(line.label);
         laid.push_back(std::move(line));
     }
 
@@ -1154,11 +1138,7 @@ core::Result<core::CopiedPages> ObjectGraphCopier::tableOfContents(const core::T
     addFrame(made, pages, {{"RawPageLocalTargets", CosObject::makeBoolean(true)}});
     long long next = kNode + 1 + pages;
     CollectedAppearanceObjects fonts(next);
-    std::vector<CosObject::Entry> fontResources;
-    for (const core::TypedFont face : faces) {
-        const cos::CosRef at = AppearanceStreamBuilder::fontObject(face, fonts);
-        fontResources.push_back({core::typedFontSpec(face).resource, CosObject::makeReference(at.number, at.generation)});
-    }
+    const std::vector<CosObject::Entry> fontResources = writer.fonts(fonts);
     for (const CollectedAppearanceObjects::Entry& entry : fonts.entries()) made[entry.at.number] = Made{entry.object, entry.data};
     next += static_cast<long long>(fonts.entries().size());
 

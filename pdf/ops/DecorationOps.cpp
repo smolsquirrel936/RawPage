@@ -6,12 +6,12 @@
 #include "pdf/cos/ContentStreamBuilder.h"
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/PageStamp.h"
+#include "pdf/ops/TypedTextWriter.h"
 
 #include <QJsonDocument>
 
 #include <algorithm>
 #include <array>
-#include <set>
 
 namespace rawpage::pdf::ops {
 
@@ -58,14 +58,7 @@ std::string DecorationOps::formContent(const core::PageDecoration& decoration)
         content.fillColor(line.colour.data(), 3);
         content.beginText().textMatrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
         std::optional<core::TypedFont> current;
-        for (const core::TypedRun& run : line.runs) {
-            if (current != run.font) {
-                content.font(core::typedFontSpec(run.font).resource, line.size);
-                current = run.font;
-            }
-            const std::string codes = AppearanceStreamBuilder::encodeText(run.font, run.text);
-            if (!codes.empty()) content.showText(codes);
-        }
+        TypedTextWriter::runs(content, line.runs, line.size, TypedTextWriter::Empty::Skip, current);
         content.endText();
         if (line.underline && line.width > 0.0) {
             // Under the baseline by a tenth of the size, a twentieth thick -- Helvetica's own underline position.
@@ -79,15 +72,9 @@ std::string DecorationOps::formContent(const core::PageDecoration& decoration)
 
 CosObject DecorationOps::formDictionary(const core::PageDecoration& decoration, const QString& id, AppearanceObjects& objects)
 {
-    std::set<core::TypedFont> faces;
-    for (const core::DecorationLine& line : decoration.lines) {
-        for (const core::TypedRun& run : line.runs) faces.insert(run.font);
-    }
-    std::vector<CosObject::Entry> fonts;
-    for (const core::TypedFont face : faces) {
-        const cos::CosRef at = AppearanceStreamBuilder::fontObject(face, objects);
-        fonts.push_back({core::typedFontSpec(face).resource, CosObject::makeReference(at.number, at.generation)});
-    }
+    TypedTextWriter writer(TypedTextWriter::Order::ByFace);
+    for (const core::DecorationLine& line : decoration.lines) writer.use(line.runs);
+    std::vector<CosObject::Entry> fonts = writer.fonts(objects);
     std::vector<CosObject::Entry> resources;
     if (!fonts.empty()) resources.push_back({"Font", CosObject::makeDictionary(std::move(fonts))});
     const CosObject mark = markedDictionary(id, decoration.kind);
@@ -203,15 +190,9 @@ core::Result<cos::CosRef> DecorationOps::watermarkSource(const core::WatermarkDr
     // TEXT: the lines in the natural box, in D6-7's faces -- one form for every page this watermark is on.
     core::PageDecoration lines;
     lines.lines = drawing.lines;
-    std::set<core::TypedFont> faces;
-    for (const core::DecorationLine& line : drawing.lines) {
-        for (const core::TypedRun& run : line.runs) faces.insert(run.font);
-    }
-    std::vector<CosObject::Entry> fonts;
-    for (const core::TypedFont face : faces) {
-        const cos::CosRef at = AppearanceStreamBuilder::fontObject(face, objects);
-        fonts.push_back({core::typedFontSpec(face).resource, CosObject::makeReference(at.number, at.generation)});
-    }
+    TypedTextWriter writer(TypedTextWriter::Order::ByFace);
+    for (const core::DecorationLine& line : drawing.lines) writer.use(line.runs);
+    std::vector<CosObject::Entry> fonts = writer.fonts(objects);
     CosObject dictionary = CosObject::makeStream({{"Type", CosObject::makeName("XObject")},
                                                   {"Subtype", CosObject::makeName("Form")},
                                                   {"BBox", naturalBox},

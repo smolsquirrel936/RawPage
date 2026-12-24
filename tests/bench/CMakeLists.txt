@@ -135,6 +135,7 @@ target_link_libraries(rawpage_bench_pipeline PRIVATE
     rawpage_core
     rawpage_cos
     rawpage_pdfium
+    rawpage_platform   # Stage 8c T6: phase 10 lends Windows' faces through WinFontResolver, as the composition root does
 )
 
 # QtCore only: this binary creates no GUI object, which is how "the render pipeline needs no
@@ -142,6 +143,7 @@ target_link_libraries(rawpage_bench_pipeline PRIVATE
 rawpage_link_qt(rawpage_bench_pipeline Core)
 
 target_compile_definitions(rawpage_bench_pipeline PRIVATE
+    RAWPAGE_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/tests/fonts"   # Stage 8c T6: phase 10's samples
     RAWPAGE_CORPUS_DIR="${CMAKE_SOURCE_DIR}/corpus")
 
 rawpage_common_flags(rawpage_bench_pipeline)
@@ -192,6 +194,15 @@ set_tests_properties(bench.render.a2_stage6 PROPERTIES
 # CTest runs it SHORT for the reason the line above does.
 add_test(NAME bench.render.a2_stage8 COMMAND rawpage_bench_pipeline --stage8 --seconds 2)
 set_tests_properties(bench.render.a2_stage8 PROPERTIES
+    TIMEOUT 600
+    ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+)
+
+# Stage 8c T6 (Stage8c-Scripts-Testing-Guide.md A-25). `--stage8c`: a typed comment's appearance rebuilt per keystroke in
+# every script, in this machine's faces. Whole here -- it is seconds; the graded reading is by hand, alone, to a file.
+add_test(NAME bench.render.a2_stage8c COMMAND rawpage_bench_pipeline --stage8c)
+set_tests_properties(bench.render.a2_stage8c PROPERTIES
     TIMEOUT 600
     ENVIRONMENT_MODIFICATION
         "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"

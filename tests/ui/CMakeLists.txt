@@ -225,7 +225,9 @@ add_executable(rawpage_ui_tests
 
 target_include_directories(rawpage_ui_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 # Stage 6 T10: tst_stamps reads the corpus's stamp images and a PDF the custom-stamp dialog must refuse -- READ only.
-target_compile_definitions(rawpage_ui_tests PRIVATE RAWPAGE_CORPUS_DIR="${CMAKE_SOURCE_DIR}/corpus")
+target_compile_definitions(rawpage_ui_tests PRIVATE RAWPAGE_CORPUS_DIR="${CMAKE_SOURCE_DIR}/corpus"
+    # Stage 8c T6 (Stage 8c guide A-23): the faces tests/support/TestFaces.h lends the typed editor.
+    RAWPAGE_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/tests/fonts")
 
 # Catch2::Catch2 without WithMain -- main.cpp supplies one, because these tests need a QApplication
 # on the offscreen platform before any of them runs. See the comment there.

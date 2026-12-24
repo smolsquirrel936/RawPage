@@ -23,18 +23,25 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "SaveSession.h"
+#include "tests/support/TestFaces.h"
+#include "core/cmd/RecoveryJournal.h"
 #include "core/cmd/commands/AnnotationCommands.h"
+#include "core/doc/Stamps.h"
 #include "core/doc/TypedText.h"
+#include "core/text/FaceLibrary.h"
+#include "core/text/TextShaper.h"
 #include "pdf/cos/ContentStreamBuilder.h"
 #include "pdf/cos/Lexer.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
 #include "pdf/ops/EmbeddedFileReader.h"
+#include "pdf/ops/RevisionWriter.h"
 
 #include <QDir>
 #include <QFile>
 #include <QJsonObject>
+#include <QTemporaryDir>
 
 #include <algorithm>
 #include <cmath>
@@ -380,6 +387,8 @@ TEST_CASE("the appearance says what was typed in the faces D6-7 names and none i
         TypedFont han;
         const char* primary;   // the resource `/DA` must name
     };
+    // Stage 8c T6 (D8c-4): no faces are lent in this case, so typed text is Stage 6's -- the case stands as written. With
+    // faces lent, as the product lends them, CJK is embedded instead: the case below (Stage 8c guide A-22).
     const std::vector<Typed> cases{
         {QStringLiteral("café € “quoted”"), TypedFont::Simplified, "Helv"},
         {QStringLiteral("中文 繁體 日本語 한국어"), TypedFont::Traditional, "MSung"},
@@ -441,11 +450,199 @@ TEST_CASE("the appearance says what was typed in the faces D6-7 names and none i
     }
 }
 
+TEST_CASE("free text in Chinese Japanese and Korean is set in an embedded face that /DA names and no predefined collection is written",
+          "[annotfreetext][8c-A-22]")
+{
+    // Stage 8c T6 (Q2, D8c-7): tests/fonts' faces lent under the table's families. WHAT IT DOES NOT COVER (convention 19):
+    // the text the embedded glyphs give back, which this file's decoder cannot read from glyph ids -- PDFium reads it back
+    // in `tests/render/tst_typedcomments.cpp` (A-20, A-22), with this machine's faces.
+    const tests::LentTypedFaces lent;
+    struct Typed {
+        QString text;
+        TypedFont han;
+        const char* primary;   // the resource `/DA` must name
+    };
+    const std::vector<Typed> cases{
+        {QStringLiteral("繁體中文"), TypedFont::Traditional, "RPMicrosoftJhengHei"},
+        {QStringLiteral("简体中文"), TypedFont::Simplified, "RPMicrosoftYaHei"},
+        {QStringLiteral("あいうの漢字\nand English"), TypedFont::Traditional, "RPYuGothic"},
+        {QStringLiteral("한국어 텍스트"), TypedFont::Simplified, "RPMalgunGothic"},
+        {QStringLiteral("English 中文 first"), TypedFont::Simplified, "RPMicrosoftYaHei"},
+    };
+    auto session = tests::openCopy("ordinary/text-a4.pdf");
+    REQUIRE(session);
+    std::vector<Annotation> made;
+    double y = 800;
+    for (const Typed& t : cases) {
+        made.push_back(typed(FreeTextKind::Box, t.text, core::PdfPoint{300, y}, t.han));
+        y -= 80;
+    }
+    REQUIRE(session->journal->run(std::make_unique<AddAnnotationCommand>(made)));
+    ReadBack file(save(*session, QStringLiteral("S8cT6-freetext-cjk.pdf")));
+
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        INFO("case " << i << ": " << cases[i].text.toStdString());
+        const auto da = core::DefaultAppearance::parse(file.withNm(made[i].nm)->defaultAppearance);
+        REQUIRE(da);
+        CHECK(da->font.toStdString() == cases[i].primary);
+        // The language comes back from /DA's family, so a redraw keeps the forms.
+        CHECK(core::freeTextStyle(*file.withNm(made[i].nm)).han == core::hanOfFamily(*core::embeddedFamilyByResource(da->font)));
+
+        const CosObject dictionary = file.dictionaryOf(made[i].nm);
+        const CosObject form = file.resolved(dictionary.get("AP").get("N"));
+        REQUIRE(form.isStream());
+        const CosObject fonts = file.resolved(file.resolved(form.get("Resources")).get("Font"));
+        bool named = false;
+        for (const CosObject::Entry& entry : fonts.entries()) {
+            INFO("font " << entry.key);
+            const CosObject font = file.resolved(entry.value);
+            named = named || entry.key == cases[i].primary;
+            if (entry.key == "Helv") {
+                CHECK(font.get("Subtype").text() == "Type1");
+                continue;
+            }
+            // NO predefined collection: every other font is a Type0 over a CIDFontType2 with its program embedded.
+            CHECK_FALSE(core::typedFontByResource(QString::fromStdString(entry.key)));
+            CHECK(core::embeddedFamilyByResource(QString::fromStdString(entry.key)));
+            CHECK(font.get("Subtype").text() == "Type0");
+            CHECK(font.get("Encoding").text() == "Identity-H");
+            const CosObject cid = file.resolved(font.get("DescendantFonts").items().front());
+            CHECK(cid.get("Subtype").text() == "CIDFontType2");
+            CHECK(file.resolved(cid.get("FontDescriptor")).has("FontFile2"));
+            CHECK(font.has("ToUnicode"));
+        }
+        CHECK(named);
+    }
+}
+
+// The glyphs an appearance draws in its embedded faces: every `<hex>` inside a `[...] TJ` array, two bytes a glyph
+// (Identity-H). Read from the builder's own content, uncompressed.
+std::size_t embeddedGlyphs(const std::string& content)
+{
+    std::size_t glyphs = 0;
+    for (std::size_t at = content.find('['); at != std::string::npos; at = content.find('[', at + 1)) {
+        const std::size_t end = content.find("] TJ", at);
+        if (end == std::string::npos) break;
+        const std::string array = content.substr(at, end - at);
+        for (std::size_t open = array.find('<'); open != std::string::npos; open = array.find('<', open + 1)) {
+            const std::size_t close = array.find('>', open);
+            glyphs += (close - open - 1) / 4;
+        }
+        at = end;
+    }
+    return glyphs;
+}
+
+TEST_CASE("typed text in every script is accepted and a character in no face is still refused by name",
+          "[annotfreetext][8c-A-23]")
+{
+    // tests/fonts' faces lent under the table's families (Q1). WHAT IT DOES NOT COVER (convention 19): this machine's
+    // faces -- U+1F970 is in none of them either, measured at T2 (`Stage8c-Scripts-Testing-Guide.md` A-10) -- and the
+    // editor, whose three ways in are `tests/ui/tst_annottools.cpp`'s half of A-23.
+    const tests::LentTypedFaces lent;
+    for (const QString& text : {QStringLiteral("Привет, мир"), QStringLiteral("مرحبا بالعالم"), QStringLiteral("नमस्ते दुनिया"),
+                                QStringLiteral("สวัสดีชาวโลก"), QStringLiteral("中文 and English")}) {
+        INFO(text.toStdString());
+        CHECK_FALSE(core::firstRefusedCharacter(text, core::TypedFaces::Embedded));
+        Annotation box = typed(FreeTextKind::Box, QStringLiteral("x"), core::PdfPoint{100, 700});
+        box.contents = text;
+        CHECK(core::fittedFreeText(box, TypedFont::Simplified));
+    }
+
+    // THE CONTROL: U+1F970 is in no face, so it is refused, by name, in a box, in a stamp's author and in a paste's text.
+    const QString face = QStringLiteral("ok \U0001F970 here");
+    CHECK(core::firstRefusedCharacter(face, core::TypedFaces::Embedded) == std::optional<char32_t>(0x1F970));
+    Annotation box = typed(FreeTextKind::Box, QStringLiteral("x"), core::PdfPoint{100, 700});
+    box.contents = face;
+    const auto refused = core::fittedFreeText(box, TypedFont::Simplified);
+    REQUIRE_FALSE(refused);
+    CHECK(keyOf(refused.error()) == "error.edit.typedCharacterRefused");
+    CHECK(refused.error().context.contains(QStringLiteral("1F970")));
+    const auto stamp = core::newDynamicStamp(QStringLiteral("DynamicApproved"), 0, core::PdfPoint{300, 400}, face, kNow, 0);
+    REQUIRE_FALSE(stamp);
+    CHECK(keyOf(stamp.error()) == "error.edit.typedCharacterRefused");
+    // ... and a stamp whose author is in Cyrillic is made.
+    CHECK(core::newDynamicStamp(QStringLiteral("DynamicApproved"), 0, core::PdfPoint{300, 400}, QStringLiteral("Зоя Мюллер"), kNow, 0));
+}
+
+TEST_CASE("a Cyrillic comment added undone redone and replayed draws the same appearance and reads back as typed",
+          "[annotfreetext][8c-A-24][recovery]")
+{
+    const tests::LentTypedFaces lent;
+    const QString text = QStringLiteral("Привет, мир — комментарий в рамке");
+    auto session = tests::openCopy("ordinary/text-a4.pdf");
+    REQUIRE(session);
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    auto recovery = core::RecoveryJournal::open(root.path(), session->path, session->journal->document().id(),
+                                                &session->durableFiles);
+    REQUIRE(recovery->isRecoverable());
+    session->journal->setRecorder(recovery.get());
+
+    const Annotation made = typed(FreeTextKind::Box, text, core::PdfPoint{300, 780});
+    auto appearance = pdf::ops::AppearanceStreamBuilder::normal(made);
+    REQUIRE(appearance);
+    const std::string drawn = appearance.value().data;
+    // Its glyph count: every glyph the shaper gave the embedded face is drawn -- at least the 26 letters (no ligature
+    // in Cyrillic); whether a space between them goes with the Cyrillic run is the shaper's itemization.
+    auto layout = core::layoutTypedText(text, 12.0, std::nullopt, TypedFont::Simplified, core::TypedFaces::Embedded);
+    REQUIRE(layout);
+    std::size_t shaped = 0;
+    for (const core::TypedLine& line : layout.value().lines)
+        for (const core::TypedRun& run : line.runs)
+            if (run.embedded()) shaped += line.paragraph->lines[static_cast<std::size_t>(line.shapedLine)].runs[static_cast<std::size_t>(run.shaped)].glyphs.size();
+    CHECK(shaped >= 26);
+    CHECK(embeddedGlyphs(drawn) == shaped);
+    CHECK(drawn.find("/RPSegoeUI ") != std::string::npos);
+
+    auto before = pdf::ops::RevisionWriter::compose(*session->sink(), false);
+    REQUIRE(before);
+    REQUIRE(session->journal->run(std::make_unique<AddAnnotationCommand>(std::vector<Annotation>{made})));
+    auto added = pdf::ops::RevisionWriter::compose(*session->sink(), false);
+    REQUIRE(added);
+    REQUIRE(session->journal->undo());
+    auto undone = pdf::ops::RevisionWriter::compose(*session->sink(), false);
+    REQUIRE(undone);
+    CHECK(tests::sha256(undone.value().bytes) == tests::sha256(before.value().bytes));
+    REQUIRE(session->journal->redo());
+    auto redone = pdf::ops::RevisionWriter::compose(*session->sink(), false);
+    REQUIRE(redone);
+    CHECK(tests::sha256(redone.value().bytes) == tests::sha256(added.value().bytes));
+    recovery.reset();
+    session->journal->setRecorder(nullptr);
+
+    // REPLAYED from the recovery journal into a fresh copy: the same bytes.
+    const auto candidates = core::RecoveryJournal::discover(root.path());
+    REQUIRE(candidates.size() == 1);
+    auto fresh = tests::openCopy("ordinary/text-a4.pdf");
+    REQUIRE(fresh);
+    auto report = core::RecoveryJournal::replay(candidates.front().directory, *fresh->journal);
+    REQUIRE(report);
+    CHECK_FALSE(report.value().stoppedAtStep.has_value());
+    auto replayed = pdf::ops::RevisionWriter::compose(*fresh->sink(), false);
+    REQUIRE(replayed);
+    CHECK(tests::sha256(replayed.value().bytes) == tests::sha256(added.value().bytes));
+
+    // SAVED AND REOPENED: read back as typed, the appearance's font the embedded face.
+    ReadBack file(save(*session, QStringLiteral("S8cT6-freetext-cyrillic.pdf")));
+    const Annotation* back = file.withNm(made.nm);
+    REQUIRE(back != nullptr);
+    CHECK(back->contents == text);
+    CHECK(back->defaultAppearance == made.defaultAppearance);
+    const CosObject form = file.resolved(file.dictionaryOf(made.nm).get("AP").get("N"));
+    const CosObject fonts = file.resolved(file.resolved(form.get("Resources")).get("Font"));
+    const CosObject* segoe = fonts.find("RPSegoeUI");
+    REQUIRE(segoe != nullptr);
+    CHECK(file.resolved(*segoe).get("Subtype").text() == "Type0");
+}
+
 TEST_CASE("a character no face can show reaches no file and is refused by name", "[annotfreetext][A-56]")
 {
     auto session = tests::openCopy("ordinary/text-a4.pdf");
     REQUIRE(session);
-    // Made directly -- not through the fitting, which would refuse it first -- so the SINK is what refuses.
+    // Made directly -- not through the fitting, which would refuse it first -- so the SINK is what refuses. Stage 8c T6:
+    // Greek and Hebrew are refused HERE because no face is lent in this case (`core::setTypedTextFaces`); with faces lent
+    // they are drawn, and what is refused then is a character in none -- Stage 8c guide A-23's (D8c-8).
     Annotation greek = core::newAnnotation(AnnotationSubtype::FreeText, 0, kAuthor, kNow);
     greek.rect = core::PdfRect{core::PdfPoint{100, 600}, core::PdfSize{200, 40}};
     greek.defaultAppearance = QStringLiteral("/Helv 12 Tf 0 g");

@@ -10,7 +10,8 @@
 //       `/W`                              -- each glyph shown, its `hmtx` advance in thousandths of an em
 //       `/FontDescriptor`                 -- from `head`, `hhea` and `OS/2` (`FontProgram::metrics`), flag 4 (symbolic:
 //                                            its glyphs are not reached by the standard Latin set), `/FontFile2` the
-//                                            face cut to the glyphs shown and `.notdef`
+//                                            face cut to the glyphs shown and `.notdef` -- their outlines and metrics
+//                                            only, no `cmap` (`FontProgram::Keep::Outlines`, T6: the code is the glyph)
 //     `/ToUnicode`                        -- each glyph to the characters it carries
 //   `/BaseFont` and `/FontName` carry a six-letter subset tag from the glyphs held (`subsetTag`): the same glyphs of the
 //   same face give the same name.

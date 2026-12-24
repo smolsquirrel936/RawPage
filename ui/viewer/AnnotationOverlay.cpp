@@ -1012,7 +1012,7 @@ core::Status AnnotationOverlay::editFreeText(const AnnotationId& id, const QStri
             return fitted.error();
         }
         after = std::move(fitted).value();
-    } else if (const std::optional<char32_t> refusedCharacter = core::firstRefusedCharacter(text)) {
+    } else if (const std::optional<char32_t> refusedCharacter = core::firstRefusedCharacter(text, core::TypedFaces::Embedded)) {
         const core::Error error{core::ErrorCode::InvalidArgument, QLatin1String("error.edit.typedCharacterRefused"),
                                 core::describeCharacter(*refusedCharacter)};
         emit refused(error);

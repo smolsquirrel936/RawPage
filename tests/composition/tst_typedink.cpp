@@ -79,11 +79,18 @@ void key(QWidget* target, int k, Qt::KeyboardModifiers modifiers = Qt::NoModifie
     QCoreApplication::processEvents();
 }
 
+// One key per CHARACTER: a surrogate pair is one key's text, as Qt's Windows plugin delivers it (Stage 8c T6).
 void type(const QString& text)
 {
-    for (const QChar c : text) {
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const QChar c = text.at(i);
         QWidget* focus = QApplication::focusWidget();
         REQUIRE(focus != nullptr);
+        if (c.isHighSurrogate() && i + 1 < text.size() && text.at(i + 1).isLowSurrogate()) {
+            key(focus, 0, Qt::NoModifier, text.mid(i, 2));
+            ++i;
+            continue;
+        }
         key(focus, c.isLetterOrNumber() ? c.toUpper().unicode() : 0, Qt::NoModifier, QString(c));
     }
 }
@@ -312,13 +319,14 @@ TEST_CASE("a box a callout and a typewriter made with their tools are drawn wher
     std::cout << "A-35 through the typed tools: all four undone after the save, " << undone << " bytes from the original\n";
 }
 
-TEST_CASE("a character no face can show is refused as it is typed and named", "[typedink][A-56]")
+TEST_CASE("a character no face can show is refused as it is typed and named", "[typedink][A-56][8c-A-23]")
 {
+    // Declared BEFORE the product, which outlives nothing it signals into (a failed REQUIRE unwinds in reverse).
+    std::vector<core::Error> refusals;
     Product product;
     ui::PageView* view = product.open("ordinary/text-a4.pdf");
     view->setZoom(core::render::Zoom{1.0});
     product.settle();
-    std::vector<core::Error> refusals;
     QObject::connect(product.overlay(), &ui::AnnotationOverlay::refused,
                      [&refusals](const core::Error& error) { refusals.push_back(error); });
 
@@ -331,18 +339,23 @@ TEST_CASE("a character no face can show is refused as it is typed and named", "[
     ui::AnnotationTextEditor* editor = editorOf(product);
     CHECK(editor->refusesUnshowable());
     type(QStringLiteral("Ab"));
+    // Stage 8c T6 (D8c-8; Stage 8c guide A-23): the product lends Windows' faces, so Stage 6's Omega is DRAWN now (Segoe
+    // UI) -- what is refused is a character in no face, U+1F970 (measured at T2 over C:\Windows\Fonts).
     type(QStringLiteral("Ω"));   // Omega
-    CHECK(editor->toPlainText() == QStringLiteral("Ab"));
+    CHECK(editor->toPlainText() == QStringLiteral("AbΩ"));
+    CHECK(refusals.empty());
+    type(QStringLiteral("\U0001F970"));
+    CHECK(editor->toPlainText() == QStringLiteral("AbΩ"));
     REQUIRE(refusals.size() == 1u);
     CHECK(QString(refusals.front().messageKey) == QStringLiteral("error.edit.typedCharacterRefused"));
-    CHECK(refusals.front().context == core::describeCharacter(0x03A9));
-    // CJK is accepted, and drawn in a CJK face `/DA` names.
+    CHECK(refusals.front().context == core::describeCharacter(0x1F970));
+    // CJK is accepted, and drawn in a CJK face `/DA` names -- embedded since Stage 8c T6 (Q2), its language read back.
     type(QStringLiteral(" 中文"));
     key(QApplication::focusWidget(), Qt::Key_Return);
     product.settle();
     const std::optional<Annotation> made = madeWith(product, QString());
     REQUIRE(made);
-    CHECK(made->contents == QStringLiteral("Ab 中文"));
+    CHECK(made->contents == QStringLiteral("AbΩ 中文"));
     const core::FreeTextStyle style = core::freeTextStyle(*made);
     REQUIRE(style.han);
     CHECK(core::isCjk(*style.han));
