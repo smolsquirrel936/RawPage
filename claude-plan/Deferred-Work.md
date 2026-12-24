@@ -35,7 +35,7 @@ takes it.
 |---|---|---|---|---|
 | **DW-1** | **Substitute page colours** — the second half of `Features.md` §1.2's *"invert / substitute page colors for high-contrast reading"* | `Stage4-ViewingSurface-Testing-Guide.md` §8 **I-07** (S4), Stage 4 T8, 2026-09-21 | ⚪ **Deferred** by the user, 2026-09-27 | **Unassigned** — no stage's plan names it |
 | **DW-2** | **Page content as VECTORS for Windows** — a vector snapshot: `Features.md` §8's `S` (*"copy a dragged region as an image"*) as a vector metafile that stays sharp when scaled, rather than a bitmap; **and, since 2026-12-03, §2.5's *copy a page as a vector image*, and printing a page as vectors rather than pixels** (`Stage8-SaveExport-Plan.md` §0 **Q5**) | `Stage5-TextSearch-Plan.md` §0 **Q3** and **D5-10**, written 2026-09-29 before any Stage 5 code | ⚪ **Deferred** by the user, 2026-09-29 (option B of three); **widened** by the user, 2026-12-03 | **Unassigned** — no stage's plan names it |
-| **DW-3** | **Typed comments in scripts outside WinAnsi and the four CJK collections** — `Features.md` §4.1's text box, callout, typewriter and dynamic stamp showing Cyrillic, Greek, Hebrew, Arabic, Thai, Devanagari and every other script a font must be embedded for — **and, since 2026-10-29, the text Stage 7 draws on pages**: headers, footers, watermarks, Bates prefixes and suffixes, the table-of-contents page (`Stage7-Assembly-Plan.md` §0 **Q5(e)**) | `Stage6-Annotations-Plan.md` §0 **Q3** and **D6-7**, written 2026-10-04 before any Stage 6 code | ⚪ **Deferred** by the user, 2026-10-04 (Q3 approved as proposed) | **Unassigned** — no stage's plan names it |
+| **DW-3** | **Typed comments in scripts outside WinAnsi and the four CJK collections** — `Features.md` §4.1's text box, callout, typewriter and dynamic stamp showing Cyrillic, Greek, Hebrew, Arabic, Thai, Devanagari and every other script a font must be embedded for — **and, since 2026-10-29, the text Stage 7 draws on pages**: headers, footers, watermarks, Bates prefixes and suffixes, the table-of-contents page (`Stage7-Assembly-Plan.md` §0 **Q5(e)**) — **and, since 2026-12-24, the comments summary's text** (`Stage8-SaveExport-Plan.md` **D8-29**), drawn as the reviewer wrote it rather than as code points | `Stage6-Annotations-Plan.md` §0 **Q3** and **D6-7**, written 2026-10-04 before any Stage 6 code | ⚪ **Deferred** by the user, 2026-10-04 (Q3 approved as proposed); **widened** by the user, 2026-12-24 (Stage 8's M-09) | **Unassigned** — no stage's plan names it |
 | **DW-4** | **An annotation burst inside A2's frame budget** -- `Stage6-Annotations-Testing-Guide.md` §3.1's scale for *A2 at Stage 6*, which neither T4's bench nor T15's product reading met | `Stage6-Annotations-Plan.md` **D6-24**, Stage 6 T4 (2026-10-05) and T15 (guide **A-104**), 2026-10-20 | ⚪ **Deferred** by the user, 2026-10-20 (the first of three options); **split 2026-10-29** | **Cause (2), the show step: taken by Stage 7** -- `Stage7-Assembly-Plan.md` §0 **Q4**, task **T4** (approved by the user 2026-10-29); **BUILT at T4, 2026-10-31** (D7-26, D7-27), its verdict -- `Stage7-Assembly-Testing-Guide.md` §3.7 -- read at T5 and T11 by the user's choice -- **both halves NOT TAKEN**: T5's (2026-10-31: +20.9 … +23.8 ms after ~3,600 copied objects) and T11's (2026-11-10: a bookmark rename +16.8 … +18.5 ms), one cause, the inserted pages' dictionaries built again by every compose -- no plan owns that work. **Read again at Stage 7 T14 (2026-11-23), the same cause for decorations** (`Stage7-Assembly-Plan.md` D7-44(j)): with a header on all 900 pages of `pages-900.pdf` NOT yet saved, a rotation's run and compose 16.5 … 18.1 ms against 0.77 with none, the decorations built again by every compose; once saved, 0.78 ms -- a save lets go of every page whose layers the file lists. Measured headless, by a probe not kept. **And at T15 (2026-11-23), for watermarks** (`Stage7-Assembly-Plan.md` D7-45(k)): a text watermark on all 900 pages NOT yet saved, 18.4 … 19.0 ms a later rotation's run and compose, the same cause; saved, 0.85 ms (always shown) and 0.78 ms (print-only) -- the latter after the task read each saved page's watermark groups once a revision instead of every compose (11.84 ms before). Measured headless, by a probe not kept. **Cause (1), the annotated page's tile: unassigned** -- no stage's plan names it |
 | **DW-5** | **Form fields with pages inserted into an open document** -- `Features.md` §5.2's insert and replace, and §5.3's *preserve form fields* for every page command that brings pages from another file, not only a merge | `Stage7-Assembly-Plan.md` **D7-4** as amended at T5 (*the fields come with D7-16 at T10, for merge and insert together*), Stage 7 T10, 2026-11-09 | ⚪ **Deferred** by the user, 2026-11-09 (*merge only*, the first of two options) | **Unassigned** -- no stage's plan names it |
 | **DW-6** | **Word's PDF converter ended with Word** -- after a Cancel or the backstop, no `PDFREFLOW.EXE` left running and RawPage's scratch copy of the document removed from `%TEMP%` | `Stage8-SaveExport-Testing-Guide.md` §8 **I-64** (S3), M-06's re-walk, 2026-12-24 | ⚪ **Deferred** by the user, 2026-12-24 -- to be fixed beside some later change to the same code | **Unassigned** -- no stage's plan names it |
@@ -131,7 +131,10 @@ predefined Adobe CID collections, not embedded). Every other script is this entr
 user's answer to `Stage7-Assembly-Plan.md` Q5(e): the text Stage 7 DRAWS into page content — headers, footers,
 a watermark's text, Bates prefixes and suffixes, a table-of-contents page — follows the same fonts and the same
 refusal by name, for the same reason. Text Stage 7 only STORES (bookmark titles, layer and destination names)
-is not drawn and is not this entry.
+is not drawn and is not this entry. **Widened again 2026-12-24** by the user, preparing Stage 8's M-09
+(`Stage8-SaveExport-Testing-Guide.md` §6): the comments summary (`Stage8-SaveExport-Plan.md` D8-29) showing a
+comment, a reply or an author's name in those scripts as written, where today it shows each character as its code
+point, `‹U+041F›`. The CSV half of the summary is not this entry: it is UTF-8 text and carries every script now.
 
 **Why it was deferred.** A typed annotation's appearance stream needs a font that every reader can draw.
 Base-14 fonts cover WinAnsi alone, and the predefined CID fonts cover the four CJK collections because
@@ -171,12 +174,20 @@ record the gap here (`Stage6-Annotations-Plan.md` D6-7).
 - **Since Stage 8 T17 (2026-12-23) a third answer exists beside refusal**, for text RawPage draws from what OTHERS
   wrote: the comments summary (`Stage8-SaveExport-Plan.md` D8-29) draws each character the D6-7 faces cannot show
   as its code point, `‹U+0416›`, and counts it on the summary's first sheet and the status bar -- a reviewer's
-  Cyrillic name neither refuses the summary nor disappears from it. It embeds nothing and does not take this entry.
+  Cyrillic name neither refuses the summary nor disappears from it. It embeds nothing and does not take this entry;
+  since 2026-12-24 the summary is inside it (above).
+- **Borrowing the SOURCE document's font for the summary was asked about and not chosen** (2026-12-24). On
+  `corpus/export/comments-many.pdf` there is nothing to borrow: its pages and its comments' appearances name only
+  base-14 `Helvetica` and `Helvetica-Bold` in WinAnsi, none embedded, and its Cyrillic comment (page 4, a Square) is
+  text in `/Contents` alone, its appearance an outline (read with pypdf, 2026-12-24). In general an embedded font is
+  a subset of the glyphs its pages show, not of what a reviewer typed; its codes may have no reliable map to Unicode;
+  and its `OS/2.fsType` may forbid reuse. A summary so made would show a comment in one document and code points in
+  another, by what the source's producer happened to embed.
 
 **What is absent:** a policy for choosing a system face per SCRIPT; shaping, for the scripts that need it;
-`/ToUnicode` generation for an embedded subset; a font written for typed text at all; and any measurement of how
-Acrobat and Firefox draw a subset RawPage embeds. (A subsetter and an `OS/2.fsType` check exist since Stage 8 T8,
-above.) The stage that takes this decides.
+`/ToUnicode` generation for an embedded subset; a font written for typed text, drawn text or a comments summary
+at all; and any measurement of how Acrobat and Firefox draw a subset RawPage embeds. (A subsetter and an
+`OS/2.fsType` check exist since Stage 8 T8, above.) The stage that takes this decides.
 
 **Taken by:** —
 
