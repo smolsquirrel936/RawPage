@@ -9,7 +9,7 @@
 > (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. T3 and T4 (2026-12-24): A-09 … A-12 and
 > A-14 … A-17 ✅; A-13 on Windows (its replay and the gates) ✅, its libFuzzer runs owed to CI. T5 and T6 (2026-12-24):
 > A-18, A-20 … A-26 ✅; A-19 read on `x64-release` (its `x64-debug` half, the golden suite's and the corpus's readings at
-> T9); A-03 ✅ 2026-12-25, once the product could be relinked. T7 and T8 (2026-12-25): A-27 … A-32 ✅. No other case carries a result.**
+> T9); A-03 ✅ 2026-12-25, once the product could be relinked. T7 and T8 (2026-12-25): A-27 … A-32 ✅. T9 (2026-12-25): A-19, A-33, A-35, A-36 ✅; A-34 owed to CI. No other case carries a result; M-01 … M-04 are the user's.**
 >
 > **36 automated** (A-01 … A-36) and **4 manual** (M-01 … M-04). Labels are this guide's own: *Stage 8c guide A-07*,
 > never *A-07*.
@@ -244,10 +244,11 @@ coverage and once more for its bytes, an absence remembered — **planted**: not
 **Expect** Recorded BEFORE T5's change and compared after: the content streams and resources each of the five writers produces over its corpus fixtures (annotated, decorated, imposed, a comments summary, a comparison report) identical. **If it fails** S1 (D8c-1).
 **Result 2026-12-24 (T5, T6).** 65 fixtures recorded from the code BEFORE T5 (`tests/render/typed-text-a18.txt`; two records taken in a row equal), each a whole written file's SHA-256 with its `/ID` blanked: every golden appearance case and each typed one again with CJK in it, a header and footer, Bates, a watermark plain and with CJK, an imposition's labels in English and Chinese, the comments summary in its four layouts and a hand-made sheet in two languages, the contents page plain and in Korean. Equal after T5, and after T6 — which leaves Embedded mode Stage 6's when no faces are lent (D8c-4 (g)), as here. Through **eight emitters in five files, not five writers** (D8c-5's file row). The comparison report is reached as a report sheet, not through `planComparisonReport` (convention 19, at the case). **Planted, each red for its reason**: the ByFace order ignored (2 fixtures), a run's width not advanced (5), the first-use order reversed (6), a report's fill dropped (6), `Tf` written only for a line's first run (7). A `Select` option T5 had first given the emitter was **removed**: its plant stayed GREEN, because a layout starts a run only where the face changes.
 
-**A-19 · Nothing before 8c moved** ☐
+**A-19 · Nothing before 8c moved** ✅ 2026-12-25
 **Steps** The whole suite on both presets; the golden suite; `python corpus/make-corpus.py --verify`.
 **Expect** Every prior case present by name and green; every golden baseline unchanged; the corpus byte-identical. **If it fails** S1.
 **Reading 2026-12-24 (T6), not yet the result.** `x64-release` whole, 2766/2767 (869 s), six named skips: the one red the Stage 6 case D8c-8 changed (A-22's amendment), its binary re-run 167/167 after. `rawpage.exe` was NOT relinked — a window of it was open — so a case launching the product ran T4's; relinked 2026-12-25 and those cases re-run green (A-03). The golden suite is in that run, green. The `x64-debug` half and `make-corpus.py --verify` are T9's.
+**Result 2026-12-25 (T9).** Both presets whole on T7 and T8's tree: `x64-release` 2773/2773 (780 s) and **`x64-debug` 2773/2773 (1,365 s)**, the six named skips in each, no compiler warning in the debug build (incremental, so not a warning census). **By name**: every Catch2 case name in `tests/` at `f6a3d10`, the tree before Stage 8c's first commit, still in the tree — 2,552 then, 2,583 now, none gone; every name of Stage 7's sign-off (`tests/baselines/stage7-signoff-test-names.txt`) registered but Stage 8 T15's known rename (`platform.census: … six of eighteen` now `… eight of eighteen`). The goldens and the corpus: A-36. **Amended, and noted in their own guides**: Stage 6 guide A-56's composition case (`tst_typedink.cpp`, at T6) and Stage 8 guide A-94/A-96's window case (`tst_summaryproduct.cpp`, at T8).
 
 ### 5.6 Typed comments (T6)
 
@@ -322,10 +323,13 @@ coverage and once more for its bytes, an absence remembered — **planted**: not
 
 ### 5.9 The whole stage (T9)
 
-**A-33 · Both presets, whole** ☐ — every target, every prior case by name, the gates preset.
-**A-34 · Linux** ☐ — `portable-asan` with every `[8c]` portable case; `portable-fuzz` and the soak on nine targets, read from their logs.
-**A-35 · The size census** ☐ — §3.2's figures recorded.
-**A-36 · The corpus and the goldens** ☐ — `make-corpus.py --verify` byte-identical; the golden suite unchanged.
+**A-33 · Both presets, whole** ✅ 2026-12-25 — every target, every prior case by name, the gates preset.
+**Result 2026-12-25 (T9).** `x64-release` 2773/2773 (780 s), `x64-debug` 2773/2773 (1,365 s), six named skips in each (`platform.powersession`, the CF_HTML copy, the arranged window, the presentation moved, the real recording, the second process's paste); `gates` 176/176; `checks` clean — layer-lint 1,084 files, `license-audit` clean over 23 components with ICU's `Unicode-3.0`, i18n-lint, mutation-lint 45 commands. Every prior case by name, and the two amendments: A-19. The `bench.*` rows re-run on release after T9's bench change, 10/10.
+**A-34 · Linux** ☐ — `portable-asan` with every `[8c]` portable case; `portable-fuzz` and the soak on nine targets, read from their logs. **Owed to CI after the user's next push** (with A-04, A-08 and A-13's libFuzzer runs); this machine cannot run either.
+**A-35 · The size census** ✅ 2026-12-25 — §3.2's figures recorded.
+**Result 2026-12-25 (T9), `bench_pipeline --stage8c` alone, to a file** (phase 10, its decoration half added at T9; the control 0.022 ms p95 as at T6, so the same speed; every script inside §3.1 again, 0.47–2.13 ms p95). **Per comment** of 200 characters, the appearance's streams with its embedded programs: 613 bytes in the control (Helvetica), 8,630 (Armenian) to **18,013 (Traditional Chinese, the largest)**. **Per decorated page**, a 30-character header on all twelve pages of `assembly/refs-none.pdf`, applied by the shipped command and saved by the shipped coordinator, what the save appends: 18,890 bytes in the control (1,574 a page); every other script 27,044 (Latin, +8,154) to **39,118 (Traditional Chinese, the largest: +20,228 over the control, 3,260 a page)** — Greek +13,932, Cyrillic +11,567, Arabic +11,733, Hebrew +12,441, Devanagari +12,442, Thai +15,520, Japanese +15,100, Korean +12,422. The face's share is one object for the twelve pages (D8c-6), so it falls per page as the pages grow. Not graded.
+**A-36 · The corpus and the goldens** ✅ 2026-12-25 — `make-corpus.py --verify` byte-identical; the golden suite unchanged.
+**Result 2026-12-25 (T9).** `python corpus/make-corpus.py --verify`: *356 files regenerate byte-identically*; `--check-provenance` 220 rows. `git diff f6a3d10 -- golden/ corpus/` (the tree before Stage 8c's first commit): empty — no baseline and no corpus file changed. The golden suite's 17 cases green in T7 and T8's whole `x64-release` run, against the same baselines. What that green claims is `golden/README.md`'s: the product rasterizes our own generated corpus the same way it did at capture.
 
 ---
 
@@ -391,12 +395,12 @@ Stage 8c is done when **all** of these hold — the plan's §13 as a checklist:
 
 | # | Criterion | State |
 |---|---|---|
-| 1 | T1 … T9 complete | ☐ |
-| 2 | `checks` clean; `license-audit` green with ICU | ☐ |
-| 3 | Both presets green, every prior case by name, amended ones listed (A-22) | ☐ |
-| 4 | `portable-asan`, `portable-fuzz` and the soak clean on nine targets | ☐ |
-| 5 | Golden suite and corpus unchanged (A-19, A-36) | ☐ |
-| 6 | §3's readings recorded; `DW-3` closed or narrowed | ☐ |
-| 7 | Every automated case run green by me; **M-01 … M-04 walked and signed off by you** | ☐ |
-| 8 | No open S1 or S2 | ☐ |
-| 9 | `Architecture-FileMap.md` and `Implementation-Plan.md` updated with the code | ☐ |
+| 1 | T1 … T9 complete | ✅ 2026-12-25 on Windows — T9's Linux reading (A-34) owed to CI |
+| 2 | `checks` clean; `license-audit` green with ICU | ✅ 2026-12-25 (A-33) |
+| 3 | Both presets green, every prior case by name, amended ones listed (A-22) | ✅ 2026-12-25 (A-19, A-33) |
+| 4 | `portable-asan`, `portable-fuzz` and the soak clean on nine targets | ☐ owed to CI (A-34) |
+| 5 | Golden suite and corpus unchanged (A-19, A-36) | ✅ 2026-12-25 |
+| 6 | §3's readings recorded; `DW-3` closed or narrowed | ✅ 2026-12-25 — §3.1 (A-25), §3.2 (A-35); `DW-3` built, closing with this sign-off |
+| 7 | Every automated case run green by me; **M-01 … M-04 walked and signed off by you** | ☐ — the Windows automated half green; A-34 CI's; **M-01 … M-04 not yet walked** |
+| 8 | No open S1 or S2 | ✅ 2026-12-25 — the log's one issue, I-01 (S3), fixed at T2 |
+| 9 | `Architecture-FileMap.md` and `Implementation-Plan.md` updated with the code | ✅ 2026-12-25 |

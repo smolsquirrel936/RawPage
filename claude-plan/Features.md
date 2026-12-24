@@ -723,6 +723,8 @@ still resolves. `platform::ISpeech`, `platform/win/WinSpeech` and `ui/shell/Read
 - Text callout: a box with a leader line pointing into the page.
 - Free text box placed directly on the page.
 - Typewriter-style free text that types directly onto the page without a box.
+- Typed text in any script a font on the machine covers -- shaped, ordered right to left where the script runs that way,
+  broken as the script breaks -- with the font embedded as a subset, so any reader draws it and gives the text back.
 
 **Drawing**
 - Line.
@@ -958,6 +960,8 @@ derived from structure.
 - Bates numbering: prefix, suffix, digit count, and start number.
 - Bates numbering continued across many documents in a single run, in a chosen order.
 - Report the first and last Bates number assigned per document.
+- Header, footer, Bates and watermark text in any script a font on the machine covers, embedded once for every page it
+  is drawn on; likewise a contents page's titles, imposition labels, the comments summary and the comparison report.
 - Remove Bates numbering.
 
 ### 5.8 Watermarks

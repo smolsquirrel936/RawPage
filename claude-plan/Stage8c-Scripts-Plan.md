@@ -64,7 +64,7 @@ a header.
 | A face's BYTES from the platform, through the backend | `core::EngineFontSource`, `pdf/render/FontResolverBridge` → `platform::IFontResolver` (S2 T16, S8 T11) | The source `core::FaceLibrary` is filled from (D8c-3) |
 | HarfBuzz, linked PRIVATE into `rawpage_ops`, no default features | `vcpkg.json` `subsetting`; `pdf/ops/CMakeLists.txt` | Its shaper also linked into `rawpage_core` (D8c-4) |
 | ICU, declared, never built | `vcpkg.json` `shaping`; `spdx-map.json` `icu` | Built and linked PRIVATE into `rawpage_core` (P-1, T1) |
-| `CjkCoverage.inc` and its generator | `core/doc/`, `tools/cjk-coverage/` | Retired by T6 when CJK goes embedded (Q2); kept as a ⤵ breadcrumb |
+| `CjkCoverage.inc` and its generator | `core/doc/`, `tools/cjk-coverage/` | ~~Retired by T6 when CJK goes embedded (Q2); kept as a ⤵ breadcrumb~~ **Kept, not retired (found at T9, 2026-12-25):** D8c-4 (g) made `Embedded` fall back to Stage 6's faces where no faces are lent -- a host that lends none, the portable suites, every case that lends none -- and this table is that path's CJK coverage; every product caller asks for `Embedded` with faces lent, so the table no longer decides what the product draws |
 
 ---
 
@@ -116,7 +116,7 @@ a header.
 | `core/text/ScriptFaces.{h,cpp}` | **new** | D8c-3a: the table, and per-character coverage against a face's `cmap` |
 | `core/text/TextShaper.{h,cpp}` | **new** | D8c-4: itemize, bidi, shape, line-break opportunities — ICU and HarfBuzz PRIVATE |
 | `core/doc/TypedText.{h,cpp}` | changed | `layoutTypedText` through the shaper; the glyph runs; the narrowed refusal |
-| `core/doc/CjkCoverage.inc`, `tools/cjk-coverage/` | ⤵ at T6 | Retired by Q2; rows kept as breadcrumbs |
+| `core/doc/CjkCoverage.inc`, `tools/cjk-coverage/` | ~~⤵ at T6~~ ✅ kept | **Kept, not retired (found at T9, 2026-12-25):** D8c-4 (g) made `Embedded` fall back to Stage 6's faces where no faces are lent -- a host that lends none, the portable suites, every case that lends none -- and this table is that path's CJK coverage; every product caller asks for `Embedded` with faces lent, so the table no longer decides what the product draws |
 | `pdf/ops/EmbeddedFontWriter.{h,cpp}` | **new** | D8c-5: the Type0 font, its subset, `/W`, `/ToUnicode` |
 | `pdf/ops/TypedTextWriter.{h,cpp}` | **new** | The ONE emitter of laid-out text into content and resources, `/ActualText` included — the five writers call it. *T5: eight emitters in those five files — a free text, a dynamic stamp, a redaction's overlay, a header and footer (and Bates), a watermark, an imposition label, a report sheet, the table-of-contents page (`ObjectGraphCopier`)* |
 | `pdf/ops/AppearanceStreamBuilder`, `DecorationOps`, `ImpositionOps`, `ReportBuilder` | changed | Through `TypedTextWriter` (T5) |

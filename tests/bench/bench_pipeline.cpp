@@ -132,13 +132,16 @@
 #include "core/backend.h"
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/AnnotationCommands.h"
+#include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/PageCommands.h"
 #include "core/doc/Annotation.h"
 #include "core/doc/Document.h"
 #include "core/doc/DrawnShapes.h"
+#include "core/doc/HeaderFooter.h"
 #include "core/doc/PageMap.h"
 #include "core/doc/PageTree.h"
 #include "core/doc/Revision.h"
+#include "core/doc/SaveCoordinator.h"
 #include "core/doc/TypedText.h"
 #include "core/render/DiskTileStore.h"
 #include "core/render/DpiPolicy.h"
@@ -157,6 +160,7 @@
 #include "pdf/ops/AppearanceStreamBuilder.h"
 #include "pdf/render/FontResolverBridge.h"
 #include "pdf/render/PdfiumInit.h"
+#include "platform/win/WinDurableFiles.h"
 #include "platform/win/WinFontResolver.h"
 #include "tests/bench/StallWatch.h"
 
@@ -2678,9 +2682,12 @@ int runStage8Workload(core::IDocumentBackend& backend, const OpenFn& open, const
 // Windows-1252, Stage 6's Helvetica path, which 8c does not touch (D8c-1) -- is printed and read FIRST: this machine
 // reads at two speeds (`Runbook.md` -> *Measuring*). WHAT IT DOES NOT MEASURE: the tiles the edit then invalidates,
 // which are phase 7's (`--stage6`), nor the editor's own typing, which is Qt's.
+// T9 adds §3.2's decoration half: a 30-character header in each script on every page of `assembly/refs-none.pdf`, applied
+// and saved through the shipped command and coordinator, the bytes appended per page against the control's.
 constexpr int kStage8cLength = 200;
 constexpr int kStage8cKeystrokes = 200;
 constexpr double kStage8cBoundMs = 20.0;
+constexpr int kStage8cHeaderLength = 30;   // §3.2's decoration: a header of 30 characters (T9)
 
 int runStage8cWorkload(core::IDocumentBackend& backend)
 {
@@ -2763,8 +2770,69 @@ int runStage8cWorkload(core::IDocumentBackend& backend)
         std::printf("    %-20s p50 %7.3f  p95 %7.3f  max %7.3f ms   (fit alone p95 %7.3f)%s\n", row.script.toUtf8().constData(),
                     row.p50, row.p95, row.max, row.fitP95, row.built ? "" : "   NOT BUILT -- refused or failed");
     }
+    // §3.2's SECOND HALF (Stage 8c T9): a header of 30 characters in each script on every page of `refs-none.pdf`, applied
+    // through the shipped command and saved through the shipped coordinator -- the bytes the save APPENDS, per page. The
+    // control's header is Windows-1252 (Helvetica, nothing embedded), so a script's figure less the control's is what its
+    // embedded face adds; one font object serves all twelve pages (D8c-6), so the face's share falls as the pages grow.
+    struct DecorationRow {
+        QString script;
+        qint64 appended = -1;
+        int pages = 0;
+    };
+    std::vector<DecorationRow> decorated;
+    {
+        platform::win::WinDurableFiles durable;
+        for (const auto& [script, sample] : scripts) {
+            DecorationRow row;
+            row.script = script;
+            QString header;
+            while (header.size() < kStage8cHeaderLength) header += sample;
+            header.truncate(kStage8cHeaderLength);
+            if (header.at(header.size() - 1).isHighSurrogate()) header.chop(1);
+            QTemporaryDir scratch;
+            const QString path = scratch.filePath(QStringLiteral("decorated.pdf"));
+            if (scratch.isValid() && QFile::copy(QDir(QStringLiteral(RAWPAGE_CORPUS_DIR)).filePath(QStringLiteral("assembly/refs-none.pdf")), path)) {
+                QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+                const qint64 before = QFileInfo(path).size();
+                auto handle = backend.open(path, core::PasswordCallback{});
+                core::Document document;
+                if (handle && document.hydrate(backend, handle.value())) {
+                    row.pages = document.pages().count();
+                    core::CommandJournal journal(std::move(document), backend.mutationSink(handle.value()));
+                    const core::DocumentHandle h = handle.value();
+                    journal.setShowHandler([&](const core::Scope&) { return backend.showEdits(h, {}); }, [&] { return backend.settleEdits(h); });
+                    core::HeaderFooterSpec spec;
+                    spec.areas[static_cast<int>(core::HeaderFooterArea::HeaderCentre)] = header;
+                    const core::FieldValues values{QDate(2026, 12, 25), QTime(9, 0), QStringLiteral("refs-none.pdf"), path};
+                    core::SaveCoordinator coordinator(backend, &durable);
+                    if (journal.run(std::make_unique<core::ApplyHeaderFooterCommand>(spec, values)) && coordinator.save(journal, path))
+                        row.appended = QFileInfo(path).size() - before;
+                }
+                if (handle) backend.close(handle.value());
+            }
+            decorated.push_back(row);
+        }
+    }
+
     core::setTypedTextFaces(nullptr);
     pdf::render::FontResolverBridge::uninstall();
+
+    std::printf("\n    Stage8c-Scripts-Testing-Guide.md 3.2 (NOT GRADED) -- a %d-character header on every page of"
+                " assembly/refs-none.pdf, the bytes its save appends (the control first; less it, the embedded face's share):\n",
+                kStage8cHeaderLength);
+    const qint64 control = decorated.empty() ? 0 : decorated.front().appended;
+    const DecorationRow* heaviest = nullptr;
+    for (const DecorationRow& r : decorated) {
+        if (r.appended < 0) {
+            std::printf("      %-20s NOT MEASURED -- refused or failed\n", r.script.toUtf8().constData());
+            continue;
+        }
+        std::printf("      %-20s %8lld bytes over %d pages, %7.0f a page; %+8lld over the control\n", r.script.toUtf8().constData(),
+                    static_cast<long long>(r.appended), r.pages, r.pages > 0 ? static_cast<double>(r.appended) / r.pages : 0.0,
+                    static_cast<long long>(r.appended - control));
+        if (heaviest == nullptr || r.appended > heaviest->appended) heaviest = &r;
+    }
+    if (heaviest != nullptr) std::printf("      the largest: %s\n", heaviest->script.toUtf8().constData());
 
     std::printf("\n    Stage8c-Scripts-Testing-Guide.md 3.2 (NOT GRADED) -- the stream bytes one %d-character comment's appearance"
                 " writes, its embedded faces' programs included:\n", kStage8cLength);
