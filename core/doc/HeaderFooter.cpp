@@ -3,6 +3,7 @@
 #include "core/doc/HeaderFooter.h"
 
 #include "core/doc/PageTree.h"
+#include "core/text/FaceLibrary.h"
 
 #include <QJsonArray>
 #include <QJsonValue>
@@ -47,7 +48,7 @@ Result<std::vector<TypedLayout>> layoutArea(const QString& text, double size, Ty
     for (const QString& line : lines) {
         QString one = line;
         one.remove(QLatin1Char('\r'));
-        Result<TypedLayout> laid = layoutTypedText(one, size, std::nullopt, han);
+        Result<TypedLayout> laid = layoutTypedText(one, size, std::nullopt, han, TypedFaces::Embedded);   // Stage 8c T7
         if (!laid) {
             // Said as a PAGE's refusal, not a comment's: the same rule, the same character named (Q5(e)).
             Error error = laid.error();
@@ -70,6 +71,10 @@ DecorationLine lineAt(const Page& page, const TypedLayout& layout, double x, dou
     // One line: `layoutArea` broke the text at its own line breaks and asked for no wrapping.
     for (const TypedLine& typed : layout.lines) {
         for (const TypedRun& run : typed.runs) line.runs.push_back(run);
+        if (!line.paragraph) {   // one line, so one paragraph's (Stage 8c T7)
+            line.paragraph = typed.paragraph;
+            line.shapedLine = typed.shapedLine;
+        }
     }
     line.width = layout.width;   // trailing spaces not counted: what the line is aligned and underlined by
     return line;
@@ -85,6 +90,10 @@ bool operator==(const DecorationLine& a, const DecorationLine& b)
     for (std::size_t i = 0; i < a.runs.size(); ++i) {
         if (a.runs[i].font != b.runs[i].font || a.runs[i].text != b.runs[i].text || a.runs[i].width != b.runs[i].width)
             return false;
+        // Stage 8c T7: an embedded run is the same run in the same face.
+        const QString left = a.runs[i].face ? a.runs[i].face->family() : QString();
+        const QString right = b.runs[i].face ? b.runs[i].face->family() : QString();
+        if (left != right) return false;
     }
     return true;
 }
@@ -131,14 +140,15 @@ Status validate(const HeaderFooterSpec& spec)
         if (area.size() > kMaxAreaLength) return badSpec("area");
         if (!area.trimmed().isEmpty()) any = true;
     }
-    // Every character TYPED must be one a face can show -- a field's expansion is the command's to check.
+    // Every character TYPED must be one a face can show -- a field's expansion is the command's to check. Stage 8c T7
+    // (D8c-8): a face this machine lends, not only D6-7's.
     for (const QString& text : spec.areas) {
-        if (std::optional<char32_t> c = firstRefusedCharacter(text))
+        if (std::optional<char32_t> c = firstRefusedCharacter(text, TypedFaces::Embedded))
             return Error{ErrorCode::InvalidArgument, QLatin1String("error.decorate.characterRefused"), describeCharacter(*c)};
     }
     if (usesBates(spec)) {
         for (const QString& text : {spec.bates.prefix, spec.bates.suffix}) {
-            if (std::optional<char32_t> c = firstRefusedCharacter(text))
+            if (std::optional<char32_t> c = firstRefusedCharacter(text, TypedFaces::Embedded))
                 return Error{ErrorCode::InvalidArgument, QLatin1String("error.decorate.characterRefused"), describeCharacter(*c)};
         }
     }

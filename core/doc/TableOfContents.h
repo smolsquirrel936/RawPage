@@ -2,7 +2,8 @@
 // (`Stage7-Assembly-Plan.md` §3; `Features.md` §5.4: *with working links*).
 //
 // D7-11: the page is a GENERATED page inserted by ONE `InsertPagesCommand` -- one undo step -- its entries drawn in
-// D6-7's fonts (Q5(e): base-14 Helvetica for WinAnsi, the four predefined CJK fonts, anything else refused by name)
+// `TypedFaces::Embedded` since Stage 8c T7 (any script a face this machine lends, embedded; with none lent D6-7's fonts;
+// a character no face covers refused by name, Q5(e))
 // with dot leaders and the target pages' labels, and each line a `Link` annotation to its bookmark's destination.
 // The payload's builder is `pdf/ops/ObjectGraphCopier::tableOfContents`; this is what it is asked for, and how an
 // outline becomes that request -- headless.

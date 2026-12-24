@@ -5,8 +5,10 @@
 // THREE STREAMS AND TWO KEYS, EACH FOUND AGAIN BY ITS MARK (D7-7)
 // ===========================================================================================
 // A decoration on a page is:
-//   * a FORM XObject that draws it -- each `core::DecorationLine` set at its matrix in D6-7's fonts (never embedded:
-//     Helvetica in WinAnsiEncoding, the CJK collections through their UCS-2 CMaps), its `/BBox` what the page shows;
+//   * a FORM XObject that draws it -- each `core::DecorationLine` set at its matrix in D6-7's fonts (Helvetica in
+//     WinAnsiEncoding, the CJK collections through their UCS-2 CMaps) or, since Stage 8c T7, any other script in a face
+//     this machine lends, embedded (D8c-5) -- one font object per face for EVERY page the decoration is on (D8c-6: the
+//     operation's `TypedTextWriter`, `useLines` over all of them) -- its `/BBox` what the page shows;
 //   * a three-operator stream that paints the form -- `/Artifact << /Type /Pagination /Subtype /Header >> BDC q
 //     /RawPageDec<id> Do Q EMC`, a pagination artifact (ISO 32000-1 §14.8.2.2), so a reader extracting the page's
 //     text or its structure knows it is not the page's own -- listed LAST in `/Contents` (in front) or FIRST (behind);
@@ -51,6 +53,7 @@
 #include "pdf/cos/CosObject.h"
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
+#include "pdf/ops/TypedTextWriter.h"
 
 #include <QJsonObject>
 #include <QString>
@@ -74,10 +77,15 @@ public:
     static std::string resourceName(const QString& id);
     static bool isDecorationResource(const std::string& name);
 
-    // The form's content: every line at its matrix, in its colour, underlined where asked.
-    static std::string formContent(const core::PageDecoration& decoration);
-    // The form's dictionary -- an empty data descriptor; the writer adds `/Length` -- its fonts asked of `objects`.
-    static cos::CosObject formDictionary(const core::PageDecoration& decoration, const QString& id, AppearanceObjects& objects);
+    // Stage 8c T7 (D8c-6): `lines` `use`d by `writer` -- the operation's, given every page's lines before its fonts are
+    // written. `error.font.noFace` when a face a line chose cannot be had.
+    static core::Status useLines(TypedTextWriter& writer, const std::vector<core::DecorationLine>& lines);
+    // The form's content: every line at its matrix, in its colour, underlined where asked -- drawn by `writer`, which
+    // `useLines` was given these lines.
+    static std::string formContent(const core::PageDecoration& decoration, const TypedTextWriter& writer);
+    // The form's dictionary -- an empty data descriptor; the writer adds `/Length` -- naming `fonts` (`writer.fonts`).
+    static cos::CosObject formDictionary(const core::PageDecoration& decoration, const QString& id,
+                                         const std::vector<cos::CosObject::Entry>& fonts);
 
     // The stream that paints the form, and its dictionary.
     static std::string drawContent(const core::PageDecoration& decoration, const QString& id);

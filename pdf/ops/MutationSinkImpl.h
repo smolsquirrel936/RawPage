@@ -243,6 +243,7 @@
 #include "pdf/ops/OutlineReader.h"
 #include "pdf/ops/PageOps.h"
 #include "pdf/ops/ReferenceRepair.h"
+#include "pdf/ops/TypedTextWriter.h"
 
 #include <cstdint>
 #include <map>
@@ -909,6 +910,14 @@ private:
     std::optional<KeptSource> sourceOf(const QString& id);
     // S7 T15: each watermark group this compose wrote, by the watermark's id -- so every page's form names one object.
     std::map<QString, cos::CosRef> composedGroups_;
+    // Stage 8c T7 (D8c-6): each header's, footer's or Bates run's emitter this compose, by its id -- given EVERY page's
+    // lines before its fonts are written, so each face is one object across the pages -- and the fonts it wrote.
+    struct ComposedText {
+        std::unique_ptr<TypedTextWriter> writer;
+        std::vector<cos::CosObject::Entry> fonts;
+    };
+    std::map<QString, ComposedText> composedText_;
+    core::Result<const ComposedText*> composedText(const QString& id, AppearanceObjects& shared);
     // S7 T15: `/OCProperties` listing every print- or screen-only watermark group a page draws, and none other of ours.
     core::Status composeWatermarkGroups(std::map<long long, cos::CosObject>& pending);
     // `pending` page `written`'s `/Contents` and `/Resources` rebuilt for the layers it should draw -- see the header.

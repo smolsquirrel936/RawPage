@@ -15,6 +15,9 @@
 //   * NONE INVENTED: one annotation per difference, and at *text only* `tst_comparecorpus` holds every difference to a label.
 // Every report is kept in `RAWPAGE_WRITTEN_DIR` for `qpdf --check` (`tests/gates/check-qpdf.py`, by hand).
 //
+// Stage 8c T8 (`Stage8c-Scripts-Plan.md` D8c-8) adds 8c-A-31 at the end: a report whose changed words are Greek and Arabic,
+// this machine's faces lent, read back as written.
+//
 // WHAT IT DOES NOT COVER (convention 19): the window -- `compare.showReport`, the tab, the inputs untouched
 // (`tst_comparisonreportproduct`); what the sheets look like (nothing golden: M-10 is a person's reading); whether the
 // comparison is right (`tst_comparecorpus`); Acrobat's comment list (M-10).
@@ -22,6 +25,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "TextOracle.h"
+#include "WindowsFaces.h"
 #include "core/backend.h"
 #include "core/doc/Assembly.h"
 #include "core/doc/Document.h"
@@ -45,6 +49,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iostream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -586,4 +591,46 @@ TEST_CASE("comparison report leaves both compared files as they were", "[compari
     }
     CHECK(bytesOf("compare/report-v1.pdf") == olderBefore);
     CHECK(bytesOf("compare/report-v2.pdf") == newerBefore);
+}
+
+// =============================================================================================
+// Stage 8c T8 -- a report in other scripts (guide `Stage8c-Scripts-Testing-Guide.md` §5.8)
+// =============================================================================================
+
+TEST_CASE("comparison report drawn in Greek and Arabic with faces lent", "[comparisonreportcorpus][8c-A-31]")
+{
+    // THE WORDS ARE SET ON THE COMPARER'S DIFFERENCES: `corpus/compare/` holds no pair in these scripts, so the pair whose
+    // one word is replaced is compared and its words made Greek and Arabic. WHAT IT DOES NOT COVER (convention 19): the
+    // comparer reading Greek or Arabic pages -- `tst_comparecorpus`' subject, in Latin only.
+    const Side base = load("compare/base.pdf");
+    const Side revised = load("compare/word-replaced.pdf");
+    ComparisonResult result = DocumentComparer::compare(base.pages, revised.pages, CompareOptions{});
+    REQUIRE_FALSE(result.differences.empty());
+    const QString greek = QStringLiteral("Η πρόταση άλλαξε");
+    const QString arabic = QStringLiteral("تم تغيير الجملة");
+    for (Difference& d : result.differences) {
+        d.before = greek;
+        d.after = arabic;
+    }
+    core::text::ComparisonReportOptions options;
+    options.olderPath = corpusPath(base.opened->file);
+    options.newerPath = corpusPath(revised.opened->file);
+    // THE CONTROL (convention 7): with no face lent, the plan replaces these words with their code points.
+    auto unlent = core::text::planComparisonReport(result.differences, result.pages, base.shown, revised.shown, options, words());
+    REQUIRE(unlent);
+    CHECK(unlent.value().undrawable > 0);
+
+    tests::LentWindowsFaces lent;
+    auto plan = core::text::planComparisonReport(result.differences, result.pages, base.shown, revised.shown, options, words());
+    REQUIRE(plan);
+    CHECK(plan.value().undrawable == 0);
+    const Made made = makeReport("8c-greek-arabic", base, revised, result, ComparisonReportKind::Annotated);
+    const Read read(revised.opened->backend, made.report);
+    QString summary;
+    for (int s = 0; s < made.plan.summarySheets; ++s) summary += read.sheetText(s);
+    CHECK_FALSE(summary.contains(QString::fromUtf8("\u2039U+")));
+    CHECK(summary.contains(bare(greek)));
+    CHECK(summary.contains(bare(arabic)));
+    std::cout << "8c-A-31: " << result.differences.size() << " differences in Greek and Arabic, read back as written\n";
+    (void)revised.opened->backend.close(made.report);
 }

@@ -3,12 +3,21 @@
 
 #include "core/doc/Report.h"
 
+#include "core/text/TextShaper.h"
+
 #include <algorithm>
 
 namespace rawpage::core {
 
 QString drawableText(QStringView text, int* replaced)
 {
+    // Stage 8c T8 (D8c-8): what a face this machine LENDS can show is drawn as written -- the whole text asked first, as
+    // nearly every comment needs no replacement and asking per character shapes each alone.
+    if (!firstRefusedCharacter(text, TypedFaces::Embedded)) {
+        QString out = text.toString();
+        out.replace(QLatin1Char('\t'), QLatin1Char(' '));
+        return out;
+    }
     QString out;
     out.reserve(text.size());
     int count = 0;
@@ -27,7 +36,7 @@ QString drawableText(QStringView text, int* replaced)
             continue;
         }
         // One code point at a time, through the very test `layoutTypedText` refuses by -- so what passes here lays out.
-        if (!firstRefusedCharacter(one)) {
+        if (!firstRefusedCharacter(one, TypedFaces::Embedded)) {
             out += one;
             continue;
         }
@@ -87,13 +96,20 @@ QString tokensKeptWhole(const QString& text, double size, double width, TypedFon
 std::vector<QString> reportLines(const QString& source, double size, double width, TypedFont han)
 {
     const QString text = tokensKeptWhole(source, size, std::max(width, size * 2.0), han);
-    auto laid = layoutTypedText(text, size, std::max(width, size * 2.0), han);
+    auto laid = layoutTypedText(text, size, std::max(width, size * 2.0), han, TypedFaces::Embedded);
     std::vector<QString> out;
     if (!laid) {
         out.push_back(text);
         return out;
     }
     for (const TypedLine& line : laid.value().lines) {
+        // Stage 8c T8: a SHAPED line is its paragraph's text from its start to its end, in LOGICAL order -- its runs are
+        // in display order, and joined they would read a right-to-left line backwards when laid out again.
+        if (line.paragraph && line.shapedLine >= 0) {
+            const text::ShapedLine& shaped = line.paragraph->lines[static_cast<std::size_t>(line.shapedLine)];
+            out.push_back(line.paragraph->text.mid(shaped.start, shaped.end - shaped.start));
+            continue;
+        }
         QString joined;
         for (const TypedRun& run : line.runs) joined += run.text;
         out.push_back(joined);
@@ -103,7 +119,7 @@ std::vector<QString> reportLines(const QString& source, double size, double widt
 
 double reportTextWidth(const QString& text, double size, TypedFont han)
 {
-    auto laid = layoutTypedText(text, size, std::nullopt, han);
+    auto laid = layoutTypedText(text, size, std::nullopt, han, TypedFaces::Embedded);
     return laid ? laid.value().width : size * 0.6 * static_cast<double>(text.size());
 }
 

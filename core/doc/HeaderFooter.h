@@ -26,10 +26,11 @@
 // across the top of a landscape page made by turning a portrait one, reading upright. `layoutHeaderFooter` places
 // each area's lines (a line break in an area is a new line, the header's first line `top` points below the top
 // edge, the footer's last `bottom` points above the bottom one) and maps each line into the page's own unturned
-// space with a matrix (`DecorationLine::matrix`), which is all `pdf/ops/DecorationOps` needs to draw it. Text is
-// D6-7's: Helvetica for WinAnsi, the four CJK collections, anything else REFUSED BY NAME (`core/doc/TypedText`,
-// Q5(e) ✅) -- before the command exists for what was typed (`firstRefusedCharacter`), and by the command for what a
-// field expands to (a file name in Cyrillic).
+// space with a matrix (`DecorationLine::matrix`), which is all `pdf/ops/DecorationOps` needs to draw it. Text is laid
+// out in `TypedFaces::Embedded` since Stage 8c T7: Helvetica for WinAnsi and any other script in a face this machine
+// lends, embedded (D8c-4, D8c-5) -- with none lent, D6-7's faces as before -- and a character NO face covers REFUSED BY
+// NAME (`core/doc/TypedText`, Q5(e), D8c-8): before the command exists for what was typed (`firstRefusedCharacter`), and
+// by the command for what a field expands to.
 //
 // ===========================================================================================
 // WHAT A DECORATION IS TO THE SINK (D7-7)
@@ -85,6 +86,12 @@ struct DecorationLine {
     bool underline = false;
     std::vector<TypedRun> runs;
     double width = 0.0;                             // points, the runs' advances
+    // Stage 8c T7: the paragraph the line was shaped from, and which of its lines -- a laid-out line's (`TypedLine`), so
+    // an embedded run can be drawn and a line out of its logical order wrapped. Null and -1 for Stage 6's faces only.
+    std::shared_ptr<const text::ShapedParagraph> paragraph;
+    int shapedLine = -1;
+    // The line as the emitter takes it (`pdf/ops/TypedTextWriter`).
+    TypedLine typed() const { return TypedLine{runs, width, paragraph, shapedLine}; }
     friend bool operator==(const DecorationLine& a, const DecorationLine& b);
 };
 
@@ -195,8 +202,8 @@ inline constexpr double kMaxDecorationMargin = 720.0;
 inline constexpr int kMaxAreaLength = 512;
 
 // The spec's own bounds -- sizes, margins, colours, the Bates format, the areas' lengths -- and every character
-// TYPED (areas, prefix, suffix) one D6-7's faces can show: `error.decorate.characterRefused` naming the first that
-// is not (guide A-96). `error.decorate.badSpec` with the field for anything else, and `error.decorate.empty` for a
+// TYPED (areas, prefix, suffix) one a face can show -- `TypedFaces::Embedded`'s rule, Stage 8c T7 (D8c-8):
+// `error.decorate.characterRefused` naming the first that is not (Stage 7 guide A-96). `error.decorate.badSpec` with the field for anything else, and `error.decorate.empty` for a
 // spec with nothing in any area.
 Status validate(const HeaderFooterSpec& spec);
 // Whether any area holds `<<bates>>`.

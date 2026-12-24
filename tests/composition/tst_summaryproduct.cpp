@@ -134,7 +134,10 @@ TEST_CASE("summary through the window: a new untitled document, the source uncha
     product.settle();
     REQUIRE(product.window->lastSummary().has_value());
     CHECK(product.window->lastSummary()->comments == 64);
-    CHECK(product.window->lastSummary()->undrawable == 17);
+    // Stage 8c T8 (D8c-8, `Stage8c-Scripts-Plan.md` §3): the product lends this machine's faces, so the one Cyrillic
+    // comment is drawn as written -- 17 code points replaced until then. A character no face covers is still replaced
+    // and counted: Stage 8c guide A-30's control.
+    CHECK(product.window->lastSummary()->undrawable == 0);
     CHECK(product.window->lastSummary()->csv.isEmpty());
     CHECK(product.window->documentCount() == tabs + 1);
     ui::DocumentWindow* made = product.window->currentDocument();
@@ -157,7 +160,8 @@ TEST_CASE("summary through the window: a new untitled document, the source uncha
     CHECK(digestOf(product.openedPath) == before);
     CHECK_FALSE(source->journal()->canUndo());
     CHECK_FALSE(source->isDirty());
-    CHECK(product.window->statusBar()->message()->text().contains(QStringLiteral("17")));
+    CHECK_FALSE(product.window->statusBar()->message()->text().contains(
+        ui::catalog::translate(ui::catalog::key::SummaryUndrawnTold).arg(QString())));   // nothing replaced, nothing told, whatever count
 }
 
 TEST_CASE("summary through the window: the Comments pane's filter is the summary's", "[summaryproduct][A-94]")

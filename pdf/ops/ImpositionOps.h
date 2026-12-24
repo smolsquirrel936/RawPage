@@ -15,8 +15,8 @@
 //   * EACH SIDE IS ONE PAGE of the new document, the sheet's size, with one content stream: each page's form drawn
 //     through `PageStamp::showMatrix` -- upright as a reader shows it, scaled onto its placed box -- inside a clip to its
 //     cell; then the frames, the crop and registration marks in REGISTRATION colour (`/Separation /All`, so they print on
-//     every plate), the colour bar in DeviceCMYK, and the sheet label in D6-7's faces (`core::layoutTypedText` -- a
-//     character none can show refuses the imposition by its key). A side the plan turns is drawn inside one half turn
+//     every plate), the colour bar in DeviceCMYK, and the sheet label in `TypedFaces::Embedded` (Stage 8c T7: one writer
+//     for every sheet, so one font object per face, D8c-6; a character none can show refuses the imposition by its key). A side the plan turns is drawn inside one half turn
 //     about the sheet's centre, marks and label with it.
 //   * The payload -- catalog 1, node 2, the sides 3 ... in order, then every other object -- is BUILT by
 //     `DocumentAssembler` (a balanced tree, a fresh `/ID`, `FullWriter`) and VERIFIED against it as an extract's is

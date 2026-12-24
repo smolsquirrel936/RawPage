@@ -11,6 +11,11 @@
 //     start, and the rectangle's outline there; on comments-many's crowded page, on `annots-rotated.pdf`'s pages turned 90,
 //     180 and 270, and on a page turned by an UNSAVED rotation (the summary takes the document as it stands).
 //
+// Stage 8c T8 (`Stage8c-Scripts-Plan.md` D8c-8) adds 8c-A-30 and 8c-A-32 at the end, this machine's faces lent: the
+// Cyrillic comment drawn as written in every layout, a character no face covers still shown as its code point and
+// counted, and the CSV the same bytes with faces lent or not. The cases above lend none, so A-96 still reads Stage 8's
+// code points.
+//
 // WHAT IT DOES NOT COVER (convention 19): what is in a summary -- the pane's query, the threads' order -- which
 // `tst_commentsummary` holds against the labels; what the sheets look like (`render.golden.decoration` `summary-*`); whether
 // the lines cross the page's own text (they may: A-95 asks only that none crosses another comment's).
@@ -18,6 +23,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "TextOracle.h"
+#include "WindowsFaces.h"
 #include "core/backend.h"
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/PageCommands.h"
@@ -38,6 +44,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <iostream>
 #include <memory>
 #include <set>
 #include <string>
@@ -118,10 +126,11 @@ struct Session {
         core::SummaryPlan plan;
         core::DocumentHandle report;
     };
-    Made summarize(SummaryLayout layout)
+    Made summarize(SummaryLayout layout, const std::function<void(core::SummaryContent&)>& edit = {})
     {
         Made made;
         made.content = core::summaryContent(journal->document().annotations(), {}, core::AnnotationStore::SortKey::Page, rotations(), words());
+        if (edit) edit(made.content);   // Stage 8c T8: a comment's text as a case needs it, before the plan
         core::SummaryOptions options;
         options.layout = layout;
         auto plan = core::planSummary(made.content, pages(), options, words());
@@ -392,4 +401,62 @@ TEST_CASE("summary takes the document as it stands with a page turned and not sa
             if (placed.page == 7) CHECK(placed.placed.size.width > placed.placed.size.height);
     // And the file on disk is untouched: a summary writes nothing of its source.
     CHECK(QFileInfo(session.path).size() == QFileInfo(corpusPath("export/comments-many.pdf")).size());
+}
+
+// =============================================================================================
+// Stage 8c T8 -- the summary in every script (guide `Stage8c-Scripts-Testing-Guide.md` §5.8)
+// =============================================================================================
+
+TEST_CASE("summary drawn as written in every layout with faces lent, a character no face covers still a code point", "[summaryreport][8c-A-30]")
+{
+    tests::LentWindowsFaces lent;
+    Session session("export/comments-many.pdf");
+    const QString cyrillic = QString::fromUtf8("Проверено: см. раздел 4");   // the label's text
+    for (const SummaryLayout layout : {SummaryLayout::Connectors, SummaryLayout::Separate, SummaryLayout::CommentsOnly,
+                                       SummaryLayout::PagesNumbered}) {
+        INFO(core::summaryLayoutName(layout));
+        const Session::Made made = session.summarize(layout);
+        CHECK(made.plan.undrawable == 0);
+        QString all;
+        for (int s = 0; s < static_cast<int>(made.plan.report.sheets.size()); ++s) all += session.textOf(made.report, s);
+        CHECK_FALSE(all.contains(QString::fromUtf8("‹U+")));
+        CHECK_FALSE(session.textOf(made.report, 0).contains(QStringLiteral("shownascodepoints")));
+        // PAGES NUMBERED draws no comment's text, only the numbers (`CommentSummary.h`) -- measured: the three others hold
+        // the comment, it does not.
+        if (layout != SummaryLayout::PagesNumbered) CHECK(all.contains(bare(cyrillic)));
+    }
+    // THE CONTROL: U+1F970 is in no face on this machine (measured at T2) -- replaced and counted; U+1F600 is drawn (Segoe
+    // UI Symbol has it).
+    const QString smile = QString::fromUcs4(U"Smile \U0001F600 and \U0001F970 end");
+    const Session::Made made = session.summarize(SummaryLayout::CommentsOnly, [&](core::SummaryContent& content) {
+        content.items.front().entries.front().text = smile;
+    });
+    CHECK(made.plan.undrawable == 1);
+    QString all;
+    for (int s = 0; s < static_cast<int>(made.plan.report.sheets.size()); ++s) all += session.textOf(made.report, s);
+    CHECK(all.contains(bare(QString::fromUcs4(U"Smile \U0001F600 and \u2039U+1F970\u203A end"))));
+    CHECK(session.textOf(made.report, 0).contains(QStringLiteral("1charactersshownascodepoints")));
+    std::cout << "8c-A-30: comments-many in four layouts, nothing replaced; the control replaced 1\n";
+}
+
+TEST_CASE("summary csv the same bytes with faces lent as without", "[summaryreport][8c-A-32]")
+{
+    const QStringList headings{QStringLiteral("Number"), QStringLiteral("Page"), QStringLiteral("Row"), QStringLiteral("Type"),
+                               QStringLiteral("Author"), QStringLiteral("Date"), QStringLiteral("Status"), QStringLiteral("Text")};
+    Session session("export/comments-many.pdf");
+    const auto csv = [&] {
+        const core::SummaryContent content = core::summaryContent(session.journal->document().annotations(), {},
+                                                                  core::AnnotationStore::SortKey::Page, session.rotations(), words());
+        return core::summaryCsv(content, headings);
+    };
+    const QByteArray without = csv();
+    QByteArray with;
+    {
+        tests::LentWindowsFaces lent;
+        with = csv();
+        // ... and the faces are lent: the summary's sheets draw the Cyrillic comment (convention 7).
+        CHECK(session.summarize(SummaryLayout::CommentsOnly).plan.undrawable == 0);
+    }
+    CHECK(with == without);
+    CHECK(QString::fromUtf8(with).contains(QString::fromUtf8("Проверено")));
 }

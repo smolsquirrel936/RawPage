@@ -33,8 +33,9 @@
 // -------------------------------------------------------------------------------------------
 // A CHARACTER NO FACE CAN DRAW IS SHOWN AS WHAT IT IS (D8-29, guide A-96)
 // -------------------------------------------------------------------------------------------
-// Text is drawn in D6-7's faces, none embedded (`DW-3`): Cyrillic, Greek, Hebrew and the rest are drawn as their code
-// points, `‹U+0416›` (`drawableText`), never dropped and never a reason to refuse the summary -- refusing a whole summary
+// Since Stage 8c T8 text is drawn in any face this machine lends, embedded (D8c-8): Cyrillic, Greek, Hebrew and the rest
+// as written. A character NO face covers -- and with no faces lent, any D6-7's faces cannot show -- is drawn as its code
+// point, `‹U+1F970›` (`drawableText`), never dropped and never a reason to refuse the summary -- refusing a whole summary
 // because one reviewer wrote a Cyrillic name would make it useless exactly where several people reviewed. The count is on
 // the first sheet. The CSV carries every character as written: it needs no face.
 //

@@ -11,7 +11,7 @@
 // or only on screen (D7-45: the watermark's own optional-content group). Pages are a range and a parity, as for a header.
 //
 // THE NATURAL SIZE of each source, which scale 1 draws (D7-45):
-//   text   its lines in D6-7's faces at `size` points -- the widest line by the lines' leading (`core/doc/TypedText`);
+//   text   its lines in `TypedFaces::Embedded` at `size` points -- the widest line by the lines' leading (`core/doc/TypedText`);
 //   image  its pixels at 96 to the inch (0.75 points each), as a screen shows them;
 //   page   the page as it SHOWS -- its CropBox within its MediaBox turned by `/Rotate` (`pdf/ops/PageStamp`).
 // An UPDATE that keeps a picture names the watermark whose source it keeps (`keepSourceOf`) and carries that source's
@@ -29,8 +29,8 @@
 // `kMaxWatermarkTiles` it is refused by key rather than drawn thinly (`error.decorate.tooManyTiles`). Each copy is one
 // matrix from the natural box into the page's own unturned space (`WatermarkDrawing::tiles`): all `pdf/ops` needs.
 //
-// Text is D6-7's: Helvetica for WinAnsi, the four CJK collections, anything else refused by name
-// (`error.decorate.characterRefused`, Q5(e)) -- the same rule and key as a header's.
+// Text is a header's: `TypedFaces::Embedded` since Stage 8c T7 -- any script a face this machine lends, embedded, and a
+// character no face covers refused by name (`error.decorate.characterRefused`, Q5(e), D8c-8) -- the same rule and key.
 //
 // Pure: QtCore and std only -- `tst_watermark` in `rawpage_tests`; against the engine, `tst_watermarkengine`.
 
@@ -111,7 +111,7 @@ QLatin1String watermarkUsageName(WatermarkUsage usage) noexcept;
 QLatin1String watermarkAnchorName(WatermarkAnchor anchor) noexcept;
 
 // The spec's own bounds -- `error.decorate.badSpec` naming the field -- and its source: text with something in it
-// (`error.decorate.empty`) and every character one D6-7's faces can show (`error.decorate.characterRefused`, naming
+// (`error.decorate.empty`) and every character one a face can show (`error.decorate.characterRefused`, naming
 // it); an image or a page `core/doc/Stamps` would refuse is `error.decorate.badSpec` naming `image` or `page`.
 Status validate(const WatermarkSpec& spec);
 

@@ -542,6 +542,7 @@ core::Result<cos::ObjectDelta> MutationSinkImpl::delta()
     // S7 T4: one round of the book -- every name this compose asks for keeps its number (see the header).
     ++round_;
     composedGroups_.clear();   // S7 T15
+    composedText_.clear();     // Stage 8c T7
     book().beginRound();
     cos::ObjectDelta delta(table_, book());
     delta.reserveChanges(lastWritten_ + 16);
@@ -4278,6 +4279,23 @@ core::Status MutationSinkImpl::composeWatermarkGroups(std::map<long long, cos::C
     return core::Status{};
 }
 
+core::Result<const MutationSinkImpl::ComposedText*> MutationSinkImpl::composedText(const QString& id, AppearanceObjects& shared)
+{
+    if (const auto made = composedText_.find(id); made != composedText_.end()) return &made->second;
+    // Every page's lines of this decoration, so its fonts hold every glyph any page shows (D8c-6).
+    ComposedText text;
+    text.writer = std::make_unique<TypedTextWriter>(TypedTextWriter::Order::ByFace);
+    for (const auto& [number, layers] : decorations_) {
+        for (const DecorationLayer& layer : layers) {
+            if (layer.id != id || !layer.drawing || layer.drawing->watermark || layer.drawing->flatten) continue;
+            if (core::Status used = DecorationOps::useLines(*text.writer, layer.drawing->lines); !used) return used.error();
+        }
+    }
+    text.fonts = text.writer->fonts(shared);
+    if (text.writer->error()) return *text.writer->error();
+    return &composedText_.emplace(id, std::move(text)).first->second;
+}
+
 core::Status MutationSinkImpl::composeContentLayers(int index, cos::CosObject& page, cos::ObjectDelta& delta, AppearanceObjects& shared)
 {
     const long long number = walk_.pages[static_cast<std::size_t>(index)].number;
@@ -4372,8 +4390,13 @@ core::Status MutationSinkImpl::composeContentLayers(int index, cos::CosObject& p
             }
             form = delta.add(name + ":form", std::move(built.value().first), std::move(built.value().second));
         } else {
-            const cos::CosObject formDictionary = DecorationOps::formDictionary(*layer->drawing, layer->id, shared);
-            form = delta.add(name + ":form", formDictionary, DecorationOps::formContent(*layer->drawing));
+            core::Result<const ComposedText*> text = composedText(layer->id, shared);
+            if (!text) {
+                failure = text.error();
+                return false;
+            }
+            const cos::CosObject formDictionary = DecorationOps::formDictionary(*layer->drawing, layer->id, text.value()->fonts);
+            form = delta.add(name + ":form", formDictionary, DecorationOps::formContent(*layer->drawing, *text.value()->writer));
         }
         const cos::CosObject marked = DecorationOps::markedDictionary(layer->id, layer->kind, layer->behind);
         std::vector<cos::CosObject::Entry> entries(marked.entries().begin(), marked.entries().end());

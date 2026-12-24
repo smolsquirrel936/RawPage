@@ -274,20 +274,23 @@ core::Result<ReportBuilder::Payload> ReportBuilder::payload(cos::XrefTable& sour
     };
 
     // THE FACES THE TEXT NEEDS, laid out first: a character none can show refuses the report before anything is drawn.
-    std::vector<std::vector<std::vector<core::TypedRun>>> runs(spec.sheets.size());
+    // Stage 8c T8: in any face this machine lends, embedded -- one writer for every sheet, so one font object per face
+    // (D8c-6). A report's text is one line already (`core::reportLines`); were it laid out as more, they are drawn one
+    // after another as Stage 6 drew them.
+    std::vector<std::vector<std::vector<core::TypedLine>>> lines(spec.sheets.size());
     TypedTextWriter writer(TypedTextWriter::Order::ByFace);
     for (std::size_t s = 0; s < spec.sheets.size(); ++s) {
         for (const core::ReportText& text : spec.sheets[s].texts) {
-            auto laid = core::layoutTypedText(text.text, text.size, std::nullopt, spec.han);
+            auto laid = core::layoutTypedText(text.text, text.size, std::nullopt, spec.han, core::TypedFaces::Embedded);
             if (!laid) return laid.error();
-            std::vector<core::TypedRun> line;
-            for (const core::TypedLine& l : laid.value().lines)
-                for (const core::TypedRun& run : l.runs) line.push_back(run);
-            writer.use(line);
-            runs[s].push_back(std::move(line));
+            for (const core::TypedLine& l : laid.value().lines) {
+                if (core::Status used = writer.use(l, text.size); !used) return used.error();
+            }
+            lines[s].push_back(std::move(laid.value().lines));
         }
     }
     const std::vector<CosObject::Entry> fontResources = writer.fonts(objects);
+    if (writer.error()) return *writer.error();
 
     // EACH SHEET A PAGE.
     for (std::size_t s = 0; s < spec.sheets.size(); ++s) {
@@ -330,7 +333,11 @@ core::Result<ReportBuilder::Payload> ReportBuilder::payload(cos::XrefTable& sour
         }
         for (std::size_t t = 0; t < sheet.texts.size(); ++t) {
             const core::ReportText& text = sheet.texts[t];
-            TypedTextWriter::placed(content, runs[s][t], text.at.x, text.at.y, text.size, num, colour(text.colour) + " rg ");
+            double x = text.at.x;
+            for (const core::TypedLine& line : lines[s][t]) {
+                writer.placed(content, line, x, text.at.y, text.size, num, colour(text.colour) + " rg ");
+                x += line.width;
+            }
         }
         content += "Q\n";
 

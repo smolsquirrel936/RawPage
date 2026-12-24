@@ -4,6 +4,7 @@
 
 #include "core/doc/BatesAllocator.h"
 #include "core/settings/ProfileStore.h"
+#include "core/text/FaceLibrary.h"
 #include "ui/dialogs/PlainRows.h"
 #include "ui/dialogs/ProfilePicker.h"
 #include "ui/shell/Catalog.h"
@@ -144,6 +145,14 @@ void HeaderFooterPreview::paintEvent(QPaintEvent*)
         double x = line.matrix[4];
         const double y = line.matrix[5];
         for (const core::TypedRun& run : line.runs) {
+            // Stage 8c T7: an embedded run previewed in its own face, so the script it holds shows.
+            if (run.face) {
+                QFont own(run.face->family());
+                own.setPixelSize(font.pixelSize());
+                painter.setFont(own);
+            } else {
+                painter.setFont(font);
+            }
             painter.drawText(at(x, y), run.text);
             x += run.width;   // the page's own advances, not the screen font's
         }

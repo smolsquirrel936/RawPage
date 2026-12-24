@@ -235,19 +235,22 @@ core::Result<ImpositionOps::Payload> ImpositionOps::payload(cos::XrefTable& sour
     std::optional<cos::CosRef> registration;
     if (marks) registration = objects.shared("impose:registration", registrationSpace());
 
-    // THE LABELS, laid out first: a character no face can show refuses the imposition before anything is drawn.
-    std::vector<std::vector<core::TypedRun>> labels(plan.sides.size());
+    // THE LABELS, laid out first: a character no face can show refuses the imposition before anything is drawn. Stage 8c
+    // T7: in any script a face this machine lends, embedded -- ONE writer for every sheet, so one font object per face
+    // (D8c-6), and it outlives the sheets, which it draws.
+    std::vector<core::TypedLine> labels(plan.sides.size());
     std::vector<CosObject::Entry> fontResources;
+    TypedTextWriter writer(TypedTextWriter::Order::ByFace);
     if (spec.sheetLabels) {
-        TypedTextWriter writer(TypedTextWriter::Order::ByFace);
         for (std::size_t k = 0; k < plan.sides.size(); ++k) {
             const QString label = core::sheetLabel(text.labels, spec, plan.sides[k], plan.sheets);
-            auto laid = core::layoutTypedText(label, core::kSheetLabelSize, std::nullopt, text.han);
+            auto laid = core::layoutTypedText(label, core::kSheetLabelSize, std::nullopt, text.han, core::TypedFaces::Embedded);
             if (!laid) return laid.error();
-            labels[k] = laid.value().lines.front().runs;
-            writer.use(labels[k]);
+            labels[k] = laid.value().lines.front();
+            if (core::Status used = writer.use(labels[k], core::kSheetLabelSize); !used) return used.error();
         }
         fontResources = writer.fonts(objects);
+        if (writer.error()) return *writer.error();
     }
 
     // EACH SIDE A PAGE.
@@ -292,7 +295,7 @@ core::Result<ImpositionOps::Payload> ImpositionOps::payload(cos::XrefTable& sour
         }
         if (spec.sheetLabels) {
             content += "q 0 g\n";
-            TypedTextWriter::placed(content, labels[k], plan.labelOrigin.x, plan.labelOrigin.y, core::kSheetLabelSize, num);
+            writer.placed(content, labels[k], plan.labelOrigin.x, plan.labelOrigin.y, core::kSheetLabelSize, num);
             content += "Q\n";
         }
         content += "Q\n";

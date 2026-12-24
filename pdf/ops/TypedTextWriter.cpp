@@ -62,31 +62,37 @@ void TypedTextWriter::use(const std::vector<core::TypedRun>& runs)
 core::Status TypedTextWriter::use(const core::TypedLayout& layout)
 {
     for (const core::TypedLine& line : layout.lines) {
-        const bool whole = line.paragraph && line.shapedLine >= 0
-                           && lineDisplayedOutOfOrder(line.paragraph->lines[static_cast<std::size_t>(line.shapedLine)]);
-        for (const core::TypedRun& run : line.runs) {
-            if (!run.embedded()) {
-                use(run.font);
-                continue;
-            }
-            const QString& family = run.face->family();
-            auto font = embedded_.find(family);
-            if (font == embedded_.end()) {
-                core::text::FaceLibrary* faces = core::typedTextFaces();
-                std::shared_ptr<const std::string> bytes = faces != nullptr ? faces->bytes(family) : nullptr;
-                if (!bytes) return core::Error{core::ErrorCode::NotFound, QLatin1String("error.font.noFace"), family};
-                core::Result<EmbeddedFont> made = EmbeddedFont::make(family, std::move(bytes));
-                if (!made) return made.error();
-                font = embedded_.emplace(family, std::move(made).value()).first;
-            }
-            const core::text::ShapedRun& shaped =
-                line.paragraph->lines[static_cast<std::size_t>(line.shapedLine)].runs[static_cast<std::size_t>(run.shaped)];
-            shown_[RunKey{line.paragraph.get(), line.shapedLine, run.shaped}] =
-                font->second.show(shaped, line.paragraph->text, layout.size, !whole);
-            const std::string resource = core::embeddedFontResource(family).toStdString();
-            if (std::none_of(uses_.begin(), uses_.end(), [&](const Use& u) { return u.resource == resource; }))
-                uses_.push_back(Use{resource, std::nullopt, cos::CosRef{}, family});
+        if (core::Status used = use(line, layout.size); !used) return used;
+    }
+    return {};
+}
+
+core::Status TypedTextWriter::use(const core::TypedLine& line, double size)
+{
+    const bool whole = line.paragraph && line.shapedLine >= 0
+                       && lineDisplayedOutOfOrder(line.paragraph->lines[static_cast<std::size_t>(line.shapedLine)]);
+    for (const core::TypedRun& run : line.runs) {
+        if (!run.embedded()) {
+            use(run.font);
+            continue;
         }
+        const QString& family = run.face->family();
+        auto font = embedded_.find(family);
+        if (font == embedded_.end()) {
+            core::text::FaceLibrary* faces = core::typedTextFaces();
+            std::shared_ptr<const std::string> bytes = faces != nullptr ? faces->bytes(family) : nullptr;
+            if (!bytes) return core::Error{core::ErrorCode::NotFound, QLatin1String("error.font.noFace"), family};
+            core::Result<EmbeddedFont> made = EmbeddedFont::make(family, std::move(bytes));
+            if (!made) return made.error();
+            font = embedded_.emplace(family, std::move(made).value()).first;
+        }
+        const core::text::ShapedRun& shaped =
+            line.paragraph->lines[static_cast<std::size_t>(line.shapedLine)].runs[static_cast<std::size_t>(run.shaped)];
+        shown_[RunKey{line.paragraph.get(), line.shapedLine, run.shaped}] =
+            font->second.show(shaped, line.paragraph->text, size, !whole);
+        const std::string resource = core::embeddedFontResource(family).toStdString();
+        if (std::none_of(uses_.begin(), uses_.end(), [&](const Use& u) { return u.resource == resource; }))
+            uses_.push_back(Use{resource, std::nullopt, cos::CosRef{}, family});
     }
     return {};
 }
@@ -185,6 +191,29 @@ bool TypedTextWriter::runs(cos::ContentStreamBuilder& content, const std::vector
         content.showText(codes);
     }
     return true;
+}
+
+void TypedTextWriter::placed(std::string& content, const core::TypedLine& line, double x, double y, double size, Number number,
+                             const std::string& fill) const
+{
+    const core::text::ShapedLine* shaped =
+        line.paragraph && line.shapedLine >= 0 ? &line.paragraph->lines[static_cast<std::size_t>(line.shapedLine)] : nullptr;
+    const bool whole = shaped != nullptr && lineDisplayedOutOfOrder(*shaped);
+    if (whole) {
+        const QStringView text = QStringView(line.paragraph->text).mid(shaped->start, shaped->inkEnd - shaped->start);
+        content += "/Span << /ActualText " + hexTextString(text) + " >> BDC\n";
+    }
+    for (const core::TypedRun& run : line.runs) {
+        if (!run.embedded()) {
+            placed(content, std::vector<core::TypedRun>{run}, x, y, size, number, fill);
+        } else if (const auto at = shown_.find(RunKey{line.paragraph.get(), line.shapedLine, run.shaped});
+                   at != shown_.end() && !at->second.empty()) {
+            content += "BT /" + core::embeddedFontResource(run.face->family()).toStdString() + ' ' + number(size) + " Tf " + fill
+                       + number(x) + ' ' + number(y) + " Td\n" + at->second + "ET\n";
+        }
+        x += run.width;
+    }
+    if (whole) content += "EMC\n";
 }
 
 void TypedTextWriter::placed(std::string& content, const std::vector<core::TypedRun>& runs, double x, double y, double size,

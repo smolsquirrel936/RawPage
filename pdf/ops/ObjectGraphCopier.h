@@ -153,7 +153,8 @@ public:
     static core::Result<core::CopiedPages> imagePage(const core::StampImage& image);
 
     // STAGE 7 T11 (D7-11): a CONTENTS PAGE -- or as many as its entries need -- as the payload one `InsertPagesCommand`
-    // carries: the heading and each entry drawn in D6-7's faces (a title none can show refused by its character,
+    // carries: the heading and each entry drawn in `TypedFaces::Embedded` -- Stage 8c T7, one font object per face for the
+    // whole page set (D8c-6) -- (a title none can show refused by its character,
     // `error.edit.typedCharacterRefused`), indented by depth, dot leaders to the target's label, and a `Link` per entry
     // naming its target by INDEX in the document before the insert, the payload marked so the sink makes each a
     // reference (`core/doc/TableOfContents.h`). Refused for no entries (`error.outline.nothingToList`).

@@ -189,7 +189,7 @@ record the gap here (`Stage6-Annotations-Plan.md` D6-7).
 at all; and any measurement of how Acrobat and Firefox draw a subset RawPage embeds. (A subsetter and an
 `OS/2.fsType` check exist since Stage 8 T8, above.) The stage that takes this decides.
 
-**Taken by:** **Stage 8c, the whole entry** (2026-12-24, the user's *"the full DW-3"*) — [`Stage8c-Scripts-Plan.md`](./Stage8c-Scripts-Plan.md), its §0 answered the same day: Windows' own faces (Q1), Chinese, Japanese and Korean embedded too (Q2), ICU for order and line breaks (Q3). Not yet built.
+**Taken by:** **Stage 8c, the whole entry** (2026-12-24, the user's *"the full DW-3"*) — [`Stage8c-Scripts-Plan.md`](./Stage8c-Scripts-Plan.md), its §0 answered the same day: Windows' own faces (Q1), Chinese, Japanese and Korean embedded too (Q2), ICU for order and line breaks (Q3). **Built on Windows** (`Implementation-Plan.md` §4, Stage 8c): typed comments and dynamic stamps at T6 (2026-12-24); headers, footers, Bates, watermarks, the contents page and imposition labels at T7, and the comments summary and the comparison report at T8 (2026-12-25). The entry is closed or narrowed at Stage 8c T9, with its Linux halves and its census.
 
 ---
 

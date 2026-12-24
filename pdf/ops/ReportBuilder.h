@@ -15,7 +15,8 @@
 //     the plan's outline and line still mark where it is.
 //   * Each SHEET is one page of the new document, its size the sheet's, with ONE content stream: per placement, a clip to
 //     its box, the page's form and its appearances, all through `core::placedPageMatrix`; then the boxes (fill, stroke,
-//     both), the lines, and the text -- each line laid out by `core::layoutTypedText` in D6-7's faces, a character none can
+//     both), the lines, and the text -- each line laid out by `core::layoutTypedText` in `TypedFaces::Embedded` (Stage 8c
+//     T8: one writer for every sheet, so one font object per face, D8c-6), a character none can
 //     show refusing the report by `error.edit.typedCharacterRefused` (the plan made it drawable; this is the check).
 //   * T18 (D8-30): A SHEET'S OWN ANNOTATIONS AND LINKS, after its content: each annotation's appearance drawn by
 //     `AppearanceStreamBuilder` and its dictionary written by `AnnotationOps::createdDictionary` -- `/NM`, `/T`, the dates,

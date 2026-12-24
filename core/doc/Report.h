@@ -11,10 +11,12 @@
 // APPEARANCES the plan names -- the comments the report is about, so the page shows what it is a summary of -- and then the
 // boxes, the lines and the text, in that order, so a connector lies over the page it points into and the text over all.
 //
-// TEXT IS DRAWN IN D6-7'S FACES (`core/doc/TypedText.h`): Helvetica and the four CJK collections, none embedded. A report's
-// text must therefore be DRAWABLE before it gets here -- `drawableText` turns each character no face can show into its code
-// point, `‹U+0416›`, and counts it -- and the builder refuses, by `error.edit.typedCharacterRefused`, a string that is not:
-// the plan's mistake, never a character silently dropped. One `ReportText` is one line; the plan breaks lines.
+// TEXT IS DRAWN IN `TypedFaces::Embedded` since Stage 8c T8 (`core/doc/TypedText.h`): Helvetica for WinAnsi and any other
+// script in a face this machine lends, embedded, one font object per face for the whole report (D8c-6) -- with none lent,
+// D6-7's faces. A report's text must still be DRAWABLE before it gets here -- `drawableText` turns each character NO face
+// can show into its code point, `‹U+1F970›`, and counts it (D8c-8) -- and the builder refuses, by
+// `error.edit.typedCharacterRefused`, a string that is not: the plan's mistake, never a character silently dropped. One
+// `ReportText` is one line; the plan breaks lines (`reportLines`, each a shaped line's text in LOGICAL order).
 //
 // COORDINATES are a sheet's own: points from its LOWER-left corner, y upward, as PDF draws -- not the print plan's.
 //
@@ -125,7 +127,8 @@ inline constexpr int kMaxReportSheets = 20000;
 
 // ---- Text a report can draw ------------------------------------------------------------------------------------------
 
-// `text` with every character D6-7's faces cannot show written as its code point -- `‹U+0416›`, `‹U+1F600›` -- and each
+// `text` with every character no face can show written as its code point -- `‹U+1F970›`; with no faces lent, D6-7's rule,
+// `‹U+0416›` -- and each
 // such character counted into `replaced`. A tab becomes a space; a line break is kept; a lone surrogate is a character
 // none can show. What comes back always lays out (`layoutTypedText`).
 QString drawableText(QStringView text, int* replaced = nullptr);

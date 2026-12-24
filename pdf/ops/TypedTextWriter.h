@@ -27,9 +27,14 @@
 // the operators until `line` draws the run: `Tf` with the face's resource (`core::embeddedFontResource`), then them. A
 // line displayed out of its logical order (`lineDisplayedOutOfOrder`) is wrapped WHOLE in `/ActualText`, its runs then
 // not (D8c-5 (a)). Each writer's fonts are its own (D8c-6): the object key holds a digest of the glyphs and the text
-// they carry, so two appearances in one save share a subset only when it is the same subset. `placed` and the static
-// `runs` take Stage 6's faces only -- their writers lay out in `Standard` until T7 and T8 move them -- and treat an
-// embedded run as one that encodes to nothing.
+// they carry, so two appearances in one save share a subset only when it is the same subset. The static `placed` and
+// `runs` take Stage 6's faces only and treat an embedded run as one that encodes to nothing.
+//
+// T7, T8: ONE WRITER PER OPERATION (D8c-6). A header's, a Bates run's, a report's, an imposition's or a contents page's
+// writer is `use`d with EVERY line the operation draws -- every page's -- before its fonts are written, so each face is
+// one object, its subset every glyph the operation shows. `use(line, size)` takes one laid-out line (a decoration keeps
+// its lines, not its layouts); the member `placed` draws a line run by run, an embedded run's own `BT ... ET` holding its
+// shown operators, and a line out of its logical order inside one `/ActualText` span round them all.
 
 #ifndef RAWPAGE_PDF_OPS_TYPEDTEXTWRITER_H
 #define RAWPAGE_PDF_OPS_TYPEDTEXTWRITER_H
@@ -72,6 +77,8 @@ public:
     // Every face `layout` uses -- an embedded run's shown now (see the header). `error.font.noFace` when a face the
     // layout chose cannot be had or embedded any more.
     core::Status use(const core::TypedLayout& layout);
+    // ... and one line of a layout made at `size` (T7).
+    core::Status use(const core::TypedLine& line, double size);
     // Whether anything is to be written.
     bool empty() const noexcept { return uses_.empty(); }
     // Each font written through `objects` -- shared by key, so two writers asking for one face get one object -- in
@@ -102,6 +109,9 @@ public:
     using Number = std::string (*)(double);
     static void placed(std::string& content, const std::vector<core::TypedRun>& runs, double x, double y, double size,
                        Number number, const std::string& fill = std::string());
+    // ... a `use`d line, embedded runs drawn (T7, T8). A line of Stage 6's faces only is the static call's bytes.
+    void placed(std::string& content, const core::TypedLine& line, double x, double y, double size, Number number,
+                const std::string& fill = std::string()) const;
 
 private:
     struct Use {

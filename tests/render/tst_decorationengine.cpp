@@ -4,6 +4,10 @@
 // `SaveCoordinator`, and read by a FRESH engine document: its text extracted (rule 6 -- what the page shows, never our
 // own arithmetic) and its pages rasterized.
 //
+// Stage 8c T7 (`Stage8c-Scripts-Plan.md` D8c-6) adds 8c-A-27 … 8c-A-29 at the end: drawn text in other scripts, this
+// machine's faces lent -- headers, footers, Bates, a watermark, a contents page and an imposition label, read back by
+// PDFium, and their font objects counted and followed first-party.
+//
 // WHAT IT DOES NOT COVER (convention 19): the surfaces. Each command is constructed here; the dialogs and the actions
 // that make them are `tests/ui`'s and `tests/composition`'s. And another READER: Acrobat and Firefox are M-07's.
 
@@ -11,12 +15,22 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "TextOracle.h"
+#include "WindowsFaces.h"
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/doc/BatesAllocator.h"
 #include "core/doc/Document.h"
 #include "core/doc/PageTree.h"
 #include "core/doc/SaveCoordinator.h"
+#include "core/doc/Assembly.h"
+#include "core/doc/Imposition.h"
+#include "core/doc/TableOfContents.h"
+#include "core/doc/Watermark.h"
+#include "core/cmd/commands/PageCommands.h"
+#include "pdf/cos/IncrementalWriter.h"
+#include "pdf/cos/XrefRepair.h"
+#include "pdf/ops/AnnotationOps.h"
+#include "pdf/ops/PageOps.h"
 #include "core/render/RenderRequest.h"
 #include "pdf/DocumentBackendImpl.h"
 #include "pdf/render/FontResolverBridge.h"
@@ -32,6 +46,9 @@
 #include <set>
 #include <cmath>
 #include <filesystem>
+#include <functional>
+#include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -54,13 +71,23 @@ struct Live {
     int saves = 0;
 };
 
-std::unique_ptr<Live> openLive(const std::string& relative)
+// `edit`, when given, makes the copy's bytes from the corpus file's before it is opened (Stage 8c T7).
+std::unique_ptr<Live> openLive(const std::string& relative, const std::function<std::string(const std::string&)>& edit = {})
 {
     auto live = std::make_unique<Live>();
     REQUIRE(live->scratch.isValid());
     live->path = live->scratch.filePath(QString::fromStdString(fs::path(relative).filename().string()));
     REQUIRE(QFile::copy(corpusPath(relative), live->path));
     QFile::setPermissions(live->path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    if (edit) {
+        QFile file(live->path);
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        const QByteArray read = file.readAll();
+        file.close();
+        const std::string edited = edit(std::string(read.constData(), static_cast<std::size_t>(read.size())));
+        REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        REQUIRE(file.write(edited.data(), static_cast<qint64>(edited.size())) == static_cast<qint64>(edited.size()));
+    }
     auto handle = live->backend.open(live->path, nullptr);
     INFO(relative);
     if (!handle) return nullptr;
@@ -528,4 +555,308 @@ TEST_CASE("decoration.roundtrip: every editable corpus file's first and last pag
     for (const std::string& f : failures) UNSCOPED_INFO(f);
     CHECK(failures.empty());
     CHECK(files >= 100);
+}
+
+// ==========================================================================================
+// Stage 8c T7 (`Stage8c-Scripts-Plan.md` D8c-6; guide `Stage8c-Scripts-Testing-Guide.md` §5.7) -- drawn text in every
+// script, THIS MACHINE'S FACES LENT as the product lends them (`WindowsFaces.h`). The cases above lend none, so they still
+// grade Stage 6's faces -- A-96's Cyrillic refusal is what a decoration does where no face is lent (D8c-4 (g)).
+// ==========================================================================================
+
+namespace {
+
+// A SAVED FILE READ FIRST-PARTY: its bytes kept, as the table reads them in place.
+struct Cos {
+    std::string bytes;
+    std::optional<pdf::cos::OpenedFile> opened;
+    pdf::cos::XrefTable& table() { return opened->table; }
+    pdf::cos::CosObject resolve(const pdf::cos::CosObject& object)
+    {
+        if (!object.isReference()) return object;
+        auto fetched = opened->table.fetch(object.reference().number);
+        return fetched ? fetched.value().object : pdf::cos::CosObject{};
+    }
+};
+
+std::unique_ptr<Cos> readCos(const QString& path)
+{
+    QFile file(path);
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    const QByteArray read = file.readAll();
+    auto cos = std::make_unique<Cos>();
+    cos->bytes.assign(read.constData(), static_cast<std::size_t>(read.size()));
+    auto opened = pdf::cos::openWithRepair(cos->bytes);
+    REQUIRE(opened);
+    REQUIRE(opened.value().report.isEmpty());
+    cos->opened.emplace(std::move(opened).value());
+    return cos;
+}
+
+// Each decoration's fonts as its pages' forms name them: form resource -> font resource -> every object any page's form
+// names under it. D8c-6 is one object per (form, font) whatever the page count.
+using FontUse = std::map<std::string, std::map<std::string, std::set<long long>>>;
+FontUse decorationFonts(Cos& cos, int* pages = nullptr)
+{
+    auto walk = pdf::ops::PageOps::walk(cos.table());
+    REQUIRE(walk);
+    if (pages != nullptr) *pages = static_cast<int>(walk.value().pages.size());
+    FontUse out;
+    for (const pdf::ops::PageEntry& page : walk.value().pages) {
+        auto fetched = cos.table().fetch(page.number);
+        REQUIRE(fetched);
+        const pdf::cos::CosObject xobjects = cos.resolve(cos.resolve(fetched.value().object.get("Resources")).get("XObject"));
+        for (const pdf::cos::CosObject::Entry& entry : xobjects.entries()) {
+            if (entry.key.rfind("RawPageDec", 0) != 0) continue;
+            const pdf::cos::CosObject form = cos.resolve(entry.value);
+            const pdf::cos::CosObject fonts = cos.resolve(cos.resolve(form.get("Resources")).get("Font"));
+            for (const pdf::cos::CosObject::Entry& font : fonts.entries())
+                if (font.value.isReference()) out[entry.key][font.key].insert(font.value.reference().number);
+        }
+    }
+    return out;
+}
+
+// Every object reached from the trailer -- what a reader, or a rewrite, can find.
+std::set<long long> reachable(Cos& cos)
+{
+    std::set<long long> seen;
+    std::vector<pdf::cos::CosObject> todo{cos.table().trailer()};
+    while (!todo.empty()) {
+        const pdf::cos::CosObject object = std::move(todo.back());
+        todo.pop_back();
+        if (object.isReference()) {
+            if (!seen.insert(object.reference().number).second) continue;
+            if (auto fetched = cos.table().fetch(object.reference().number)) todo.push_back(fetched.value().object);
+        } else if (object.isDictionary()) {
+            for (const pdf::cos::CosObject::Entry& entry : object.entries()) todo.push_back(entry.value);
+        } else if (object.isArray()) {
+            for (const pdf::cos::CosObject& item : object.items()) todo.push_back(item);
+        }
+    }
+    return seen;
+}
+
+// Pixels that differ in the top and bottom 60 points of a page, before and after.
+int bandsDiffering(const core::RasterImage& before, const core::RasterImage& after, double scale)
+{
+    const int band = static_cast<int>(60 * scale);
+    return differing(before, after, DeviceBox{0, 0, before.width, band})
+           + differing(before, after, DeviceBox{0, before.height - band, before.width, before.height});
+}
+
+// `source` with an update appended, as a save appends one, labelling its first six pages `Введение-1` ... and the rest
+// `Глава-1` ...: a header showing `<<label>>` then draws DIFFERENT Cyrillic letters on the two ranges' pages, so a face's
+// subset is not the same on every page -- which is what makes one font object per operation a claim (D8c-6). Page
+// numbers alone are no test of it: a digit is drawn in Helvetica (D8c-1), and the same letters on every page are the
+// same subset, written once by its digest whoever writes it (T7's planted per-page writer stayed green on them).
+std::string withCyrillicLabels(const std::string& source)
+{
+    auto opened = pdf::cos::openWithRepair(source);
+    REQUIRE(opened);
+    pdf::cos::XrefTable& table = opened.value().table;
+    const long long root = table.trailer().get("Root").reference().number;
+    auto catalog = table.fetch(root);
+    REQUIRE(catalog);
+    const auto range = [](const QString& prefix) {
+        return pdf::cos::CosObject::makeDictionary(
+            {{"S", pdf::cos::CosObject::makeName("D")}, {"P", pdf::ops::AnnotationOps::textString(prefix)}});
+    };
+    pdf::cos::CosObject labels = pdf::cos::CosObject::makeDictionary(
+        {{"Nums", pdf::cos::CosObject::makeArray({pdf::cos::CosObject::makeInteger(0), range(QStringLiteral("Введение-")),
+                                                  pdf::cos::CosObject::makeInteger(6), range(QStringLiteral("Глава-"))})}});
+    pdf::cos::ObjectDelta delta(table);
+    pdf::cos::IncrementalWriter::protectOriginal(table, delta);
+    delta.replace(root, pdf::ops::AnnotationOps::withEntry(catalog.value().object, "PageLabels", std::move(labels)));
+    auto update = pdf::cos::IncrementalWriter::append(source, table, delta);
+    REQUIRE(update);
+    return source + update.value().bytes;
+}
+
+const QString kCyrillicHeader = QStringLiteral("<<label>> — Отчёт");
+const QString kArabicFooter = QStringLiteral("صفحة <<page>> من <<count>>");
+const QString kDevanagariPrefix = QStringLiteral("मामला-");
+
+} // namespace
+
+TEST_CASE("drawn text: a Cyrillic header, an Arabic footer and a Devanagari Bates prefix on every page, one font object per face", "[decorationengine][8c-A-27]")
+{
+    tests::LentWindowsFaces lent;
+    auto live = openLive("assembly/refs-none.pdf", withCyrillicLabels);   // twelve pages: the corpus has no file of ten
+    REQUIRE(live);
+    const int count = live->journal->document().pages().count();
+    REQUIRE(count >= 10);
+    std::vector<QString> labels;
+    for (int i = 0; i < count; ++i) labels.push_back(live->journal->document().pages().at(i)->label());
+    REQUIRE(labels.front() == QStringLiteral("Введение-1"));
+    REQUIRE(labels.back() == QStringLiteral("Глава-6"));
+    const core::RasterImage plain = raster(live->backend, live->handle, 0, 1.0);
+    core::HeaderFooterSpec spec;
+    spec.areas[static_cast<int>(core::HeaderFooterArea::HeaderLeft)] = kCyrillicHeader;
+    spec.areas[static_cast<int>(core::HeaderFooterArea::FooterCentre)] = kArabicFooter;
+    spec.size = 11;
+    const core::FieldValues values = fieldValues(QStringLiteral("refs-none.pdf"));
+    REQUIRE(live->journal->run(std::make_unique<core::ApplyHeaderFooterCommand>(spec, values)));
+    core::HeaderFooterSpec bates = batesSpec(1);
+    bates.bates.prefix = kDevanagariPrefix;
+    REQUIRE(live->journal->run(std::make_unique<core::ApplyBatesCommand>(bates, values)));
+    const QString path = saved(*live);
+
+    auto fresh = openFresh(path);
+    REQUIRE(fresh->pageCount() == count);
+    for (int i = 0; i < count; ++i) {
+        INFO("page " << i + 1);
+        const QString text = pageText(*fresh, i);
+        const core::FieldPage field{i, count, labels[static_cast<std::size_t>(i)], std::nullopt};
+        for (const QString& area : {kCyrillicHeader, kArabicFooter}) {
+            const QString want = squeezed(core::expandFields(area, values, field, spec.bates));
+            INFO(want.toStdString());
+            CHECK(text.contains(want));
+        }
+        const QString number = core::formatBates(bates.bates, 1 + i);
+        INFO(number.toStdString());
+        CHECK(number.startsWith(kDevanagariPrefix));
+        CHECK(text.contains(number));
+    }
+    // DRAWN, not only extracted: the first page's bands differ from the page as it was.
+    CHECK(bandsDiffering(plain, raster(fresh->backend, fresh->handle, 0, 1.0), 1.0) > 200);
+
+    // ONE FONT OBJECT PER FACE for each operation, however many pages draw it (D8c-6): two decorations, and in each
+    // every font name one object across the twelve pages -- an embedded face among them.
+    auto cos = readCos(path);
+    int pages = 0;
+    const FontUse fonts = decorationFonts(*cos, &pages);
+    CHECK(pages == count);
+    CHECK(fonts.size() == 2);
+    int embedded = 0;
+    for (const auto& [form, faces] : fonts) {
+        for (const auto& [name, objects] : faces) {
+            INFO(form << " /" << name);
+            CHECK(objects.size() == 1);
+            if (name.rfind("RP", 0) == 0) {
+                ++embedded;
+                const pdf::cos::CosObject font = cos->resolve(pdf::cos::CosObject::makeReference(*objects.begin(), 0));
+                CHECK(font.get("Subtype").text() == "Type0");
+                CHECK(font.get("Encoding").text() == "Identity-H");
+            }
+        }
+    }
+    CHECK(embedded >= 2);   // the header's and the Bates run's, each its own operation
+    std::cout << "8c-A-27: " << count << " pages, " << embedded << " embedded font names, one object each\n";
+}
+
+TEST_CASE("drawn text: a Thai watermark, a contents page of Greek titles and a Hebrew imposition label, drawn and read back", "[decorationengine][8c-A-28]")
+{
+    tests::LentWindowsFaces lent;
+    SECTION("watermark")
+    {
+        auto live = openLive("ordinary/text-letter.pdf");
+        REQUIRE(live);
+        core::WatermarkSpec spec;
+        spec.text = QStringLiteral("ฉบับร่าง ห้ามเผยแพร่");   // "draft, do not distribute"
+        spec.size = 48;
+        spec.colour = {0, 0, 0};
+        spec.opacity = 0.5;
+        REQUIRE(live->journal->run(std::make_unique<core::ApplyWatermarkCommand>(spec)));
+        const QString path = saved(*live);
+        auto fresh = openFresh(path);
+        for (int i = 0; i < fresh->pageCount(); ++i) {
+            INFO("page " << i + 1);
+            CHECK(pageText(*fresh, i).contains(squeezed(spec.text)));
+        }
+        CHECK(readCos(path)->bytes.find("/FontFile2") != std::string::npos);
+    }
+    SECTION("contents page")
+    {
+        auto live = openLive("assembly/refs-every-kind.pdf");
+        REQUIRE(live);
+        core::TableOfContents toc = core::tableOfContentsFrom(live->journal->document().outline(), live->journal->document().pages(),
+                                                              QStringLiteral("Περιεχόμενα"));
+        REQUIRE(toc.entries.size() >= 3);
+        const QStringList greek{QStringLiteral("Εισαγωγή"), QStringLiteral("Κεφάλαιο πρώτο"), QStringLiteral("Συμπεράσματα")};
+        for (int i = 0; i < greek.size(); ++i) toc.entries[static_cast<std::size_t>(i)].title = greek[i];
+        auto payload = live->backend.tableOfContents(toc);
+        INFO((payload ? std::string() : std::string(payload.error().messageKey.data()) + " " + payload.error().context.toStdString()));
+        REQUIRE(payload);
+        REQUIRE(live->journal->run(std::make_unique<core::InsertPagesCommand>(0, std::move(payload).value())));
+        auto fresh = openFresh(saved(*live));
+        const QString text = pageText(*fresh, 0);
+        CHECK(text.contains(QStringLiteral("Περιεχόμενα")));
+        for (const QString& title : greek) {
+            INFO(title.toStdString());
+            CHECK(text.contains(squeezed(title)));
+        }
+    }
+    SECTION("imposition label")
+    {
+        pdf::DocumentBackendImpl backend;
+        auto source = backend.open(corpusPath("assembly/odd-count-9.pdf"), nullptr);
+        REQUIRE(source);
+        auto snapshot = backend.assemblySource(source.value());
+        REQUIRE(snapshot);
+        core::ImpositionSpec spec;
+        spec.sheetLabels = true;
+        const QString hebrew = QStringLiteral("גיליון %1 מתוך %2");
+        const core::ImpositionText text{{hebrew, hebrew, hebrew}, core::TypedFont::Simplified};
+        auto imposed = snapshot.value()->impose(spec, text);
+        INFO((imposed ? std::string() : std::string(imposed.error().messageKey.data()) + " " + imposed.error().context.toStdString()));
+        REQUIRE(imposed);
+        auto handle = backend.openBytes(imposed.value().bytes, QStringLiteral("Imposed"), nullptr, core::BytesOrigin::Assembly);
+        REQUIRE(handle);
+        const core::ImpositionPlan& plan = imposed.value().plan;
+        REQUIRE(backend.pages(handle.value())->count() == static_cast<int>(plan.sides.size()));
+        core::ITextExtractor* extractor = backend.textExtractor(handle.value());
+        for (std::size_t k = 0; k < plan.sides.size(); ++k) {
+            core::text::PageTextModel model;
+            REQUIRE(extractor->extractPage(handle.value(), static_cast<int>(k), model));
+            QString read;
+            for (const core::text::TextChar& c : model.chars()) read += QString::fromUcs4(&c.codepoint, 1);
+            const QString label = core::sheetLabel(text.labels, spec, plan.sides[k], plan.sheets);
+            INFO("side " << k << " " << label.toStdString());
+            CHECK(squeezed(read).remove(QLatin1Char('\n')).remove(QLatin1Char('\r')).contains(squeezed(label)));
+        }
+        const QByteArray& bytes = imposed.value().bytes;
+        // One face for every sheet's label. Every label's Hebrew is the same letters, so this holds by the subset's digest
+        // too -- A-27 is the case a writer per sheet or per page turns red.
+        CHECK(bytes.count("/FontFile2") == 1);
+        (void)backend.close(handle.value());
+        (void)backend.close(source.value());
+    }
+}
+
+TEST_CASE("drawn text: a header removed leaves nothing reaching its fonts, and Save As does not carry them", "[decorationengine][8c-A-29]")
+{
+    tests::LentWindowsFaces lent;
+    auto live = openLive("assembly/refs-none.pdf");
+    REQUIRE(live);
+    REQUIRE(QFile(corpusPath("assembly/refs-none.pdf")).size() > 0);
+    core::HeaderFooterSpec spec;
+    spec.areas[static_cast<int>(core::HeaderFooterArea::HeaderCentre)] = kCyrillicHeader;
+    REQUIRE(live->journal->run(std::make_unique<core::ApplyHeaderFooterCommand>(spec, fieldValues(QStringLiteral("refs-none.pdf")))));
+    std::set<long long> fontObjects;
+    {
+        auto cos = readCos(saved(*live));
+        for (const auto& [form, faces] : decorationFonts(*cos))
+            for (const auto& [name, objects] : faces)
+                if (name.rfind("RP", 0) == 0) fontObjects.insert(objects.begin(), objects.end());
+        REQUIRE_FALSE(fontObjects.empty());
+        // THE CONTROL (convention 22): while the header is on, its fonts are reached.
+        const std::set<long long> reached = reachable(*cos);
+        for (const long long number : fontObjects) CHECK(reached.count(number) == 1);
+    }
+    REQUIRE(live->journal->run(std::make_unique<core::RemoveHeaderFooterCommand>()));
+    {
+        auto cos = readCos(saved(*live));
+        CHECK(decorationFonts(*cos).empty());
+        const std::set<long long> reached = reachable(*cos);
+        for (const long long number : fontObjects) {
+            INFO("font object " << number);
+            CHECK(reached.count(number) == 0);
+        }
+        CHECK(cos->bytes.find("/FontFile2") != std::string::npos);   // still in the file: an incremental save appends
+    }
+    const QString target = live->scratch.filePath(QStringLiteral("rewritten.pdf"));
+    REQUIRE(live->coordinator->saveAs(*live->journal, target));
+    auto rewritten = readCos(target);
+    CHECK(rewritten->bytes.find("/FontFile2") == std::string::npos);
+    CHECK(rewritten->bytes.find("SegoeUI") == std::string::npos);
 }

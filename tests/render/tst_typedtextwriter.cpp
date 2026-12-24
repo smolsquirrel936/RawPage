@@ -151,9 +151,14 @@ void decorations(Taken& taken)
         INFO((laid ? std::string() : laid.error().messageKey.data()));
         REQUIRE(laid);
         pdf::ops::CollectedAppearanceObjects objects(10);
-        const pdf::cos::CosObject dictionary = pdf::ops::DecorationOps::formDictionary(laid.value(), QStringLiteral("d1"), objects);
+        // Stage 8c T7: through the operation's emitter, as the sink draws it -- the same bytes (this case lends no faces).
+        pdf::ops::TypedTextWriter writer(pdf::ops::TypedTextWriter::Order::ByFace);
+        REQUIRE(pdf::ops::DecorationOps::useLines(writer, laid.value().lines));
+        const pdf::cos::CosObject dictionary =
+            pdf::ops::DecorationOps::formDictionary(laid.value(), QStringLiteral("d1"), writer.fonts(objects));
         taken.add(std::string("decoration/") + core::decorationKindName(kind).data(),
-                  pdf::ops::DecorationOps::formContent(laid.value()) + '\n' + pdf::cos::serializeObject(dictionary) + '\n' + collected(objects));
+                  pdf::ops::DecorationOps::formContent(laid.value(), writer) + '\n' + pdf::cos::serializeObject(dictionary) + '\n'
+                      + collected(objects));
     }
     for (const QString& text : {QStringLiteral("CONFIDENTIAL"), QStringLiteral("CONFIDENTIAL") + kCjk}) {
         core::WatermarkSpec mark;

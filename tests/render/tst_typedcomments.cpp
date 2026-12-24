@@ -22,6 +22,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "WindowsFaces.h"
 #include "core/backend.h"
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/AnnotationCommands.h"
@@ -70,22 +71,8 @@ constexpr double kPageHeight = 400.0;
 const QString kAuthor = QStringLiteral("Зоя Мюллер");
 constexpr std::int64_t kNow = 1'800'000'000;
 
-// THIS MACHINE'S FACES lent to typed text, as the composition root lends them, and PDFium's font bridge for the rest.
-struct LentFaces {
-    platform::win::WinFontResolver resolver;
-    pdf::DocumentBackendImpl backend;
-    core::text::FaceLibrary faces{backend.fontSource()};
-    LentFaces()
-    {
-        REQUIRE(pdf::render::FontResolverBridge::install(resolver));
-        core::setTypedTextFaces(&faces);
-    }
-    ~LentFaces()
-    {
-        core::setTypedTextFaces(nullptr);
-        pdf::render::FontResolverBridge::uninstall();
-    }
-};
+// THIS MACHINE'S FACES lent to typed text, as the composition root lends them (`WindowsFaces.h`).
+using LentFaces = tests::LentWindowsFaces;
 
 std::vector<QString> samples()
 {

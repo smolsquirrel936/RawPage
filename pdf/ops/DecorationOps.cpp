@@ -48,7 +48,15 @@ bool DecorationOps::isDecorationResource(const std::string& name)
     return name.rfind(kResourcePrefix, 0) == 0;
 }
 
-std::string DecorationOps::formContent(const core::PageDecoration& decoration)
+core::Status DecorationOps::useLines(TypedTextWriter& writer, const std::vector<core::DecorationLine>& lines)
+{
+    for (const core::DecorationLine& line : lines) {
+        if (core::Status used = writer.use(line.typed(), line.size); !used) return used;
+    }
+    return {};
+}
+
+std::string DecorationOps::formContent(const core::PageDecoration& decoration, const TypedTextWriter& writer)
 {
     ContentStreamBuilder content;
     for (const core::DecorationLine& line : decoration.lines) {
@@ -57,8 +65,8 @@ std::string DecorationOps::formContent(const core::PageDecoration& decoration)
         content.save().concat(m[0], m[1], m[2], m[3], m[4], m[5]);
         content.fillColor(line.colour.data(), 3);
         content.beginText().textMatrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
-        std::optional<core::TypedFont> current;
-        TypedTextWriter::runs(content, line.runs, line.size, TypedTextWriter::Empty::Skip, current);
+        std::string current;   // each line sets its face (Stage 6's bytes: `Tf` before the first run, then on a change)
+        writer.line(content, line.typed(), line.size, TypedTextWriter::Empty::Skip, current);
         content.endText();
         if (line.underline && line.width > 0.0) {
             // Under the baseline by a tenth of the size, a twentieth thick -- Helvetica's own underline position.
@@ -70,13 +78,11 @@ std::string DecorationOps::formContent(const core::PageDecoration& decoration)
     return content.bytes();
 }
 
-CosObject DecorationOps::formDictionary(const core::PageDecoration& decoration, const QString& id, AppearanceObjects& objects)
+CosObject DecorationOps::formDictionary(const core::PageDecoration& decoration, const QString& id,
+                                        const std::vector<CosObject::Entry>& fonts)
 {
-    TypedTextWriter writer(TypedTextWriter::Order::ByFace);
-    for (const core::DecorationLine& line : decoration.lines) writer.use(line.runs);
-    std::vector<CosObject::Entry> fonts = writer.fonts(objects);
     std::vector<CosObject::Entry> resources;
-    if (!fonts.empty()) resources.push_back({"Font", CosObject::makeDictionary(std::move(fonts))});
+    if (!fonts.empty()) resources.push_back({"Font", CosObject::makeDictionary(fonts)});
     const CosObject mark = markedDictionary(id, decoration.kind);
     std::vector<CosObject::Entry> entries{
         {"Type", CosObject::makeName("XObject")},
@@ -187,18 +193,20 @@ core::Result<cos::CosRef> DecorationOps::watermarkSource(const core::WatermarkDr
     }
     case core::WatermarkSource::Text: break;
     }
-    // TEXT: the lines in the natural box, in D6-7's faces -- one form for every page this watermark is on.
+    // TEXT: the lines in the natural box, in D6-7's faces or embedded (Stage 8c T7) -- one form for every page this
+    // watermark is on, so one font object per face.
     core::PageDecoration lines;
     lines.lines = drawing.lines;
     TypedTextWriter writer(TypedTextWriter::Order::ByFace);
-    for (const core::DecorationLine& line : drawing.lines) writer.use(line.runs);
+    if (core::Status used = useLines(writer, drawing.lines); !used) return used.error();
     std::vector<CosObject::Entry> fonts = writer.fonts(objects);
+    if (writer.error()) return *writer.error();
     CosObject dictionary = CosObject::makeStream({{"Type", CosObject::makeName("XObject")},
                                                   {"Subtype", CosObject::makeName("Form")},
                                                   {"BBox", naturalBox},
                                                   {"Resources", CosObject::makeDictionary({{"Font", CosObject::makeDictionary(std::move(fonts))}})}},
                                                  cos::CosStreamData{});
-    return objects.sharedStream("wmtext:" + id.toStdString(), std::move(dictionary), formContent(lines));
+    return objects.sharedStream("wmtext:" + id.toStdString(), std::move(dictionary), formContent(lines, writer));
 }
 
 std::string DecorationOps::watermarkContent(const core::WatermarkDrawing& drawing)

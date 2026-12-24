@@ -1063,11 +1063,11 @@ std::string pdfNumber(double value)
     return buffer;
 }
 
-// One line of runs drawn from (x, y): each run in its own face, the next where it ends -- `TypedTextWriter`'s, its
-// numbers to two decimals as this page has always written them.
-void drawRuns(std::string& content, const std::vector<core::TypedRun>& runs, double x, double y, double size)
+// One line drawn from (x, y): each run in its own face, the next where it ends -- `TypedTextWriter`'s, its numbers to two
+// decimals as this page has always written them. Stage 8c T7: the page's writer, which has shown its embedded runs.
+void drawRuns(std::string& content, const TypedTextWriter& writer, const core::TypedLine& line, double x, double y, double size)
 {
-    TypedTextWriter::placed(content, runs, x, y, size, pdfNumber);
+    writer.placed(content, line, x, y, size, pdfNumber);
 }
 
 QString singleLine(QString text)
@@ -1099,31 +1099,33 @@ core::Result<core::CopiedPages> ObjectGraphCopier::tableOfContents(const core::T
     constexpr double kIndent = 18.0;
     const double dot = core::helveticaWidth(static_cast<std::uint8_t>('.')) * kSize / 1000.0;
 
-    // EVERY TITLE LAID OUT FIRST, in D6-7's faces: one no face can show refuses the page by its character (Q5(e)).
-    auto heading = core::layoutTypedText(singleLine(toc.heading), kHeadingSize, std::nullopt, toc.hanPreference);
+    // EVERY TITLE LAID OUT FIRST, in D6-7's faces -- since Stage 8c T7 any face this machine lends, embedded, one font
+    // object per face for the whole page set (D8c-6): one no face can show refuses the page by its character (Q5(e)).
+    constexpr core::TypedFaces kFaces = core::TypedFaces::Embedded;
+    auto heading = core::layoutTypedText(singleLine(toc.heading), kHeadingSize, std::nullopt, toc.hanPreference, kFaces);
     if (!heading) return heading.error();
     struct Laid {
-        std::vector<core::TypedRun> title;
-        std::vector<core::TypedRun> label;
+        core::TypedLine title;
+        core::TypedLine label;
         double titleWidth = 0.0;
         double labelWidth = 0.0;
     };
     std::vector<Laid> laid;
     TypedTextWriter writer(TypedTextWriter::Order::ByFace);
     writer.use(core::TypedFont::Helvetica);   // the dot leaders'
-    writer.use(heading.value().lines.front().runs);
+    if (core::Status used = writer.use(heading.value().lines.front(), kHeadingSize); !used) return used.error();
     for (const core::TableOfContentsEntry& entry : toc.entries) {
-        auto title = core::layoutTypedText(singleLine(entry.title), kSize, std::nullopt, toc.hanPreference);
+        auto title = core::layoutTypedText(singleLine(entry.title), kSize, std::nullopt, toc.hanPreference, kFaces);
         if (!title) return title.error();
-        auto label = core::layoutTypedText(singleLine(entry.label), kSize, std::nullopt, toc.hanPreference);
+        auto label = core::layoutTypedText(singleLine(entry.label), kSize, std::nullopt, toc.hanPreference, kFaces);
         if (!label) return label.error();
         Laid line;
-        line.title = title.value().lines.front().runs;
+        line.title = title.value().lines.front();
         line.titleWidth = title.value().lines.front().width;
-        line.label = label.value().lines.front().runs;
+        line.label = label.value().lines.front();
         line.labelWidth = label.value().lines.front().width;
-        writer.use(line.title);
-        writer.use(line.label);
+        if (core::Status used = writer.use(line.title, kSize); !used) return used.error();
+        if (core::Status used = writer.use(line.label, kSize); !used) return used.error();
         laid.push_back(std::move(line));
     }
 
@@ -1139,6 +1141,7 @@ core::Result<core::CopiedPages> ObjectGraphCopier::tableOfContents(const core::T
     long long next = kNode + 1 + pages;
     CollectedAppearanceObjects fonts(next);
     const std::vector<CosObject::Entry> fontResources = writer.fonts(fonts);
+    if (writer.error()) return *writer.error();
     for (const CollectedAppearanceObjects::Entry& entry : fonts.entries()) made[entry.at.number] = Made{entry.object, entry.data};
     next += static_cast<long long>(fonts.entries().size());
 
@@ -1148,7 +1151,7 @@ core::Result<core::CopiedPages> ObjectGraphCopier::tableOfContents(const core::T
         double y = height - kMargin - kSize;
         if (page == 0) {
             y = height - kMargin - kHeadingSize;
-            drawRuns(content, heading.value().lines.front().runs, kMargin, y, kHeadingSize);
+            drawRuns(content, writer, heading.value().lines.front(), kMargin, y, kHeadingSize);
             y -= 2 * kHeadingSize;
         }
         std::vector<CosObject> annots;
@@ -1158,9 +1161,9 @@ core::Result<core::CopiedPages> ObjectGraphCopier::tableOfContents(const core::T
             const core::TableOfContentsEntry& entry = toc.entries[at];
             const Laid& line = laid[at];
             const double x = kMargin + kIndent * std::min(entry.depth, 12);
-            drawRuns(content, line.title, x, y, kSize);
+            drawRuns(content, writer, line.title, x, y, kSize);
             const double labelX = width - kMargin - line.labelWidth;
-            drawRuns(content, line.label, labelX, y, kSize);
+            drawRuns(content, writer, line.label, labelX, y, kSize);
             // THE DOT LEADERS between the title's end and the label, a point's gap each side.
             const double from = x + line.titleWidth + 4.0;
             const int dots = dot > 0.0 ? static_cast<int>((labelX - 4.0 - from) / dot) : 0;

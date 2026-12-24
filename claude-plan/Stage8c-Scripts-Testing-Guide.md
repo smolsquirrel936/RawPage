@@ -9,7 +9,7 @@
 > (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. T3 and T4 (2026-12-24): A-09 … A-12 and
 > A-14 … A-17 ✅; A-13 on Windows (its replay and the gates) ✅, its libFuzzer runs owed to CI. T5 and T6 (2026-12-24):
 > A-18, A-20 … A-26 ✅; A-19 read on `x64-release` (its `x64-debug` half, the golden suite's and the corpus's readings at
-> T9); A-03 ✅ 2026-12-25, once the product could be relinked. No other case carries a result.**
+> T9); A-03 ✅ 2026-12-25, once the product could be relinked. T7 and T8 (2026-12-25): A-27 … A-32 ✅. No other case carries a result.**
 >
 > **36 automated** (A-01 … A-36) and **4 manual** (M-01 … M-04). Labels are this guide's own: *Stage 8c guide A-07*,
 > never *A-07*.
@@ -288,31 +288,37 @@ coverage and once more for its bytes, an absence remembered — **planted**: not
 
 ### 5.7 Drawn text (T7)
 
-**A-27 · Headers, footers and Bates in every script** ☐
+**A-27 · Headers, footers and Bates in every script** ✅ 2026-12-25
 **Steps** `rawpage_render_tests "[8c-A-27]"`.
 **Expect** A header in Cyrillic, a footer in Arabic, a Bates prefix in Devanagari on all pages of a ten-page file: each page draws and extracts them; **one font object per face** for the whole operation (D8c-6). **If it fails** S1 or S2.
+**Result 2026-12-25 (T7), `tst_decorationengine.cpp`, this machine's faces lent (`tests/render/WindowsFaces.h`): 127 assertions.** **The corpus has no ten-page file**: `assembly/refs-none.pdf`'s twelve pages, with page labels appended in-test (`Введение-1` … `Введение-6`, `Глава-1` … `Глава-6`) and the header `<<label>> — Отчёт`. Every page extracts its header, its footer `صفحة <<page>> من <<count>>` in logical order and its Bates number `मामला-000001` …; the first page's bands differ from the page undecorated; two decorations, every font name in each ONE object across the twelve pages, two of them embedded Type0 / Identity-H. **Why the labels**: a page number is drawn in Helvetica (D8c-1), so a header whose script text is the same on every page has one subset written once by its digest whoever writes it — the planted writer-per-page stayed GREEN on `Глава <<page>>` and is red on the labels (`/RPSegoeUI` two objects). **Planted, red**: a writer per page; the header laid out in Stage 6's faces (with A-29).
 
-**A-28 · Watermark, table of contents, imposition label** ☐
+**A-28 · Watermark, table of contents, imposition label** ✅ 2026-12-25
 **Steps** `rawpage_render_tests "[8c-A-28]"`.
 **Expect** A Thai watermark, a table-of-contents page of Greek bookmark titles, an imposition label in Hebrew: drawn and read back. **If it fails** S1.
+**Result 2026-12-25 (T7): 51 assertions.** `ฉบับร่าง ห้ามเผยแพร่` on `text-letter.pdf` extracted from every page, an embedded face in the file; `refs-every-kind.pdf`'s contents page headed `Περιεχόμενα`, three entries retitled in Greek, each extracted from the inserted page; `odd-count-9.pdf` imposed with `גיליון %1 מתוך %2`, every side's label extracted in logical order, one embedded face for all of them. **What it does not grade**: one object per face for the label — every label's Hebrew is the same letters, so it holds by digest too; A-27 grades the writer. **Planted, red**: the labels laid out in Stage 6's faces (`error.edit.typedCharacterRefused`, U+05D2).
 
-**A-29 · Removing a decoration removes its fonts' use** ☐
+**A-29 · Removing a decoration removes its fonts' use** ✅ 2026-12-25
 **Steps** `rawpage_render_tests "[8c-A-29]"`.
 **Expect** Removing the header leaves no page referencing its font; Save As's rewrite does not carry the font object. **If it fails** S3.
+**Result 2026-12-25 (T7): 53 assertions.** A Cyrillic header on `refs-none.pdf`, saved: its embedded font objects reached from the trailer (the control, convention 22). Removed and saved: no decoration form left, none of those objects reached from the trailer, the font still in the file's bytes (an incremental save appends). Save As: neither `/FontFile2` nor `SegoeUI` in the rewrite.
 
 ### 5.8 The summary and the report (T8)
 
-**A-30 · A multilingual review summarized as written** ☐
+**A-30 · A multilingual review summarized as written** ✅ 2026-12-25
 **Steps** `rawpage_render_tests "[8c-A-30]"`.
 **Expect** `export/comments-many.pdf`'s summary, in all four layouts: its Cyrillic comment drawn and extracted as written; **no `‹U+` anywhere and no code-point count** on the first sheet; **the control**, a comment holding U+1F970 — drawn as `‹U+1F970›` and counted (U+1F600 is drawn: Segoe UI Symbol has it, measured at T2). **If it fails** S1.
+**Result 2026-12-25 (T8), `tst_summaryreport.cpp`: 207 assertions.** Every layout: nothing replaced, no `‹U+` on any sheet, no count on the first; `Проверено: см. раздел 4` extracted as written in the three that list text (*Pages numbered* lists none). The control, the first comment's text set to `Smile 😀 and 🥰 end` before the plan: one replaced, extracted as `Smile 😀 and ‹U+1F970› end`, the first sheet saying `1 characters shown as code points`. **Amended with it**: Stage 8 guide A-94's window case (`tst_summaryproduct.cpp`), which counted 17 code points with the product lending its faces — now none, and nothing told. The render cases of Stage 8 (A-94, A-96) lend no faces and still read Stage 8's code points (D8c-4 (g)). **Planted, red**: the summary judging by Stage 6's faces.
 
-**A-31 · A comparison report in other scripts** ☐
+**A-31 · A comparison report in other scripts** ✅ 2026-12-25
 **Steps** `rawpage_render_tests "[8c-A-31]"`.
 **Expect** Two versions differing in Greek and Arabic words: the report's sheets draw and extract the changed words. **If it fails** S1.
+**Result 2026-12-25 (T8), `tst_comparisonreport.cpp`: 52 assertions.** **`corpus/compare/` holds no pair in these scripts**: `base.pdf` and `word-replaced.pdf` compared, and the difference's words set to `Η πρόταση άλλαξε` and `تم تغيير الجملة` before the plan — the comparer reading Greek or Arabic pages is not covered (convention 19). With no face lent the plan replaces them (the control); lent, nothing replaced, both extracted from the summary sheet as written, no `‹U+`. **Planted, red**: `reportLines` joining a shaped line's runs (display order — the Arabic read backwards); the report judging by Stage 6's faces.
 
-**A-32 · The CSV is unchanged** ☐
+**A-32 · The CSV is unchanged** ✅ 2026-12-25
 **Steps** Stage 8's summary CSV cases.
 **Expect** Byte-identical to before for the same comments. **If it fails** S2.
+**Result 2026-12-25 (T8).** Stage 8 guide A-97 green unchanged in the whole suite, and `[8c-A-32]` (`tst_summaryreport.cpp`, 14 assertions): `comments-many.pdf`'s CSV the same bytes with this machine's faces lent as without, the Cyrillic in it, and, lent, the summary drawing it (convention 7).
 
 ### 5.9 The whole stage (T9)
 

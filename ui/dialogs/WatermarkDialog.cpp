@@ -5,6 +5,7 @@
 #include "core/doc/PageRanges.h"
 #include "core/doc/Stamps.h"
 #include "core/settings/ProfileStore.h"
+#include "core/text/FaceLibrary.h"
 #include "ui/dialogs/ProfilePicker.h"
 #include "ui/shell/Catalog.h"
 #include "ui/viewer/tools/StampTool.h"
@@ -146,6 +147,14 @@ void WatermarkPreview::paintEvent(QPaintEvent*)
                 painter.setFont(font);
                 double x = line.matrix[4];
                 for (const core::TypedRun& run : line.runs) {
+                    // Stage 8c T7: an embedded run previewed in its own face, so the script it holds shows.
+                    if (run.face) {
+                        QFont own(run.face->family());
+                        own.setPixelSize(font.pixelSize());
+                        painter.setFont(own);
+                    } else {
+                        painter.setFont(font);
+                    }
                     painter.save();
                     painter.translate(x, line.matrix[5]);
                     painter.scale(1, -1);   // text reads upright in a y-up space

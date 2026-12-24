@@ -59,7 +59,7 @@ Result<TypedLayout> layoutText(const WatermarkSpec& spec)
 {
     QString text = spec.text;
     text.remove(QLatin1Char('\r'));
-    Result<TypedLayout> laid = layoutTypedText(text, spec.size, std::nullopt, spec.han);
+    Result<TypedLayout> laid = layoutTypedText(text, spec.size, std::nullopt, spec.han, TypedFaces::Embedded);   // Stage 8c T7
     if (!laid) {
         Error error = laid.error();
         if (error.messageKey == QLatin1String("error.edit.typedCharacterRefused"))
@@ -133,7 +133,7 @@ Status validate(const WatermarkSpec& spec)
             if (!inRange(c, 0.0, 1.0)) return badSpec("colour");
         }
         if (spec.text.size() > kMaxWatermarkTextLength) return badSpec("text");
-        if (std::optional<char32_t> c = firstRefusedCharacter(spec.text))
+        if (std::optional<char32_t> c = firstRefusedCharacter(spec.text, TypedFaces::Embedded))   // Stage 8c T7 (D8c-8)
             return Error{ErrorCode::InvalidArgument, QLatin1String("error.decorate.characterRefused"), describeCharacter(*c)};
         if (spec.text.trimmed().isEmpty()) return Error{ErrorCode::InvalidArgument, QLatin1String("error.decorate.empty")};
         break;
@@ -394,6 +394,8 @@ Result<PageDecoration> layoutWatermark(const WatermarkSpec& spec, const Page& pa
             line.colour = spec.colour;
             line.runs = typed.runs;
             line.width = typed.width;
+            line.paragraph = typed.paragraph;   // Stage 8c T7
+            line.shapedLine = typed.shapedLine;
             line.matrix = {1.0, 0.0, 0.0, 1.0, (natural.width - typed.width) / 2.0, natural.height - ascent - k * leading};
             ++k;
             if (typed.width > 0.0) drawing.lines.push_back(std::move(line));
