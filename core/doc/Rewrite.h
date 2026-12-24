@@ -171,6 +171,11 @@ struct FontFaceRequest {
     bool serif = false;
     bool fixedPitch = false;
     bool symbolic = false;
+    // Stage 8c T2 (Stage8c-Scripts-Plan.md D8c-3): THIS family or none -- a substitute the resolver would offer in its
+    // place is refused (`error.font.noFace`). `core::text::FaceLibrary` asks so, because its table goes down a list of
+    // families by its own rule (D8c-3a) and a resolver's Arial answering for an absent Myanmar Text would end that walk
+    // on a face that draws nothing of the script. A conforming copy (T11) asks without it and takes the substitute.
+    bool exactFamily = false;
 };
 using EngineFontSource = std::function<Result<std::string>(const FontFaceRequest&)>;
 

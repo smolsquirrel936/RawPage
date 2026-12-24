@@ -153,6 +153,7 @@ public:
     core::Result<qint64> convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert,
                                               const QString& path, bool overwrite) override;                          // S8 T15
     static core::Result<std::string> faceFor(const core::FontFaceRequest& asked);   // S8 T11: a conforming copy's face
+    core::EngineFontSource fontSource() override { return &DocumentBackendImpl::faceFor; }   // S8c T2 (D8c-3)
     core::Result<core::MergedDocument> mergeFiles(const std::vector<core::MergeInput>& inputs, const core::MergeOptions& options,
                                                   const core::MergeProgress& progress) override;
 

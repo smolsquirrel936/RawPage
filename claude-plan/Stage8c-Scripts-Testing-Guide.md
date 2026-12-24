@@ -5,7 +5,8 @@
 > afterwards only ever confirms whatever got built, including the parts built wrong.
 >
 > **Status:** 🟡 **Written 2026-12-24, after the plan's §0 was answered (all four approved as proposed) and before any
-> Stage 8c code. T1 (2026-12-24): A-01 and A-02 ✅; A-03 read at T2; A-04 owed to CI. No other case carries a result.**
+> Stage 8c code. T1 (2026-12-24): A-01 and A-02 ✅; A-03 read at T6; A-04 owed to CI. T2 (2026-12-24): A-05, A-06
+> (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. No other case carries a result.**
 >
 > **36 automated** (A-01 … A-36) and **4 manual** (M-01 … M-04). Labels are this guide's own: *Stage 8c guide A-07*,
 > never *A-07*.
@@ -122,14 +123,17 @@ in one change) and `vcpkg-make` recorded `MIT` as a build-only tool, never linke
 warnings, unbuilt, as before); `THIRD-PARTY.md` regenerated with `icu 78.3#2 Unicode-3.0` and `vcpkg-make`. `gates`
 174/174. HarfBuzz: `harfbuzz:x64-mingw-dynamic@14.3.1`, core only, no `freetype` in the installed tree.
 
-**A-03 · The product carries ICU beside it** ☐ — *read at T2*
+**A-03 · The product carries ICU beside it** ☐ — *read at T6*
 **Steps** `objdump -p build\x64-release\bin\rawpage.exe`; the DLLs beside it.
 **Expect** ICU's common library is imported (by `rawpage_core`'s code) and its DLLs, the data DLL among them, are beside the executable; their sizes recorded. **If it fails** S2.
 **At T1 (2026-12-24), not yet readable, and why**: `rawpage_core` links `ICU::uc ICU::data` PRIVATE, but no code calls
 ICU until T2's script lookup, and this GCC takes from an import library only the members something references — so
 `objdump -p build\x64-release\bin\rawpage.exe` names no ICU DLL (28 imports, HarfBuzz's two among them),
 `nm -u librawpage_core.a` holds no ICU symbol, and vcpkg's deployment copies none beside the executable. Adding a call
-only to turn this case green would prove nothing; it is read at T2. The installed DLLs, for the size census: `icudt78.dll`
+only to turn this case green would prove nothing. **At T2 (2026-12-24)**: `rawpage_tests.exe` and
+`rawpage_render_tests.exe` import `icuuc78.dll` (T2's `ScriptFaces` is ICU's first caller), and `icuuc78.dll` and
+`icudt78.dll` are deployed into `bin\`; `rawpage.exe` still imports none — the product's T2 code is `FaceLibrary`,
+which has no ICU, and its first caller of `ScriptFaces` is the layout of typed text: **read at T6**. The installed DLLs, for the size census: `icudt78.dll`
 33,143,632 bytes, `icuuc78.dll` 2,708,819, `icuin78.dll` 5,097,823 (not linked: `i18n`), `icuio78.dll` and `icutu78.dll`
 (the `tools` feature, the host build's, not linked).
 
@@ -139,21 +143,42 @@ only to turn this case green would prove nothing; it is read at T2. The installe
 
 ### 5.2 Faces (T2)
 
-**A-05 · Every script finds its face on this machine** ☐
+**A-05 · Every script finds its face on this machine** ✅ 2026-12-24
 **Steps** `rawpage_render_tests "[8c-A-05]"`.
 **Expect** For one sample character of each script in the plan's D8c-3a, `FaceLibrary` through the backend's source returns the table's FIRST family, its bytes non-empty, its `fsType` permitting embedding. **If it fails** S2.
+**Result 2026-12-24 (T2).** `tests/render/tst_scriptfaces.cpp`, through `DocumentBackendImpl::fontSource` over the
+installed `WinFontResolver`: all thirty samples (twenty-five scripts; Han in three languages; kana, Hangul, Bopomofo)
+drawn by the table's first family, every one `fsType` 8 (editable). The faces read: Segoe UI 960,076 bytes, `cmap`
+format 4, 3,998 characters; Nirmala UI 1,525,908 / 12 / 1,516; Leelawadee UI 390,004 / 4 / 714 (Thai, Lao and Khmer);
+Ebrima 1,022,716 / 12 / 2,104; Myanmar Text 336,912 / 12 / 484; Microsoft Himalaya 572,776 / 4 / 466; Microsoft YaHei
+19,583,608 / 12 / 29,905; Microsoft JhengHei 21,341,848 / 4 / 29,593; Yu Gothic 13,452,840 / 12 / 16,536; Malgun Gothic
+13,459,196 / 4 / 27,133. **The control**: a family not installed is absent to the table (its substitute refused,
+`FontFaceRequest::exactFamily`), and the same ask without the flag is answered with the substitute's bytes, as a
+conforming copy takes it. **Planted** (2026-12-24): the backend taking a substitute for an exact ask turned the control
+red (the absent family came back a face).
 
-**A-06 · A character goes down the list, and one in no face is named** ☐
-**Steps** `rawpage_tests "[8c-A-06]"`.
-**Expect** A character the first face lacks (a Georgian capital Mtavruli, U+1C90, absent from Segoe UI on this machine — re-measured at T2, the character chosen from the measurement) drawn by the next family that holds it; **the control** U+1F600, in no face of the table, refused with `error.edit.typedCharacterRefused` naming it. **If it fails** S1 (drawn as `.notdef`) or S2.
+**A-06 · A character goes down the list, and one in no face is named** ✅ 2026-12-24 (the face half; the refusal by key at T6)
+**Steps** `rawpage_tests "[8c-A-06]"`; `rawpage_render_tests "[8c-A-06]"`.
+**Expect** A character the first face lacks drawn by the next family that holds it; **the control** a character in no face of the table given NO face — which the typed text refuses with `error.edit.typedCharacterRefused` naming it (A-23, T6). *Corrected at T2 from the measurement (fontTools over `C:\Windows\Fonts`, 2026-12-24): the guide named U+1C90 as absent from Segoe UI and U+1F600 as in no face; **Segoe UI draws U+1C90 — it covers every letter of its seven scripts that Arial, Tahoma or Sylfaen does — and Segoe UI Symbol draws U+1F600.** The walk on Windows is therefore shown on U+2714 in a Japanese run (Yu Gothic lacks it, Meiryo draws it), U+263A in a run of symbols (Segoe UI lacks it, Segoe UI Symbol draws it) and U+2B50 in a Latin run (no Western family has it: the walk goes on to every face, Segoe UI Symbol); the character in no face is U+1F970.* **If it fails** S1 (drawn as `.notdef`) or S2.
+**Result 2026-12-24 (T2).** Windows: the three walks as above, each with its control half (the first family present and lacking the character), U+1F970 given none, U+1F600 drawn by Segoe UI Symbol. Portable (`tests/unit/tst_facelibrary.cpp`): Segoe UI lent the Thai face, Arial the merged one — U+10D0 goes down to Arial; with nothing in its list, on to every face (Malgun Gothic, lent the merged face); U+1F970 none, every one of the fifteen families asked once. **Planted** (2026-12-24): the walk taking a family's face without asking its `cmap` turned all three portable walks and all five Windows checks red.
 
-**A-07 · A face that forbids embedding is absent** ☐
+**A-07 · A face that forbids embedding is absent** ✅ 2026-12-24
 **Steps** `rawpage_tests "[8c-A-07]"`.
 **Expect** A test face whose `fsType` is planted to 0x0002 (restricted) and one to 0x0200 (bitmap only) are not used; the next family is. **If it fails** S1 — a font embedded against its licence.
+**Result 2026-12-24 (T2).** The merged test face lent as Segoe UI with `OS/2.fsType` planted in its bytes: 0x0002,
+0x0200, 0x0100 and 0x0108 absent (`FaceAbsence::Forbidden`, no bytes handed out) and U+0101 drawn by Arial; 0x0000,
+0x0004, 0x0008 and 0x0006 (restricted beside preview-and-print: the least restrictive wins) used. The rule is
+`pdf/ops/OptimizeOps`' for an embedded subset, word for word. **Planted** (2026-12-24): the rule answering "permitted"
+for every value turned every refused value's four checks red.
 
-**A-08 · The Linux stand-in resolves the same table** ☐
+**A-08 · The Linux stand-in resolves the same table** 🟡 2026-12-24 — Windows ✅, Linux owed to CI
 **Steps** `rawpage_tests "[8c-A-08]"` on Linux (CI) and on Windows.
 **Expect** With `tests/fonts/`'s faces lent under the table's family names, every script resolves; `tests/fonts/README.md` names each face's source and OFL-1.1, and `make-test-fonts.py --check` says the files are what it makes. **If it fails** S2.
+**Result 2026-12-24 (T2), Windows.** Every character of `samples.txt` (over 300) given a face; each of a script of its
+own drawn by that script's FIRST family (the stand-in lends seven: `tests/support/TestFaces.h`); the README names all
+seven `.ttf` files and the OFL; `--check` ok at T1. **Also held, the reader itself** (`[8c-faces]`): glyph ids equal to
+fontTools' for both `cmap` formats; damaged and empty bytes no face; a family asked of its source once for its
+coverage and once more for its bytes, an absence remembered — **planted**: nothing remembered turned every count red.
 
 ### 5.3 The shaper (T3)
 
@@ -221,7 +246,7 @@ only to turn this case green would prove nothing; it is read at T2. The installe
 
 **A-23 · The refusal is narrowed, not gone** ☐
 **Steps** `rawpage_ui_tests "[8c-A-23]"`; `rawpage_tests "[8c-A-23]"`.
-**Expect** The comment editor accepts Cyrillic, Arabic, Devanagari and Thai typed, pasted and committed by an input method; **the control** U+1F600 still refused by name in all three ways. **If it fails** S2.
+**Expect** The comment editor accepts Cyrillic, Arabic, Devanagari and Thai typed, pasted and committed by an input method; **the control** U+1F970 still refused by name in all three ways (U+1F600 is drawn: Segoe UI Symbol has it, measured at T2). **If it fails** S2.
 
 **A-24 · Undo, redo, recovery and the round trip** ☐
 **Steps** `rawpage_tests "[8c-A-24]"`; the reversibility and round-trip suites.
@@ -253,7 +278,7 @@ only to turn this case green would prove nothing; it is read at T2. The installe
 
 **A-30 · A multilingual review summarized as written** ☐
 **Steps** `rawpage_render_tests "[8c-A-30]"`.
-**Expect** `export/comments-many.pdf`'s summary, in all four layouts: its Cyrillic comment drawn and extracted as written; **no `‹U+` anywhere and no code-point count** on the first sheet; **the control**, a comment holding U+1F600 — drawn as `‹U+1F600›` and counted. **If it fails** S1.
+**Expect** `export/comments-many.pdf`'s summary, in all four layouts: its Cyrillic comment drawn and extracted as written; **no `‹U+` anywhere and no code-point count** on the first sheet; **the control**, a comment holding U+1F970 — drawn as `‹U+1F970›` and counted (U+1F600 is drawn: Segoe UI Symbol has it, measured at T2). **If it fails** S1.
 
 **A-31 · A comparison report in other scripts** ☐
 **Steps** `rawpage_render_tests "[8c-A-31]"`.
@@ -324,6 +349,7 @@ its task is done.
 
 | ID | Sev | Issue | State |
 |---|---|---|---|
+| **I-01** | S3 | **T1's commit (`0c6d2ac`) left `gates.text_bytes.tracked_tree` red**: the seven `.ttf` faces under `tests/fonts/` were read as TEXT by `tests/gates/check-text-bytes.py`, whose list of binary types is by extension and did not hold `.ttf` (`.gitattributes` did, `*.ttf binary`, so git stored them byte for byte — each blob re-hashed equal to its file). **Why the suite missed it at T1**: the gate reads only what `git ls-files` lists, and T1's whole-suite run (2739/2739) came before the faces were added to the index; T2's was the first run over a tree that tracked them (2745/2746, the one red). Not pushed, so CI never saw it. | ✅ Fixed 2026-12-24 (T2): `.ttf` added to the gate's list; the gate clean over 1,555 tracked text files, both cases re-run green, `gates` 174/174. |
 
 ---
 

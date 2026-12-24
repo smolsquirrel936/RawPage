@@ -866,6 +866,11 @@ public:
     // anything is written (`error.export.exists`), each file through a part file (`error.export.writeFailed`). Answers
     // the bytes written. No document. Any thread.
     virtual Result<qint64> writeFlowFiles(const FlowFiles& files, const QString& path, bool overwrite) = 0;
+    // THE MACHINE'S FACES, AS BYTES -- Stage 8c T2 (`Stage8c-Scripts-Plan.md` D8c-3): the source the composition root
+    // hands `core::text::FaceLibrary`, the same path a conforming copy embeds a missing font by (Stage 8 T11). No
+    // document. Any thread. Empty -- the default, and every test double's -- means no face is lent, so nothing beyond
+    // Windows-1252 is drawn: the state before Stage 8c, not a failure.
+    virtual EngineFontSource fontSource() { return {}; }
     // WORD'S OWN CONVERSION OF THIS DOCUMENT -- Stage 8 T15 (D8-27): `source` written as a save would write it into a
     // SCRATCH FOLDER of its own, `convert` asked to make it into a file there, and that file put at `path` -- so whatever
     // converts is handed a copy and never the person's file, and writes nowhere the person sees. The name is checked

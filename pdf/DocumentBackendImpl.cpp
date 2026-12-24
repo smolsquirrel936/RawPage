@@ -977,6 +977,7 @@ core::Result<std::string> DocumentBackendImpl::faceFor(const core::FontFaceReque
     auto match = render::FontResolverBridge::resolve(request);
     if (!match) return match.error();
     const core::Error none{core::ErrorCode::NotFound, QLatin1String("error.font.noFace"), asked.family};
+    if (asked.exactFamily && !match.value().exact) return none;   // Stage 8c T2 (D8c-3): no substitute
     if (match.value().filePath.isEmpty()) return none;
     QFile file(match.value().filePath);
     if (!file.open(QIODevice::ReadOnly)) return none;

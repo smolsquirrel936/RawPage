@@ -445,6 +445,12 @@ add_library(rawpage_core STATIC
     text/SearchResults.cpp
     text/FolderSearch.h
     text/FolderSearch.cpp
+    # Stage 8c T2 (Stage8c-Scripts-Plan.md D8c-3, D8c-3a): the faces drawn text is set in, as bytes the host lends, and
+    # the table of script to families; ScriptFaces is ICU's first caller (`uscript`).
+    text/FaceLibrary.h
+    text/FaceLibrary.cpp
+    text/ScriptFaces.h
+    text/ScriptFaces.cpp
 )
 
 # The .def files are header-shaped includes, not translation units. Without this the generator
@@ -463,8 +469,8 @@ target_compile_definitions(rawpage_core PRIVATE RAWPAGE_VERSION="${PROJECT_VERSI
 # core/ header names ICU and nothing above this library reaches it. The C API only: U_SHOW_CPLUSPLUS_API=0 keeps ICU's
 # C++ classes, and so any C++ ABI across the DLL boundary, out of every translation unit here. ICU ships no CMake
 # package, so this is CMake's own FindICU over the vcpkg tree (the `shaping` feature). Licence:
-# tools/license-audit/spdx-map.json's `icu` row, Unicode-3.0. NOTHING CALLS IT UNTIL T2 (ScriptFaces' script lookup): this
-# GCC drops an import library no code references, so until then no ICU import appears in rawpage.exe (Stage 8c guide A-03).
+# tools/license-audit/spdx-map.json's `icu` row, Unicode-3.0. Its first caller is text/ScriptFaces (T2); this GCC takes
+# from an import library only what code references, so an executable imports ICU only once it links a caller.
 find_package(ICU REQUIRED COMPONENTS uc data)
 target_link_libraries(rawpage_core PRIVATE ICU::uc ICU::data)
 target_compile_definitions(rawpage_core PRIVATE U_SHOW_CPLUSPLUS_API=0)

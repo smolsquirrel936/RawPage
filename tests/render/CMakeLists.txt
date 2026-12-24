@@ -179,6 +179,7 @@ add_executable(rawpage_render_tests
     # The appearance cases' spec and page builder (tests/golden/AppearanceCases), compiled in -- the golden
     # suite and golden-update read the same one.
     ${CMAKE_SOURCE_DIR}/tests/golden/AppearanceCases.cpp
+    tst_scriptfaces.cpp          # Stage 8c T2 -- Stage 8c guide A-05, A-06's Windows half (D8c-3a): the table on this machine
     tst_saveengine.cpp           # Stage 3 T8 -- guide cases A-54's real half, A-57's writing half, A-58:
                                   #   the shipped backend, the real WinDurableFiles, PDFium re-reading
                                   #   the saved file and drawing it as the unsaved delta drew it

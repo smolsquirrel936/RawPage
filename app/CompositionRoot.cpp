@@ -175,6 +175,9 @@ CompositionRoot::CompositionRoot(Options options)
     // The census read "2 of 7 interfaces implemented" -- `IDocumentBackend` and `IPageRasterizer` --
     // until Stage 3 T4 added `MutationSink`. The line in the log is the count; read it there.
     backend_ = pdf::createBackend();
+    // Stage 8c T2 (D8c-3): the faces drawn text is set in, lent by the backend as bytes. Nothing is read here: a face
+    // is loaded the first time a character asks for it.
+    faces_ = std::make_unique<core::text::FaceLibrary>(backend_->fontSource());
 
     // --- The render pipeline (Stage 2 T13, configured from settings at T15) -------------------
     // One cache and one scheduler for the process. Both are `core/` types and neither knows what
@@ -389,6 +392,7 @@ Services CompositionRoot::services()
                       loginName(),     stamps_.get()};
     // S6 T11 (D6-17): the session folder an opened attachment is written into, and how it reaches the shell.
     services.attachmentRoot = options_.attachmentRoot;
+    services.faces = faces_.get();   // S8c T2 (D8c-3)
     // S7 T12 (D7-12): and a link's web address -- one `core::followableUri` passed, `http`, `https`, `ftp` or `mailto` --
     // as the address it is; anything else is a file. A drive letter is a one-letter scheme to `QUrl`, so it stays a file.
     services.openExternally = options_.openExternally ? options_.openExternally : [](const QString& path) {

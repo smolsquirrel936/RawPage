@@ -47,6 +47,7 @@ class RenderScheduler;
 }
 namespace text {
 class DocumentIndex;
+class FaceLibrary;
 class SearchEngine;
 }
 }
@@ -128,6 +129,11 @@ struct Services {
     // (`CompositionRoot::Options::stampRoot`) -- a test, a diagnostic run -- and the palette then offers the
     // built-in stamps alone.
     core::ProfileStore* stamps = nullptr;
+
+    // THE FACES DRAWN TEXT IS SET IN (Stage 8c T2, `Stage8c-Scripts-Plan.md` D8c-3): ONE library per process, filled
+    // from the backend's `fontSource`, so a face -- a CJK one is tens of megabytes -- is read once however many windows
+    // and comments use it. Never null in a composed product; its first reader is the layout of typed text (T6).
+    core::text::FaceLibrary* faces = nullptr;
 
     // WHERE AN OPENED ATTACHMENT IS WRITTEN (Stage 6 T11, D6-17): this session's folder,
     // `%LOCALAPPDATA%\RawPage\attachments\<process id>`, written into by `pdf/` alone (`IDocumentBackend::

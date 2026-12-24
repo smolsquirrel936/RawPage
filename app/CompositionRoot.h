@@ -37,6 +37,7 @@
 #include "core/settings/SessionState.h"
 #include "core/settings/Settings.h"
 #include "core/text/DocumentIndex.h"
+#include "core/text/FaceLibrary.h"
 #include "core/text/SearchEngine.h"
 #include "platform/platform.h"
 
@@ -202,6 +203,7 @@ private:
     std::unique_ptr<LogFile>               logFile_;
     std::unique_ptr<platform::Platform>    platform_;
     std::unique_ptr<core::IDocumentBackend> backend_;
+    std::unique_ptr<core::text::FaceLibrary> faces_;   // S8c T2 (D8c-3): from backend_'s font source
 
     std::unique_ptr<core::render::RenderCache>     renderCache_;
     std::unique_ptr<core::render::RenderScheduler> renderScheduler_;

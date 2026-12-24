@@ -292,6 +292,8 @@ add_executable(rawpage_tests
     # it links exactly what this target may, and so it runs under portable-asan too.
     ../roundtrip/tst_roundtrip.cpp   # guide cases A-51 ... A-56
 
+    tst_facelibrary.cpp           # Stage 8c T2 -- Stage 8c guide A-06, A-07, A-08 (D8c-3, D8c-3a): faces read and walked
+
     # THE PARSER ITSELF, compiled in rather than linked from the executable.
     #
     # app/CommandLine is a pure function from a QStringList to an intent -- no filesystem, no Qt
@@ -344,7 +346,9 @@ target_compile_definitions(rawpage_tests PRIVATE
     # tests/gates/CheckQpdf.cmake over the directory; in the BUILD tree, regenerated every run.
     RAWPAGE_WRITTEN_DIR="${CMAKE_BINARY_DIR}/written"
     # Stage 8 T4 (guide A-25): checked-in baselines a case compares against, read at run time like the corpus.
-    RAWPAGE_BASELINES_DIR="${CMAKE_SOURCE_DIR}/tests/baselines")
+    RAWPAGE_BASELINES_DIR="${CMAKE_SOURCE_DIR}/tests/baselines"
+    # Stage 8c T2 (Q1): the OFL faces the stand-in lends under the table's family names (tests/support/TestFaces.h).
+    RAWPAGE_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/tests/fonts")
 
 target_include_directories(rawpage_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 
