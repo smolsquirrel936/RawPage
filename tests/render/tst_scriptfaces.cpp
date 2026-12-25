@@ -11,7 +11,9 @@
 //
 // What this does NOT cover (convention 19): a machine whose faces differ -- an older Windows, a font removed -- which
 // is why the table walks on rather than trusting its first family; and the portable stand-in, `tests/unit/
-// tst_facelibrary.cpp`'s.
+// tst_facelibrary.cpp`'s. On a machine without Meiryo (CI's windows-2025 runner) the check mark's walk does NOT go
+// down the script's own list -- it goes on to every face -- so there the step within the Japanese list is shown only
+// by the portable stand-in.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -114,18 +116,28 @@ TEST_CASE("a character this machine's first family lacks goes down the list", "[
         HanLanguage han;
         const char* lacking;   // the script's first family, which must NOT draw it
         const char* drawnBy;
+        const char* elseBy;    // where the walk goes on to when `drawnBy` is not installed here
     };
+    // Meiryo is one of Windows' Japanese supplemental fonts: this machine has it, and CI's windows-2025 runner walked past
+    // it to every face, where Segoe UI Symbol draws the check mark (run 51659180999, 2026-12-24).
     const std::vector<Walk> walks{
-        {U'\u2714', Script::Hiragana, HanLanguage::Japanese, "Yu Gothic", "Meiryo"},       // down the script's list
-        {U'\u263A', Script::Common, HanLanguage::Simplified, "Segoe UI", "Segoe UI Symbol"}, // down the Common list
-        {U'\u2B50', Script::Latin, HanLanguage::Simplified, "Segoe UI", "Segoe UI Symbol"},  // on to every face
+        {U'\u2714', Script::Hiragana, HanLanguage::Japanese, "Yu Gothic", "Meiryo", "Segoe UI Symbol"}, // the script's list
+        {U'\u263A', Script::Common, HanLanguage::Simplified, "Segoe UI", "Segoe UI Symbol", nullptr},  // the Common list
+        {U'\u2B50', Script::Latin, HanLanguage::Simplified, "Segoe UI", "Segoe UI Symbol", nullptr},   // every face
     };
     for (const Walk& walk : walks) {
         INFO("U+" << std::hex << static_cast<std::uint32_t>(walk.c));
         const auto first = faces.face(QString::fromLatin1(walk.lacking));
         REQUIRE(first);
         REQUIRE_FALSE(first->covers(walk.c));   // the control half: going down is needed
-        CHECK(familyOf(core::text::faceFor(walk.c, walk.script, walk.han, faces)) == QString::fromLatin1(walk.drawnBy));
+        const bool installed = faces.face(QString::fromLatin1(walk.drawnBy)) != nullptr;
+        if (!installed) REQUIRE(walk.elseBy);   // only a walk that names where it goes on to may miss its face
+        const QString expected = QString::fromLatin1(installed ? walk.drawnBy : walk.elseBy);
+        const QString got = familyOf(core::text::faceFor(walk.c, walk.script, walk.han, faces));
+        INFO("expected " << expected.toStdString() << ", drawn by " << got.toStdString());
+        CHECK(got == expected);
+        std::cout << "A-06: U+" << std::hex << static_cast<std::uint32_t>(walk.c) << std::dec << " -> "
+                  << got.toStdString() << (installed ? "" : " (its family is not installed here)") << "\n";
     }
 
     // In no face of the table: none -- what the typed text refuses by name (T6) and a report draws as its code point.

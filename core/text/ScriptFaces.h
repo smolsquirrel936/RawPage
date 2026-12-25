@@ -6,8 +6,9 @@
 // ---------------------------------------------------------------------------------------------
 // Convention 11: the host lends bytes (`FaceLibrary`'s source), never the choice. The families are Windows' own, from
 // the 2026-12-24 measurement that every one of them is installed with Windows 10 and 11 and permits editable
-// embedding; on a machine without one the walk goes on to the next, and in the portable suites the stand-in lends
-// `tests/fonts/`' OFL faces under these names.
+// embedding -- though Meiryo is one of the Japanese supplemental fonts, and CI's Windows Server 2025 runner walked
+// past it as if absent (run 51659180999); on a machine without one the walk goes on to the next, and in the portable
+// suites the stand-in lends `tests/fonts/`' OFL faces under these names.
 //
 //   Latin (beyond Windows-1252), Greek, Cyrillic, Armenian, Georgian, Hebrew, Arabic  -> Segoe UI, Arial, Tahoma, Sylfaen
 //   Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam,

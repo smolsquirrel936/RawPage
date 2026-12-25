@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <set>
 #include <vector>
@@ -137,9 +138,11 @@ std::string EmbeddedFont::baseFont() const
             name.push_back(static_cast<char>(c.unicode()));
     if (name.empty()) name = "RawPageFace";
     // The family's own hash joins the glyphs', so two faces holding the same glyph ids do not share a tag.
-    long long seed = 0;
+    // Unsigned, so the hash wraps rather than overflowing: a long family name overflowed a `long long`, which UBSan
+    // refused (CI run 51659180999). The bits are the ones the wrapping signed sum gave, so no tag changes.
+    std::uint64_t seed = 0;
     for (const char c : name) seed = seed * 131 + static_cast<unsigned char>(c);
-    return subsetTag(seed, glyphs) + "+" + name;
+    return subsetTag(static_cast<long long>(seed), glyphs) + "+" + name;
 }
 
 bool lineDisplayedOutOfOrder(const core::text::ShapedLine& line) noexcept
