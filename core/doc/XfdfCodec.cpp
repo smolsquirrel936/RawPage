@@ -3,6 +3,8 @@
 
 #include "core/doc/XfdfCodec.h"
 
+#include "core/doc/TypedText.h"
+
 #include <QXmlStreamReader>
 
 #include <algorithm>
@@ -639,6 +641,8 @@ struct Reader {
             return;
         }
         a.id = AnnotationId::ofCreated(a.nm);
+        // A free text's `color` is its fill when `<defaultappearance>` carries a stroke colour, as in a PDF (I-04).
+        freeTextFromFileForm(a);
         if (!inReplyTo.isEmpty() && inReplyTo.size() <= kMaxExchangeNameLength)
             a.inReplyTo = AnnotationId::ofCreated(inReplyTo);
         // A pop-up's name is its parent's and `-popup` -- unless a comment of the file already HAS that name, and then
@@ -739,8 +743,11 @@ struct Writer {
         out += QStringLiteral("<contents-richtext>") + body + QStringLiteral("</contents-richtext>\n");
     }
 
-    void annotation(const Annotation& a, const Annotation* popup)
+    void annotation(const Annotation& modelled, const Annotation* popup)
     {
+        // A free text's colours as Acrobat reads them: `color` its fill, the line colour in `<defaultappearance>` as a
+        // stroke colour -- the attribute is `/C` (Stage 8c guide I-04, `core::freeTextInFileForm`).
+        const Annotation a = freeTextInFileForm(modelled);
         const char* element = elementOf(a.subtype);
         if (element == nullptr || a.subtype == AnnotationSubtype::Popup) return;
         out += QLatin1Char('<') + QLatin1String(element);

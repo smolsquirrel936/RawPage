@@ -3,6 +3,8 @@
 
 #include "pdf/ops/AnnotationReader.h"
 
+#include "core/doc/TypedText.h"
+
 #include "pdf/cos/CosObject.h"
 #include "pdf/cos/filters/Filter.h"
 #include "pdf/ops/EmbeddedFileReader.h"
@@ -336,6 +338,9 @@ ParsedEntry parse(cos::XrefTable& table, const CosObject& d)
     a.intent = nameOf(d, "IT");
     a.icon = nameOf(d, "Name");
     a.defaultAppearance = textOf(d, "DA");
+    // A free text's colours as the file holds them, back into the model's (Stage 8c guide I-04): `/C` is its fill when
+    // `/DA` carries a stroke colour, and its line colour in a file written before.
+    core::freeTextFromFileForm(a);
     if (d.find("CreationDate") != nullptr) a.created = core::PdfDate::parse(textOf(d, "CreationDate"));
     if (d.find("M") != nullptr) a.modified = core::PdfDate::parse(textOf(d, "M"));
     if (const CosObject* flags = d.find("F"); flags != nullptr && flags->isNumber()) {

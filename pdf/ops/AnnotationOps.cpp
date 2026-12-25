@@ -3,8 +3,11 @@
 
 #include "pdf/ops/AnnotationOps.h"
 
+#include "core/doc/TypedText.h"
+
 #include <QStringList>
 
+#include <cstring>
 #include <functional>
 #include <vector>
 
@@ -298,8 +301,10 @@ core::Result<CosObject> AnnotationOps::createdDictionary(const Annotation& annot
         {"Type", CosObject::makeName("Annot")},
         {"Subtype", CosObject::makeName(subtype.toStdString())},
     };
+    // A free text's colours as Acrobat reads them (`core::freeTextInFileForm`, Stage 8c guide I-04).
+    const Annotation inFile = core::freeTextInFileForm(annotation);
     for (const Field& field : fields()) {
-        if (std::optional<CosObject> value = field.value(annotation, resolve)) entries.push_back({field.key, std::move(*value)});
+        if (std::optional<CosObject> value = field.value(inFile, resolve)) entries.push_back({field.key, std::move(*value)});
     }
     // `/BS`: the width, and -- since T8 -- the style and the dash array, each only where the model has it.
     if (std::optional<CosObject> bs = borderStyleDictionary(nullptr, Annotation{}, annotation))
@@ -324,8 +329,10 @@ core::Result<CosObject> AnnotationOps::exchangeDictionary(const Annotation& anno
         {"Type", CosObject::makeName("Annot")},
         {"Subtype", CosObject::makeName(subtype.toStdString())},
     };
+    // A free text's colours as Acrobat reads them (`core::freeTextInFileForm`, Stage 8c guide I-04).
+    const Annotation inFile = core::freeTextInFileForm(annotation);
     for (const Field& field : fields()) {
-        if (std::optional<CosObject> value = field.value(annotation, resolve)) entries.push_back({field.key, std::move(*value)});
+        if (std::optional<CosObject> value = field.value(inFile, resolve)) entries.push_back({field.key, std::move(*value)});
     }
     if (std::optional<CosObject> bs = borderStyleDictionary(nullptr, Annotation{}, annotation))
         entries.push_back({"BS", std::move(*bs)});
@@ -337,10 +344,24 @@ CosObject AnnotationOps::editedDictionary(const CosObject& onDisk, const Annotat
                                          const ReferenceResolver& resolve)
 {
     CosObject edited = onDisk;
+    // A free text's colours as Acrobat reads them (`core::freeTextInFileForm`, Stage 8c guide I-04).
+    const Annotation wasInFile = core::freeTextInFileForm(before);
+    const Annotation nowInFile = core::freeTextInFileForm(after);
+    // A free text's `/C`, `/IC` and `/DA` are written together whenever the edit changes anything: one read in the form
+    // written before I-04's fix -- `/C` its line colour, no stroke colour in `/DA` -- holds keys the model's form does
+    // not, and left on disk they would read as the new form's fill once `/DA` was rewritten. An edit that changes
+    // nothing leaves the dictionary as it was (D6-5).
+    const bool freeText = after.subtype == core::AnnotationSubtype::FreeText;
+    bool changed = before.borderWidth != after.borderWidth || before.borderStyle != after.borderStyle
+                   || before.dashPattern != after.dashPattern || before.contents != after.contents;
+    for (const Field& field : fields()) changed = changed || field.value(wasInFile, resolve) != field.value(nowInFile, resolve);
     for (const Field& field : fields()) {
-        const std::optional<CosObject> was = field.value(before, resolve);
-        const std::optional<CosObject> now = field.value(after, resolve);
-        if (was == now) continue;   // unchanged: the key on disk stays exactly as it was written
+        const std::optional<CosObject> was = field.value(wasInFile, resolve);
+        const std::optional<CosObject> now = field.value(nowInFile, resolve);
+        const bool colourKey = freeText && changed
+                               && (std::strcmp(field.key, "C") == 0 || std::strcmp(field.key, "IC") == 0
+                                   || std::strcmp(field.key, "DA") == 0);
+        if (was == now && !colourKey) continue;   // unchanged: the key on disk stays exactly as it was written
         edited = now ? withEntry(edited, field.key, *now) : withoutEntry(edited, field.key);
     }
 

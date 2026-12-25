@@ -24,6 +24,7 @@
 #include "TinyPdf.h"
 #include "core/cmd/RecoveryJournal.h"
 #include "core/cmd/commands/AnnotationCommands.h"
+#include "core/doc/TypedText.h"
 #include "pdf/cos/ContentStreamBuilder.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/ops/AnnotationOps.h"
@@ -522,14 +523,31 @@ TEST_CASE("an edit overwrites only the modelled keys it changes and keeps every 
             Annotation recoloured = before;
             recoloured.color = {0.0, 0.5, 1.0};
             const CosObject edited = pdf::ops::AnnotationOps::editedDictionary(onDisk, before, recoloured);
-            REQUIRE(edited.entries().size() == onDisk.entries().size() + (onDisk.has("C") ? 0 : 1));
-            for (const CosObject::Entry& entry : onDisk.entries()) {
-                INFO("key /" << entry.key);
-                if (entry.key == "C") continue;
-                REQUIRE(edited.find(entry.key) != nullptr);
-                CHECK(*edited.find(entry.key) == *onDisk.find(entry.key));
+            if (before.subtype == core::AnnotationSubtype::FreeText) {
+                // AMENDED 2026-12-25 (Stage 8c guide I-04): a free text's line colour is /DA's STROKE colour and /C is
+                // its fill, as Acrobat reads them -- so a recolour writes /DA, and /C and /IC only as the fill says
+                // (none here); every other key stays as written. The corpus's free texts are in the form written
+                // before, so this also shows one rewritten in the new form.
+                const QString da = pdf::ops::EmbeddedFileReader::decodeTextString(edited.get("DA").text());
+                CHECK(core::strokeColourOf(da) == std::optional<std::vector<double>>(std::vector<double>{0.0, 0.5, 1.0}));
+                CHECK(edited.has("C") == !before.interiorColor.empty());
+                CHECK_FALSE(edited.has("IC"));
+                for (const CosObject::Entry& entry : onDisk.entries()) {
+                    INFO("key /" << entry.key);
+                    if (entry.key == "C" || entry.key == "IC" || entry.key == "DA") continue;
+                    REQUIRE(edited.find(entry.key) != nullptr);
+                    CHECK(*edited.find(entry.key) == *onDisk.find(entry.key));
+                }
+            } else {
+                REQUIRE(edited.entries().size() == onDisk.entries().size() + (onDisk.has("C") ? 0 : 1));
+                for (const CosObject::Entry& entry : onDisk.entries()) {
+                    INFO("key /" << entry.key);
+                    if (entry.key == "C") continue;
+                    REQUIRE(edited.find(entry.key) != nullptr);
+                    CHECK(*edited.find(entry.key) == *onDisk.find(entry.key));
+                }
+                CHECK(edited.get("C").items().size() == 3);
             }
-            CHECK(edited.get("C").items().size() == 3);
 
             // The text: /Contents, and /RC exactly when the dictionary has one; /AP never.
             Annotation retyped = before;

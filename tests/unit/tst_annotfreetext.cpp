@@ -28,11 +28,13 @@
 #include "core/cmd/commands/AnnotationCommands.h"
 #include "core/doc/Stamps.h"
 #include "core/doc/TypedText.h"
+#include "core/doc/XfdfCodec.h"
 #include "core/text/FaceLibrary.h"
 #include "core/text/TextShaper.h"
 #include "pdf/cos/ContentStreamBuilder.h"
 #include "pdf/cos/Lexer.h"
 #include "pdf/cos/XrefRepair.h"
+#include "pdf/ops/AnnotationOps.h"
 #include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
 #include "pdf/ops/EmbeddedFileReader.h"
@@ -808,4 +810,123 @@ TEST_CASE("free text's alignment travels in a journal line and only as left cent
     QJsonObject hostile = json;
     hostile.insert(QStringLiteral("justification"), 7);
     CHECK_FALSE(Annotation::fromJson(hostile));
+}
+
+// ==========================================================================================
+// Stage 8c guide A-37 / I-04 -- free text's colours as Acrobat reads them
+// ==========================================================================================
+
+namespace {
+
+std::optional<std::vector<double>> colour(std::initializer_list<double> values)
+{
+    return std::vector<double>(values);
+}
+
+std::vector<double> numbersOf(const CosObject& array)
+{
+    std::vector<double> out;
+    for (const CosObject& item : array.items()) out.push_back(item.numberValue());
+    return out;
+}
+
+QString daOf(const CosObject& dictionary)
+{
+    return pdf::ops::EmbeddedFileReader::decodeTextString(dictionary.get("DA").text());
+}
+
+} // namespace
+
+TEST_CASE("free text keeps its fill in C and its line colour in DA as Acrobat reads them", "[annotfreetext][8c][8c-A-37]")
+{
+    // Stage 8c guide I-04 (M-01, 2026-12-25): Acrobat redraws a free text it edits from the dictionary, reading `/C` as
+    // its FILL and `/DA`'s stroke colour as its border -- and RawPage's `/C`, the line colour, filled the box with it.
+    // WHAT IT DOES NOT COVER (convention 19): Acrobat itself -- whether it draws what these keys say is M-01's step 3.
+    auto session = tests::openCopy("ordinary/text-a4.pdf");
+    REQUIRE(session);
+    const Annotation plain = typed(FreeTextKind::Box, QStringLiteral("A red box"), core::PdfPoint{72, 760});
+    Annotation filled = typed(FreeTextKind::Box, QStringLiteral("A filled box"), core::PdfPoint{72, 660});
+    filled.interiorColor = {1.0, 1.0, 0.0};
+    const Annotation callout = typed(FreeTextKind::Callout, QStringLiteral("A callout"), core::PdfPoint{330, 760});
+    const Annotation typewriter = typed(FreeTextKind::Typewriter, QStringLiteral("Typewriter"), core::PdfPoint{330, 600});
+    REQUIRE(session->journal->run(std::make_unique<AddAnnotationCommand>(std::vector<Annotation>{plain, filled, callout, typewriter})));
+    ReadBack file(save(*session, QStringLiteral("S8c-I04-colours.pdf")));
+
+    // THE FILE: `/C` only for a fill, never `/IC`, and the line colour as `/DA`'s stroke colour.
+    for (const Annotation* a : {&plain, &callout, &typewriter}) {
+        INFO(a->contents.toStdString());
+        const CosObject d = file.dictionaryOf(a->nm);
+        CHECK_FALSE(d.has("C"));
+        CHECK_FALSE(d.has("IC"));
+        CHECK(core::strokeColourOf(daOf(d)) == colour({1.0, 0.0, 0.0}));
+        // The text's colour is where it was: `/DA`'s fill colour.
+        CHECK(core::DefaultAppearance::parse(daOf(d))->colour == std::vector<double>{1.0, 0.0, 0.0});
+    }
+    const CosObject f = file.dictionaryOf(filled.nm);
+    REQUIRE(f.has("C"));
+    CHECK(numbersOf(f.get("C")) == std::vector<double>{1.0, 1.0, 0.0});
+    CHECK_FALSE(f.has("IC"));
+    CHECK(core::strokeColourOf(daOf(f)) == colour({1.0, 0.0, 0.0}));
+
+    // READ BACK: the model as it was made -- line colour, fill and `/DA` -- for each.
+    for (const Annotation* a : std::initializer_list<const Annotation*>{&plain, &filled, &callout, &typewriter}) {
+        INFO(a->contents.toStdString());
+        const Annotation* back = file.withNm(a->nm);
+        REQUIRE(back != nullptr);
+        CHECK(back->color == a->color);
+        CHECK(back->interiorColor == a->interiorColor);
+        CHECK(back->defaultAppearance == a->defaultAppearance);
+    }
+
+    // ACROBAT'S OWN, as its rewrite in M-01 wrote one: `/C` the fill, `/DA` naming the border's colour first.
+    Annotation acrobat = core::newAnnotation(AnnotationSubtype::FreeText, 0, kAuthor, kNow);
+    acrobat.color = {1.0, 1.0, 0.0};
+    acrobat.defaultAppearance = QStringLiteral("0 G 0 0 0 rg 0 Tc 0 Tw 100 Tz 0 TL 0 Ts 0 Tr /Helv 12 Tf");
+    core::freeTextFromFileForm(acrobat);
+    CHECK(acrobat.color == std::vector<double>{0.0});
+    CHECK(acrobat.interiorColor == std::vector<double>{1.0, 1.0, 0.0});
+    CHECK(acrobat.defaultAppearance.toStdString() == "0 0 0 rg 0 Tc 0 Tw 100 Tz 0 TL 0 Ts 0 Tr /Helv 12 Tf");
+
+    // THE CONTROL (convention 22): one written BEFORE -- RawPage's from Stage 6 to 8c, no stroke colour in `/DA` -- keeps
+    // `/C` as its line colour, so a comment that drew with no fill is not read as filled.
+    Annotation before = core::newAnnotation(AnnotationSubtype::FreeText, 0, kAuthor, kNow);
+    before.color = {0.0, 0.0, 0.0};
+    before.defaultAppearance = QStringLiteral("/Helv 12 Tf 0 0 0 rg");
+    before.contents = QStringLiteral("Written before");
+    Annotation asRead = before;
+    core::freeTextFromFileForm(asRead);
+    CHECK(asRead.color == before.color);
+    CHECK(asRead.interiorColor.empty());
+    CHECK(asRead.defaultAppearance == before.defaultAppearance);
+
+    // AN EDIT REWRITES IT in Acrobat's form -- the stale `/C` goes -- and an edit that changes nothing leaves it (D6-5).
+    const CosObject onDisk = CosObject::makeDictionary({
+        {"Type", CosObject::makeName("Annot")},
+        {"Subtype", CosObject::makeName("FreeText")},
+        {"C", CosObject::makeArray({CosObject::makeReal(0.0), CosObject::makeReal(0.0), CosObject::makeReal(0.0)})},
+        {"DA", CosObject::makeString("/Helv 12 Tf 0 0 0 rg")},
+        {"Contents", CosObject::makeString("Written before")},
+    });
+    const pdf::ops::ReferenceResolver none = [](const core::AnnotationId&) { return std::optional<pdf::cos::CosRef>(); };
+    CHECK(pdf::ops::AnnotationOps::editedDictionary(onDisk, asRead, asRead, none) == onDisk);
+    Annotation retyped = asRead;
+    retyped.contents = QStringLiteral("Edited");
+    const CosObject edited = pdf::ops::AnnotationOps::editedDictionary(onDisk, asRead, retyped, none);
+    CHECK_FALSE(edited.has("C"));
+    CHECK(core::strokeColourOf(daOf(edited)) == colour({0.0, 0.0, 0.0}));
+
+    // XFDF, whose `color` is `/C`: the fill there too, and the line colour in `<defaultappearance>`; read back whole.
+    core::Fdf exchange;
+    exchange.annotations = {filled};
+    const QByteArray xml = core::XfdfCodec::write(exchange);
+    INFO(xml.toStdString());
+    CHECK(xml.contains("color=\"#FFFF00\""));
+    CHECK_FALSE(xml.contains("interior-color"));
+    CHECK(xml.contains(" 1 0 0 RG</defaultappearance>"));
+    core::Result<core::Fdf> back = core::XfdfCodec::read(xml);
+    REQUIRE(back);
+    REQUIRE(back.value().annotations.size() == 1);
+    CHECK(back.value().annotations.front().color == filled.color);
+    CHECK(back.value().annotations.front().interiorColor == filled.interiorColor);
+    CHECK(back.value().annotations.front().defaultAppearance == filled.defaultAppearance);
 }

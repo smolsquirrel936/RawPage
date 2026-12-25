@@ -959,4 +959,157 @@ Result<Annotation> fittedFreeText(const Annotation& a, TypedFont hanFallback)
     return out;
 }
 
+// ---- Free text's colours as a file holds them (Stage 8c guide I-04) ---------------------------------------------
+
+namespace {
+
+// `/DA`'s tokens with where each stands: split on white space and before a `/`, as `DefaultAppearance::parse` splits.
+struct DaToken {
+    qsizetype start = 0;
+    qsizetype end = 0;
+    QString text;
+};
+
+std::vector<DaToken> daTokens(const QString& da)
+{
+    std::vector<DaToken> out;
+    qsizetype start = -1;
+    const auto close = [&](qsizetype at) {
+        if (start >= 0 && at > start) out.push_back(DaToken{start, at, da.mid(start, at - start)});
+        start = -1;
+    };
+    for (qsizetype i = 0; i < da.size(); ++i) {
+        const QChar c = da.at(i);
+        if (c.isSpace()) {
+            close(i);
+        } else if (c == QLatin1Char('/')) {
+            close(i);
+            start = i;
+        } else if (start < 0) {
+            start = i;
+        }
+    }
+    close(da.size());
+    return out;
+}
+
+bool isDaNumber(const QString& token, double* value = nullptr)
+{
+    bool number = false;
+    const double v = token.toDouble(&number);
+    if (!number || !std::isfinite(v)) return false;
+    if (value != nullptr) *value = v;
+    return true;
+}
+
+std::size_t strokeOperands(const QString& op) noexcept
+{
+    if (op == QLatin1String("G")) return 1;
+    if (op == QLatin1String("RG")) return 3;
+    if (op == QLatin1String("K")) return 4;
+    return 0;
+}
+
+// Each stroke colour operator with its operands, as the token range [first, last].
+std::vector<std::pair<std::size_t, std::size_t>> strokeSpans(const std::vector<DaToken>& tokens)
+{
+    std::vector<std::pair<std::size_t, std::size_t>> spans;
+    for (std::size_t i = 0; i < tokens.size(); ++i) {
+        const std::size_t n = strokeOperands(tokens[i].text);
+        if (n == 0 || i < n) continue;
+        bool numbers = true;
+        for (std::size_t k = i - n; k < i; ++k) numbers = numbers && isDaNumber(tokens[k].text);
+        if (numbers) spans.emplace_back(i - n, i);
+    }
+    return spans;
+}
+
+// Each component in its shortest exact spelling, fixed notation -- as the COS writer spells `/C`'s reals -- so the line
+// colour reads back as the very number the model held; `pdfNumber`'s four places would move it.
+QString exactNumber(double value)
+{
+    char buffer[400];
+    const auto result = std::to_chars(buffer, buffer + sizeof buffer, std::isfinite(value) ? value : 0.0,
+                                      std::chars_format::fixed);
+    return QString::fromLatin1(buffer, static_cast<qsizetype>(result.ptr - buffer));
+}
+
+QString strokeOperator(const std::vector<double>& colour)
+{
+    QStringList parts;
+    for (const double v : colour) parts << exactNumber(v);
+    parts << (colour.size() == 1 ? QStringLiteral("G") : colour.size() == 3 ? QStringLiteral("RG") : QStringLiteral("K"));
+    return parts.join(QLatin1Char(' '));
+}
+
+bool isColour(const std::vector<double>& colour) noexcept
+{
+    if (colour.size() != 1 && colour.size() != 3 && colour.size() != 4) return false;
+    return std::all_of(colour.begin(), colour.end(), [](double v) { return std::isfinite(v); });
+}
+
+} // namespace
+
+std::optional<std::vector<double>> strokeColourOf(const QString& da)
+{
+    const std::vector<DaToken> tokens = daTokens(da);
+    const auto spans = strokeSpans(tokens);
+    if (spans.empty()) return std::nullopt;
+    std::vector<double> colour;
+    for (std::size_t k = spans.back().first; k < spans.back().second; ++k) {
+        double v = 0.0;
+        isDaNumber(tokens[k].text, &v);
+        colour.push_back(v);
+    }
+    return colour;
+}
+
+QString withoutStrokeColour(const QString& da)
+{
+    const std::vector<DaToken> tokens = daTokens(da);
+    const auto spans = strokeSpans(tokens);
+    if (spans.empty()) return da;
+    // Cut each span from its first operand to its operator, with the white space after it, and keep the rest as written.
+    QString out;
+    qsizetype from = 0;
+    for (const auto& [first, last] : spans) {
+        out += da.mid(from, tokens[first].start - from);
+        from = tokens[last].end;
+        while (from < da.size() && da.at(from).isSpace()) ++from;
+    }
+    out += da.mid(from);
+    return out.trimmed();
+}
+
+Annotation freeTextInFileForm(const Annotation& a)
+{
+    if (a.subtype != AnnotationSubtype::FreeText) return a;
+    Annotation out = a;
+    out.color = a.interiorColor;   // `/C`: the fill, as Acrobat reads it
+    out.interiorColor.clear();
+    const QString base = withoutStrokeColour(a.defaultAppearance);
+    // NEITHER A LINE COLOUR NOR A FILL: nothing to tell apart, and none written -- `/C`, `/IC` and a stroke colour
+    // absent read back as they were in either convention, where writing black would give the model a colour it lacked.
+    if (a.color.empty() && a.interiorColor.empty()) {
+        out.defaultAppearance = base;
+        return out;
+    }
+    // A fill with no line colour still carries one -- black, what the appearance draws its outline in -- so the fill in
+    // `/C` is never read back as a line colour.
+    const std::vector<double> line = isColour(a.color) ? a.color : std::vector<double>{0.0};
+    out.defaultAppearance = base.isEmpty() ? strokeOperator(line) : base + QLatin1Char(' ') + strokeOperator(line);
+    return out;
+}
+
+void freeTextFromFileForm(Annotation& a)
+{
+    if (a.subtype != AnnotationSubtype::FreeText) return;
+    std::optional<std::vector<double>> stroke = strokeColourOf(a.defaultAppearance);
+    if (!stroke) return;   // written before: `/C` the line colour, `/IC` the fill, as they were read
+    std::vector<double> fill = !a.color.empty() ? a.color : a.interiorColor;
+    a.color = std::move(*stroke);
+    a.interiorColor = std::move(fill);
+    a.defaultAppearance = withoutStrokeColour(a.defaultAppearance);
+}
+
 } // namespace rawpage::core

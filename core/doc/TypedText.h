@@ -274,6 +274,31 @@ std::vector<double> calloutLeader(PdfPoint target, const PdfRect& box);
 // is the person's language, used only when `/DA` names no CJK face.
 Result<Annotation> fittedFreeText(const Annotation& a, TypedFont hanFallback);
 
+// ---- Free text's colours AS A FILE HOLDS THEM (Stage 8c guide I-04, 2026-12-25) ---------------------------------
+//
+// The model holds a free text's LINE colour -- its outline and leader, the text's too as the tools make it -- in
+// `color`, its fill in `interiorColor`, and the text's colour in `/DA`'s fill operator. ACROBAT READS `/C` ON A FREE
+// TEXT AS ITS FILL, and its border's colour as `/DA`'s STROKE colour (`G`, `RG`, `K`): it redraws a free text it edits
+// from the dictionary, so RawPage's `/C`, written as the line colour from Stage 6 T7 until this fix, turned every
+// comment edited in Acrobat into a box filled with its own text's colour (M-01's first walk). So a file now holds:
+//   /C   the fill, and only when there is one;   /IC   nothing;
+//   /DA  the text's operators, and the line colour as a stroke colour -- ALWAYS, black when the model has none, so a
+//        file RawPage writes is never read as the older convention.
+// Read back: a `/DA` that carries a stroke colour is this convention (Acrobat's, and RawPage's from this fix) -- the
+// line colour from it, the fill from `/C` (else `/IC`). One that carries none is a file written before -- RawPage's
+// from Stage 6 to 8c, whose `/C` was always the line colour, and every other producer's the corpus models -- read as
+// before: `/C` the line colour, `/IC` the fill. Such a file is rewritten in this form when RawPage next edits it.
+//
+// Both leave any annotation that is not a free text unchanged. What this does NOT decide: how a reader that is not
+// Acrobat reads `/C` -- PDFium, Firefox and SumatraPDF draw the appearance RawPage wrote, and never redraw it.
+Annotation freeTextInFileForm(const Annotation& a);
+void freeTextFromFileForm(Annotation& a);
+
+// `/DA`'s stroke colour -- the last `G`, `RG` or `K` and its operands -- if it has one.
+std::optional<std::vector<double>> strokeColourOf(const QString& da);
+// `/DA` without any stroke colour operator, the rest of it as written.
+QString withoutStrokeColour(const QString& da);
+
 } // namespace rawpage::core
 
 #endif // RAWPAGE_CORE_DOC_TYPEDTEXT_H
