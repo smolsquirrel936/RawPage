@@ -14,10 +14,13 @@
 > | The layering rule, the licence allowlist, A2, R1 | [`Tech-Stack-Plan.md` §3.3, §4.2, §8.2, §10](./Tech-Stack-Plan.md) |
 > | How Stage 8c is verified | [`Stage8c-Scripts-Testing-Guide.md`](./Stage8c-Scripts-Testing-Guide.md) — written from this plan, **before** the code |
 >
-> **Status:** ⚪ **Written 2026-12-24, before any Stage 8c code.** §0's four questions were put to the user as a
-> proposal the same day and **approved as proposed** (*"Approve and commit, and then start the fix"*), so this is the
-> plan. Stage 8b's sign-off is still owed and is not this stage's: Stage 8c touches no Stage 8b case's code path but the
-> comments summary's (T8), and a 8b walk (M-09) that meets T8's change reads the newer behaviour. **The next action is T1.**
+> **Status:** ✅ **SIGNED OFF by the user 2026-12-25** — T1 … T9 done 2026-12-24 … 2026-12-25, every item of
+> [`Stage8c-Scripts-Testing-Guide.md`](./Stage8c-Scripts-Testing-Guide.md) §9 met (that guide's I-06, S3, open), and
+> `DW-3` closed in `Deferred-Work.md` (§8's last row). **Written 2026-12-24, before any Stage 8c code.** §0's four
+> questions were put to the user as a proposal the same day and **approved as proposed** (*"Approve and commit, and then
+> start the fix"*), so this is the plan. Stage 8b's sign-off is still owed and is not this stage's: Stage 8c touches no
+> Stage 8b case's code path but the comments summary's (T8), and a 8b walk (M-09) that meets T8's change reads the newer
+> behaviour.
 
 ---
 

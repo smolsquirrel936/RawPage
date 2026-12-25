@@ -4,7 +4,8 @@
 > [`Stage8c-Scripts-Plan.md`](./Stage8c-Scripts-Plan.md) **before any Stage 8c code exists** — verification written
 > afterwards only ever confirms whatever got built, including the parts built wrong.
 >
-> **Status:** 🟡 **Written 2026-12-24, after the plan's §0 was answered (all four approved as proposed) and before any
+> **Status:** ✅ **Stage 8c SIGNED OFF by the user 2026-12-25** on §9, every item met; I-06 (S3) open; `DW-3` closed.
+> **Written 2026-12-24, after the plan's §0 was answered (all four approved as proposed) and before any
 > Stage 8c code. T1 (2026-12-24): A-01 and A-02 ✅; A-03 read at T6; A-04 owed to CI. T2 (2026-12-24): A-05, A-06
 > (its face half) and A-07 ✅, A-08 on Windows ✅ and on Linux owed to CI. T3 and T4 (2026-12-24): A-09 … A-12 and
 > A-14 … A-17 ✅; A-13 on Windows (its replay and the gates) ✅, its libFuzzer runs owed to CI. T5 and T6 (2026-12-24):
@@ -432,7 +433,11 @@ Stage 8c is done when **all** of these hold — the plan's §13 as a checklist:
 | 3 | Both presets green, every prior case by name, amended ones listed (A-22) | ✅ 2026-12-25 (A-19, A-33) |
 | 4 | `portable-asan`, `portable-fuzz` and the soak clean on nine targets | ✅ 2026-12-25 — `portable-asan` and `portable-fuzz` (CI run 51706798157 on `3357cf1`, again 51740559102 on `0defc60`); the soak, run 51769786312 on `0defc60`, nine targets clean at 600 s (A-34) |
 | 5 | Golden suite and corpus unchanged (A-19, A-36) | ✅ 2026-12-25 |
-| 6 | §3's readings recorded; `DW-3` closed or narrowed | ✅ 2026-12-25 — §3.1 (A-25), §3.2 (A-35); `DW-3` built, closing with this sign-off |
+| 6 | §3's readings recorded; `DW-3` closed or narrowed | ✅ 2026-12-25 — §3.1 (A-25), §3.2 (A-35); `DW-3` built, and closed at this sign-off |
 | 7 | Every automated case run green by me; **M-01 … M-04 walked and signed off by you** | ✅ 2026-12-25 — the automated half green, the soak read the same day (A-34); **M-01 … M-04 signed off by the user 2026-12-25** (M-02's copying half not walked) |
 | 8 | No open S1 or S2 | ✅ 2026-12-25 — **I-06, raised S2 at M-02, lowered to S3 by the user and open**; I-04 (S2) closed by the user on M-01 step 3's re-walk; I-05 (S2) closed as Acrobat's behaviour on the user's control; I-01 … I-03 (S3) closed |
 | 9 | `Architecture-FileMap.md` and `Implementation-Plan.md` updated with the code | ✅ 2026-12-25 |
+
+**Stage 8c SIGNED OFF by the user 2026-12-25**, every item above met. Carried past it, as the user chose: **I-06** (S3,
+open -- Acrobat's search finds no Thai word in RawPage's drawn text, cause not found) and M-02's copying half, not walked.
+`DW-3` (`Deferred-Work.md`) is closed with it. Next, by the user's plan of 2026-12-24: the re-walk of Stage 8's M-09.
