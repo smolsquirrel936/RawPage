@@ -39,6 +39,7 @@ takes it.
 | **DW-4** | **An annotation burst inside A2's frame budget** -- `Stage6-Annotations-Testing-Guide.md` §3.1's scale for *A2 at Stage 6*, which neither T4's bench nor T15's product reading met | `Stage6-Annotations-Plan.md` **D6-24**, Stage 6 T4 (2026-10-05) and T15 (guide **A-104**), 2026-10-20 | ⚪ **Deferred** by the user, 2026-10-20 (the first of three options); **split 2026-10-29** | **Cause (2), the show step: taken by Stage 7** -- `Stage7-Assembly-Plan.md` §0 **Q4**, task **T4** (approved by the user 2026-10-29); **BUILT at T4, 2026-10-31** (D7-26, D7-27), its verdict -- `Stage7-Assembly-Testing-Guide.md` §3.7 -- read at T5 and T11 by the user's choice -- **both halves NOT TAKEN**: T5's (2026-10-31: +20.9 … +23.8 ms after ~3,600 copied objects) and T11's (2026-11-10: a bookmark rename +16.8 … +18.5 ms), one cause, the inserted pages' dictionaries built again by every compose -- no plan owns that work. **Read again at Stage 7 T14 (2026-11-23), the same cause for decorations** (`Stage7-Assembly-Plan.md` D7-44(j)): with a header on all 900 pages of `pages-900.pdf` NOT yet saved, a rotation's run and compose 16.5 … 18.1 ms against 0.77 with none, the decorations built again by every compose; once saved, 0.78 ms -- a save lets go of every page whose layers the file lists. Measured headless, by a probe not kept. **And at T15 (2026-11-23), for watermarks** (`Stage7-Assembly-Plan.md` D7-45(k)): a text watermark on all 900 pages NOT yet saved, 18.4 … 19.0 ms a later rotation's run and compose, the same cause; saved, 0.85 ms (always shown) and 0.78 ms (print-only) -- the latter after the task read each saved page's watermark groups once a revision instead of every compose (11.84 ms before). Measured headless, by a probe not kept. **Cause (1), the annotated page's tile: unassigned** -- no stage's plan names it |
 | **DW-5** | **Form fields with pages inserted into an open document** -- `Features.md` §5.2's insert and replace, and §5.3's *preserve form fields* for every page command that brings pages from another file, not only a merge | `Stage7-Assembly-Plan.md` **D7-4** as amended at T5 (*the fields come with D7-16 at T10, for merge and insert together*), Stage 7 T10, 2026-11-09 | ⚪ **Deferred** by the user, 2026-11-09 (*merge only*, the first of two options) | **Unassigned** -- no stage's plan names it |
 | **DW-6** | **Word's PDF converter ended with Word** -- after a Cancel or the backstop, no `PDFREFLOW.EXE` left running and RawPage's scratch copy of the document removed from `%TEMP%` | `Stage8-SaveExport-Testing-Guide.md` §8 **I-64** (S3), M-06's re-walk, 2026-12-24 | ⚪ **Deferred** by the user, 2026-12-24 -- to be fixed beside some later change to the same code | **Unassigned** -- no stage's plan names it |
+| **DW-7** | **A comments summary that includes the pages with no comments** -- `Features.md` §4.2's *choose whether the summary includes the pages that have no comments*, for the layouts that place pages | `Stage8-SaveExport-Testing-Guide.md` §8 **I-66** (S3), M-09's walk, 2026-12-26 | ⚪ **Deferred** by the user, 2026-12-26 -- *"Record it only, don't build now"* | **Unassigned** -- no stage's plan names it |
 
 ---
 
@@ -329,5 +330,33 @@ code, with no stage of its own.
 **What is absent:** ending the converter a run caused, and a case -- by hand, with Word -- that finds no
 `PDFREFLOW.EXE` from the run and no `RawPage-office-*` folder after a Cancel. The cause of the small
 `RawPage-office-*` folders seen beside the two large ones (0 … 0.3 MB) was not read.
+
+**Taken by:** --
+
+### DW-7 · A comments summary with the pages that have no comments
+
+**The capability.** `Features.md` §4.2: whoever makes a comments summary chooses whether it includes the pages that
+have no comments -- in the layouts that place pages (*Pages with their comments beside them, joined by lines*;
+*Pages, then their comments on the sheets after them*; *Pages only, with sequence numbers*). *Comments only* places
+no page and is not this entry.
+
+**Why it was deferred.** Raised by the user at Stage 8's M-09, 2026-12-26 (Stage 8 guide **I-66**): the summary of
+their 22-page presentation, whose three comments are all on page 1, held page 1 alone. That is what
+`Stage8-SaveExport-Plan.md` **D8-29** specified and T17 built, so it is not a defect in the build. **The user decided the option
+should exist, and that it is recorded, not built**: *"Add the include-pages-with-no-comments option. Record it
+only, don't build now."*
+
+**What exists today** (checked 2026-12-26):
+
+- `core/doc/CommentSummary`'s `planSummary` places, in each of the three layouts, **a page that has a listed
+  comment** and no other -- "listed" meaning under the Comments pane's filter, so a page whose comments the filter
+  hides is left out too.
+- `ui/dialogs/CommentSummaryDialog` asks the layout and *A new document* or *A CSV file*, and nothing about pages.
+- `commenting/summaryLayout` is the summary's one setting; a print with the summary after
+  (`commenting/printComments`, `summary`) draws the same plan.
+- The CSV has a row per comment, reply and status, so a page with none has no row; this entry does not concern it.
+
+**What is absent:** the choice itself, wherever a summary is made -- the dialog and a print with the summary after
+-- and the case that reads the sheets of a page with no comment.
 
 **Taken by:** --

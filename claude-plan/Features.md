@@ -810,6 +810,7 @@ still resolves. `platform::ISpeech`, `platform/win/WinSpeech` and `ui/shell/Read
 - Report comments that could not be migrated.
 - Create a comments summary in a chosen layout: document and comments with connector lines, document and comments on separate pages, comments only, document only with sequence numbers.
 - Choose which comment types and which filter the summary includes.
+- Choose whether the summary includes the pages that have no comments (the user's decision, 2026-12-26; `Deferred-Work.md` `DW-7`).
 - Print the document with comments, or with the summary appended.
 - Number comments sequentially for reference in discussion.
 
