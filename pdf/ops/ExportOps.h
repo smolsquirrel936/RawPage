@@ -45,6 +45,8 @@
 #include <string_view>
 #include <vector>
 
+class QDateTime;
+
 namespace rawpage::pdf::ops {
 
 class ExportOps {
@@ -91,9 +93,19 @@ public:
     static core::Result<qint64> writeFlowFiles(const core::FlowFiles& files, const QString& path, bool overwrite);
     // Stage 8 T15 (D8-27): `IDocumentBackend::convertThroughOffice` -- the copy into a scratch folder of its own under the
     // system's temporary folder, the conversion asked there, its file put at `path` by `writeFlowFiles`, the folder
-    // removed whatever happens.
+    // removed whatever happens. Since Stage 8 guide I-64 (`Deferred-Work.md` DW-6): a folder that cannot be removed --
+    // something still holds a file in it -- is logged, not passed over in silence; and each conversion first sweeps the
+    // folders earlier runs left (`sweepOfficeScratch`, older than `kOfficeScratchStaleSeconds`).
     static core::Result<qint64> convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert,
                                                      const QString& path, bool overwrite);
+    // The scratch folders' names begin so, under the system's temporary folder.
+    static constexpr const char* kOfficeScratchPrefix = "RawPage-office-";
+    // An HOUR: no conversion uses its folder that long -- the bridge's backstop ends Word at ten minutes
+    // (`WinOfficeBridge::kDeadline`) -- so a folder older is one nothing will remove but this.
+    static constexpr int kOfficeScratchStaleSeconds = 3600;
+    // Removes every folder under `root` named `kOfficeScratchPrefix`... and last changed before `olderThan`, with what it
+    // holds; a folder something still holds a file in is left for the next sweep. Answers how many went.
+    static int sweepOfficeScratch(const QString& root, const QDateTime& olderThan);
 };
 
 } // namespace rawpage::pdf::ops

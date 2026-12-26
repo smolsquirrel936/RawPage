@@ -131,8 +131,8 @@ struct StandInWord final : platform::IOfficeBridge {
     }
 };
 
-// The Words running, by process id: what a run must leave as it found.
-std::set<DWORD> wordProcesses()
+// The processes of one image running, by process id: what a run must leave as it found.
+std::set<DWORD> processesNamed(const wchar_t* image)
 {
     std::set<DWORD> out;
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -140,9 +140,20 @@ std::set<DWORD> wordProcesses()
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof(entry);
     for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry))
-        if (lstrcmpiW(entry.szExeFile, L"WINWORD.EXE") == 0) out.insert(entry.th32ProcessID);
+        if (lstrcmpiW(entry.szExeFile, image) == 0) out.insert(entry.th32ProcessID);
     CloseHandle(snapshot);
     return out;
+}
+
+std::set<DWORD> wordProcesses() { return processesNamed(L"WINWORD.EXE"); }
+// Word's PDF converter, which the system starts at Word's asking (Stage 8 guide I-64).
+std::set<DWORD> converterProcesses() { return processesNamed(L"PDFREFLOW.EXE"); }
+
+bool anyNew(const std::set<DWORD>& now, const std::set<DWORD>& before)
+{
+    for (const DWORD pid : now)
+        if (before.count(pid) == 0U) return true;
+    return false;
 }
 
 } // namespace
@@ -497,4 +508,69 @@ TEST_CASE("word export I-59: a cancel ends Word and answers cancelled", "[.][A-8
     CHECK(timer.elapsed() - askedAt < 10000);   // ending Word and joining its thread, not Word's whole conversion
     CHECK_FALSE(QFileInfo::exists(target));
     CHECK(wordProcesses() == before);
+}
+
+// STAGE 8 GUIDE I-64, BY HAND (`"[A-161-word]"`, `Deferred-Work.md` DW-6): Word's converter does not outlive the run. A
+// Cancel asked only once `PDFREFLOW.EXE` from THIS run is seen -- over `text-900.pdf`, which Word takes long enough over --
+// so the case proves something only when a converter was there to be left (REQUIRED, convention 7). After it: no
+// converter and no Word from the run, and no scratch folder. Then a small file converted to the end -- the path a person
+// takes most -- leaves no converter either, and how long the run took is said.
+TEST_CASE("word export I-64: a cancel while Word's converter works leaves no converter and no scratch folder", "[.][A-161-word]")
+{
+    platform::win::WinOfficeBridge bridge;
+    if (!bridge.isAvailable(platform::IOfficeBridge::Application::Word)) SKIP("Microsoft Word is not installed");
+    const std::set<DWORD> words = wordProcesses();
+    const std::set<DWORD> converters = converterProcesses();
+    Product product;
+    product.open("ordinary/text-900.pdf");
+    const QString target = QDir(product.scratch.path()).filePath(QStringLiteral("cancelled.docx"));
+    auto source = product.root->services().backend.rewriteSource(product.document()->handle());
+    REQUIRE(source);
+    QElapsedTimer timer;
+    timer.start();
+    qint64 seenAt = -1;
+    QString folder;
+    const core::Result<qint64> made = product.root->services().backend.convertThroughOffice(
+        *source.value(),
+        [&](const QString& pdf, const QString& output) {
+            folder = QFileInfo(pdf).absolutePath();
+            return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output, [&] {
+                if (seenAt < 0 && anyNew(converterProcesses(), converters)) seenAt = timer.elapsed();
+                return seenAt >= 0 || timer.elapsed() > 120000;
+            });
+        },
+        target, true);
+    WARN("converter seen at " << seenAt << " ms, ended after " << timer.elapsed() << " ms");
+    REQUIRE(seenAt >= 0);   // THE CONTROL: a converter from this run was there to be left
+    REQUIRE_FALSE(made);
+    CHECK(QLatin1String(made.error().messageKey) == QLatin1String("error.office.cancelled"));
+    CHECK_FALSE(QFileInfo::exists(target));
+    CHECK(wordProcesses() == words);
+    CHECK(converterProcesses() == converters);
+    REQUIRE_FALSE(folder.isEmpty());
+    CHECK_FALSE(QFileInfo::exists(folder));
+
+    // TO THE END: a small file, not cancelled.
+    product.open("export/report.pdf");
+    const QString written = QDir(product.scratch.path()).filePath(QStringLiteral("report.docx"));
+    auto small = product.root->services().backend.rewriteSource(product.document()->handle());
+    REQUIRE(small);
+    timer.restart();
+    bool seen = false;
+    const core::Result<qint64> converted = product.root->services().backend.convertThroughOffice(
+        *small.value(),
+        [&](const QString& pdf, const QString& output) {
+            folder = QFileInfo(pdf).absolutePath();
+            return bridge.convertFromPdf(pdf, platform::IOfficeBridge::Application::Word, output, [&] {
+                seen = seen || anyNew(converterProcesses(), converters);
+                return false;
+            });
+        },
+        written, true);
+    WARN("to the end in " << timer.elapsed() << " ms, a converter seen " << seen);
+    REQUIRE(converted);
+    CHECK(QFileInfo::exists(written));
+    CHECK(wordProcesses() == words);
+    CHECK(converterProcesses() == converters);
+    CHECK_FALSE(QFileInfo::exists(folder));
 }

@@ -14,8 +14,10 @@
 #include "SaveSession.h"
 #include "core/export/ImageExport.h"
 #include "pdf/ops/DocumentRewriter.h"
+#include "pdf/ops/ExportOps.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -32,6 +34,10 @@
 
 #include <png.h>
 #include <tiffio.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 using namespace rawpage;
 
@@ -234,7 +240,7 @@ TEST_CASE("exportops every image of images-every-kind is exported once, as it is
         auto read = readTiff(file(image));
         REQUIRE(read);
         if (QLatin1String(name) == QLatin1String("Stencil"))
-            for (unsigned char& byte : read->samples) byte = static_cast<unsigned char>(~byte);
+            for (unsigned char& sample : read->samples) sample = static_cast<unsigned char>(~sample);
         CHECK(sha(read->samples) == named.at(QLatin1String(name)).value(QLatin1String("decodedSha256")).toString());
     }
     // A soft mask as alpha: the colour the image's, the alpha the mask's.
@@ -353,4 +359,80 @@ TEST_CASE("exportops an encrypted document is refused by the first-party reader'
     REQUIRE_FALSE(refused);
     CHECK(QLatin1String(refused.error().messageKey) == QLatin1String("error.pdf.encrypted"));
     CHECK(QDir(dir.path()).entryList(QDir::Files).isEmpty());
+}
+
+// =============================================================================================
+// Stage 8 guide I-64 (`Deferred-Work.md` DW-6) -- A-161's headless half: the office scratch folder does not outlive its run
+// =============================================================================================
+//
+// WHAT IT DOES NOT COVER (convention 19): Word, and the converter Word leaves running -- the bridge's ending of it is
+// A-161's by-hand half (`tests/composition/tst_wordexportproduct.cpp`, `[A-88-cancel]`), on a machine with Word. Here a
+// stand-in conversion stands in for Word, and a handle this case holds stands in for the converter's.
+
+TEST_CASE("exportops the office scratch folder is gone after a conversion that wrote and one that failed", "[exportops][A-161][S8-I-64]")
+{
+    QTemporaryDir out;
+    REQUIRE(out.isValid());
+    for (const bool fails : {false, true}) {
+        INFO("fails " << fails);
+        auto source = pdf::ops::DocumentRewriter::Source::open(tests::readAllBytes(tests::corpusFile("ordinary/text-a4.pdf")), {});
+        REQUIRE(source);
+        QString folder;
+        const core::Result<qint64> made = pdf::ops::ExportOps::convertThroughOffice(
+            *source.value(),
+            [&](const QString& pdf, const QString& output) -> core::Result<QString> {
+                folder = QFileInfo(pdf).absolutePath();
+                CHECK(QFileInfo(folder).fileName().startsWith(QLatin1String(pdf::ops::ExportOps::kOfficeScratchPrefix)));
+                QFile written(output);
+                REQUIRE(written.open(QIODevice::WriteOnly));
+                written.write("converted");
+                written.close();
+                if (fails) return core::Error{core::ErrorCode::Cancelled, QLatin1String("error.office.cancelled"), QString()};
+                return output;
+            },
+            out.filePath(QStringLiteral("made.docx")), true);
+        CHECK(static_cast<bool>(made) == !fails);
+        REQUIRE_FALSE(folder.isEmpty());
+        CHECK_FALSE(QFileInfo::exists(folder));   // the copy, what the conversion wrote and the folder: all gone
+    }
+}
+
+TEST_CASE("exportops the sweep removes office scratch folders older than its bound and nothing else", "[exportops][A-161][S8-I-64]")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir dir(root.path());
+    const auto make = [&](const QString& name, bool withFile) {
+        REQUIRE(dir.mkpath(name));
+        if (!withFile) return;
+        QFile file(dir.filePath(name + QStringLiteral("/document.pdf")));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write("%PDF-1.7");
+    };
+    make(QStringLiteral("RawPage-office-aaaaaa"), true);
+    make(QStringLiteral("RawPage-office-bbbbbb"), false);
+    make(QStringLiteral("Other-office-cccccc"), true);   // not RawPage's: never touched
+    // THE CONTROL: nothing older than an hour ago, nothing removed -- a conversion now running keeps its folder.
+    const QDateTime now = QDateTime::currentDateTime();
+    CHECK(pdf::ops::ExportOps::sweepOfficeScratch(root.path(), now.addSecs(-pdf::ops::ExportOps::kOfficeScratchStaleSeconds)) == 0);
+    CHECK(dir.exists(QStringLiteral("RawPage-office-aaaaaa")));
+    CHECK(dir.exists(QStringLiteral("RawPage-office-bbbbbb")));
+    // Every RawPage folder changed before the bound goes, with what it holds; the other stays.
+    CHECK(pdf::ops::ExportOps::sweepOfficeScratch(root.path(), now.addSecs(60)) == 2);
+    CHECK_FALSE(dir.exists(QStringLiteral("RawPage-office-aaaaaa")));
+    CHECK_FALSE(dir.exists(QStringLiteral("RawPage-office-bbbbbb")));
+    CHECK(dir.exists(QStringLiteral("Other-office-cccccc")));
+#ifdef _WIN32
+    // A FILE HELD OPEN, as the converter held the copy (I-64): the folder stays, and the next sweep takes it once let go.
+    make(QStringLiteral("RawPage-office-held"), true);
+    const QString held = QDir::toNativeSeparators(dir.filePath(QStringLiteral("RawPage-office-held/document.pdf")));
+    HANDLE handle = CreateFileW(reinterpret_cast<const wchar_t*>(held.utf16()), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+                                FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(handle != INVALID_HANDLE_VALUE);
+    CHECK(pdf::ops::ExportOps::sweepOfficeScratch(root.path(), QDateTime::currentDateTime().addSecs(60)) == 0);
+    CHECK(QFileInfo::exists(dir.filePath(QStringLiteral("RawPage-office-held/document.pdf"))));
+    CloseHandle(handle);
+    CHECK(pdf::ops::ExportOps::sweepOfficeScratch(root.path(), QDateTime::currentDateTime().addSecs(60)) == 1);
+    CHECK_FALSE(dir.exists(QStringLiteral("RawPage-office-held")));
+#endif
 }

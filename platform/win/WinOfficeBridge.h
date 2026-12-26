@@ -18,6 +18,12 @@
 //     call then fails, and the thread is joined. A Word a person started in the same seconds would look the same; nothing
 //     tells two new Words apart, and that is said here rather than guessed at.
 //   * NO WORD LEFT: after success or failure, the Word this run started is given a few seconds to quit and is then ended.
+//   * NO CONVERTER LEFT (Stage 8 guide I-64, `Deferred-Work.md` DW-6): Word opens a PDF through `PDFREFLOW.EXE -Embedding`,
+//     a COM server the SYSTEM starts at Word's asking -- not Word's child, so ending Word leaves it running, holding the
+//     scratch copy open for hours (measured 2026-12-24: one from 05:31 still running at 09:20). It is listed by name before
+//     and after like Word: on a Cancel or the deadline every converter that APPEARED since the run began is ended with
+//     Word, and after any run one still there a few seconds after Word is gone is ended. A converter a person's own Word
+//     asked for in the same seconds would look the same, as a new Word would.
 //
 // IT WRITES NO FILE ITSELF: it hands Word two paths -- a copy of the document in a scratch folder and where to save --
 // and Word writes. The copy, the scratch folder and putting the result where the person asked are `pdf/ops/`'s

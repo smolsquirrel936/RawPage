@@ -133,7 +133,8 @@ core::Result<PrintDialog::Offer> MainWindow::printOffer(DocumentWindow* document
     offer.document.selected = selectedPagesOf(*document);
     offer.comments = services_.settings.get(core::keys::commenting::printComments);
     // S8 T17: the summary's sheets, where the pane lists anything to summarize.
-    if (core::Result<SummaryMade> summary = summaryOf(document, services_.settings.get(core::keys::commenting::summaryLayout)); summary)
+    if (core::Result<SummaryMade> summary = summaryOf(document, services_.settings.get(core::keys::commenting::summaryLayout),
+                                                         services_.settings.get(core::keys::commenting::summaryAllPages)); summary)
         for (const core::ReportSheet& sheet : summary.value().plan.report.sheets) offer.summarySheets.push_back(sheet.size);
     if (const core::Permissions* permissions = services_.backend.permissions(document->handle()); permissions != nullptr)
         offer.dpiCap = std::min(offer.dpiCap, permissions->printDpiCap());
@@ -210,7 +211,8 @@ core::Status MainWindow::printDocument(DocumentWindow* document)
     }
     std::optional<PagePrinter::Appendix> appendix;
     if (plan.value().appendedPages > 0) {
-        core::Result<SummaryMade> summary = summaryOf(document, services_.settings.get(core::keys::commenting::summaryLayout));
+        core::Result<SummaryMade> summary = summaryOf(document, services_.settings.get(core::keys::commenting::summaryLayout),
+                                                         services_.settings.get(core::keys::commenting::summaryAllPages));
         if (!summary) return refuse(summary.error());
         if (summary.value().plan.report.sheets.size() != static_cast<std::size_t>(plan.value().appendedPages))
             return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.print.documentChanged"), QString()});

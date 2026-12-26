@@ -68,10 +68,11 @@ std::string digestOf(const QString& path)
     return QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex().toStdString();
 }
 
-ui::CommentSummaryDialog::Choice asDocument(core::SummaryLayout layout)
+ui::CommentSummaryDialog::Choice asDocument(core::SummaryLayout layout, bool allPages = false)
 {
     ui::CommentSummaryDialog::Choice out;
     out.layout = layout;
+    out.allPages = allPages;
     return out;
 }
 
@@ -152,7 +153,7 @@ TEST_CASE("summary through the window: a new untitled document, the source uncha
           == ui::catalog::translate(ui::catalog::key::SummarySuggestedName).arg(QStringLiteral("comments-many")) + QStringLiteral(".pdf"));
     CHECK(made->pageCount() == product.window->lastSummary()->sheets);
     // As the plan made it: the same content and layout, planned again here.
-    core::Result<ui::MainWindow::SummaryMade> again = product.window->summaryOf(source, core::SummaryLayout::Separate);
+    core::Result<ui::MainWindow::SummaryMade> again = product.window->summaryOf(source, core::SummaryLayout::Separate, false);
     REQUIRE(again);
     CHECK(static_cast<int>(again.value().plan.report.sheets.size()) == made->pageCount());
     // The layout written back; the source unchanged in its file, its undo and its dirty state.
@@ -276,7 +277,7 @@ TEST_CASE("summary through the window: printed with its comments, without, or wi
     for (const core::SummaryLayout layout : {core::SummaryLayout::CommentsOnly, core::SummaryLayout::Connectors}) {
         INFO(core::summaryLayoutName(layout));
         product.root->services().settings.set(core::keys::commenting::summaryLayout, layout);
-        core::Result<ui::MainWindow::SummaryMade> summary = product.window->summaryOf(document, layout);
+        core::Result<ui::MainWindow::SummaryMade> summary = product.window->summaryOf(document, layout, false);
         REQUIRE(summary);
         const int sheets = static_cast<int>(summary.value().plan.report.sheets.size());
         core::Result<ui::PrintDialog::Offer> offer = product.window->printOffer(document);
@@ -329,5 +330,70 @@ TEST_CASE("summary through the window: printed with its comments, without, or wi
         // Reversed: the summary's last sheet first.
         REQUIRE(!plan.value().sides.front().placements.empty());
         CHECK(plan.value().sides.front().placements.front().page == pages + static_cast<int>(offer.value().summarySheets.size()) - 1);
+    }
+}
+
+// Stage 8 guide I-66 (`Deferred-Work.md` DW-7) -- A-162's window half: the pages with no listed comment placed when the
+// person says so, the answer written back to `commenting/summaryAllPages`, and a print with the summary after drawing it so.
+// comments-many's every page carries comments; the pane's status filter lists the three Ana Lima accepted, on pages 1, 6
+// and 11, so the other twelve are pages with no listed comment.
+TEST_CASE("summary through the window: every page when asked, written back, and printed so", "[summaryproduct][A-162][S8-I-66]")
+{
+    Answers reset;
+    Product product;
+    product.open("export/comments-many.pdf");
+    ui::DocumentWindow* source = product.document();
+    REQUIRE(source->pageCount() == 15);
+    ui::CommentsPane* pane = product.window->commentsPane();
+    REQUIRE(pane != nullptr);
+    pane->setStatusFilter({QStringLiteral("Accepted")});
+    REQUIRE(source->journal()->document().annotations().query(pane->filter(), pane->sortKey()).size() == 3);
+    core::Settings& settings = product.root->services().settings;
+    REQUIRE_FALSE(settings.get(core::keys::commenting::summaryAllPages));   // the default: D8-29 as T17 built it
+
+    const auto summarize = [&](const ui::CommentSummaryDialog::Choice& choice) {
+        product.window->activateDocument(0);
+        product.settle();
+        REQUIRE(product.window->currentDocument() == source);
+        ui::MainWindow::setSummaryAnswerForTesting(choice);
+        product.root->services().actions.dispatch(ActionId::CommentSummarize, core::KeyContext::Viewer);
+        product.settle();
+        REQUIRE(product.window->lastSummary().has_value());
+        CHECK(product.window->lastSummary()->comments == 3);
+        return product.window->lastSummary()->sheets;
+    };
+    // THE CONTROL: not asked, the three pages.
+    CHECK(summarize(asDocument(core::SummaryLayout::PagesNumbered, false)) == 3);
+    CHECK_FALSE(settings.get(core::keys::commenting::summaryAllPages));
+    // Asked: every page, a sheet each, and the answer written back.
+    CHECK(summarize(asDocument(core::SummaryLayout::PagesNumbered, true)) == 15);
+    CHECK(settings.get(core::keys::commenting::summaryAllPages));
+    ui::DocumentWindow* made = product.window->currentDocument();
+    REQUIRE(made != source);
+    CHECK(made->pageCount() == 15);
+
+    // A CSV asks nothing about pages: the setting is left as it was.
+    ui::CommentSummaryDialog::Choice csv;
+    csv.csv = true;
+    csv.allPages = false;
+    csv.path = QDir(product.scratch.path()).filePath(QStringLiteral("accepted.csv"));
+    summarize(csv);
+    CHECK(settings.get(core::keys::commenting::summaryAllPages));
+
+    // PRINTED WITH THE SUMMARY AFTER: the offer's sheets follow the setting, as `comment.summarize` makes them.
+    product.window->activateDocument(0);
+    product.settle();
+    settings.set(core::keys::commenting::summaryLayout, core::SummaryLayout::Separate);
+    for (const bool allPages : {false, true}) {
+        INFO("every page " << allPages);
+        settings.set(core::keys::commenting::summaryAllPages, allPages);
+        core::Result<ui::MainWindow::SummaryMade> summary = product.window->summaryOf(source, core::SummaryLayout::Separate, allPages);
+        REQUIRE(summary);
+        const std::size_t sheets = summary.value().plan.report.sheets.size();
+        core::Result<ui::PrintDialog::Offer> offer = product.window->printOffer(source);
+        REQUIRE(offer);
+        CHECK(offer.value().summarySheets.size() == sheets);
+        // Separate: each listed page and its list -- and, asked, one sheet for each of the twelve others.
+        CHECK(sheets == (allPages ? 6U + 12U : 6U));
     }
 }

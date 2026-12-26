@@ -5068,6 +5068,10 @@
         <translation>僅頁面，附序號</translation>
     </message>
     <message>
+        <source>prefs.setting.commenting.summaryAllPages</source>
+        <translation>註解摘要包含沒有註解的頁面</translation>
+    </message>
+    <message>
         <source>prefs.group.measuring</source>
         <translation>測量</translation>
     </message>
@@ -10727,6 +10731,10 @@
     <message>
         <source>summary.layout.pagesNumbered</source>
         <translation>僅頁面，附序號</translation>
+    </message>
+    <message>
+        <source>summary.allPages</source>
+        <translation>包含沒有註解的頁面</translation>
     </message>
     <message>
         <source>summary.make</source>

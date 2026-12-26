@@ -1,5 +1,6 @@
 #include "pdf/ops/ExportOps.h"
 
+#include "core/Log.h"
 #include "core/doc/Attachments.h"
 #include "pdf/cos/CosObject.h"
 #include "pdf/cos/XrefRepair.h"
@@ -12,6 +13,7 @@
 #include "pdf/ops/OptimizeOps.h"
 #include "pdf/ops/PageOps.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -757,15 +759,44 @@ core::Result<qint64> ExportOps::writeFlowFiles(const core::FlowFiles& files, con
     return written + static_cast<qint64>(files.main.size());
 }
 
+int ExportOps::sweepOfficeScratch(const QString& root, const QDateTime& olderThan)
+{
+    int removed = 0;
+    const QFileInfoList found = QDir(root).entryInfoList({QString::fromLatin1(kOfficeScratchPrefix) + QLatin1Char('*')},
+                                                         QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
+    for (const QFileInfo& folder : found) {
+        if (folder.isSymLink() || !(folder.lastModified() < olderThan)) continue;
+        if (QDir(folder.absoluteFilePath()).removeRecursively()) ++removed;
+    }
+    return removed;
+}
+
 core::Result<qint64> ExportOps::convertThroughOffice(core::RewriteSource& source, const core::OfficeConversion& convert,
                                                     const QString& path, bool overwrite)
 {
     const QFileInfo target(path);
     if (!target.absoluteDir().exists()) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), path};
     if (!overwrite && target.exists()) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.export.exists"), target.fileName()};
+    // Whatever an earlier run could not remove -- its copy held by a converter since ended, or a process killed before it
+    // got there (Stage 8 guide I-64) -- once no conversion could still be using it.
+    const int swept = sweepOfficeScratch(QDir::tempPath(), QDateTime::currentDateTime().addSecs(-kOfficeScratchStaleSeconds));
+    if (swept > 0) {
+        RAWPAGE_LOG_INFO(core::LogSubsystem::Batch) << "office: removed" << swept << "scratch folder(s) earlier runs left";
+    }
     // Removed when this returns, whatever it returns -- and with it the copy and anything the converter left beside it.
-    QTemporaryDir scratch(QDir(QDir::tempPath()).filePath(QStringLiteral("RawPage-office-XXXXXX")));
+    QTemporaryDir scratch(QDir(QDir::tempPath()).filePath(QString::fromLatin1(kOfficeScratchPrefix) + QStringLiteral("XXXXXX")));
     if (!scratch.isValid()) return core::Error{core::ErrorCode::IoFailure, QLatin1String("error.export.writeFailed"), scratch.errorString()};
+    // NOT SILENT (I-64): a folder that cannot be removed is said, and the next conversion's sweep takes it.
+    struct Said {
+        QTemporaryDir& scratch;
+        ~Said()
+        {
+            if (!scratch.remove()) {
+                RAWPAGE_LOG_WARNING(core::LogSubsystem::Batch) << "office: scratch folder not removed, something holds a file in it:"
+                                                               << scratch.path();
+            }
+        }
+    } said{scratch};
     const QString copy = scratch.filePath(QStringLiteral("document.pdf"));
     const core::Result<core::RewriteReport> written = source.write(core::RewriteOptions{}, copy, {});
     if (!written) return written.error();

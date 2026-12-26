@@ -810,8 +810,9 @@ public:
         core::SummaryPlan plan;
     };
     // The summary of `document` -- which must be the one the Comments pane shows, whose filter and order it takes -- laid
-    // out in `layout`. Refused by `core::planSummary`'s keys, and `error.command.noSink` for a document with no model.
-    core::Result<SummaryMade> summaryOf(DocumentWindow* document, core::SummaryLayout layout) const;
+    // out in `layout`, with every page when `allPages` (Stage 8 guide I-66). Refused by `core::planSummary`'s keys, and
+    // `error.command.noSink` for a document with no model.
+    core::Result<SummaryMade> summaryOf(DocumentWindow* document, core::SummaryLayout layout, bool allPages) const;
     core::SummaryWords summaryWordsFor(const DocumentWindow& document) const;
     core::Status summarizeComments(DocumentWindow* document, const CommentSummaryDialog::Choice& choice);
     // A case's answers (convention 16): the dialog's choice, and whether to replace a CSV file there. Unset: a person is

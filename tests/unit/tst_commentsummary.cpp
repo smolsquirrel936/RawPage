@@ -683,3 +683,111 @@ TEST_CASE("summary documents read back with one page a sheet and the listed comm
         }
     }
 }
+
+// =============================================================================================
+// Stage 8 guide I-66 (`Deferred-Work.md` DW-7) -- A-162: the pages with no comment, placed when asked
+// =============================================================================================
+
+namespace {
+
+// The pages each sheet places, in sheet order, a page placed again on a continuation sheet counted once.
+std::vector<int> pagesInOrder(const core::SummaryPlan& plan)
+{
+    std::vector<int> out;
+    for (const core::ReportSheet& sheet : plan.report.sheets)
+        for (const core::ReportPlacedPage& page : sheet.pages)
+            if (out.empty() || out.back() != page.page) out.push_back(page.page);
+    return out;
+}
+
+core::SummaryPlan planWith(const std::vector<core::SummaryPage>& pages, const core::SummaryContent& content, SummaryLayout layout,
+                           bool allPages)
+{
+    core::SummaryOptions options;
+    options.layout = layout;
+    options.allPages = allPages;
+    auto plan = core::planSummary(content, pages, options, words());
+    INFO((plan ? std::string() : std::string(plan.error().messageKey.data())));
+    REQUIRE(plan);
+    return std::move(plan).value();
+}
+
+} // namespace
+
+TEST_CASE("summary with every page places the pages with no listed comment too, in page order", "[commentsummary][A-162][S8-I-66]")
+{
+    // comments-many's 15 pages all carry comments; the pane's filter leaves three listed (`Filter::pages`), so the other
+    // twelve are pages with no listed comment -- "no comment" in the pane's sense, as the header says.
+    Corpus corpus("export/comments-many.pdf");
+    REQUIRE(corpus.pages.size() == 15);
+    core::AnnotationStore::Filter three;
+    three.pages = {2, 7, 11};
+    const core::SummaryContent content = contentOf(corpus, three);
+    std::set<int> listed;
+    for (const core::SummaryItem& item : content.items) listed.insert(item.page);
+    REQUIRE(listed == std::set<int>{2, 7, 11});
+    std::vector<int> every(15);
+    for (int p = 0; p < 15; ++p) every[static_cast<std::size_t>(p)] = p;
+
+    for (const SummaryLayout layout : kLayouts) {
+        INFO(core::summaryLayoutName(layout));
+        const core::SummaryPlan off = planWith(corpus.pages, content, layout, false);
+        const core::SummaryPlan on = planWith(corpus.pages, content, layout, true);
+        // The same comments, rows, tags and lines either way: the option adds pages, never a comment.
+        CHECK(on.rows.size() == off.rows.size());
+        CHECK(on.tags.size() == off.tags.size());
+        CHECK(on.connectors.size() == off.connectors.size());
+        const std::vector<QString> onTexts = sheetTexts(on);
+        CHECK(onTexts.front().contains(QStringLiteral("%1 comments on %2 pages").arg(content.items.size()).arg(3)));
+        if (layout == SummaryLayout::CommentsOnly) {
+            // Places no page, and the option asks nothing of it.
+            CHECK(pagesInOrder(on).empty());
+            CHECK(on.report.sheets.size() == off.report.sheets.size());
+            CHECK(sheetTexts(on) == sheetTexts(off));
+            continue;
+        }
+        // THE CONTROL: off, D8-29 as T17 built it -- the three pages and no other.
+        CHECK(pagesInOrder(off) == std::vector<int>{2, 7, 11});
+        // On: every page, in page order, each on ONE sheet of its own more than off (Separate lists nothing after it).
+        CHECK(pagesInOrder(on) == every);
+        CHECK(on.report.sheets.size() == off.report.sheets.size() + 12);
+        CHECK(on.pagesPlaced == off.pagesPlaced + 12);
+        for (std::size_t s = 0; s < on.report.sheets.size(); ++s) {
+            const core::ReportSheet& sheet = on.report.sheets[s];
+            if (sheet.pages.empty()) continue;
+            const int page = sheet.pages.front().page;
+            if (listed.count(page) != 0U) continue;
+            INFO("sheet " << s + 1 << ", page " << page + 1);
+            // A page with no listed comment: its heading, the page, and nothing of comments -- no appearance, no outline,
+            // no tag, no line, no row.
+            CHECK(onTexts[s].contains(QStringLiteral("Page %1").arg(page + 1)));
+            CHECK(sheet.pages.front().appearances.empty());
+            CHECK(sheet.boxes.empty());
+            CHECK(sheet.lines.empty());
+            for (const core::SummaryPlan::Row& row : on.rows) CHECK(row.sheet != static_cast<int>(s));
+            for (const core::SummaryPlan::Tag& tag : on.tags) CHECK(tag.sheet != static_cast<int>(s));
+        }
+    }
+
+    // At a document's scale: annots-900 lists comments on three pages of 900 under a filter (every page carries ten).
+    Corpus large("ordinary/annots-900.pdf");
+    REQUIRE(large.pages.size() == 900);
+    core::AnnotationStore::Filter ends;
+    ends.pages = {0, 1, 899};
+    const core::SummaryContent its = contentOf(large, ends);
+    const core::SummaryPlan few = planWith(large.pages, its, SummaryLayout::PagesNumbered, false);
+    const core::SummaryPlan all = planWith(large.pages, its, SummaryLayout::PagesNumbered, true);
+    CHECK(pagesInOrder(few) == std::vector<int>{0, 1, 899});
+    CHECK(all.report.sheets.size() == 900);
+    CHECK(pagesInOrder(all).size() == 900);
+
+    // Built and read back first-party: one sheet a page as planned, every page placed.
+    const core::SummaryPlan separate = planWith(corpus.pages, content, SummaryLayout::Separate, true);
+    auto source = pdf::ops::DocumentAssembler::Source::open(corpus.bytes);
+    REQUIRE(source);
+    auto made = source.value()->report(separate.report);
+    REQUIRE(made);
+    CHECK(made.value().pageCount == static_cast<int>(separate.report.sheets.size()));
+    CHECK(made.value().pagesPlaced == separate.pagesPlaced);
+    keep(made.value().bytes, QStringLiteral("summary-comments-many-separate-every-page.pdf"));
+}

@@ -8,7 +8,8 @@
 // THE ORDER:
 //   1. WHAT IS IN IT is the Comments pane's query -- its filter and its order, read from the pane, which always shows the
 //      document in front (`core::summaryContent`) -- every thread whole; each comment's sequence number is the pane's.
-//   2. The dialog (`CommentSummaryDialog`), opened on `commenting/summaryLayout`, which it then writes back; or a case's
+//   2. The dialog (`CommentSummaryDialog`), opened on `commenting/summaryLayout` and `commenting/summaryAllPages` (whether
+//      the pages with no comment are placed; Stage 8 guide I-66), which it then writes back; or a case's
 //      answer (`setSummaryAnswerForTesting`) -- with nobody to ask and no answer, the action is disabled (convention 16).
 //   3. A NEW DOCUMENT: `core::planSummary` lays it out on the paper `documents/defaultPageSize` names, in the CJK forms the
 //      view draws in; the document AS IT STANDS (unsaved edits included, as an extract takes it) is the snapshot its pages
@@ -125,7 +126,7 @@ core::SummaryWords MainWindow::summaryWordsFor(const DocumentWindow& document) c
     return words;
 }
 
-core::Result<MainWindow::SummaryMade> MainWindow::summaryOf(DocumentWindow* document, core::SummaryLayout layout) const
+core::Result<MainWindow::SummaryMade> MainWindow::summaryOf(DocumentWindow* document, core::SummaryLayout layout, bool allPages) const
 {
     const core::CommandJournal* journal = document ? document->journal() : nullptr;
     if (journal == nullptr) return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.command.noSink"), QString()};
@@ -152,6 +153,7 @@ core::Result<MainWindow::SummaryMade> MainWindow::summaryOf(DocumentWindow* docu
     out.content = core::summaryContent(model.annotations(), filter, sort, rotations, words);
     core::SummaryOptions options;
     options.layout = layout;
+    options.allPages = allPages;
     options.paper = core::paperSizePoints(services_.settings.get(core::keys::documents::defaultPageSize));
     if (const PageView* view = document->view()) options.han = view->hanPreference();
     auto plan = core::planSummary(out.content, shown, options, words);
@@ -170,7 +172,8 @@ core::Status MainWindow::summarizeComments(DocumentWindow* document, const Comme
     if (document == nullptr || !document->handle().isValid())
         return refuse(core::Error{core::ErrorCode::Unavailable, QLatin1String("error.command.noSink"), QString()});
     services_.settings.set(core::keys::commenting::summaryLayout, choice.layout);
-    core::Result<SummaryMade> made = summaryOf(document, choice.layout);
+    if (!choice.csv) services_.settings.set(core::keys::commenting::summaryAllPages, choice.allPages);   // a CSV did not ask it
+    core::Result<SummaryMade> made = summaryOf(document, choice.layout, choice.allPages);
     if (!made) return refuse(made.error());
     const core::SummaryContent& content = made.value().content;
 
@@ -225,6 +228,7 @@ core::Status MainWindow::summarizeComments(DocumentWindow* document, const Comme
     if (undrawable > 0) told += QLatin1Char(' ') + catalog::translate(catalog::key::SummaryUndrawnTold).arg(undrawable);
     if (status_) status_->setMessage(told);
     RAWPAGE_LOG_INFO(LogSubsystem::Ui) << "summary:" << QString::fromUtf8(core::summaryLayoutName(choice.layout).data())
+                                       << (choice.allPages ? "every page," : "pages with comments,")
                                        << static_cast<int>(content.items.size()) << "comment(s) on" << content.pages << "page(s)," << report.value().pageCount
                                        << "sheet(s)," << report.value().appearancesDrawn << "appearance(s) drawn,"
                                        << report.value().appearancesMissing << "with none," << undrawable
@@ -253,7 +257,8 @@ void MainWindow::registerSummaryActions()
             const QString proposed = QDir(folderOf(*document))
                                          .filePath(core::safeFileName(catalog::translate(catalog::key::SummarySuggestedName).arg(stemOf(*document)))
                                                    + QLatin1String(".csv"));
-            CommentSummaryDialog dialog(listed, window->services_.settings.get(core::keys::commenting::summaryLayout), proposed, window);
+            CommentSummaryDialog dialog(listed, window->services_.settings.get(core::keys::commenting::summaryLayout),
+                                        window->services_.settings.get(core::keys::commenting::summaryAllPages), proposed, window);
             if (dialog.exec() != QDialog::Accepted) return;
             auto chosen = dialog.choice();
             if (!chosen) return;

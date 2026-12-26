@@ -41,7 +41,11 @@ const wchar_t* wide(const QString& text)
     return reinterpret_cast<const wchar_t*>(text.utf16());
 }
 
-std::set<DWORD> wordProcesses()
+// Word itself, and the converter it asks the system for when it opens a PDF (Stage 8 guide I-64, `DW-6`).
+constexpr const wchar_t* kWord = L"WINWORD.EXE";
+constexpr const wchar_t* kConverter = L"PDFREFLOW.EXE";
+
+std::set<DWORD> processesNamed(const wchar_t* image)
 {
     std::set<DWORD> out;
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -49,15 +53,15 @@ std::set<DWORD> wordProcesses()
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof(entry);
     for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry))
-        if (lstrcmpiW(entry.szExeFile, L"WINWORD.EXE") == 0) out.insert(entry.th32ProcessID);
+        if (lstrcmpiW(entry.szExeFile, image) == 0) out.insert(entry.th32ProcessID);
     CloseHandle(snapshot);
     return out;
 }
 
-std::vector<DWORD> appearedSince(const std::set<DWORD>& before)
+std::vector<DWORD> appearedSince(const wchar_t* image, const std::set<DWORD>& before)
 {
     std::vector<DWORD> out;
-    for (const DWORD pid : wordProcesses())
+    for (const DWORD pid : processesNamed(image))
         if (before.count(pid) == 0U) out.push_back(pid);
     return out;
 }
@@ -240,7 +244,8 @@ Result<QString> WinOfficeBridge::convertFromPdf(const QString& pdfPath, Applicat
     const int format = suffix == QLatin1String("docx") ? kWdFormatXmlDocument : suffix == QLatin1String("rtf") ? kWdFormatRtf : -1;
     if (format < 0) return Error{ErrorCode::Unsupported, QLatin1String("error.office.unsupportedFormat"), suffix};
 
-    const std::set<DWORD> before = wordProcesses();
+    const std::set<DWORD> before = processesNamed(kWord);
+    const std::set<DWORD> convertersBefore = processesNamed(kConverter);
     struct Shared {
         std::mutex mutex;
         std::condition_variable done;
@@ -276,19 +281,34 @@ Result<QString> WinOfficeBridge::convertFromPdf(const QString& pdfPath, Applicat
             shared.done.wait_for(lock, std::min<std::chrono::steady_clock::duration>(until - now, std::chrono::milliseconds(250)));
         }
     }
-    std::vector<DWORD> started = appearedSince(before);
     if (timedOut || cancelled) {
+        // Word first, then the converter it asked for: ended with Word, it would only be asked for again.
+        const std::vector<DWORD> started = appearedSince(kWord, before);
+        const std::vector<DWORD> converters = appearedSince(kConverter, convertersBefore);
         if (timedOut)
             RAWPAGE_LOG_WARNING(core::LogSubsystem::Batch) << "office: Word passed its deadline of" << static_cast<qint64>(deadline_.count())
-                                                           << "ms; ending" << static_cast<int>(started.size()) << "process(es)";
+                                                           << "ms; ending" << static_cast<int>(started.size()) << "Word process(es) and"
+                                                           << static_cast<int>(converters.size()) << "converter(s)";
         else
-            RAWPAGE_LOG_INFO(core::LogSubsystem::Batch) << "office: cancelled; ending" << static_cast<int>(started.size()) << "process(es)";
+            RAWPAGE_LOG_INFO(core::LogSubsystem::Batch) << "office: cancelled; ending" << static_cast<int>(started.size())
+                                                        << "Word process(es) and" << static_cast<int>(converters.size()) << "converter(s)";
         for (const DWORD pid : started) endProcess(pid);
+        for (const DWORD pid : converters) endProcess(pid);
     }
     worker.join();
-    // No Word left: the one this run started has a few seconds to quit after `Quit`, then is ended.
-    for (const DWORD pid : appearedSince(before))
+    // No Word left: the one this run started has a few seconds to quit after `Quit`, then is ended. Then NO CONVERTER LEFT
+    // (Stage 8 guide I-64): one that outlived its Word holds the scratch copy open, and nothing would ever end it.
+    int convertersEnded = 0;
+    for (const DWORD pid : appearedSince(kWord, before))
         if (!waitGone(pid, 5000)) endProcess(pid);
+    for (const DWORD pid : appearedSince(kConverter, convertersBefore))
+        if (!waitGone(pid, 5000)) {
+            endProcess(pid);
+            ++convertersEnded;
+        }
+    if (convertersEnded > 0) {
+        RAWPAGE_LOG_INFO(core::LogSubsystem::Batch) << "office: ended" << convertersEnded << "converter(s) Word left running";
+    }
 
     if (timedOut) return Error{ErrorCode::Cancelled, QLatin1String("error.office.timedOut"), QString::number(deadline_.count() / 1000)};
     // Whatever Word got as far as writing is in `pdf/ops/`'s scratch folder, which that layer empties: never the person's.

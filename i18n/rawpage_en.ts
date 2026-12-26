@@ -5068,6 +5068,10 @@
         <translation>Pages only, with sequence numbers</translation>
     </message>
     <message>
+        <source>prefs.setting.commenting.summaryAllPages</source>
+        <translation>Comments summary includes the pages with no comments</translation>
+    </message>
+    <message>
         <source>prefs.group.measuring</source>
         <translation>Measuring</translation>
     </message>
@@ -10727,6 +10731,10 @@
     <message>
         <source>summary.layout.pagesNumbered</source>
         <translation>Pages only, with sequence numbers</translation>
+    </message>
+    <message>
+        <source>summary.allPages</source>
+        <translation>Include the pages that have no comments</translation>
     </message>
     <message>
         <source>summary.make</source>

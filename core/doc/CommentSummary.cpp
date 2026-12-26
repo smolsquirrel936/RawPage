@@ -437,6 +437,7 @@ void Planner::separate()
             listTop = heading(list, listTop, worded(words_.pageContinued, {QString::number(onPage + 1)}));
             column_ = Column{list, kSummaryMargin, width, listTop, kSummaryMargin, listTop, true};
         };
+        if (items.empty()) continue;   // a page with no comment (I-66): placed, and nothing listed after it
         next_ = open;
         open();
         for (const std::size_t item : items) {
@@ -507,6 +508,10 @@ Result<SummaryPlan> Planner::run()
         if (page < 0 || page >= static_cast<int>(pages_.size())) return summaryError("error.summary.badPage", QString::number(page + 1));
         byPage_[page].push_back(item);
     }
+    // EVERY PAGE, when asked (I-66): a page with no listed comment gets an empty list, so each layout that walks `byPage_`
+    // places it -- in page order, as the map keeps them -- and draws nothing of comments on it.
+    if (options_.allPages && options_.layout != SummaryLayout::CommentsOnly)
+        for (int page = 0; page < static_cast<int>(pages_.size()); ++page) byPage_.try_emplace(page);
     // EVERY STRING MADE DRAWABLE FIRST, so the first sheet can say how many characters are code points.
     title_ = drawableText(words_.title, &plan_.undrawable);
     drawn_.resize(content_.items.size());

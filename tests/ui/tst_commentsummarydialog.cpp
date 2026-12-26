@@ -10,6 +10,7 @@
 #include "ui/dialogs/CommentSummaryDialog.h"
 #include "ui/shell/Catalog.h"
 
+#include <QCheckBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QRadioButton>
@@ -23,7 +24,7 @@ TEST_CASE("commentsummary.dialog opens on the setting's layout and says what OK 
     for (const SummaryLayout layout : {SummaryLayout::Connectors, SummaryLayout::Separate, SummaryLayout::CommentsOnly,
                                        SummaryLayout::PagesNumbered}) {
         INFO(core::summaryLayoutName(layout));
-        CommentSummaryDialog dialog(64, layout, QStringLiteral("C:/scratch/a - comments.csv"));
+        CommentSummaryDialog dialog(64, layout, false, QStringLiteral("C:/scratch/a - comments.csv"));
         CHECK(dialog.layoutButton(layout)->isChecked());
         CHECK(dialog.asDocument()->isChecked());
         CHECK_FALSE(dialog.path()->isEnabled());   // a document needs no file
@@ -35,7 +36,7 @@ TEST_CASE("commentsummary.dialog opens on the setting's layout and says what OK 
         CHECK(dialog.result() == QDialog::Accepted);
     }
     // The count says how many the pane lists, in the catalog's words.
-    CommentSummaryDialog counted(7, SummaryLayout::Connectors, QString());
+    CommentSummaryDialog counted(7, SummaryLayout::Connectors, false, QString());
     CHECK(counted.count()->text() == ui::catalog::translate(ui::catalog::key::SummaryCount).arg(7));
     // Another layout chosen is the choice.
     counted.layoutButton(SummaryLayout::PagesNumbered)->setChecked(true);
@@ -44,7 +45,7 @@ TEST_CASE("commentsummary.dialog opens on the setting's layout and says what OK 
 
 TEST_CASE("commentsummary.dialog a CSV needs a file and leaves the layout aside", "[commentsummarydialog][A-97]")
 {
-    CommentSummaryDialog dialog(12, SummaryLayout::Separate, QStringLiteral("C:/scratch/report - comments.csv"));
+    CommentSummaryDialog dialog(12, SummaryLayout::Separate, false, QStringLiteral("C:/scratch/report - comments.csv"));
     dialog.asCsv()->setChecked(true);
     CHECK(dialog.path()->isEnabled());
     for (const SummaryLayout layout : {SummaryLayout::Connectors, SummaryLayout::Separate, SummaryLayout::CommentsOnly,
@@ -75,4 +76,35 @@ TEST_CASE("commentsummary.dialog has nobody to ask offscreen", "[commentsummaryd
 {
     // Convention 16: offscreen there is no person, so the action is disabled unless a case answers.
     CHECK_FALSE(CommentSummaryDialog::canAsk());
+}
+
+// Stage 8 guide I-66 (`Deferred-Work.md` DW-7) -- A-162's dialog half: whether the pages with no comment are placed.
+TEST_CASE("commentsummary.dialog asks whether the pages with no comment are placed where a layout places pages",
+          "[commentsummarydialog][A-162][S8-I-66]")
+{
+    for (const bool allPages : {false, true}) {
+        INFO("opened " << allPages);
+        CommentSummaryDialog dialog(3, SummaryLayout::Connectors, allPages, QStringLiteral("C:/scratch/deck - comments.csv"));
+        REQUIRE(dialog.allPages() != nullptr);
+        CHECK(dialog.allPages()->isChecked() == allPages);   // opened on the setting
+        CHECK(dialog.allPages()->text() == ui::catalog::translate(ui::catalog::key::SummaryAllPages));
+        CHECK(dialog.choice().value().allPages == allPages);
+        dialog.allPages()->setChecked(!allPages);
+        CHECK(dialog.choice().value().allPages == !allPages);   // and the choice says what it shows
+    }
+    CommentSummaryDialog dialog(3, SummaryLayout::Separate, true, QStringLiteral("C:/scratch/deck - comments.csv"));
+    // Each layout that places pages asks it; *Comments only* places none, and a CSV holds no page.
+    for (const SummaryLayout layout : {SummaryLayout::Connectors, SummaryLayout::Separate, SummaryLayout::PagesNumbered}) {
+        INFO(core::summaryLayoutName(layout));
+        dialog.layoutButton(layout)->setChecked(true);
+        CHECK(dialog.allPages()->isEnabled());
+    }
+    dialog.layoutButton(SummaryLayout::CommentsOnly)->setChecked(true);
+    CHECK_FALSE(dialog.allPages()->isEnabled());
+    dialog.layoutButton(SummaryLayout::PagesNumbered)->setChecked(true);
+    CHECK(dialog.allPages()->isEnabled());   // the control: greyed by the layout, not for good
+    dialog.asCsv()->setChecked(true);
+    CHECK_FALSE(dialog.allPages()->isEnabled());
+    dialog.asDocument()->setChecked(true);
+    CHECK(dialog.allPages()->isEnabled());
 }

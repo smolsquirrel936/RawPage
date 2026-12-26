@@ -4,6 +4,7 @@
 
 #include "ui/shell/Catalog.h"
 
+#include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QGroupBox>
@@ -29,7 +30,7 @@ QString layoutKey(core::SummaryLayout layout)
 
 } // namespace
 
-CommentSummaryDialog::CommentSummaryDialog(int comments, core::SummaryLayout layout, QString proposedCsv, QWidget* parent)
+CommentSummaryDialog::CommentSummaryDialog(int comments, core::SummaryLayout layout, bool allPages, QString proposedCsv, QWidget* parent)
     : QDialog(parent)
 {
     setObjectName(QStringLiteral("commentSummaryDialog"));
@@ -52,6 +53,11 @@ CommentSummaryDialog::CommentSummaryDialog(int comments, core::SummaryLayout lay
         layoutsColumn->addWidget(button);
         layouts_[static_cast<std::size_t>(at)] = button;
     }
+    // I-66: under the layouts it belongs to.
+    allPages_ = new QCheckBox(catalog::translate(catalog::key::SummaryAllPages), layouts);
+    allPages_->setObjectName(QStringLiteral("summaryAllPages"));
+    allPages_->setChecked(allPages);
+    layoutsColumn->addWidget(allPages_);
     column->addWidget(layouts);
 
     auto* make = new QGroupBox(catalog::translate(catalog::key::SummaryMake), this);
@@ -84,6 +90,7 @@ CommentSummaryDialog::CommentSummaryDialog(int comments, core::SummaryLayout lay
     column->addWidget(buttons);
 
     connect(csv_, &QRadioButton::toggled, this, [this] { follow(); });
+    for (QRadioButton* button : layouts_) connect(button, &QRadioButton::toggled, this, [this] { follow(); });
     connect(browse_, &QPushButton::clicked, this, [this] {
         const QString chosen = QFileDialog::getSaveFileName(this, catalog::translate(catalog::key::SummaryChooseFile), path_->text(),
                                                             catalog::translate(catalog::key::SummaryCsvFilter));
@@ -101,6 +108,8 @@ void CommentSummaryDialog::follow()
     path_->setEnabled(csv);
     browse_->setEnabled(csv);
     for (QRadioButton* button : layouts_) button->setEnabled(!csv);
+    // Whether the pages with no comment are placed: a question only a layout that places pages asks (I-66).
+    allPages_->setEnabled(!csv && !layouts_[static_cast<std::size_t>(core::SummaryLayout::CommentsOnly)]->isChecked());
     notice_->setVisible(false);
 }
 
@@ -109,6 +118,7 @@ core::Result<CommentSummaryDialog::Choice> CommentSummaryDialog::choice() const
     Choice out;
     for (int at = 0; at < core::kSummaryLayoutCount; ++at)
         if (layouts_[static_cast<std::size_t>(at)]->isChecked()) out.layout = static_cast<core::SummaryLayout>(at);
+    out.allPages = allPages_->isChecked();
     out.csv = csv_->isChecked();
     out.path = path_->text().trimmed();
     if (out.csv && out.path.isEmpty())
