@@ -497,6 +497,12 @@ stage guides' §8 logs. They survive their stage, so they live here rather than 
   offscreen is not Windows' width. Both put the find bar's minimum at thousands of pixels in
   `bench_surface` before the real defect under them, S5 guide **I-10**, was measured on
   `QT_QPA_PLATFORM=windows`. Claim a size from that platform.
+- **A probe edited from a walk's PDF keeps that file's `/ID`, and Acrobat answers otherwise for it.**
+  Acrobat's search gave 0 for a page it found in the same file with a new `/ID`, and 0 for a found
+  Edge file once given the walk file's `/ID` (Stage 8c guide **I-06**, 2026-12-27); why is not known.
+  Every probe made from the walk's file over three days was void for it, and the first twelve
+  pointed the search away from the cause. **Give every reader probe a new `/ID`** (pypdf: set the
+  writer's `_ID` before writing) and its file name as `/Title`, so Acrobat's tab names it.
 
 ### Measuring
 
