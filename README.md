@@ -4,8 +4,9 @@ A Windows-first desktop PDF editor. C++20 · Qt 6.11.1 Widgets · PDFium for rea
 first-party COS layer for every write.
 
 > **Status: Stages 0 to 7 are complete and signed off (Stage 7, document assembly, on
-> 2026-11-30). Stage 8, save, export and optimize, is in progress: its first half, Stage 8a, was
-> signed off on 2026-12-22, and its second half, Stage 8b, is under way.**
+> 2026-11-30). Stage 8, save, export and optimize, has every task built: its first half, Stage 8a,
+> was signed off on 2026-12-22, and its second half, Stage 8b, awaits its sign-off. Stage 8c, text
+> in every script, was signed off on 2026-12-25.**
 > `rawpage.exe` opens real PDFs into tabs and draws their pages through the pinned PDFium behind our
 > own facade, over a first-party COS reader. What a person can do with it today:
 >
@@ -37,14 +38,18 @@ first-party COS layer for every write.
 > - **Decorate and organize** (Stage 7b): headers, footers and Bates numbering;
 >   watermarks of text, an image or a page of another PDF, and their removal; imposition onto
 >   sheets; and a document's layers and its tags, each seen and edited in a pane of its own.
-> - **Save, export and optimize** (Stage 8a, and 8b so far): document properties and XMP edited,
+> - **Save, export and optimize** (Stage 8): document properties and XMP edited,
 >   every save dated, and Revert; comments and form fields flattened; a copy made smaller, checked
 >   against PDF/A and PDF/X, or made conforming; pages exported as pictures and a document's own
->   images as they are; printing, with n-up and booklets at print time; and export to plain text,
->   HTML, RTF, Word, Excel and PowerPoint through RawPage's own writers.
+>   images as they are; printing, with n-up and booklets at print time; export to plain text,
+>   HTML, RTF, Word, Excel and PowerPoint through RawPage's own writers; a comments summary, as a
+>   new document or a CSV file, or printed after the document; a comparison's annotated report or
+>   its summary alone; and text, a table, a snapshot or pages dragged out of the window.
+> - **Text in every script** (Stage 8c): typed comments, headers, footers, Bates numbers, text
+>   watermarks, contents pages and sheet labels in any script a font on the machine draws --
+>   shaped, ordered right to left where the script runs that way, and embedded as a subset.
 >
-> **Not built yet:** the rest of Stage 8b -- the comments summary, the comparison's two documents
-> and dragging pages out; then forms, security and applying redaction, signatures, creation and
+> **Not built yet:** forms, security and applying redaction, signatures, creation and
 > import, Write mode, batch and the CLI, packaging and release (Stages 9 to 15), and the post-v1
 > subsystems (Stage 16).
 > **This section carries no counts on purpose.** Live status is [`CLAUDE.md`](./CLAUDE.md) →
@@ -112,8 +117,10 @@ which is what keeps the build from depending on machine state.
 Needed to clone the repository, and `scripts\bootstrap.ps1` checks for it. Any recent version;
 nothing about it is pinned.
 
-Nothing else is required to build. No Visual Studio, no MSYS2, no Python — Python is a
-verification dependency only, for the corpus and coverage checks the `gates` preset runs.
+Nothing else is required to build. No Visual Studio, no MSYS2, no Python — Python (3.9 or later)
+is a verification dependency only: for the corpus and coverage checks the `gates` preset runs, and
+for the Windows suite's `render.export.readback`, which reads exported pictures back with Pillow and
+numpy (`python -m pip install pillow numpy`) and **fails** rather than skips without them.
 
 ---
 
@@ -137,7 +144,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned   # once pe
 cmake --preset x64-release
 cmake --build --preset x64-release --target checks            # the gates -- always first
 cmake --build --preset x64-release
-ctest --preset x64-release --output-on-failure                # 2674/2674 on 2026-12-23 (Stage 8 T16)
+ctest --preset x64-release --output-on-failure                # 2780/2780 on 2026-12-27 (Stage 8 guide I-66)
 ```
 
 A stock Windows install runs no scripts at all: without the first line, both `.ps1` files fail with
@@ -164,7 +171,7 @@ process that immediately exits; the script detects this and tells you.
 | `gates` | any | **tools/ and tests/gates/ only — no Qt, no vcpkg.** What CI runs first; ~4 s |
 | `arm64-release` | Windows | **Placeholder — does not configure.** Fails with an explanation: the pin is x86_64 GCC 13.1.0, and whether arm64 means moving to LLVM-MinGW is open decision O6 |
 | `portable-asan` | Linux | `core/` + `pdf/cos/` + `pdf/ops/` under ASan+UBSan — MinGW GCC has no sanitizer runtime |
-| `portable-fuzz` | Linux | libFuzzer over eight targets: the COS lexer and parser, the reader-writer round trip, the text pipeline, the annotation pipeline, page assembly (copy, insert, replace and merge), the content-stream parser and the copy pipeline (rewrites, linearized, optimized and conforming copies). CI only; `.github/workflows/fuzz-soak.yml` is the daily ten-minute soak |
+| `portable-fuzz` | Linux | libFuzzer over nine targets: the COS lexer and parser, the reader-writer round trip, the text pipeline, the annotation pipeline, page assembly (copy, insert, replace and merge), the content-stream parser, the copy pipeline (rewrites, linearized, optimized and conforming copies) and the text shaper (Stage 8c). CI only; `.github/workflows/fuzz-soak.yml` is the daily ten-minute soak |
 
 The two portable presets are not a portability aspiration: `core/` must build with no display and no
 PDF engine linked, and those jobs are what prove it mechanically rather than by assertion.
@@ -197,9 +204,14 @@ cmake/      the pinned toolchain and shared build modules
 tools/      the four gates: layer-lint, license-audit, i18n-lint, mutation-lint
             ribbon-validate -- res/ribbon.json's build-time check. NOT a gate: `checks`
             runs four and says four; this one is a build step ui/ depends on
-            golden-update -- the only producer of golden/; cjk-coverage -- a checked generator
+            golden-update -- the only producer of golden/; cjk-coverage and srgb-profile --
+            checked generators; export-fidelity -- scores the text and Office exports, and
+            probes Office before a run that starts it; common -- the gates' shared code;
+            ports -- vcpkg overlay ports, empty on purpose
 tests/      unit, platform, ui, render, golden, composition, roundtrip, gates, fuzz, bench
-            (Implementation-Plan.md §2.1 says why each test target is separate)
+            (Implementation-Plan.md §2.1 says why each test target is separate);
+            support -- shared test code; fonts, unicode, baselines -- test data;
+            manual -- each manual walk's working folder, its artifacts kept out of git
             a bench REPORTS a figure -- its exit code says whether the measurement was
             possible, never whether the machine was fast
 corpus/     test PDFs (data)          golden/  reference rasters (data)

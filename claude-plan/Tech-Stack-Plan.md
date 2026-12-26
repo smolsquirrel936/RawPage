@@ -1683,7 +1683,7 @@ ctest --preset x64-release --output-on-failure
 **Toolchain (D1, A7).** `cmake --preset x64-release` fails at configure time on anything but
 GCC 13.1.0 from `C:\Qt\Tools\mingw1310_64`. `g++ -v` output is recorded in the build log per release.
 
-**Stack (D2, D8).** `objdump -p build/rawpage.exe | grep "DLL Name"` lists `Qt6*.dll`,
+**Stack (D2, D8).** `objdump -p build/x64-release/bin/rawpage.exe | grep "DLL Name"` (CI's step *Verify linkage*) lists `Qt6*.dll`,
 `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, and **`msvcrt.dll` — never
 `ucrtbase.dll`**, which is the cheapest possible check that the CRT still matches Qt's. No
 unexpected DLL, and no `Qt6Charts.dll` (D4). Replace `Qt6Widgets.dll` with an independently built
@@ -1691,14 +1691,14 @@ one of the same version → the app still launches.
 
 **Read path (D3, D10, A2).** Open each file in `corpus/` → every page renders with no crash, and the
 `portable-asan` job reports no leak over the same corpus in `core/` and `pdf/cos/`.
-`tests/bench_render` reports p50/p95 per-tile milliseconds at 96/144/192 DPI;
+`rawpage_bench_render.exe` (`tests/bench/bench_render.cpp`) reports p50/p95 per-tile milliseconds at 96/144/192 DPI;
 p95 < 16 ms on the reference machine is the gate. Drag the window between a 100 %- and a
 150 %-scaled monitor → text stays crisp, layout does not jump.
 
 **Mutation and undo (D5).** `ctest -R reversibility` — every registered command, over the corpus,
 `apply`+`revert` restores the structural hash. `ctest -R roundtrip` — open → command →
 incremental save → reopen: the mutation is present, untouched objects are byte-identical, and
-`corpus/signed-*.pdf` still validates.
+every file of `corpus/signed/` still validates.
 
 **Recovery (§5.4, §5.5).** Run a command, kill the process with the debugger, relaunch → the
 recovery prompt appears and replaying reproduces the change. Corrupt `journal.ndjson` mid-file →
@@ -1706,14 +1706,14 @@ replay stops cleanly at the last good command and reports it. Make the recovery 
 → editing still works and warns exactly once.
 
 **Damaged input (§5.5).** Every file in `corpus/malformed/` opens with a repair report, never a
-crash, and its first save is forced to `Save As`. `tests/fuzz_cos` — built by the `portable-fuzz`
-preset, since GCC cannot produce it — runs 10 minutes with no new crash before each release. A crash
+crash, and its first save is forced to `Save As`. The libFuzzer targets of `tests/fuzz/` (nine, `fuzz_cos_lexer` … `fuzz_text_shaper`) — built by the `portable-fuzz`
+preset, since GCC cannot produce them — each run 10 minutes with no new crash before each release. A crash
 it finds is reproduced on Windows through the ordinary `x64-debug` build before it is called fixed.
 
 **What we write, judged by tools that are not ours (D3-2, `Stage6-Annotations-Plan.md` D6-6).** A
 signature in a file we saved is judged by the **OpenSSL** command line, never by our own reader
 (Stage 3). From Stage 6, **every file the suite writes is also passed to `qpdf --check`**
-(Apache-2.0) in CI's Ubuntu `gates` job, which must report *"No syntax or stream encoding errors
+(Apache-2.0) in CI's Ubuntu `portable-asan` job, which must report *"No syntax or stream encoding errors
 found"* for each — decided 2026-10-04 by the user's answer to `Stage6-Annotations-Plan.md` Q8.
 Both are verification tools only: installed on the CI runner, never linked, never shipped, and not
 needed on a developer machine. **From Stage 8 T12 the pictures the product exports are read back by Pillow**
@@ -1723,12 +1723,12 @@ tools likewise: never linked, never shipped; a developer machine running the sui
 the case rather than skipping it.
 
 **Layering (§4.2).** `tools/layer-lint --explain` prints the include graph; assert no edge points
-outward. Deliberately add `#include "pdf/cos/CosDict.h"` to a `core/` file → CI fails.
+outward. Deliberately add `#include "pdf/cos/CosObject.h"` to a `core/` file → CI fails.
 
 **i18n (D6).** Launch with `--lang zh-TW` → the UI is translated; `tools/i18n-lint` reports zero
 untranslated user-facing literals and zero missing catalog keys.
 
-**Platform boundary.** Build `rawpage_core` and `rawpage_pdf` alone, link the test binary without
+**Platform boundary.** Build `rawpage_core`, `rawpage_cos` and `rawpage_ops` alone (what the `portable-asan` preset builds), link the test binary without
 `rawpage_platform` and without `rawpage_ui`, and run the full headless suite → it must pass. If it
 cannot, the boundary has already leaked.
 

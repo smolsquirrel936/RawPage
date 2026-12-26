@@ -65,8 +65,8 @@ Catch2 v3 binaries registered with CTest by **name** (the test's sentence, not i
 regex:
 
 ```powershell
-ctest --preset x64-debug   -R tst_settings --output-on-failure
-ctest --preset x64-release -R "^platform\."      # the OS layer's suite (59 cases, re-counted 2026-12-23)
+.\build\x64-debug\bin\rawpage_tests.exe "[settings]"   # one FILE's cases (tst_settings.cpp) by its TAG -- a -R names no file
+ctest --preset x64-release -R "^platform\."      # the OS layer's suite (59 cases, re-counted 2026-12-27)
 ctest --preset x64-release -R "^gates\."         # the gates against deliberately bad input
 ctest --preset x64-release -R "unit.settings.compile"   # the negative-COMPILE fixtures (A-41)
 ctest --preset x64-release -R reversibility     # apply+revert restores the structural hash (S3)
@@ -95,7 +95,7 @@ pwsh -NoProfile -File tools/export-fidelity/office-open.ps1 -Out build/x64-relea
 .\build\x64-release\bin\rawpage_render_tests.exe "[A-93-drawn]"   # S8 A-93 (hidden): where PowerPoint DREW each labelled line,
                                                 #   within 3 pt. A damaged file's control shows Office's repair prompt ON THE DESKTOP
                                                 #   until its bound ends it -- tell the user before running one
-ctest --preset x64-release -R annotdisplay      # S6 T4: the live engine draws what the saved file draws (A-34 ... A-39)
+.\build\x64-release\bin\rawpage_render_tests.exe "[annotdisplay]"   # S6 T4: the live engine draws what the saved file draws (A-34 ... A-39) -- a TAG; no CTest name holds the word
 ctest --preset x64-release -R a4_product -V     # A-57: the product saves the signed corpus, OpenSSL judges (S3 T8);
                                                 #   and S6 guide A-33, a HIGHLIGHT saved instead (S6 T3), into a4-product-annot
 ctest --preset x64-release -R "platform.recovery.kill" -V   # A-68, A-69: TerminateProcess x20 during commands and saves, and where each kill landed (S3 T9)
