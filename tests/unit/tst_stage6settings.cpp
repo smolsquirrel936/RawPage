@@ -297,3 +297,24 @@ TEST_CASE("the five measuring keys and snapToObjects are declared with their def
     CHECK(reread.get(keys::measuring::scaleRatio) == 48.0);
     CHECK(reread.get(keys::measuring::displayUnit) == core::MeasureUnit::Inches);
 }
+
+// Stage 8 guide I-66 (`Deferred-Work.md` DW-7) -- A-162's settings half: `commenting/summaryAllPages` is ON for a person who
+// has never chosen (the user's decision 2026-12-27), and a person's own OFF is kept -- written even though it was once the
+// default, so the new default reaches nobody who chose.
+TEST_CASE("commenting/summaryAllPages is on by default and a person's off is kept", "[stage6settings][A-162][S8-I-66]")
+{
+    QTemporaryDir scratch;
+    REQUIRE(scratch.isValid());
+    const QString path = scratch.filePath(QStringLiteral("settings.ini"));
+    {
+        core::Settings fresh(path);
+        CHECK(fresh.get(keys::commenting::summaryAllPages));   // nobody has chosen: every page
+        fresh.set(keys::commenting::summaryAllPages, false);
+    }
+    QFile file(path);
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    CHECK(file.readAll().contains("summaryAllPages=false"));   // in the file, not only in memory
+    file.close();
+    core::Settings again(path);
+    CHECK_FALSE(again.get(keys::commenting::summaryAllPages));
+}

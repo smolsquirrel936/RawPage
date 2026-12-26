@@ -26,8 +26,9 @@
 //   * PAGES NUMBERED -- each page that has a listed comment, its comments outlined and tagged with their numbers. NO
 //     comment's text is drawn: a reader finds each comment by its number, which is the one text this layout carries.
 // THE PAGES WITH NO COMMENT (`SummaryOptions::allPages`, `commenting/summaryAllPages`; Stage 8 guide I-66, `Deferred-Work.md`
-// DW-7): off -- D8-29 as T17 built it -- the three layouts that place pages place only a page with a listed comment. On,
-// they place EVERY page, in page order, each in the place it has in the layout: CONNECTORS its landscape sheet with an empty
+// DW-7): off -- D8-29 as T17 built it, and `SummaryOptions`' own default, what a case gets without asking -- the three
+// layouts that place pages place only a page with a listed comment. On -- THE PRODUCT'S DEFAULT since 2026-12-27, the
+// setting's, by the user's decision -- they place EVERY page, in page order, each in the place it has in the layout: CONNECTORS its landscape sheet with an empty
 // column; SEPARATE its sheet and no list after it; PAGES NUMBERED its sheet with no tag. "No comment" is the pane's word: a
 // page whose comments its filter hides is one. COMMENTS ONLY places no page and is the same either way, as the CSV is.
 // A placed page shows the page's content AND THE APPEARANCES OF THE COMMENTS LISTED on it (`ReportPlacedPage`), so a

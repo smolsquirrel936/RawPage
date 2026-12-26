@@ -349,7 +349,8 @@ TEST_CASE("summary through the window: every page when asked, written back, and 
     pane->setStatusFilter({QStringLiteral("Accepted")});
     REQUIRE(source->journal()->document().annotations().query(pane->filter(), pane->sortKey()).size() == 3);
     core::Settings& settings = product.root->services().settings;
-    REQUIRE_FALSE(settings.get(core::keys::commenting::summaryAllPages));   // the default: D8-29 as T17 built it
+    // The default since the user's decision 2026-12-27: every page (D8-29 as amended).
+    REQUIRE(settings.get(core::keys::commenting::summaryAllPages));
 
     const auto summarize = [&](const ui::CommentSummaryDialog::Choice& choice) {
         product.window->activateDocument(0);

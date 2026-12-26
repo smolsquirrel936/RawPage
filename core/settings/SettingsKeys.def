@@ -709,11 +709,13 @@ RAWPAGE_SETTING(commenting, printComments, PrintComments,
 RAWPAGE_SETTING(commenting, summaryLayout, SummaryLayout,
                 "commenting/summaryLayout", SummaryLayout::Connectors, Commenting, true)
 // WHETHER A COMMENTS SUMMARY PLACES THE PAGES WITH NO COMMENT -- Stage 8 guide I-66 (`Deferred-Work.md` DW-7, the user's
-// decision 2026-12-26): off (the default -- D8-29 as T17 built it, a page with a listed comment and no other) or on, every
-// page, in the layouts that place pages (`core/doc/CommentSummary.h` says where). The summary dialog opens on it and writes
-// back what was made; a print with the summary after draws it so.
+// decision 2026-12-26): on, every page, in the layouts that place pages (`core/doc/CommentSummary.h` says where), or off, a
+// page with a listed comment and no other (D8-29 as T17 built it). ON BY DEFAULT since the user's decision 2026-12-27 --
+// "a system default for a user who opens RawPage the first time": a value is written whenever it is set, even to the
+// default, so a person who once made a summary with the box unticked keeps that. The summary dialog opens on it and
+// writes back what was made; a print with the summary after draws it so.
 RAWPAGE_SETTING(commenting, summaryAllPages, bool,
-                "commenting/summaryAllPages", false, Commenting, true)
+                "commenting/summaryAllPages", true, Commenting, true)
 
 // =============================================================================================
 // The five Stage 6 `measuring/` rows -- S6 T12, `Stage6-Annotations-Plan.md` D6-13 and D6-14. They fill the
