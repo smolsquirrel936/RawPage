@@ -54,7 +54,7 @@
 >
 > **8b: T19 (dragging out) done 2026-12-23: A-101 and A-102 carry their results** -- a text selection, a column, a table, a snapshot and the thumbnails each dragged as what a copy put on the clipboard, flavour by flavour, offered as a copy; the thumbnails' PDF named at the drag and made only when a target asks, opening as the pages dragged; a document that forbids copying starting no drag and saying why; a click, a one-pixel move, a `Shift`+click, a double click and `Esc` inside a selection each ending as Stage 5's. **The snapshot is kept after its band so it can be dragged** -- a new band starts outside it (D8-31 as built), and Stage 5's four snapshot cases let it go first. Writing A-101 found `text/uri-list` reaching `urls()` as nothing, fixed before it shipped. **20 planted faults** (`plants19.py`) -- the text drag offering plain text alone (P1) or a move (P2), the snapshot's picture halved (P3), a deferred format made when named (P4) or again at every ask (P15), the file offered where copying is forbidden (P5) or holding only the first page (P6), a forbidding document dragged anyway (P7), a selection with unread pages dragged (P8), a held click never played (P9), no drag distance (P10), no press ever held (P11), a click, `Esc` or another tool keeping the kept snapshot (P12 … P14), a URL list given as bytes (P16), the window adding nothing to a thumbnails drag (P17), a refusal said by nobody (P18), `Esc` leaving a press held (P19) -- **19 red, P10 only at a second run** (its first plant left `dragDistance` unused, which `-Werror` refuses: the plant's fault, not the code's), **and P20 green by design**: the kept snapshot let go when a band is ASKED for, rather than when its press went down -- a second hand, since the Snapshot tool lets it go at the band's press and the picture that arrives replaces it; reachable only by calling `takeSnapshot` directly, which nothing in the product does. It raised nothing.
 > 
-> **8b: T20 (the re-measurement, the census, CI, lockstep) done 2026-12-24: every whole-stage case carries its whole reading but A-23's and A-31's soak halves** -- **A-103's export half inside every bound of `go`** through the shipped export path (`bench_surface --stage8`, its new export block: p95 0.50 … 0.62 ms with PNG pages written beside, the longest gap between two pages 622 ms; the print block re-read inside too, its command 357 … 617 ms on the UI thread, more than T13's); clean builds of both presets with 0 warnings, 703 objects (A-01); both presets 2722/2722 and `gates` 174/174, every Stage 7 name but T15's rename (A-105); the census *404 declared, 254 registered, 150 unregistered*, all fourteen of the plan's ids registered, the minted list re-derived -- `save.auditSpace` never minted (A-104); A-04 and A-06 from CI run 51392324717's log; **A-107 five of eight, its reds I-28's, read more often than at 8a** (I-28's row). Before it, **CI run 51369967993 (T19's push) raised I-53** (S3: clang's `-Wshadow` refused two of T17's lambda captures, so the libFuzzer job built nothing), fixed and closed 2026-12-24 on run 51392324717. **The soak over `0ce64f1`**, run 51563148365 (scheduled 2026-12-24, read from its log 2026-12-25): eight targets clean at 600 s -- A-23's and A-31's soak halves, so every whole-stage case now carries its whole reading. **Owed for 8b's sign-off:** the walk M-11 (M-06, M-09 and M-10 signed off below; M-07 until P-3).
+> **8b: T20 (the re-measurement, the census, CI, lockstep) done 2026-12-24: every whole-stage case carries its whole reading but A-23's and A-31's soak halves** -- **A-103's export half inside every bound of `go`** through the shipped export path (`bench_surface --stage8`, its new export block: p95 0.50 … 0.62 ms with PNG pages written beside, the longest gap between two pages 622 ms; the print block re-read inside too, its command 357 … 617 ms on the UI thread, more than T13's); clean builds of both presets with 0 warnings, 703 objects (A-01); both presets 2722/2722 and `gates` 174/174, every Stage 7 name but T15's rename (A-105); the census *404 declared, 254 registered, 150 unregistered*, all fourteen of the plan's ids registered, the minted list re-derived -- `save.auditSpace` never minted (A-104); A-04 and A-06 from CI run 51392324717's log; **A-107 five of eight, its reds I-28's, read more often than at 8a** (I-28's row). Before it, **CI run 51369967993 (T19's push) raised I-53** (S3: clang's `-Wshadow` refused two of T17's lambda captures, so the libFuzzer job built nothing), fixed and closed 2026-12-24 on run 51392324717. **The soak over `0ce64f1`**, run 51563148365 (scheduled 2026-12-24, read from its log 2026-12-25): eight targets clean at 600 s -- A-23's and A-31's soak halves, so every whole-stage case now carries its whole reading. **Owed for 8b's sign-off:** no walk -- M-06, M-09, M-10 and M-11 signed off below; M-07 until P-3, as 8a left it.
 >
 > **M-06 walked by the user 2026-12-24 (Word, Excel and PowerPoint): ten issues raised, I-54 … I-63, all fixed the same day on the user's instruction and CLOSED by the user's re-walk the same day, and M-06 signed off by the user 2026-12-24** -- A-150 … A-159 carry their results (§5.55), each fix's planted fault in its row (§8); I-63 confirmed by its fixture and given S2. The re-walk raised **I-64** (S3, Word's converter left running after a Cancel), deferred by the user as `DW-6` (`Deferred-Work.md`).
 >
@@ -63,6 +63,8 @@
 > **M-09 walked by the user 2026-12-26 … 2026-12-27 and signed off by the user 2026-12-27** -- every step as expected, the user's word, the saved summaries and CSVs read back against the fixture's label (§6). It raised **I-66 (S3) -- a summary cannot include the pages with no comments**, the user's decision to have the option recorded and not built, deferred as `DW-7` (`Deferred-Work.md`).
 >
 > **M-10 walked and signed off by the user 2026-12-27**, nothing raised -- every step as expected, the user's word, both annotated reports read back against `report.expected.json` and the user's pair (§6).
+>
+> **M-11 walked and signed off by the user 2026-12-27**, nothing raised -- every step as expected, the user's word; what was dropped into Word, Excel, PowerPoint and a folder read back, both documents unchanged (§6). **Every 8b walk is now signed off**; M-07 stays open until P-3.
 >
 > **160 automated** (A-01 … A-160) and **11 manual** (M-01 … M-11).
 >
@@ -1863,7 +1865,7 @@ Three things about the state you will be walking, so a planned absence is not re
   read as a deletion and an insertion rather than a move. The summary page was made and its links followed in the product,
   and not saved, so its links into the compared files were not read back. **Signed off by the user 2026-12-27.**
 
-**M-11 · Dragging out** ☐
+**M-11 · Dragging out** ✅ *signed off by the user 2026-12-27*
 - **Goal** Dropping into other programs, which the harness cannot do.
 - **Pre** T19. `table-ruled.pdf` and `text-a4.pdf` in `tests\manual\M-11`; P-1.
 - **Steps**
@@ -1872,6 +1874,23 @@ Three things about the state you will be walking, so a planned absence is not re
   3. Select text by dragging, ten times, starting inside an old selection and outside one.
 - **Expect** Formatted text, cells, a picture, and a PDF of three pages; the document never asks to be saved; selecting never turns into dragging when you did not mean it.
 - **If it fails** Note the program; a document changed is S1.
+- **Walked 2026-12-27 by the user** on the release build of `f171e4d` (ninja had no work; `rawpage` unchanged since Stage 8c),
+  in `tests\manual\M-11` -- `table-ruled.pdf` and `text-a4.pdf` SHA-256-identical to the corpus, an empty `out\`. P-1
+  confirmed first: `tools/export-fidelity/office-ready.ps1`, with no Office program open, found Word, Excel and PowerPoint
+  16.0 (build 20625) READY. Chords swept first with `RegisterHotKey` -- `Ctrl+O`, `Ctrl+A`, `Ctrl+C`, `Ctrl+Shift+P`,
+  `Ctrl+Tab`, `Ctrl+W`, `V`, `S`, `Esc` free, the sweep's control (`Ctrl+Shift+F12`, taken by the sweep itself first)
+  reported held (1409). **Every step as expected, the user's word** -- including step 3's ten selections: no drag the user
+  did not mean, and neither document asking to be saved. **Read back** (2026-12-27): **both PDFs SHA-256-identical to the
+  corpus after the walk**, their times unchanged. **Word** (`test.docx`, the user's): five paragraphs and one table,
+  formatted (36 runs with their own properties, naming Helvetica and Times New Roman, three sizes) -- three paragraphs and the table from
+  `table-ruled.pdf`, the table a real Word table of 5 rows × 3 cells (*Setting / Default / Page* … *snapshotDpi / 0 / Page
+  Display*), and two paragraphs from `text-a4.pdf`'s page 3, every paragraph's words found in its source's text. **Excel**
+  (`test.xlsx`): `table-ruled.pdf`'s page as cells -- its title, its paragraphs, and its tables one value to a cell
+  (*Component / Stage / Cases / State* over five rows, *PageTextModel / 5 / 12 / planned* …), 12 cells stored as numbers.
+  **PowerPoint** (`test.pptx`): two slides, a picture on each (1514 × 513 and 2081 × 2141 PNG), no text -- two snapshots.
+  **The thumbnails' PDFs** in `out\`, as the user left them: `text-a4 (extracted, 3 pages).pdf`, 3 pages whose text is
+  `text-a4.pdf`'s pages 1, 2 and 3, and a second drop of two pages, `text-a4 (extracted, paeg 2 and 3).pdf`, pages 2 and 3.
+  **Observed, not raised:** the extracted PDFs carry no `/Producer`. **Signed off by the user 2026-12-27.**
 
 ---
 
@@ -1986,7 +2005,7 @@ own (**Stage 8a**, after which Stages 9 and 10 may start), then to the rest (**S
    §5.22), the Linux halves from CI's logs; the 20 without one, A-83 … A-102, are 8b's (T14 … T19), the by-hand halves among them.
    **8b ✅ 2026-12-25.** A-83 … A-102 carry their results from T14 … T19, the by-hand halves (A-88, A-90, A-92, A-93) run on this machine; the whole-stage cases their whole readings (§5.1, §5.2, §5.22), the Linux halves from CI run 51392324717's log; A-23's and A-31's soak halves from run 51563148365, the scheduled soak of 2026-12-24 over `0ce64f1`, read 2026-12-25.
 3. ☐ M-01 … M-11 walked and signed off **by you** (M-07 once P-3 is cleared). I do not mark a manual case. **For 8a:** M-01 … M-05 and M-08 signed off; **M-07 skipped by the user 2026-12-22 -- no printer to hand (P-3)**, left open at 8a's sign-off as Stage 7b left its M-04. **At 8a's sign-off, 2026-12-22, the user left M-07 open**: 8a is signed off with this item unmet, and M-07 is walked when a printer is to hand.
-   **8b: ☐ -- M-06 signed off by the user 2026-12-24, M-09 and M-10 2026-12-27; M-11 not yet walked** (walkable now); M-07 still open until P-3.
+   **8b ✅ 2026-12-27 for 8b's own walks** -- M-06 signed off by the user 2026-12-24, M-09, M-10 and M-11 2026-12-27; M-07 still open until P-3, as 8a's sign-off left it.
 4. ☐ `checks` clean — `mutation-lint` naming 45 commands (A-08), **15** waivers (A-09), the licence closure with
    HarfBuzz in it (A-11).
    **8a ✅ 2026-12-22:** `checks` exit 0 over the tree signed off -- `mutation-lint` 45 commands (A-08), `layer-lint` 1006 files,
@@ -2020,7 +2039,7 @@ own (**Stage 8a**, after which Stages 9 and 10 may start), then to the rest (**S
 9. ☐ No open S1 or S2 in §8.
    **8a ✅ 2026-12-22:** none -- the last S1s, I-45 … I-47, I-49 and I-50, closed by the user 2026-12-22; open, all S3: I-14,
    I-31 and I-40.
-   **8b ✅ 2026-12-24 (T20):** none open -- I-51 fixed in T17, I-53 (S3) closed 2026-12-24; open, all S3: I-14, I-31 and I-40.
+   **8b ✅ 2026-12-24 (T20):** none open -- I-51 fixed in T17, I-53 (S3) closed 2026-12-24; open, all S3: I-14, I-31 and I-40; and since then I-64 and I-66 (S3), deferred by the user as `DW-6` and `DW-7` (`Deferred-Work.md`).
 10. ☐ `Architecture-FileMap.md` rows flipped with their files; the plan's §10 debt paid;
     `Implementation-Plan.md`'s Stage 8 block updated to reality, deviations included.
     **8a ✅ 2026-12-22:** the rows flipped with their files task by task, the census re-counted by script 2026-12-14; the
