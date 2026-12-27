@@ -1256,7 +1256,7 @@ if(Python3_Interpreter_FOUND)
         EXPECT_EXIT 0 EXPECT_MATCH "text bytes clean -- [0-9]+ tracked text files")
     rawpage_add_gate_test(NAME gates.text_bytes.self_test
         COMMAND ${Python3_EXECUTABLE} ${CHECK_TEXT_BYTES} --self-test
-        EXPECT_EXIT 0 EXPECT_MATCH "9 of 9 detections fired, 5 of 5 clean inputs passed, positions exact")
+        EXPECT_EXIT 0 EXPECT_MATCH "12 of 12 detections fired, 7 of 7 clean inputs passed, positions exact")
 else()
     foreach(case tracked_tree self_test)
         add_test(NAME gates.text_bytes.${case}

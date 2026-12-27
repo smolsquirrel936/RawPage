@@ -103,7 +103,7 @@
       "paths": ["core/"],
       "mayInclude": ["core/", "platform/platform.h"],
       "denyExternal": ["QtWidgets", "QtGui", "QWidget", "QGuiApplication", "QPainter", "QImage", "fpdfview.h", "fpdf_", "windows.h", "Windows.h"],
-      "note": "core/ is the domain layer: std, QtCore, a short pure-computation allowlist (ICU, HarfBuzz, Hunspell), and its two interface headers. It must build and pass its full test suite with no display and no PDF engine linked."
+      "note": "core/ is the domain layer: std, QtCore, a short pure-computation allowlist (ICU, HarfBuzz, Hunspell, and from Stage 9 T2 QuickJS-ng without its libc feature, for a form's scripts), and its two interface headers. It must build and pass its full test suite with no display and no PDF engine linked."
     },
 
     "pdf-render": {

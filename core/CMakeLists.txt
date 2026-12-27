@@ -454,6 +454,10 @@ add_library(rawpage_core STATIC
     # Stage 8c T3 (D8c-4, D8c-4a): order, itemize, shape and break -- ICU and HarfBuzz.
     text/TextShaper.h
     text/TextShaper.cpp
+    # Stage 9 T2 (Stage9-Forms-Plan.md Q1, D9-13): the engine a form's JavaScript runs in, one runtime per document,
+    # inside its budgets -- QuickJS-ng, below.
+    forms/FieldScript.h
+    forms/FieldScript.cpp
 )
 
 # The .def files are header-shaped includes, not translation units. Without this the generator
@@ -481,5 +485,12 @@ target_compile_definitions(rawpage_core PRIVATE U_SHOW_CPLUSPLUS_API=0)
 # subsetter (Stage 8 T8), built with no default features (no FreeType, no ICU of its own: HarfBuzz's own Unicode data).
 find_package(harfbuzz CONFIG REQUIRED)
 target_link_libraries(rawpage_core PRIVATE harfbuzz::harfbuzz)
+# QuickJS-ng (Stage 9 T2, Stage9-Forms-Plan.md Q1, the user's choice 2026-12-27): the engine of a form's JavaScript,
+# for forms/FieldScript alone. PRIVATE, so no core/ header names it and nothing above this library reaches it; a STATIC
+# library (the port builds no other on Windows), so it ships inside rawpage_core and no DLL joins the product. Built
+# WITHOUT its `libc` feature (vcpkg.json's `forms`): the `std` and `os` modules are not in the library at all. Licence:
+# tools/license-audit/spdx-map.json's `quickjs-ng` row, MIT AND Unicode-3.0.
+find_package(qjs CONFIG REQUIRED)
+target_link_libraries(rawpage_core PRIVATE qjs)
 
 rawpage_strict(rawpage_core)          # -Werror: no warning survives in core/

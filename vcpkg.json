@@ -110,6 +110,17 @@
       ]
     },
 
+    "forms": {
+      "description": "The engine that runs a form's JavaScript (Stage 9, Stage9-Forms-Plan.md Q1 and D9-13): QuickJS-ng, linked PRIVATE into rawpage_core behind core/forms/FieldScript",
+      "dependencies": [
+        {
+          "name": "quickjs-ng",
+          "default-features": false,
+          "$comment": "NO `libc` feature, and it must stay off: `libc` is quickjs-libc, the `std` and `os` modules -- files, processes, sockets, timers -- which are exactly the doors a form's script must not have (D9-13, guide A-09 reads `vcpkg list` for it). The port builds a static library only on Windows. Its licence is 'MIT AND Unicode-3.0', as the port says -- owned by tools/license-audit/spdx-map.json's row."
+        }
+      ]
+    },
+
     "spelling": {
       "description": "Spell checking (Stage 13). PULLS libiconv, which is LGPL and whose port also installs a GPL iconv.exe into the vcpkg tree -- see I-02 and the split comment above",
       "dependencies": [

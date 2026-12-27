@@ -121,6 +121,14 @@
       "election": "Re-read at Stage 8c T1 (2026-12-24), the first time anything built it (Stage8c-Scripts-Plan.md Q3): this row said Unicode-DFS-2016 and the port's manifest says `ICU` (the ICU License of ICU 1.8.1 to 57.1). The installed copyright file of ICU 78.3 opens with the UNICODE LICENSE V3 and its own line `SPDX-License-Identifier: Unicode-3.0`, so that is the row. Its third-party section is permissive throughout: the old ICU License (MIT-style), BSD for the Chinese/Japanese, Lao and Burmese word-break dictionaries and Google's double-conversion, MIT for a JSON library, the public-domain Time Zone Database. It also names aclocal.m4's pkg.m4 macros, GPL-2.0-or-later with the Autoconf exception -- a BUILD-SYSTEM file, in no binary. Linked PRIVATE by rawpage_core (bidi, script and line breaks); the DLLs, the 33 MB data DLL among them, ship beside the product with their notice."
     },
 
+    "quickjs-ng": {
+      "spdx": "MIT AND Unicode-3.0",
+      "origin": "vcpkg",
+      "upstream": "https://github.com/quickjs-ng/quickjs",
+      "election": "Read at Stage 9 T2 (2026-12-28), the first time anything built it (Stage9-Forms-Plan.md Q1): the port's manifest and its installed vcpkg.spdx.json say 'MIT AND Unicode-3.0', and its copyright file is the two texts the port installs -- the engine's LICENSE (MIT, Fabrice Bellard, Charlie Gordon and the quickjs-ng contributors) and libunicode-table.h, the Unicode data tables, whose header carries the Unicode License V3. Both permissive: keep the notices, no copyleft, no source-disclosure obligation. Linked STATICALLY (the port builds only a static library on Windows) and PRIVATE by rawpage_core, the `forms` feature, WITHOUT its `libc` feature (quickjs-libc's std and os modules).",
+      "noticeRequired": false
+    },
+
     "vcpkg-make": {
       "spdx": "MIT",
       "origin": "vcpkg",

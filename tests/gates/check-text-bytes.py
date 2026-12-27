@@ -44,7 +44,24 @@ NAMES = {0x00: "NUL", 0x07: "BELL", 0x08: "BACKSPACE", 0x0B: "VERTICAL TAB", 0x0
          0x0D: "LONE CARRIAGE RETURN", 0x1B: "ESCAPE", 0x7F: "DELETE"}
 
 
-def findings(data):
+# THE ONE PLACE A LONE CARRIAGE RETURN IS DATA (Stage 9 guide I-01, 2026-12-28). A form's multiline text field breaks
+# its value's lines with CR, as PDF and Acrobat do, and the form-data exports in corpus/exchange/ carry that value
+# whole inside a quoted CSV or TSV cell -- the bytes an import must read (Stage 9 T1; `corpus/formscheck.py` reads them
+# with newline='' so the CR survives). Allowed ONLY there and ONLY the CR: every other control byte is still refused in
+# those files, and those files are regenerated and compared byte for byte by `make-corpus.py --verify`, which catches
+# an edit that damaged them. Stage 9 T1's commit put the first two in the tree and turned this check red; T1's own run
+# of it was green only because the files were not yet tracked -- this header's blind spot, met.
+LONE_CR_DATA_DIRECTORY = "corpus/exchange/"
+LONE_CR_DATA_EXTENSIONS = {".csv", ".tsv"}
+
+
+def lone_cr_is_data(path):
+    path = path.replace("\\", "/")
+    return (path.startswith(LONE_CR_DATA_DIRECTORY)
+            and os.path.splitext(path)[1].lower() in LONE_CR_DATA_EXTENSIONS)
+
+
+def findings(data, lone_cr_allowed=False):
     """Every offending byte in `data`, as (line, column, byte). Lines and columns count from 1."""
     out = []
     line, column = 1, 0
@@ -55,7 +72,7 @@ def findings(data):
             continue
         if byte == 0x09:
             continue
-        if byte == 0x0D and i + 1 < len(data) and data[i + 1] == 0x0A:
+        if byte == 0x0D and (lone_cr_allowed or (i + 1 < len(data) and data[i + 1] == 0x0A)):
             continue
         if byte < 0x20 or byte == 0x7F:
             out.append((line, column, byte))
@@ -90,7 +107,7 @@ def check_tree(root):
     bad = 0
     for path in files:
         with open(os.path.join(root, path), "rb") as handle:
-            for line, column, byte in findings(handle.read()):
+            for line, column, byte in findings(handle.read(), lone_cr_is_data(path)):
                 print("%s:%d:%d: %s" % (path, line, column, describe(byte)))
                 bad += 1
     if bad:
@@ -123,14 +140,33 @@ def self_test():
         "mixed LF and CRLF": b"one\r\ntwo\nthree\r\n",
         "UTF-8 above 0x7f": "§ — …\n".encode("utf-8"),
     }
+    # Stage 9 guide I-01's allowance, both ways: the lone CR passes in an exchange CSV or TSV and nowhere else, and
+    # every OTHER control byte still fires there. Each entry is (path, bytes).
+    must_fire_at = {
+        "a bell in an exchange CSV": ("corpus/exchange/forms-x.csv", b"\"a\x07b\"\n"),
+        "a lone CR in a CSV outside corpus/exchange": ("tests/data/x.csv", b"\"a\rb\"\n"),
+        "a lone CR in an exchange XML file": ("corpus/exchange/forms-x.xml", b"<v>a\rb</v>\n"),
+    }
+    must_pass_at = {
+        "a lone CR in an exchange CSV's quoted cell": ("corpus/exchange/forms-x.csv", b"\"a\rb\"\r\n"),
+        "a lone CR in an exchange TSV's cell": ("corpus/exchange/forms-x.tsv", b"a\rb\tc\r\n"),
+    }
     failed = 0
     for name, data in must_fire.items():
         if not findings(data):
             print("DETECTION DID NOT FIRE: %s" % name)
             failed += 1
+    for name, (path, data) in must_fire_at.items():
+        if not findings(data, lone_cr_is_data(path)):
+            print("DETECTION DID NOT FIRE: %s" % name)
+            failed += 1
     for name, data in must_pass.items():
         if findings(data):
             print("CLEAN INPUT REFUSED: %s -> %s" % (name, findings(data)))
+            failed += 1
+    for name, (path, data) in must_pass_at.items():
+        if findings(data, lone_cr_is_data(path)):
+            print("CLEAN INPUT REFUSED: %s -> %s" % (name, findings(data, lone_cr_is_data(path))))
             failed += 1
 
     # And the POSITION, since a report nobody can find is half a report: I-22's own line.
@@ -141,8 +177,10 @@ def self_test():
 
     if failed:
         return 1
+    fired = len(must_fire) + len(must_fire_at)
+    passed = len(must_pass) + len(must_pass_at)
     print("%d of %d detections fired, %d of %d clean inputs passed, positions exact"
-          % (len(must_fire), len(must_fire), len(must_pass), len(must_pass)))
+          % (fired, fired, passed, passed))
     return 0
 
 
@@ -155,7 +193,7 @@ def main(argv):
         bad = 0
         for path in argv[2:]:
             with open(path, "rb") as handle:
-                for line, column, byte in findings(handle.read()):
+                for line, column, byte in findings(handle.read(), lone_cr_is_data(os.path.relpath(path))):
                     print("%s:%d:%d: %s" % (path, line, column, describe(byte)))
                     bad += 1
         return 1 if bad else 0

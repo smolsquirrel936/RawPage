@@ -1121,10 +1121,13 @@ rawpage/
 
 - `core/` depends on **nothing** but the standard library, `QtCore` (for `QString`, containers, and
   signals — a deliberate, documented exception), a short allowlist of **portable pure-computation
-  libraries** (ICU, HarfBuzz, Hunspell — headless, deterministic, no OS or UI surface; the reflow and
+  libraries** (ICU, HarfBuzz, Hunspell, QuickJS-ng — headless, no OS or UI surface; the reflow and
   text engines genuinely need them and putting shaping behind an interface would buy nothing), and
   its own two interface headers. **Since Stage 8c (2026-12-24) ICU and HarfBuzz are linked into `rawpage_core`,
-  PRIVATE**, for `core/text/TextShaper` -- the first use of this allowlist. It **never** includes `ui/`, `pdf/`, `platform/win/`, `QtWidgets`,
+  PRIVATE**, for `core/text/TextShaper` -- the first use of this allowlist. **Since Stage 9 T2 (2026-12-28) QuickJS-ng
+  is too** (`Stage9-Forms-Plan.md` Q1), for `core/forms/FieldScript`: a form's scripts are not deterministic computation
+  of ours, so it enters WITHOUT its `libc` feature, behind D9-13's budgets -- its only surface is the host objects
+  `core/` itself hands a script. It **never** includes `ui/`, `pdf/`, `platform/win/`, `QtWidgets`,
   `QtGui`, PDFium, or any OS header. `tools/layer-lint` enforces the allowlist, so extending it is a
   deliberate act, not a drift.
 - `core/` reaches the PDF engine only through `core/backend.h`, which declares **seven** interfaces
@@ -1399,6 +1402,7 @@ for later, and its fixture set must include "a build that links Qt Charts" as a 
 | FreeType | FTL or GPL-2 → **take FTL** | Document glyph rasterization for embedded fonts |
 | HarfBuzz | `MIT-Modern-Variant AND MIT` *(settled with its text at Stage 8 T8, 2026-12-09, before anything linked it: the "Old MIT" text and Microsoft's MIT for the shaping data; §8.2)* | Font subsetting in `pdf/ops/` (Stage 8, `Stage8-SaveExport-Plan.md` Q3); **shaping for drawn text, linked PRIVATE into `rawpage_core` since Stage 8c T3** (`core/text/TextShaper`, 2026-12-24) -- every typed comment, decoration, label and report in a script that needs it; the reflow engine (Stage 13) will reuse it |
 | ICU | `Unicode-3.0` *(settled with its text at Stage 8c T1, 2026-12-24, the first time anything built it: ICU 78's Unicode License V3, the successor of Unicode-DFS-2016; §8.2)* | Bidirectional order, script and line breaks for drawn text, **linked PRIVATE into `rawpage_core` since Stage 8c T1 to T3** (`core/text/ScriptFaces`, `TextShaper`; `icuuc78.dll` and `icudt78.dll` ship beside the product, Stage 8c guide A-03); later collation, boundary analysis, transliteration, encoding conversion |
+| QuickJS-ng 0.16.1 | `MIT AND Unicode-3.0` *(settled with its text at Stage 9 T2, 2026-12-28, the first time anything built it; §8.2)* | **The engine of a form's JavaScript** (`Stage9-Forms-Plan.md` Q1, the user's choice 2026-12-27), **linked statically and PRIVATE into `rawpage_core` since Stage 9 T2** behind `core/forms/FieldScript` -- **without its `libc` feature**, so no `std` or `os` module exists to reach; one runtime per document with a memory limit and an interrupt budget (D9-13) |
 | Hunspell | **LGPL-3.0** — upstream is `MPL-1.1 OR LGPL-2.1-or-later OR GPL-2.0-or-later`; **we elect the LGPL branch, taken as 3.0** (see note) | Spell checking in Write mode and in comments |
 | OpenSSL 3.x | Apache-2.0 | PDF encryption primitives, PKCS#7/CMS signatures, OCSP, timestamps |
 | Tesseract + Leptonica | Apache-2.0 / BSD-2 | OCR (a later stage; interface declared early) |
@@ -1615,8 +1619,11 @@ unfinished is not. §8.3 is where it stops being acceptable — the release gate
 into a URL that must resolve and serve the exact shipped version.
 The build fails if a dependency's SPDX identifier is not on the allowlist
 (`BSD-2-Clause, BSD-3-Clause, MIT, 0BSD, bzip2-1.0.6, MIT-Modern-Variant AND MIT, Apache-2.0, Zlib, BSL-1.0, Unicode-DFS-2016,
-Unicode-3.0, FTL, LGPL-3.0, libpng-2.0, libtiff, IJG, MS-RL, ZPL-2.1, GPL-3.0-or-later WITH
-GCC-exception-3.1`) — which is what mechanically enforces D4. **`Unicode-3.0` was added at Stage 8c T1** (2026-12-24, the user's approval) with ICU 78, whose licence text it is: the
+Unicode-3.0, MIT AND Unicode-3.0, FTL, LGPL-3.0, libpng-2.0, libtiff, IJG, MS-RL, ZPL-2.1, GPL-3.0-or-later WITH
+GCC-exception-3.1`) — which is what mechanically enforces D4. **`MIT AND Unicode-3.0` was added at Stage 9 T2** (2026-12-28) with
+QuickJS-ng, the whole expression its port declares (`Stage9-Forms-Plan.md` Q1, the user's choice 2026-12-27): the engine's
+MIT and the Unicode License V3 of its Unicode tables, each already on this list alone; the row alone was first read red
+(`Stage9-Forms-Testing-Guide.md` A-06). **`Unicode-3.0` was added at Stage 8c T1** (2026-12-24, the user's approval) with ICU 78, whose licence text it is: the
 Unicode License V3, the permissive successor of `Unicode-DFS-2016` — the notice kept, no copyleft. **`0BSD` was added at Stage 2 T7** with
 `liblzma`, which arrives transitively with `tiff` under the `codecs` feature; it is BSD-2-Clause with
 the attribution requirement removed, so it is strictly more permissive than two entries already here.

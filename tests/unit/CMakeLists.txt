@@ -294,6 +294,7 @@ add_executable(rawpage_tests
 
     tst_facelibrary.cpp           # Stage 8c T2 -- Stage 8c guide A-06, A-07, A-08 (D8c-3, D8c-3a): faces read and walked
     tst_textshaper.cpp            # Stage 8c T3 -- Stage 8c guide A-09 ... A-12 (D8c-4): order, runs, shapes, lines
+    tst_fieldscript.cpp           # Stage 9 T2  -- Stage 9 guide A-08, A-09 (Q1, D9-13): the budgets and the walls
 
     # THE PARSER ITSELF, compiled in rather than linked from the executable.
     #

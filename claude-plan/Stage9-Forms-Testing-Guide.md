@@ -6,8 +6,9 @@
 >
 > **Status:** 🟡 **IN PROGRESS — written 2026-12-27 from the plan's draft, before its §0 is answered and before any Stage 9
 > code.** **The plan's §0 was answered 2026-12-27** (Q1, Q2, Q3, Q5, Q6, Q7 and Q8 as proposed; Q4: no split, one
-> sign-off after T19) and every case was re-read against the answers the same day. **T1 done 2026-12-27: A-01 …
-> A-04 carry a result** (A-03's and A-04's CI step owed to the next push); no other case does.
+> sign-off after T19) and every case was re-read against the answers the same day. **T1 done 2026-12-27 and T2
+> 2026-12-28: A-01 … A-09 carry a result** (A-03's, A-04's and A-07's CI halves owed to the next push); no other case
+> does. **I-01** (S3, T1's) fixed at T2.
 >
 > **122 automated** (A-01 … A-122) and **13 manual** (M-01 … M-13): one sign-off for the
 > whole stage (plan Q4 ✅). Labels are this guide's own: *Stage 9 guide A-07*, never *A-07*.
@@ -224,14 +225,19 @@ Each case: **Steps** · **Expect** · **If it fails**. A case's result is writte
 ### 5.2 The engine (T2) — plan Q1 ✅
 
 **A-05 · Both presets build with QuickJS-ng** — **Steps** both presets `--clean-first`. **Expect** 0 warnings in our code; the port's build log names Qt's GCC 13.1.0 (P-1). **If it fails** S2; Q1 returns to the user.
+**Result (T2, 2026-12-28):** ✅ the port's own configure log: *"The C compiler identification is GNU 13.1.0"*, `CMAKE_C_COMPILER` `C:/Qt/Tools/mingw1310_64/bin/x86_64-w64-mingw32-gcc.exe`, `QJS_BUILD_LIBC=OFF`, a static `libqjs.a`; `x64-release --clean-first` **0 `warning:` and 0 `error:` lines**, 717 C++ objects, 768 steps, 365 s; `x64-debug --clean-first` **0 and 0**, 717 objects, 768 steps, 2,189 s with its configure (the same QuickJS-ng ABI installed). Every `[9]` case green in both, and both whole suites 2789/2789.
 
 **A-06 · The licence of what we now link** — **Steps** `checks`. **Expect** `license-audit` clean with `MIT AND Unicode-3.0` on the allowlist; the map's row equal to the installed port's own `vcpkg.spdx.json` — **the control**: the row read against the port before the allowlist changes, red. **If it fails** S2.
+**Result (T2, 2026-12-28):** ✅ **the control first**: with the `quickjs-ng` row in `spdx-map.json` and the allowlist unchanged, `checks` stopped on *"BLOCKING quickjs-ng: licence 'MIT AND Unicode-3.0' is not on the allowlist"*; the row equals the installed `vcpkg.spdx.json` (`MIT AND Unicode-3.0`) and the copyright file is the two texts it names (MIT, then UNICODE LICENSE V3). With the whole expression on the allowlist: *"license-audit: clean -- 24 components"*, and `THIRD-PARTY.md` gained its row.
 
 **A-07 · The Linux build links it into `core/`** — **Steps** CI's `portable-asan`, read from its log. **Expect** QuickJS-ng from vcpkg; every portable `[9]` case green; no sanitizer line. **If it fails** S2.
+**Result:** ⚪ owed to the next push (the `_portable` presets build the `forms` feature from T2).
 
 **A-08 · The budgets hold** `[run-serial]` — **Steps** `tst_fieldscript "[9-A-08]"`: an endless loop, an allocation bomb, unbounded recursion, each in its own document's runtime, each under a 10 s watchdog. **Expect** each stopped inside D9-13's budget (≤ 300 ms for the loop; at 64 MiB; at the stack limit), reported; that document's later events not run and reported; **another document's runtime unaffected**. **Plants**: the interrupt handler removed (red by watchdog); the memory limit removed (red). **If it fails** S1.
+**Result (T2, 2026-12-28, `x64-release`):** ✅ six cases tagged `[9-A-08]`, all green, in the whole run too (2789/2789). Four loops -- bare, inside `try`, a catastrophic regular expression, a promise's reaction -- each **OverTime at 200 ms**; three bombs **OverMemory at 41, 7 and 85 ms** (in `x64-debug`, whose libqjs is vcpkg's unoptimized build, the third at 206–217 ms -- the case's bound is therefore every run's, 200 ms + 100, not the event's alone), at most 66,535,624 bytes held of the 67,108,864 (two of them catch the engine's out-of-memory error and carry on, and are ended at the next poll all the same); recursion **OverStack** at once; a cascade's 50 ms deadline ends a loop under 150 ms; each stop names its script and turns the document's next event away (`NotRun`), another document's runtime untouched, *Run scripts again* a fresh runtime. **Measured, not chosen:** a string doubled without bound is a rope in QuickJS-ng -- it reaches the length limit holding 165 KB and is ended by the clock, not by memory. **Plants**, each built and run alone: the interrupt handler removed -- *"WATCHDOG: 'runaway' still running after 10 s"*, exit 124; the memory limit removed -- the first bomb **held 5.5 GB and was ended by the clock after 3,061 ms**, OverTime where OverMemory was expected, red. That second plant is also a finding about the budgets: the interrupt is polled between bytecodes, so native work (here a collector walking a 5 GB heap) runs past the clock, and **the two budgets hold only together** -- the memory limit is what keeps native work short.
 
 **A-09 · No door out of the sandbox** — **Steps** `tst_fieldscript "[9-A-09]"`; `vcpkg list quickjs-ng`. **Expect** §3.3 row 21; the installed port without its `libc` feature. **If it fails** S1.
+**Result (T2, 2026-12-28):** ✅ `typeof std` and `typeof os` are `undefined`; `import("os")` rejected (*"refused: …"*), and a static `import` a SyntaxError; none of `print`, `console`, `scriptArgs`, `performance`, `atob`, `btoa`, timers, `require`, `process`, `fetch`, `XMLHttpRequest`, `WebAssembly`, `Worker`, `navigator`, `gc`, `bjson` on the global object. By hand: `vcpkg list quickjs-ng` names `quickjs-ng:x64-mingw-dynamic 0.16.1` and no `quickjs-ng[libc]`; `nm` over `libqjs.a` finds four objects (`quickjs`, `libregexp`, `libunicode`, `dtoa`) and no `quickjs-libc`.
 
 ### 5.3 The model (T3)
 
@@ -606,7 +612,7 @@ is done.
 
 | ID | Sev | Issue | State |
 |---|---|---|---|
-| — | — | No issue yet. | — |
+| **I-01** | S3 | **T1's commit (`faa5724`) left `gates.text_bytes.tracked_tree` red**: `corpus/exchange/forms-every-type.csv` and `.tsv` hold the multiline field's value with its PDF line break, a LONE carriage return inside a quoted cell, and `tests/gates/check-text-bytes.py` refuses a lone CR in any tracked text file (Stage 4 guide I-22's rule). The CR is the data an import must read, not damage. **Why the suite missed it at T1**: the gate reads only what `git ls-files` lists, and T1's `gates` run (176/176) came before the files were committed -- the same way Stage 8c guide I-01 was missed. Not pushed, so CI never saw it. | ✅ Fixed 2026-12-28 (T2): the gate allows a lone CR only in `corpus/exchange/*.csv` and `*.tsv`, every other control byte still refused there, and those files compared byte for byte by `make-corpus.py --verify`; `--self-test` 12 of 12 detections and 7 of 7 clean inputs (three and two new: the allowance planted as everywhere and as nowhere, each red); the gate clean over 1,638 tracked text files; `gates` 176/176. |
 
 ---
 

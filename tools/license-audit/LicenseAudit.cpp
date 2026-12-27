@@ -67,6 +67,12 @@ const std::vector<std::string> kSpdxAllowlist = {
     // the user 2026-12-24 (Stage8c-Scripts-Plan.md T1). Added with the spdx-map.json row and the Tech-Stack-Plan.md 8.2
     // line, in one change.
     "Unicode-3.0",
+    // MIT AND Unicode-3.0 -- QuickJS-ng, the engine of a form's JavaScript, linked statically and PRIVATE by `core/`
+    // from Stage 9 T2 (the `forms` feature, Stage9-Forms-Plan.md Q1, chosen by the user 2026-12-27). The WHOLE expression
+    // the port declares, as HarfBuzz's above: the engine's MIT and the Unicode License V3 of its Unicode tables, each
+    // already allowed alone -- no copyleft, no source-disclosure obligation. Added with the spdx-map.json row and the
+    // Tech-Stack-Plan.md 8.2 line, in one change, after the row alone was read red (Stage 9 guide A-06's control).
+    "MIT AND Unicode-3.0",
     "FTL",
     "LGPL-3.0",
     "libpng-2.0",

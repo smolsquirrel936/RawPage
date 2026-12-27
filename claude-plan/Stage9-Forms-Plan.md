@@ -355,7 +355,7 @@ the overlay**.
 
 | # | Precondition | Why | State |
 |---|---|---|---|
-| **P-1** | **QuickJS-ng and zxing-cpp build under the pinned toolchain** (Qt's MinGW GCC 13.1.0, `x64-mingw-dynamic`) and on `x64-linux` — owner: **me** | Q1 and Q5 rest on it | ⚪ Read at T2 (QuickJS-ng) and T16 (zxing-cpp); Linux from CI |
+| **P-1** | **QuickJS-ng and zxing-cpp build under the pinned toolchain** (Qt's MinGW GCC 13.1.0, `x64-mingw-dynamic`) and on `x64-linux` — owner: **me** | Q1 and Q5 rest on it | 🟡 **QuickJS-ng met on Windows at T2, 2026-12-28** (the port's own log: *"The C compiler identification is GNU 13.1.0"*, `C:/Qt/Tools/mingw1310_64`, `QJS_BUILD_LIBC=OFF`; a static library, as the port builds on Windows); its Linux half is CI's; zxing-cpp at T16 |
 | **P-2** | **Acrobat and Firefox** — owner: **you** | Filling RawPage's forms elsewhere, and theirs in RawPage | ✅ Acrobat 26.3.22110, Firefox 161.0 (Stage 8's P-2) |
 | **P-3** | **A real government form**, fillable (AcroForm), downloaded by you and filled with made-up data — owner: **you** | The roadmap's walk: *fill a real government form* (M-01) | ⚪ |
 | **P-4** | **Static (non-fillable) forms from the wild**, two or three — owner: **you** | M-11: recognition on forms nobody generated | ⚪ |
