@@ -1,0 +1,622 @@
+# Stage 9 — Forms · Testing Guide
+
+> **Authoritative verification document for Stage 9.** Written from
+> [`Stage9-Forms-Plan.md`](./Stage9-Forms-Plan.md) **before any Stage 9 code exists** — verification written afterwards
+> only ever confirms whatever got built, including the parts built wrong.
+>
+> **Status:** ⚪ **DRAFT, written 2026-12-27 from the plan's draft, before its §0 is answered and before any Stage 9
+> code.** **The plan's §0 was answered 2026-12-27** (Q1, Q2, Q3, Q5, Q6, Q7 and Q8 as proposed; Q4: no split, one
+> sign-off after T19) and every case was re-read against the answers the same day. No case carries a result.
+>
+> **122 automated** (A-01 … A-122) and **13 manual** (M-01 … M-13): one sign-off for the
+> whole stage (plan Q4 ✅). Labels are this guide's own: *Stage 9 guide A-07*, never *A-07*.
+
+---
+
+## 1. Scope
+
+What this guide proves: that a form is **read** as the file says (held to PDFium and to `pypdf`); that a value a person
+commits is **drawn the same in every reader** and **undone, saved and recovered** like any other edit; that a form's
+**scripts run inside a sandbox that reaches nothing outside the document**, and that what they may not do is refused
+**and said**; that calculations, formats and validations behave as Adobe's reference and the document's own `/CO` say;
+that form data leaves and returns in four formats other programs read; that a form RawPage **makes** is filled in other
+readers; that recognition meets bars fixed before it was built; and that static XFA is normalized and dynamic XFA
+reported.
+
+What it does **not** prove: that every script of every real form runs — the host surface is a table, and a real form
+that needs a member outside it is reported, not run (M-01, M-07 measure how often); that RawPage's appearances look
+like Acrobat's — they are RawPage's own (plan Q2 ✅), judged legible and equal in text, not equal in pixels; anything
+about sending a form anywhere (plan Q3 ✅); anything about dynamic XFA beyond its report (R4); recognition on forms
+beyond the corpus and the walk's few.
+
+### Rules for running it
+
+1. **A read-back is the proof, not a write.** Every case that writes a field reads it back through PDFium **and**
+   `pypdf` — never only through RawPage's own reader.
+2. **Values are compared as the labels say**, which the generator wrote (`corpus/labels/forms-*.json`) — not as
+   RawPage computed them the first time.
+3. **A case grading a duration is `[run-serial]`** (convention 25); a bench writes to a FILE, runs alone, and its
+   control column is read first (`Runbook.md` → *Measuring*).
+4. **A script case runs with a watchdog**: a planted fault that removes a budget must turn the case red by timeout,
+   never hang the suite.
+5. **Every planted fault is red for the right reason** (convention 7) and its revert rebuilt and green — **touch a file
+   restored from a copy** before rebuilding (Stage 8 guide I-65's lesson).
+6. **A walk in Acrobat is made on a file RawPage wrote for that walk** (Stage 8c guide I-06: Acrobat answers differently
+   for a file whose `/ID` it has seen).
+7. **Both presets** at T12 and T19 (Stage 4's I-09 and I-28).
+
+### Severity
+
+| Sev | Meaning |
+|---|---|
+| **S1** | **A value lost or changed** — a committed value not saved, saved wrong, not recovered, or drawn as another; a password written to a file or the journal; **a script reaching anything outside the document**; a form RawPage writes that another reader cannot open or fill; **an output that existed before Stage 9 changed** without a decision |
+| **S2** | A documented behaviour wrong in a way later work builds on — a calculation in the wrong order, a blocked call not reported, a field another reader draws empty, a format Acrobat cannot import, a tab order wrong, an undo that leaves part of a cascade |
+| **S3** | A message unclear; a count misstated; a cost outside §3's bound |
+| **S4** | Polish nobody outside the team would notice |
+
+---
+
+## 2. Build, launch, environment
+
+```powershell
+. .\scripts\env.ps1
+cmake --preset x64-release            # after T2: vcpkg builds QuickJS-ng on the first configure
+cmake --build --preset x64-release --target checks
+cmake --build --preset x64-release
+ctest --preset x64-release -R "form|field|acroform|calc|xfa|fieldscript"
+.\build\x64-release\bin\rawpage_tests.exe "[9]"
+.\build\x64-release\bin\rawpage_render_tests.exe "[9]"
+.\build\x64-release\bin\rawpage_ui_tests.exe "[9]"
+.\build\x64-release\bin\bench_pipeline.exe --stage9 > bench-stage9.txt   # alone, T5 and T12
+python -m pip show pypdf               # in the user site (no -I)
+```
+
+**Every Stage 9 case is tagged `[9]` and its own `[9-A-nn]`.** The Linux half runs in CI's `portable-asan` and
+`portable-fuzz` jobs and is read from their logs. `qpdf` 11.9.1 is the portable copy in the scratchpad (`Runbook.md`).
+
+---
+
+## 3. Verdicts this guide must produce
+
+### 3.1 A2 at Stage 9 (plan D9-40)
+
+| Verdict | Assembled from | Recorded in |
+|---|---|---|
+| Does the frame budget hold while a form is filled, and is a script's answer inside a frame? | **Bench (T5):** A-33. **Product (T12, T19):** A-84, A-118. **Judgement:** M-03 | [`Tech-Stack-Plan.md` §3.3](./Tech-Stack-Plan.md#33-assumptions-that-are-not-yet-verified), labelled **Stage 9's workload** |
+
+The workload: `forms/fields-200.pdf` open in one pane, **a value committed every 250 ms** in tab order for 50 s (each
+commit of an `invoice`-shaped field runs a cascade over the form's calculations), while **the other pane scrolls
+`pages-900.pdf`** at Stage 4's D4-16 rate. Measured: (a) **the other pane's queued latency** — the quantity of Stage 2
+T18 and Stages 4 to 8; (b) **a keystroke's script round trip** — an `AFNumber_Keystroke` event posted from the UI thread
+to its answer applied; (c) **a cascade's time** — the commit posted to the script thread's last field answer, over a
+form whose every one of 200 fields has a calculation; (d) **commit-to-pixels** — the commit to the revision's first tile
+on screen. The control column is the scroll alone, read first.
+
+| Result | Means |
+|---|---|
+| **go** | (a) p95 inside **16.667 ms** and maximum **≤ 100 ms**; (b) p95 **≤ 16.667 ms**; (c) p95 **≤ 100 ms**. (d) is read and reported, **not graded** (`DW-4` owns it) |
+| **go, with named custom work** | A figure leaves its bound under a named, reachable condition, and a change in this stage — a keystroke script that is one AF call run natively (plan §12), fewer reloads per cascade — brings it back. **The work is named in the verdict and done in the stage** |
+| **no-go** | No change in this stage recovers it: D9-13 changes, a new decision recorded before T6 |
+
+### 3.2 Appearances (plan D9-6, D9-7)
+
+A field's appearance RawPage writes is judged **by what it shows, not by its bytes**:
+
+1. **Text**: flattened (Stage 8's bake of the field's own appearance), PDFium's text of the field's rectangle **equals
+   its display text** — the formatted value — character for character; every spacing glyph inked, no `.notdef`.
+2. **Buttons**: `/AS` equals the value's state name; the `/On` appearance inks pixels inside the rectangle and `/Off`
+   inks none beyond the border.
+3. **Read by `pypdf`**: every widget RawPage changed has `/AP /N`; `/V` equals the label; **`qpdf --check` clean**.
+4. **Elsewhere, by eye** (M-04, M-08): the value drawn in Acrobat and Firefox as in RawPage; Acrobat's or Firefox's
+   regeneration on edit keeps the script of the value (plan Q2 ✅; plan §12's risk).
+
+**`/NeedAppearances` is measured, not graded** (A-24): the pixels PDFium draws for a field RawPage did not change,
+against RawPage's own appearance for the same value, reported per field type.
+
+### 3.3 The script surface (plan D9-14, D9-15)
+
+`tst_acroform` (portable) and `tst_fieldscript` hold every row; **T7 writes the whole table** from Adobe's *JavaScript
+for Acrobat API Reference*, each row citing its section, and adds a row per member of `HostSurface.def`. **The rows this
+guide fixes now:**
+
+| # | Call (field value in) | Expect |
+|---|---|---|
+| 1 | `AFNumber_Format(2, 0, 0, 0, "", true)` on `1234.5` | `1,234.50` |
+| 2 | `AFNumber_Format(2, 1, 0, 0, "", true)` on `1234.5` | `1234.50` |
+| 3 | `AFNumber_Format(2, 2, 0, 0, "", true)` on `1234.5` | `1.234,50` |
+| 4 | `AFNumber_Format(2, 0, 2, 0, "", true)` on `-3` | `(3.00)` |
+| 5 | `AFNumber_Format(2, 0, 0, 0, "€", false)` on `5` | `5.00€` |
+| 6 | `AFPercent_Format(1, 0)` on `0.256` | `25.6%` |
+| 7 | `AFDate_FormatEx("yyyy-mm-dd")` on `December 27, 2026` | `2026-12-27` |
+| 8 | `AFTime_Format(1)` on `14:05` | `2:05 PM` |
+| 9 | `AFSpecial_Format(1)` on `123456789` | `12345-6789` |
+| 10 | `AFSpecial_Format(2)` on `5551234567` | `(555) 123-4567` |
+| 11 | `AFSpecial_Format(3)` on `123456789` | `123-45-6789` |
+| 12 | `AFRange_Validate(true, 0, true, 100)` on `101` | refused (`event.rc` false), the range in the message |
+| 13 | `AFSimple_Calculate("SUM", ["a", "b"])`, `a` 2, `b` 3; and `"PRD"`, `"AVG"`, `"MIN"`, `"MAX"` | `5`; `6`, `2.5`, `2`, `3` |
+| 14 | simplified field notation `a * (b + 1)`, `a` 2, `b` 3 | `8` |
+| 15 | `util.printf("%.2f", 3.14159)`; `util.printd("yyyy-mm-dd", new Date(2026, 11, 27))` | `3.14`; `2026-12-27` |
+| 16 | `AFNumber_Keystroke(2, 0, 0, 0, "", true)`: change `a` after `12`; change `.3` after `12` | refused; accepted |
+| 17 | `AFSpecial_KeystrokeEx("999-AAA")`: `123-abc`; `12a-abc` | accepted; refused |
+| 18 | `app.launchURL("https://example.com")`, `this.submitForm(…)`, `util.readFileIntoStream()`, `app.setTimeOut(…)`, `Net.HTTP` | each **blocked**: an exception in the script, and a report naming the member, the field and the trigger |
+| 19 | `while (true) {}` | stopped within the event budget (≤ 200 ms + 100 ms), reported; the document's scripts stop |
+| 20 | an array grown without bound; a function recursing without bound | stopped at the memory limit / the stack, reported, the process alive |
+| 21 | `typeof std`, `typeof os`, `import("os")` | `undefined`, `undefined`, refused |
+
+### 3.4 Recognition (plan D9-34)
+
+Over every `forms/recognize-*.pdf`, against its labels: a proposal **matches** a labelled field when their rectangles'
+intersection over union is ≥ 0.5 (each label matched once, greedily by IoU). **Precision ≥ 0.90** (matched proposals
+over proposals), **recall ≥ 0.85** (matched labels over labels), **type right ≥ 0.90** of matched pairs. Reported per
+fixture and pooled; graded on the pooled figures. **These bars are the plan's and are not moved after the measurement**;
+a miss goes to the user (plan §12).
+
+### 3.5 Form data (plan D9-21, D9-22)
+
+For `every-type.pdf` and `invoice.pdf`, in each of FDF, XFDF, XML, CSV and TSV: **export, import into a fresh copy, and
+the model's values equal the original's** (a password field excepted, D9-5); **our exports read by Python's own
+parsers** (`xml.etree`, `csv`; FDF by the generator's reader) to the labels; **Acrobat-shaped files import** to the
+labels; each malformed file **refused by name**, nothing changed.
+
+### 3.6 Forms elsewhere (manual)
+
+A form RawPage filled (M-04) and one it made (M-08) opened in **Acrobat and Firefox**: every value drawn as in RawPage;
+filled there and saved; reopened in RawPage with those values. The exit criterion *"a RawPage-authored form fills
+correctly in another reader"* is M-08.
+
+### 3.7 XFA (plan D9-35)
+
+`xfa-static.pdf` normalized: every bound field's AcroForm `/V` equals the datasets' value, `/XFA` absent, `pypdf` and
+PDFium read the same fields; undo restores the file's form. `xfa-dynamic.pdf`: the report names every subform, field
+and script by its path, and **no byte** of the document changes.
+
+---
+
+## 4. Traceability — plan → case
+
+| Plan | Cases |
+|---|---|
+| T1 — the corpus (§5.2, D9-38) | A-01 … A-04 |
+| T2 — the engine (Q1, D9-13) | A-05 … A-09 |
+| T3 — the model (D9-2, D9-26, D9-37) | A-10 … A-17 |
+| T4 — appearances (D9-6, D9-7, §3.2) | A-18 … A-27 |
+| T5 — the write path, A2's bench (D9-1, D9-4, D9-5, D9-12, D9-40) | A-28 … A-36 |
+| T6 — filling (Q2, D9-8 … D9-11) | A-37 … A-46, M-03 |
+| T7 — the script host (Q1, D9-13 … D9-16, §3.3) | A-47 … A-55, M-07 |
+| T8 — format, validate, calculate (Q8, D9-17 … D9-19) | A-56 … A-62, M-02 |
+| T9 — actions (Q3, D9-20) | A-63 … A-68 |
+| T10 — data (D9-21, D9-22, §3.5) | A-69 … A-76, M-05 |
+| T11 — flatten, print, inserted pages (Q6, D9-23 … D9-25) | A-77 … A-83, M-06 |
+| T12 — the filling half through the product | A-84 … A-88, M-01, M-04 |
+| T13 — Design mode and tools (Q7, D9-27 … D9-29, D9-39) | A-89 … A-96, M-08 |
+| T14 — properties (D9-30) | A-97 … A-101, M-09 |
+| T15 — orders and the pane (D9-31) | A-102 … A-105, M-10 |
+| T16 — signature and barcode fields (Q5, D9-32, D9-33) | A-106 … A-110, M-12 |
+| T17 — recognition (D9-34, §3.4) | A-111 … A-113, M-11 |
+| T18 — XFA (D9-35, §3.7) | A-114 … A-117, M-13 |
+| T19 — whole stage | A-118 … A-122 |
+
+---
+
+## 5. Automated verification — I run this
+
+Each case: **Steps** · **Expect** · **If it fails**. A case's result is written beneath it, with its date and task.
+
+### 5.1 The forms corpus (T1)
+
+**A-01 · The generator is deterministic**
+**Steps** `python corpus/make-forms.py --verify`, twice. **Expect** Every file byte-identical to the tree's, both runs. **If it fails** S2.
+
+**A-02 · Every new fixture is a golden case or excluded with a reason**
+**Steps** `golden-update --check-manifest`. **Expect** Clean; each `forms/` file a case or a row with its reason. **If it fails** S3.
+
+**A-03 · An independent reader agrees with the labels**
+**Steps** A script reads each fixture with `pypdf` (`get_fields`, `/CO`, each page's `/Tabs`). **Expect** Names, types, flags, values, defaults, options, `/CO` and `/Tabs` equal the labels — so the labels describe the files, not RawPage. **If it fails** S2 (the corpus is wrong).
+
+**A-04 · The files are what they claim**
+**Steps** `qpdf --check` over `forms/`; `xml.etree` and `csv` over `exchange/forms-*`. **Expect** Good files clean; each malformed one failing as its label says. **If it fails** S3.
+
+### 5.2 The engine (T2) — plan Q1 ✅
+
+**A-05 · Both presets build with QuickJS-ng** — **Steps** both presets `--clean-first`. **Expect** 0 warnings in our code; the port's build log names Qt's GCC 13.1.0 (P-1). **If it fails** S2; Q1 returns to the user.
+
+**A-06 · The licence of what we now link** — **Steps** `checks`. **Expect** `license-audit` clean with `MIT AND Unicode-3.0` on the allowlist; the map's row equal to the installed port's own `vcpkg.spdx.json` — **the control**: the row read against the port before the allowlist changes, red. **If it fails** S2.
+
+**A-07 · The Linux build links it into `core/`** — **Steps** CI's `portable-asan`, read from its log. **Expect** QuickJS-ng from vcpkg; every portable `[9]` case green; no sanitizer line. **If it fails** S2.
+
+**A-08 · The budgets hold** `[run-serial]` — **Steps** `tst_fieldscript "[9-A-08]"`: an endless loop, an allocation bomb, unbounded recursion, each in its own document's runtime, each under a 10 s watchdog. **Expect** each stopped inside D9-13's budget (≤ 300 ms for the loop; at 64 MiB; at the stack limit), reported; that document's later events not run and reported; **another document's runtime unaffected**. **Plants**: the interrupt handler removed (red by watchdog); the memory limit removed (red). **If it fails** S1.
+
+**A-09 · No door out of the sandbox** — **Steps** `tst_fieldscript "[9-A-09]"`; `vcpkg list quickjs-ng`. **Expect** §3.3 row 21; the installed port without its `libc` feature. **If it fails** S1.
+
+### 5.3 The model (T3)
+
+**A-10 · Every fixture reads as its labels** — **Steps** `rawpage_render_tests "[9-A-10]"`. **Expect** For each `forms/` fixture and `ordinary/forms-acroform.pdf`: every field's full name, type, flags, value, default, options, widgets (page, rectangle), actions by trigger, `/CO` and `/Tabs` equal the labels. **If it fails** S2.
+
+**A-11 · The model agrees with PDFium** — **Steps** the same, over every corpus file with an `/AcroForm` (`signed/` and `export/` included). **Expect** For every field: name, type, value, flags and widget count equal `FPDFAnnot_GetFormField*`'s; **0 disagreements**. **If it fails** S2.
+
+**A-12 · A disagreeing form is read-only and says so** — **Steps** a backend double that reads one value differently. **Expect** The form refuses fill and design, the message bar names the reason; **control**: the agreeing double leaves it editable. **If it fails** S2.
+
+**A-13 · Names, inheritance, bounds** — **Steps** `hierarchy.pdf`; `malformed/` plus a `/Kids` loop and 100,001 fields. **Expect** Inherited `/FT`, `/DA`, `/Ff` resolved; a field with two widgets on two pages is one field; the loop ends; the walk stops at `kMaxFields` and says so. **If it fails** S2.
+
+**A-14 · Identity is not the name** — **Expect** A read field's identity is its object number and survives a rename; a created field's is its first widget's `/NM`, kept across save and reopen. **If it fails** S2.
+
+**A-15 · An unsaved value is found** (D9-26) — **Steps** set a value, unsaved; `Ctrl+F` with *form fields* on; Advanced Search over a closed copy. **Expect** The open document's hit is the new value; the closed file's is its saved value; Stage 5's field-search cases unchanged by name. **If it fails** S2.
+
+**A-16 · `fuzz_form_pipeline`** — **Steps** the target's build; its body replayed by `tst_formpipeline` over its seeds, the `malformed/` files and 400 random inputs; `gates.fuzz_workflows`; `gates.fuzz_count`. **Expect** Builds; replay clean; in `ci.yml` and `fuzz-soak.yml`; **ten** targets. **If it fails** S2.
+
+**A-17 · An encrypted form is not filled** — **Steps** `encrypted/` with a field added by the generator. **Expect** Fields read from the engine, shown, not fillable, the reason said (D2-6). **If it fails** S2.
+
+### 5.4 Appearances (T4)
+
+**A-18 · Text drawn is the display text** — **Steps** each text field of `every-type.pdf` and `hierarchy.pdf` set to a labelled value, its appearance built, flattened. **Expect** §3.2 (1); left, centre and right quadding by the glyphs' boxes. **Plant**: the builder drops the last character → red. **If it fails** S1.
+
+**A-19 · Multiline breaks where the layout breaks** — **Expect** The appearance's lines equal `layoutTypedText`'s at the field's width; Thai broken between words (Stage 8c). **If it fails** S2.
+
+**A-20 · Comb** — **Expect** `/MaxLen` cells; one grapheme cluster per cell, each glyph's centre inside its cell. **If it fails** S2.
+
+**A-21 · Auto-size** — **Expect** The size is the largest that fits, within 0.5 pt (checked by laying out at +0.5 pt: overflows); a second build at the same geometry does not search (the cache's counter). **If it fails** S3.
+
+**A-22 · Check boxes and radio buttons** — **Expect** Each of the six styles draws its ZapfDingbats glyph in `/On`, nothing in `/Off`; `/AS` follows the value; *in unison* buttons switch together. **If it fails** S2.
+
+**A-23 · Choice fields** — **Expect** A combo box draws its value; a list box its visible items, the chosen ones on a marked band (pixels inside each chosen row's rectangle). **If it fails** S2.
+
+**A-24 · `/NeedAppearances` measured** — **Steps** `needappearances.pdf`: what PDFium draws for each untouched field, against RawPage's appearance for the same value. **Expect** Read and recorded per field type, with figures — **not graded** (D9-6). **If it fails** —.
+
+**A-25 · Any script** — **Steps** a value in each script of Stage 8c's table in a text field. **Expect** Drawn with no `.notdef`, extracted equal; `/DA` names the face's `RP…` resource, which `/AcroForm /DR` holds with no font program; a Latin value names `/Helv`. **If it fails** S1 (a letter wrong) or S2.
+
+**A-26 · Push buttons** — **Expect** Each layout (label only, icon only, icon over label, and the rest) places caption and icon as labelled; *push* behaviour writes `/D`, rollover `/R`. **If it fails** S3.
+
+**A-27 · Readers agree** — **Steps** every field written by A-18 … A-26, saved. **Expect** §3.2 (3); the conformance checker's `fieldAppearance` and `needAppearances` rules raise nothing for a form RawPage wrote. **If it fails** S2.
+
+### 5.5 The write path and A2's bench (T5)
+
+**A-28 · A value saved incrementally** — **Expect** The original bytes the prefix of the saved file; `pypdf` and PDFium read the new `/V`; only the field, its widgets' appearances and the update's own objects appended. **If it fails** S1.
+
+**A-29 · Serialize and revert** — **Steps** `[serialize:SetFieldValuesCommand]`, `[revert:SetFieldValuesCommand]`. **Expect** The round trip equal; revert restores the model hash and the composed bytes. **If it fails** S2.
+
+**A-30 · Recovery replays values, never scripts** — **Steps** commits on `invoice.pdf` (whose tax script reads the clock), the session killed, recovered. **Expect** Every recorded value and display text; **no script runs during replay** (the runtime's event counter 0). **Plant**: replay that runs the cascade → red. **If it fails** S1.
+
+**A-31 · A password is never written** — **Steps** type into the password field; save; export; kill and recover. **Expect** The value in no file byte, no journal line, no export; bullets on screen; gone after close. **Plant**: the overlay commits it → red. **If it fails** S1.
+
+**A-32 · Reversibility** — **Steps** `tst_reversibility` with Stage 9's classes as they land. **Expect** Each reverts to an identical compose. **If it fails** S2.
+
+**A-33 · A2 on the bench** `[run-serial]` — **Steps** `bench_pipeline --stage9`, alone, to a file. **Expect** §3.1, read; the control first. **If it fails** §3.1's rows.
+
+**A-34 · A cascade is one step** — **Expect** On `invoice.pdf` a quantity's commit changes five fields; one `Ctrl+Z` restores all five. **If it fails** S2.
+
+**A-35 · A signed form stays signed** — **Steps** a field filled in `signed/approval.pdf` (the generator adds one) and saved. **Expect** OpenSSL: the flipped copies rejected, every signature verifies (A4's check, `render.a4_product`'s shape). **If it fails** S1.
+
+**A-36 · A rich-text field filled plainly** (D9-12) — **Expect** `/V` written, `/RV` gone, the status bar says so. **If it fails** S3.
+
+### 5.6 Filling (T6) — plan Q2 ✅
+
+**A-37 · `FormsFill` exactly while a field has focus** — **Expect** `ShortcutBinder`'s context is `FormsFill` with an editor or button focused, the Viewer otherwise. **If it fails** S2.
+
+**A-38 · Every *Forms — Fill* chord** — **Steps** `rawpage_ui_tests "[9-A-38]"`, offscreen, layout driven (convention 12). **Expect** `Tab`, `Shift+Tab`, `Space`, `↑`/`↓`, `Enter`, `Ctrl+Enter`, `Esc`, `F2`, `Ctrl+Alt+G`, `Ctrl+Shift+K` each do §8's command. **If it fails** S2.
+
+**A-39 · Tab order** — **Expect** `fields-200.pdf` and the four `taborder-*` files visited in their labelled order; read-only and hidden skipped; onto the next page with `forms/tabAcrossPages`, wrapping at the end; off, stopping at the page's last. **If it fails** S2.
+
+**A-40 · The editor sits on its widget** — **Expect** At 50, 100, 233 and 400 % and each page rotation and `/MK /R`, the editor's rectangle is the widget's on screen within 1 device pixel. **If it fails** S2.
+
+**A-41 · Display settings** — **Expect** Highlight, required colour, focus rectangle and tooltip each follow their key, **in both themes** (convention 20). **If it fails** S3.
+
+**A-42 · The message bar** — **Expect** Shown on a form, not on a document without fields; *Highlight Fields* toggles; the read-only reason (A-12) and a blocked script (A-50) say theirs. **If it fails** S3.
+
+**A-43 · Auto-complete** — **Expect** Off by default and nothing recorded; on, committed text values suggested by prefix, never a password's or a file-select's; at most 500; *Clear* empties it. **If it fails** S2 (S1 if a password is recorded).
+
+**A-44 · No flash of the old value** (D9-8) — **Steps** the reload delayed by a test hook; the overlay's frames sampled. **Expect** From the commit to the new revision's tile, every frame shows the committed value. **Plant**: the overlay drops it at commit → red. **If it fails** S2.
+
+**A-45 · The Fields pane** — **Expect** `Ctrl+Shift+I` shows it; its tree equals the model; activating a row focuses the field and brings its page into view. **If it fails** S3.
+
+**A-46 · Headless** (flow K) — **Expect** A `SetFieldValuesCommand` built and run with no widget, its result equal to the overlay's. **If it fails** S2.
+
+### 5.7 The script host (T7) — plan Q1 ✅
+
+**A-47 · §3.3's table** — **Steps** `rawpage_tests "[9-A-47]"`. **Expect** Every row green — rows 1 … 17 fixed above, and T7's rows each citing Adobe's reference. **If it fails** S2.
+
+**A-48 · Simplified field notation** — **Expect** Precedence and parentheses; dotted names; a name the form lacks reported. **If it fails** S2.
+
+**A-49 · Nothing outside the table** — **Steps** every member of `HostSurface.def` exercised; then a list of fifty common Acrobat members NOT in it. **Expect** The first all behave; **every one of the fifty blocked and reported by name**. **Plant**: a member added to a host object and not the table → the case red. **If it fails** S1.
+
+**A-50 · Hostile scripts as a person meets them** — **Steps** `scripts-hostile.pdf` in the product. **Expect** Each blocked or stopped, the message bar and the log naming the document, field, trigger and member; RawPage responsive throughout. **If it fails** S1.
+
+**A-51 · Document-level scripts** — **Expect** Run at open, before any field event; a field script calls their functions. **If it fails** S2.
+
+**A-52 · Scripts off** — **Steps** `javascript/enableFormScripts` off. **Expect** An action that is exactly one AF call with literal arguments still honoured; every other script not run, and reported. **If it fails** S2.
+
+**A-53 · `app.alert`** — **Expect** A dialog in the window; the budget paused while it is open (a 2 s wait aborts nothing); headless, logged and answered *OK*. **If it fails** S3.
+
+**A-54 · `fuzz_field_script`** — **Expect** Builds; its body replayed by `tst_fieldscript` over seeds and 400 random inputs, under the budgets; in both workflows; **eleven** targets. **If it fails** S2.
+
+**A-55 · No script on the UI thread** — **Expect** `FieldScript` asserts its thread on every call; **Plant**: a call from the UI thread → red. **If it fails** S2.
+
+### 5.8 Format, validate, calculate (T8) — plan Q8 ✅
+
+**A-56 · The invoice computes** — **Expect** For each of the label's ten input sets, every calculated field's value and display text equal the label. **If it fails** S1.
+
+**A-57 · `/CO` is honoured, and its disagreement warned** — **Steps** `invoice-badorder.pdf`. **Expect** The values `/CO`'s order gives (the label's, computed by the generator by that rule); with `forms/warnCalcOrder`, a warning naming the field run too early and the one it reads. **If it fails** S2.
+
+**A-58 · A cycle** — **Expect** `invoice-cycle.pdf`: reported with every field of the cycle by name; each calculated once; no hang. **If it fails** S2.
+
+**A-59 · A missing field** — **Expect** Reported by name; the rest calculated. **If it fails** S2.
+
+**A-60 · A refused value** — **Expect** No command; the previous value kept; the message shown. **If it fails** S2.
+
+**A-61 · Keystrokes filtered live** — **Expect** §3.3 rows 16 and 17 through the overlay. **If it fails** S2.
+
+**A-62 · The order of events** — **Steps** an instrumented form logs each event. **Expect** Keystroke (`willCommit`), validate, calculate in `/CO` order, format — Acrobat's order. **If it fails** S2.
+
+### 5.9 Actions (T9) — plan Q3 ✅
+
+**A-63 · Each action does what D9-20 says** — **Steps** `actions.pdf`. **Expect** GoTo navigates; URI by D7-35(h) (`https` followed, `file:` refused); JavaScript runs; ResetForm all and named; Hide toggles; **SubmitForm validates, offers *Export Data…*, sends nothing**; Named mapped and unmapped; ImportData, Launch, Sound, Movie, Rendition reported. **And** `objdump -p rawpage.exe` imports no `Qt6Network.dll`. **If it fails** S1 for anything sent or launched, else S2.
+
+**A-64 · Several actions on a trigger** — **Expect** Run in their order. **If it fails** S2.
+
+**A-65 · The six triggers** — **Expect** Enter and exit on hover, down and up on the press, focus and blur on the focus, each once. **If it fails** S2.
+
+**A-66 · Reset** — **Expect** All, or the chosen fields, as one command; undo restores. **If it fails** S2.
+
+**A-67 · Clear on open** — **Expect** `SetFormOpenActionCommand` writes a ResetForm open action (`pypdf`); opening runs it as an undoable command; serialize and revert. **If it fails** S2.
+
+**A-68 · Actions kept** — **Expect** After unrelated edits and a save, every action and script byte-identical to the fixture's (D9-3). **If it fails** S2.
+
+### 5.10 Form data (T10)
+
+**A-69 · Round trip, four formats** — **Expect** §3.5's round trip for FDF, XFDF, XML, CSV and TSV. **If it fails** S1.
+
+**A-70 · Acrobat's shapes import** — **Expect** `exchange/forms-*` to the labels. **If it fails** S2.
+
+**A-71 · Other parsers read ours** — **Expect** `xml.etree` and `csv` read our XFDF, XML, CSV and TSV to the labels; our FDF parses with the generator's reader. **If it fails** S2.
+
+**A-72 · Malformed and hostile refused** — **Expect** Each malformed file refused by name, nothing changed; an XFDF or XML with a document type declaration refused, its external entity never read (a probe file's access time unchanged). **If it fails** S1 for an entity read, else S2.
+
+**A-73 · Import's rules** (D9-22) — **Expect** Names the form lacks listed; a value a closed choice lacks refused by name; a read-only field set; one undo. **If it fails** S2.
+
+**A-74 · Append** — **Expect** Rows appended under the same header; a different header refused by name. **If it fails** S2.
+
+**A-75 · Merge** — **Expect** Three filled copies → one CSV, a row each, the file's name first; the `.xlsx` read by Python's `zipfile` and XML to the same cells. **If it fails** S2.
+
+**A-76 · Cells a spreadsheet would run** — **Expect** Values starting `=`, `+`, `-`, `@` written by Stage 8 guide I-51's writer, defused. **If it fails** S1.
+
+### 5.11 Flatten, print, inserted pages (T11)
+
+**A-77 · A `/NeedAppearances` form flattens whole** — **Expect** `needappearances.pdf`: every field baked from RawPage's appearance, none left; the page's text includes each display text; a signature field kept; the report counts the scripts that left. **If it fails** S2.
+
+**A-78 · Stage 8's flattening unchanged** — **Expect** Stage 8 guide A-40 … A-44 green by name; a field WITH its own appearance baked pixel-identically to before. **If it fails** S1.
+
+**A-79 · Print: with, without, alone** — **Expect** The bands: *alone* — white outside the widgets' rectangles; *without* — no widget ink; *with* — as Stage 8; `forms/printFields` remembers. **If it fails** S2.
+
+**A-80 · Inserted pages bring their fields** — plan Q6 ✅ — **Expect** Insert, replace, paste and a drag between windows: the payload's fields fill; a clashing name renamed by D7-16's rule; undo removes them from `/AcroForm`; recovery replays them; the *widget not copied* report gone. **If it fails** S2.
+
+**A-81 · Serialize and revert with fields** — **Expect** `InsertPagesCommand` and `ReplacePagesCommand`'s cases extended with fields, green. **If it fails** S2.
+
+**A-82 · Merge unchanged** — **Expect** Stage 7's merge cases green by name. **If it fails** S1.
+
+**A-83 · A password prints as bullets** — **If it fails** S1.
+
+### 5.12 The filling half, through the product (T12)
+
+**A-84 · A2 through the shipped overlay** `[run-serial]` — **Expect** §3.1 read through the product. **If it fails** §3.1.
+
+**A-85 · Both presets, every prior case by name** — **Steps** `x64-release` and `x64-debug` whole; every Catch2 name of `85f8015` present. **Expect** Green, six named skips; amended cases listed. **If it fails** S1.
+
+**A-86 · The gates** — **Expect** `checks` clean; `mutation-lint` **47**; `gates` green. **If it fails** S2.
+
+**A-87 · CI** — **Expect** Green on every job; ten fuzz targets in the libFuzzer job, then the soak. **If it fails** S2.
+
+**A-88 · Corpus and goldens** — **Expect** `make-corpus.py --verify` byte-identical; every golden change with its `golden/UPDATES.md` row. **If it fails** S2.
+
+### 5.13 Design mode and tools (T13) — plan Q7 ✅
+
+**A-89 · `Ctrl+Alt+F`** — **Expect** From the Viewer enters Design mode; from *Forms — Design* leaves it; in Write mode still *Prevent Further Edits*; `Features.md` §8 re-parsed: **thirteen** Write-mode collisions. **If it fails** S2.
+
+**A-90 · The fallback** — **Expect** In both forms contexts `Ctrl+=` zooms and `Page Down` pages; `H`, `V`, `Z`, `S` act in Design mode where no forms row takes them. **If it fails** S2.
+
+**A-91 · The eight tools** — **Expect** Each makes its type by a drag and by a click; default names; a radio button placed on a group joins it. **If it fails** S2.
+
+**A-92 · Create and delete** — **Expect** Serialize, revert and reversibility for `CreateFieldsCommand` and `DeleteFieldsCommand`. **If it fails** S2.
+
+**A-93 · Geometry** — **Expect** Nudge 1 and 0.1 pt along the screen under each rotation; resize; align, distribute, match; each one command. **If it fails** S2.
+
+**A-94 · Snap** — **Expect** To the grid with snapping on; to another field's edge within D4-6's threshold; not with it off. **If it fails** S3.
+
+**A-95 · Copies** — **Expect** Copy and paste: a new field, the next free name; `Ctrl+D`: widgets of the SAME field on the chosen pages (`pypdf`: one field, N widgets, one value); a grid: `Name.0`, `Name.1` … under one parent, values independent. **If it fails** S2.
+
+**A-96 · A form made from nothing reads everywhere** — **Expect** A page with one field of each type: `pypdf` and PDFium read every field; A-11's agreement holds; `qpdf` clean. **If it fails** S1.
+
+### 5.14 Field properties (T14)
+
+**A-97 · Every property round-trips** — **Expect** Each §6.3 property set through `EditFieldPropertiesCommand`, saved, read back by `pypdf` to the key and value Acrobat writes for it (a table). **If it fails** S2.
+
+**A-98 · An edit keeps what it does not model** — **Expect** Unknown keys, actions and scripts byte-identical after another property's edit. **If it fails** S2.
+
+**A-99 · Acrobat's own script strings** — **Expect** Format, Validate and Calculate tabs write exactly the strings `every-type.pdf`'s Acrobat-shaped fields carry. **If it fails** S2.
+
+**A-100 · Several fields** — **Expect** Only common properties offered; one command. **If it fails** S3.
+
+**A-101 · Locked** — **Expect** Every edit refused but *Locked* itself. **If it fails** S2.
+
+### 5.15 Orders and the pane (T15)
+
+**A-102 · Tab order, four ways** — **Expect** Row, column, structure, manual written as `/Tabs` (and `/Annots` order for manual), read by `pypdf`; *by structure* offered only where `TagTree` reaches. **If it fails** S2.
+
+**A-103 · Dragging in the pane** — **Expect** Per page, one command, undone. **If it fails** S2.
+
+**A-104 · *Order by dependencies*** — **Expect** The labelled topological `/CO`, stable. **If it fails** S2.
+
+**A-105 · Badges** — **Expect** `Ctrl+Shift+T` numbers equal the tab order. **If it fails** S3.
+
+### 5.16 Signature and barcode fields (T16) — plan Q5 ✅
+
+**A-106 · zxing-cpp in `rawpage_ops` only** — **Expect** Builds (P-1), licence green, linked by `rawpage_ops` and nothing else (`objdump`). **If it fails** S2.
+
+**A-107 · An empty signature field** — **Expect** `/FT /Sig`, no `/V`, `/Lock` with the keys Acrobat's fixture holds; `SignatureFields::count` 0. **If it fails** S2.
+
+**A-108 · Every symbol decodes** — **Steps** PDF417, QR and Data Matrix at each error-correction level, PDFium's raster at 144 dpi, zxing-cpp's reader. **Expect** The decoded data equal the encoded. **Plant**: one module flipped → red. **If it fails** S1.
+
+**A-109 · Data too large** — **Expect** Said; nothing drawn. **If it fails** S3.
+
+**A-110 · The barcode's value** — **Expect** The calculate script Acrobat writes (tab-delimited fields) gives the value, through the sandbox. **If it fails** S2.
+
+### 5.17 Recognition (T17)
+
+**A-111 · The bars** — **Expect** §3.4, figures recorded per fixture and pooled. **If it fails** to the user (plan §12).
+
+**A-112 · Reviewed before made** — **Expect** Accepted proposals only, retyped and renamed as reviewed, one `CreateFieldsCommand`. **If it fails** S2.
+
+**A-113 · No form, no proposals** — **Expect** A text page and a picture page: none. **If it fails** S3.
+
+### 5.18 XFA (T18)
+
+**A-114 · Static or dynamic** — **Expect** `xfa-static` static; `xfa-dynamic` dynamic, each reason listed. **If it fails** S2.
+
+**A-115 · Normalized** — **Expect** §3.7; serialize and revert. **If it fails** S2.
+
+**A-116 · Dynamic reported, unchanged** — **Expect** §3.7: every part by path; the document's bytes equal. **If it fails** S2.
+
+**A-117 · Hostile XFA** — **Expect** A document type declaration refused; nesting bounded; the fuzz branch clean. **If it fails** S1 for an entity read.
+
+### 5.19 The whole stage (T19)
+
+**A-118 · A2 again** `[run-serial]` — **Expect** §3.1 through the product with Design mode built. **If it fails** §3.1.
+
+**A-119 · Both presets, every prior case by name** — as A-85, on T19's tree. **If it fails** S1.
+
+**A-120 · The gates** — **Expect** `checks` clean; `mutation-lint` **54**; `i18n-lint` clean with the `forms.` and `fields.` families. **If it fails** S2.
+
+**A-121 · CI and the soak** — **Expect** Every job green; **eleven** targets in the libFuzzer job and the soak. **If it fails** S2.
+
+**A-122 · Lockstep** — **Expect** Plan §10's documents updated; `Features.md` §8 re-parsed to its stated counts. **If it fails** S3.
+
+---
+
+## 6. Manual verification — you run this
+
+Thirteen cases, each on copies in `tests\manual\<case>\`, each a judgement no assertion makes. Walk each when its task
+is done.
+
+**M-01 · A real government form**
+- **Goal** Whether RawPage fills a form nobody generated.
+- **Pre** T12. P-3 in `tests\manual\M-01`.
+- **Steps** Fill every field with made-up data, using only the keyboard where you can; note any message bar; save; reopen in RawPage, then in Acrobat and Firefox.
+- **Expect** Every value as typed, formatted as the form intends, in all three; any blocked script named on the bar.
+- **If it fails** Note the field and its type. A value lost is S1; a script the form needs blocked is S2 (plan §12).
+
+**M-02 · An invoice with a deliberate cycle**
+- **Goal** Whether the calculation reports read clearly to a person.
+- **Pre** T8. Copies of `invoice.pdf` and `invoice-cycle.pdf`.
+- **Steps** Fill the invoice; change a quantity; undo it. Open the cycle file; change a value.
+- **Expect** Totals follow at once; one undo takes the whole change back; the cycle named by its fields, and nothing loops.
+- **If it fails** S2; S3 for wording.
+
+**M-03 · Tab through 200 fields**
+- **Goal** Whether filling a long form feels right — focus, highlight, tooltips, speed.
+- **Pre** T6. A copy of `fields-200.pdf`.
+- **Steps** Tab through every field typing a value; `Shift+Tab` back ten; toggle highlighting; hover for tooltips; turn auto-complete on and fill five fields twice.
+- **Expect** Focus always visible and on the next field in order, onto the next page; nothing reverts while the page catches up (D9-8); typing never lags.
+- **If it fails** Note the field; S2, S3 for feel.
+
+**M-04 · A filled form in other readers**
+- **Goal** §3.2 (4), §3.6: what RawPage writes is what others show.
+- **Pre** T12. P-2. A copy of `every-type.pdf` filled in RawPage, values including Arabic, Chinese and Thai.
+- **Steps** Open in Acrobat and Firefox; compare each field; edit one text field in each and save; reopen in RawPage.
+- **Expect** Each value drawn as in RawPage; after another reader's edit the value keeps its script.
+- **If it fails** S1 for a value wrong; S2 for a script lost on another reader's redraw (plan §12).
+
+**M-05 · Data with Acrobat**
+- **Goal** Whether Acrobat and Excel take what RawPage exports, and RawPage what Acrobat exports.
+- **Pre** T10. A copy of `invoice.pdf`.
+- **Steps** Fill it in Acrobat; export FDF, XFDF and XML there; import each into a fresh copy in RawPage. Export all four from RawPage; import each into Acrobat. Merge three filled copies to CSV and open it in Excel.
+- **Expect** Every value across, both ways; Excel's columns are the fields.
+- **If it fails** S2.
+
+**M-06 · Printing a form**
+- **Goal** With, without and fields alone on paper (D9-24).
+- **Pre** T11. Microsoft Print to PDF; **P-7 for the paper half**.
+- **Steps** Print `every-type.pdf` filled, three times, one per choice; for *fields alone*, on paper over a printout of the empty form.
+- **Expect** As chosen; on paper, values inside their boxes.
+- **If it fails** S2.
+
+**M-07 · A hostile form, as a person meets it**
+- **Goal** Whether the blocked-script reports are clear and RawPage stays usable.
+- **Pre** T7. A copy of `scripts-hostile.pdf`.
+- **Steps** Press each button; read each message; *Run scripts again*; turn scripts off in Preferences and reopen.
+- **Expect** Every message says what was blocked and where; the window never freezes past a moment.
+- **If it fails** S1 for anything reaching outside, S3 for wording.
+
+**M-08 · Make a form, fill it elsewhere** — the exit criterion
+- **Goal** §3.6: a RawPage-authored form fills correctly in another reader.
+- **Pre** T16. P-2. A blank page of `text-a4.pdf`.
+- **Steps** Make one field of each type with Design mode, a calculated total and a number format; save; fill it in Acrobat and in Firefox; save there; reopen in RawPage.
+- **Expect** Every field fillable in both, the total computed and formatted there; their values in RawPage.
+- **If it fails** S1.
+
+**M-09 · Properties in Acrobat's eyes**
+- **Goal** Whether Acrobat's own dialogs recognize what RawPage writes (D9-30, D9-32).
+- **Pre** T14, T16. M-08's file, before Acrobat filled it.
+- **Steps** In Acrobat's Prepare Form (where this Acrobat offers it), open each field's properties: format, validate, calculate, actions, the signature field's lock.
+- **Expect** Each shown as RawPage set it.
+- **If it fails** S2. If this Acrobat has no Prepare Form, note it; the case is then read from Firefox and the file.
+
+**M-10 · Tab order by hand**
+- **Pre** T15. A copy of `taborder-manual.pdf`.
+- **Steps** Show badges; reorder by dragging in the Fields pane; set *by row*, then *by structure*; Tab through each.
+- **Expect** The badges and `Tab` agree with each choice.
+- **If it fails** S2.
+
+**M-11 · Recognition on real forms**
+- **Goal** The exit criterion: *usable fields on a static PDF*.
+- **Pre** T17. P-4.
+- **Steps** *Recognize Fields* on each; review; accept; fill.
+- **Expect** Most fields found and placed where you would type; what was missed or wrong noted per form.
+- **If it fails** Record per form; whether to ship is the user's (plan §12).
+
+**M-12 · A barcode scanned**
+- **Pre** T16. P-6 optional; M-08's form with a barcode field.
+- **Steps** Fill the fields it encodes; print to PDF and scan from the screen or paper with the phone; open in Acrobat.
+- **Expect** The phone reads the encoded data; Acrobat draws the barcode.
+- **If it fails** S1 for wrong data; S2 for Acrobat.
+
+**M-13 · XFA from the wild**
+- **Pre** T18. P-5 optional.
+- **Steps** Open each; normalize the static one and fill it; read the dynamic one's report.
+- **Expect** The static one filled as an AcroForm; the dynamic report says what could not be done.
+- **If it fails** S2.
+
+---
+
+## 7. Known caveats — verify, do not assume broken
+
+- **RawPage's appearances are its own** (plan Q2 ✅): a field filled in RawPage looks like RawPage's text, not
+  Acrobat's, in every reader. Equal text and legibility are the bar (§3.2), not equal pixels.
+- **A `/NeedAppearances` form's untouched fields** are drawn by PDFium's generator until RawPage writes them (D9-6, A-24).
+- **A committed value reaches the page's pixels after a reload** of 161–201 ms on this machine (`DW-4`); the overlay draws
+  it meanwhile (D9-8).
+- **Submit sends nothing** (plan Q3 ✅): it offers *Export Data…*.
+- **Acrobat on this machine has no Pro tools** (Stage 8's rig): whether its Prepare Form is offered is read at M-09.
+
+---
+
+## 8. Issue log
+
+| ID | Sev | Issue | State |
+|---|---|---|---|
+| — | — | No issue yet. | — |
+
+---
+
+## 9. Sign-off criteria
+
+Stage 9 is done when **all** of these hold — the plan's §13 as a checklist, **signed off once, after T19** (plan Q4 ✅).
+
+| # | Criterion | State |
+|---|---|---|
+| 1 | §0 answered; T1 … T19 complete | ⚪ |
+| 2 | `checks` clean; `license-audit` green with the script engine and zxing-cpp | ⚪ |
+| 3 | Both presets green, every prior case by name, amended ones listed (A-85, A-119) | ⚪ |
+| 4 | `portable-asan`, `portable-fuzz` and the soak clean on eleven targets (ten at T12) | ⚪ |
+| 5 | Golden suite green; corpus verified (A-88) | ⚪ |
+| 6 | §3's verdicts recorded: §3.1 (T12 and T19), §3.2 … §3.7; `DW-5` closed (T11) | ⚪ |
+| 7 | Every automated case run green by me; **M-01 … M-13 walked and signed off by you** | ⚪ |
+| 8 | No open S1 or S2 | ⚪ |
+| 9 | `Architecture-FileMap.md` and `Implementation-Plan.md` updated with the code | ⚪ |
