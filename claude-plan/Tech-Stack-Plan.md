@@ -949,7 +949,7 @@ The export command holds the UI thread **10.9–17.7 ms** -- it asks for no prin
 11.9–15.7 ms, none over the frame. **Unlike T2's bench, these pages are ENCODED AND WRITTEN** (PNG, on the band's own thread) -- what a
 person's export does. **The print half read again in the same runs:** p95 0.54–1.07 ms in every column, the longest gap between two sides
 675 ms -- inside, as at T13 -- **and the print command 357–617 ms on the UI thread, against T13's 274–405**, recorded, not graded. The
-verdict the user's at 8b's sign-off. **What it does not claim:** offscreen, one rig, our own generated corpus; the export's dialog and its
+**VERDICT: `go`** -- the user's, at Stage 8b's sign-off, 2026-12-27. **What it does not claim:** offscreen, one rig, our own generated corpus; the export's dialog and its
 folder question answered by the bench; this machine's disk.
 
 **FOUND BESIDE IT (Stage 8 guide I-16): *A2 at Stage 6*'s edit-to-pixels, not re-read since 2026-10-20, is now p95 9.0–11.2 s** through the shipped panes (`bench_surface --stage6`, ten runs, whatever the tile's size and with

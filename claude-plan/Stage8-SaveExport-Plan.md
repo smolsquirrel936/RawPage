@@ -41,7 +41,8 @@
 > JPEG, and **the print command holding the UI thread 270 ... 410 ms** for the printer list and the printer's set-up. Its
 > manual walk, M-07, needs P-3, still open. **8a SIGNED OFF by the user 2026-12-22**, M-07 left open; the decisions it
 > left to the user -- D8-11, D8-12, D8-14, D8-15, D8-17, D8-18, D8-19 and D8-22 … D8-25, each as its row says it was built --
-> accepted as built. Next, 8b (T14 … T20).
+> accepted as built. **8b (T14 … T20) SIGNED OFF by the user 2026-12-27**, M-07 still open until P-3; A2 at Stage 8 through
+> the shipped export path `go`.
 > This file is a plan, not a progress log:
 > Stage 8's live status, task by task and deviation by deviation, will be the **Stage 8 status block in
 > [`Implementation-Plan.md`](./Implementation-Plan.md#stage-8--save-export-and-optimize)**, which is the

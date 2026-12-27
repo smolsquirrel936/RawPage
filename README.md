@@ -3,10 +3,9 @@
 A Windows-first desktop PDF editor. C++20 · Qt 6.11.1 Widgets · PDFium for read/raster · a
 first-party COS layer for every write.
 
-> **Status: Stages 0 to 7 are complete and signed off (Stage 7, document assembly, on
-> 2026-11-30). Stage 8, save, export and optimize, has every task built: its first half, Stage 8a,
-> was signed off on 2026-12-22, and its second half, Stage 8b, awaits its sign-off. Stage 8c, text
-> in every script, was signed off on 2026-12-25.**
+> **Status: Stages 0 to 8 are complete and signed off (Stage 8, save, export and optimize, on
+> 2026-12-27: Stage 8a on 2026-12-22, Stage 8b on 2026-12-27). Stage 8c, text in every script, was
+> signed off on 2026-12-25. Printing on paper is not yet walked by hand: it waits for a printer.**
 > `rawpage.exe` opens real PDFs into tabs and draws their pages through the pinned PDFium behind our
 > own facade, over a first-party COS reader. What a person can do with it today:
 >
