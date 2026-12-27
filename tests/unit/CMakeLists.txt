@@ -295,6 +295,9 @@ add_executable(rawpage_tests
     tst_facelibrary.cpp           # Stage 8c T2 -- Stage 8c guide A-06, A-07, A-08 (D8c-3, D8c-3a): faces read and walked
     tst_textshaper.cpp            # Stage 8c T3 -- Stage 8c guide A-09 ... A-12 (D8c-4): order, runs, shapes, lines
     tst_fieldscript.cpp           # Stage 9 T2  -- Stage 9 guide A-08, A-09 (Q1, D9-13): the budgets and the walls
+    tst_formfield.cpp             # Stage 9 T3  -- Stage 9 guide A-12, A-14 (D9-2): a field's kind, identity and comparable value
+    tst_formmodel.cpp             # Stage 9 T3  -- Stage 9 guide A-12's doubles, A-13's bounds (D9-2): assess, and FormReader
+    tst_formpipeline.cpp          # Stage 9 T3  -- Stage 9 guide A-16: fuzz_form_pipeline's body replayed, and its controls
 
     # THE PARSER ITSELF, compiled in rather than linked from the executable.
     #

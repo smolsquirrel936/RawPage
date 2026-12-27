@@ -16,6 +16,7 @@
 
 #include "app/BackendTextExtractor.h"
 #include "core/backend.h"
+#include "core/doc/FormModel.h"
 #include "core/doc/PageTree.h"
 #include "core/render/RenderScheduler.h"
 #include "core/text/DocumentIndex.h"
@@ -136,7 +137,8 @@ struct Searching {
         (void)backend.close(handle);
     }
 
-    SearchEngine::Outcome search(const QString& word, bool comments, bool bookmarks, bool fields, bool attachments)
+    SearchEngine::Outcome search(const QString& word, bool comments, bool bookmarks, bool fields, bool attachments,
+                                 std::shared_ptr<const SearchEngine::FieldUnits> fieldUnits = nullptr)
     {
         SearchQuery query;
         query.pattern = word;
@@ -147,7 +149,7 @@ struct Searching {
         std::optional<SearchEngine::Outcome> outcome;
         SearchEngine::Handlers handlers;
         handlers.finished = [&](const SearchEngine::Outcome& o) { outcome = o; };
-        REQUIRE(engine.start(entry, query, handlers));
+        REQUIRE(engine.start(entry, query, handlers, nullptr, std::move(fieldUnits)));
         QElapsedTimer timer;
         timer.start();
         while (!outcome && timer.elapsed() < 60000) {
@@ -289,6 +291,66 @@ TEST_CASE("each class's hit in search-classes names the object the generator put
     CHECK(attachedText.unit->field == SearchUnit::Field::AttachedText);
     CHECK(attachedText.unit->locator == QStringLiteral("lemur.pdf"));
     CHECK(attachedText.unit->attachedPage == 0);
+}
+
+// =============================================================================================
+// Stage 9 guide A-15 -- an open document's fields are searched from its form model (D9-26)
+// =============================================================================================
+
+TEST_CASE("a field value the model holds and the file does not is found from the model and only there",
+          "[searchclasses][9][9-A-15]")
+{
+    // WHAT IT DOES NOT COVER (convention 19): the value is changed through `FormModel::mutableField`, the back door
+    // T5's fill commands will use, not by typing -- and not through the find bar, whose source is
+    // `ui/shell/DocumentWindow`'s one line. What is claimed: given the model's units, the engine's run matches the
+    // model's value and not the file's, and finds each field once.
+    Searching s;
+    const core::FormModel* opened = s.backend.forms(s.handle);
+    REQUIRE(opened != nullptr);
+    REQUIRE(opened->status());   // the first-party reading agrees with PDFium's, so the model is the fillable one
+    core::FormModel model = *opened;
+    REQUIRE(model.hasForm());
+
+    // THE CONTROL: the model as read finds what the engine finds -- the same field, once, from the model's part.
+    for (const QString& word : {QStringLiteral("marmot"), QStringLiteral("walrus")}) {
+        const SearchEngine::Outcome engine = s.search(word, false, false, true, false);
+        const SearchEngine::Outcome fromModel = s.search(word, false, false, true, false, SearchEngine::fieldUnits(model));
+        INFO(word.toStdString());
+        REQUIRE(engine.hits.size() == 1);
+        REQUIRE(fromModel.hits.size() == 1);
+        CHECK(fromModel.hits.front().unit->field == engine.hits.front().unit->field);
+        CHECK(fromModel.hits.front().unit->locator == engine.hits.front().unit->locator);
+        CHECK(fromModel.hits.front().unit->rect.left() == engine.hits.front().unit->rect.left());
+        CHECK(fromModel.hits.front().page == engine.hits.front().page);
+    }
+
+    // AN UNSAVED VALUE: the model's `wombat` (the label's control word, in no byte of the file) is found from the model,
+    // and the file's `walrus` no longer is; the engine alone -- a folder search, a closed copy -- still reads the file.
+    core::FormField* field = model.mutableField(model.fields()[*model.findByName(QStringLiteral("marmot"))].id);
+    REQUIRE(field != nullptr);
+    field->value.items = {QStringLiteral("wombat")};
+    const auto units = SearchEngine::fieldUnits(model);
+    const SearchEngine::Outcome unsaved = s.search(QStringLiteral("wombat"), false, false, true, false, units);
+    REQUIRE(unsaved.hits.size() == 1);
+    CHECK(unsaved.hits.front().unit->field == SearchUnit::Field::FieldValue);
+    CHECK(unsaved.hits.front().unit->locator == QStringLiteral("marmot"));
+    CHECK(s.search(QStringLiteral("walrus"), false, false, true, false, units).hits.empty());
+    CHECK(s.search(QStringLiteral("wombat"), false, false, true, false).hits.empty());
+    CHECK(s.search(QStringLiteral("walrus"), false, false, true, false).hits.size() == 1);
+    // Fields switched off: the model's units are not read either.
+    CHECK(s.search(QStringLiteral("wombat"), true, true, false, true, units).hits.empty());
+    // COMMENTS ON AND NOT GIVEN FROM A STORE: the engine's page part IS read then, for its comments, and it carries the
+    // file's fields too -- which must be passed over, the model's matched alone (the case a run with comments off never
+    // reaches: its engine part is not read at all, so a plant that kept the engine's fields stayed green without it).
+    CHECK(s.search(QStringLiteral("walrus"), true, false, true, false, units).hits.empty());
+    CHECK(s.search(QStringLiteral("wombat"), true, false, true, false, units).hits.size() == 1);
+    CHECK(s.search(QStringLiteral("quokka"), true, false, true, false, units).hits.size() == 1);   // the comment, still found
+
+    // A PASSWORD's value is no unit (D9-5): its name still is.
+    field->flags |= core::FieldFlag::Password;
+    const auto hidden = SearchEngine::fieldUnits(model);
+    CHECK(s.search(QStringLiteral("wombat"), false, false, true, false, hidden).hits.empty());
+    CHECK(s.search(QStringLiteral("marmot"), false, false, true, false, hidden).hits.size() == 1);
 }
 
 // =============================================================================================

@@ -343,6 +343,12 @@ add_library(rawpage_core STATIC
     # S8 T6 (D8-11): what a flatten bakes, removes and leaves, planned on the model.
     doc/Flatten.h
     doc/Flatten.cpp
+    # S9 T3 (D9-2): the form -- each terminal field, its widgets and actions, /CO and each page's /Tabs -- read first-party
+    # by pdf/ops/FormReader and held to the engine's reading by FormModel::assess.
+    doc/FormField.h
+    doc/FormField.cpp
+    doc/FormModel.h
+    doc/FormModel.cpp
 
     # S4 T10 (D4-12) -- the document's own presentation instructions. The model is here like the
     # three above; what is NOT like them is where it is hydrated from, because PDFium has no

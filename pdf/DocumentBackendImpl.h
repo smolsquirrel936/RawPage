@@ -94,6 +94,7 @@ public:
     // S7 T18 (D7-10, D7-48) -- see `core/backend.h`: the tag tree read first-party at open, where each MCID draws, and
     // the tree's export.
     const core::TagTree* tags(core::DocumentHandle document) const override;
+    const core::FormModel* forms(core::DocumentHandle document) const override;   // S9 T3
     core::Status markedContentBoxes(core::DocumentHandle document, int page, std::vector<core::MarkedContentBox>& into) override;
     core::Status writeTagExport(const core::TagTree& tags, core::TagExportFormat format, const QString& path, bool overwrite) override;
     core::Result<std::vector<core::OutlineItem>> readOutlineExchange(const QString& path, int pageCount, const QString& key) override;

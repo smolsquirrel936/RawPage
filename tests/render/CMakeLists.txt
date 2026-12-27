@@ -186,6 +186,8 @@ add_executable(rawpage_render_tests
                                   #   before the one emitter (tests/render/typed-text-a18.txt)
     tst_typedcomments.cpp        # Stage 8c T6 -- Stage 8c guide A-20, A-21, A-22's engine half, A-26: typed comments in
                                   #   every script, drawn in this machine's faces and read back
+    tst_formreader.cpp           # Stage 9 T3 -- Stage 9 guide A-10 ... A-14, A-17 (D9-2): pdf/ops/FormReader through the
+                                  #   shipped backend, against the generator's labels and the engine, widget by widget
     tst_saveengine.cpp           # Stage 3 T8 -- guide cases A-54's real half, A-57's writing half, A-58:
                                   #   the shipped backend, the real WinDurableFiles, PDFium re-reading
                                   #   the saved file and drawing it as the unsaved delta drew it

@@ -143,6 +143,10 @@ add_library(rawpage_ops STATIC
     FdfCodec.h
     FdfCodec.cpp
 
+    # S9 T3 (D9-2): /AcroForm read first-party into core::FormModel -- held to agree with PDFium's reading, field by field.
+    FormReader.h
+    FormReader.cpp
+
     # S7 T11 (D7-10). The fourth first-party reader: the outline, because editing an item needs its object and its
     # dictionary as written -- held to agree with PDFium's reading -- and what an edited item's dictionary becomes.
     OutlineReader.h

@@ -2869,6 +2869,19 @@ void MainWindow::showDocumentConditions(DocumentWindow* document)
         messageBar_->showMessage(std::move(protectedMessage));
     }
 
+    // Stage 9 T3 (D9-2): A FORM THAT CANNOT BE FILLED SAYS WHY -- its two readings disagree, or it was too large to read
+    // whole. A protected file's form is read-only for the reason its own banner already gives, and is not said twice.
+    if (const core::CommandJournal* journal = document->journal()) {
+        const core::FormModel& forms = journal->document().forms();
+        const core::Status status = forms.status();
+        if (forms.hasForm() && !status && status.error().messageKey != QLatin1String("error.edit.encrypted")) {
+            MessageBar::Message formMessage;
+            formMessage.kind = MessageBar::Kind::HasForm;
+            formMessage.text = catalog::translateError(QString(status.error().messageKey), status.error().context);
+            messageBar_->showMessage(std::move(formMessage));
+        }
+    }
+
     // What the document itself keeps (Stage 3 T10): a failed save, a forced Save As's reason, recovery off.
     for (const auto& [kind, text] : document->conditions())
         messageBar_->showMessage({static_cast<MessageBar::Kind>(kind), text, {}, {}});

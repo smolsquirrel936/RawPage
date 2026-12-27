@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates `corpus/encrypted/` -- six genuinely encrypted documents.
+"""Generates `corpus/encrypted/` -- seven genuinely encrypted documents (the seventh, `form.pdf`, since Stage 9 T3).
 
 WHY THEY ARE REAL RATHER THAN DECORATIVE. D2-6 (`Stage2-Rendering-Plan.md` section 3) splits
 Stage 2's encryption story in two: PDFium opens these through a password callback, and the
@@ -54,7 +54,7 @@ def generator(name):
     return register
 
 
-def _build(revision, title, note, user=USER_PASSWORD, owner=OWNER_PASSWORD, permissions=-4):
+def _build(revision, title, note, user=USER_PASSWORD, owner=OWNER_PASSWORD, permissions=-4, form=False):
     """One encrypted document: two pages, every stream and every string enciphered.
 
     The /Encrypt dictionary itself is NOT encrypted, and neither is the trailer's /ID -- both are
@@ -69,6 +69,10 @@ def _build(revision, title, note, user=USER_PASSWORD, owner=OWNER_PASSWORD, perm
     bold = pb.base14(pdf, "Helvetica-Bold")
     resources = pb.dictionary([(b"/Font", pb.dictionary([(b"/F1", pb.ref(regular)),
                                                          (b"/F2", pb.ref(bold))]))])
+    # Stage 9 T3: with `form`, page 1 carries one text field -- a widget merged with its field -- whose /T, /V and /DA
+    # are strings, so they are enciphered under the field's own object number like every other string here.
+    field_number = pdf.reserve() if form else None
+    form_number = pdf.reserve() if form else None
     builders = []
     for index in range(2):
         body = b"\n".join([
@@ -79,8 +83,29 @@ def _build(revision, title, note, user=USER_PASSWORD, owner=OWNER_PASSWORD, perm
         ] + [pb.show_text(48, 660 - line * 11.6, 9, text)
              for line, text in enumerate(pb.text_body(400 + index, 24))]) + b"\n"
         contents = pb.content_stream(pdf, body)
-        builders.append(lambda parent, c=contents: pb.page(parent, pb.A4, c, resources))
-    catalog, _, _ = pb.simple_document(pdf, builders)
+        extra = [(b"/Annots", pb.array([pb.ref(field_number)]))] if form and index == 0 else []
+        builders.append(lambda parent, c=contents, e=extra: pb.page(parent, pb.A4, c, resources, e))
+    catalog, _, _ = pb.simple_document(
+        pdf, builders, root_extra=[(b"/AcroForm", pb.ref(form_number))] if form else ())
+
+    if form:
+        def field_text(number, text):
+            return pb.hexstring(encryptor.encrypt_string(number, 0, b"\xfe\xff" + text.encode("utf-16-be")))
+
+        appearance = pdf.add_stream([
+            (b"/Type", b"/XObject"), (b"/Subtype", b"/Form"), (b"/BBox", pb.rect(0, 0, 180, 20)),
+            (b"/Resources", resources)],
+            b"0.94 g 0 0 180 20 re f 0.3 G 0.5 w 0.25 0.25 179.5 19.5 re S\n"
+            b"/Tx BMC q BT /F1 10 Tf 0 g 1 0 0 1 3 6.4 Tm (Ada Lovelace) Tj ET Q EMC\n")
+        pdf.set(field_number, pb.dictionary([
+            (b"/Type", b"/Annot"), (b"/Subtype", b"/Widget"), (b"/FT", b"/Tx"),
+            (b"/T", field_text(field_number, "name")), (b"/V", field_text(field_number, "Ada Lovelace")),
+            (b"/DA", pb.hexstring(encryptor.encrypt_string(field_number, 0, b"/F1 10 Tf 0 g"))),
+            (b"/Rect", pb.rect(380, 772, 560, 792)), (b"/F", b"4"),
+            (b"/AP", pb.dictionary([(b"/N", pb.ref(appearance))]))]))
+        pdf.set(form_number, pb.dictionary([
+            (b"/Fields", pb.array([pb.ref(field_number)])),
+            (b"/DR", resources)]))
 
     # The /Info strings are encrypted by hand: `Pdf` enciphers stream data automatically but a
     # string is just bytes inside an already-assembled dictionary, and a builder that went looking
@@ -175,6 +200,16 @@ def no_copy():
     return _build(4, "encrypted/no-copy.pdf",
                   "AES-128, copying denied, printing at low quality only",
                   permissions=-2068)
+
+
+@generator("form.pdf")
+def form():
+    """AES-128 (revision 4) with ONE TEXT FIELD on page 1: `name`, whose value is `Ada Lovelace`.
+
+    Stage 9 T3 (`Stage9-Forms-Testing-Guide.md` A-17): the engine opens it with the user password and reads the field
+    through its form environment; the first-party reader declines the document (D2-6), so the field is listed from the
+    engine's reading and is not fillable -- refused by `error.edit.encrypted` until Stage 10's security handler."""
+    return _build(4, "encrypted/form.pdf", "AES-128 (AESV2), revision 4, one text field", form=True)
 
 
 def generate():

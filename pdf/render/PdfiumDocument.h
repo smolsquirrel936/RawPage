@@ -48,6 +48,7 @@
 #include "core/Result.h"
 #include "core/backend.h"
 #include "core/doc/Destinations.h"
+#include "core/doc/FormModel.h"
 #include "core/doc/Metadata.h"
 #include "core/doc/Outline.h"
 #include "core/doc/OutlineGenerator.h"
@@ -184,6 +185,7 @@ public:
         int nextPage_ = 0;
         std::vector<core::Page> pages_;
         std::vector<std::vector<core::AnnotationFact>> annotationFacts_;   // S6 T2, beside pages_
+        std::vector<core::FormFieldFact> formFacts_;                       // S9 T3, the same walk's widgets
         std::optional<core::Error> failure_;
     };
 
@@ -198,6 +200,10 @@ public:
     {
         return annotationFacts_;
     }
+    // S9 T3 (D9-2): every widget a page's `/Annots` lists, as the ENGINE reads its field -- name, type, value, flags and
+    // widget count (`FPDFAnnot_GetFormField*`) -- taken in the same walk. `core::FormModel::assess` compares it with the
+    // first-party reading. Empty when the document has no widget or no form-fill environment.
+    const std::vector<core::FormFieldFact>& formFacts() const noexcept { return formFacts_; }
     const QString& path() const noexcept { return path_; }
     // STAGE 8 T12 (D8-25): the document's `/P` as the engine answers it at open -- `FPDF_GetDocPermissions`, which is
     // every bit set for a document opened with its owner password or not encrypted (NOT `FPDF_GetDocUserPermissions`,
@@ -454,6 +460,7 @@ private:
     QString path_;
     core::PageTree pages_;
     std::vector<std::vector<core::AnnotationFact>> annotationFacts_;
+    std::vector<core::FormFieldFact> formFacts_;   // S9 T3 (D9-2)
     unsigned long permissionBits_ = 0xFFFFFFFFul;   // S8 T12
     core::RepairReport repair_;
     core::Outline outline_;

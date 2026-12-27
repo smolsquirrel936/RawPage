@@ -107,8 +107,8 @@ TEST_CASE("Save a Copy writes the rewrite elsewhere and the tab keeps its file, 
 
     REQUIRE(editor.fixture.actions.dispatch(ActionId::FileSaveACopy, core::KeyContext::Viewer));
     REQUIRE(QFile::exists(copy));
-    REQUIRE_FALSE(editor.fixture.backend.forms.empty());
-    CHECK(editor.fixture.backend.forms.back() == core::SaveForm::Rewrite);
+    REQUIRE_FALSE(editor.fixture.backend.writtenForms.empty());
+    CHECK(editor.fixture.backend.writtenForms.back() == core::SaveForm::Rewrite);
     CHECK(editor.document->path() == editor.path);
     CHECK(editor.document->title() == title);
     CHECK(editor.document->isDirty());
@@ -118,7 +118,7 @@ TEST_CASE("Save a Copy writes the rewrite elsewhere and the tab keeps its file, 
     // A later Save writes the tab's OWN file, and appends; the copy is left as it was.
     const QByteArray copied = readAll(copy);
     REQUIRE(editor.fixture.actions.dispatch(ActionId::FileSave, core::KeyContext::Viewer));
-    CHECK(editor.fixture.backend.forms.back() == core::SaveForm::Append);
+    CHECK(editor.fixture.backend.writtenForms.back() == core::SaveForm::Append);
     CHECK_FALSE(editor.document->isDirty());
     const bool ownWritten = readAll(editor.path) != own;
     const bool copyKept = readAll(copy) == copied;
@@ -146,11 +146,11 @@ TEST_CASE("Save As asks before a rewrite breaks a signature, and each answer wri
 
     // Cancel: nothing written, the tab as it was, and no failure said.
     target = editor.target(names[0]);
-    const std::size_t writes = editor.fixture.backend.forms.size();
+    const std::size_t writes = editor.fixture.backend.writtenForms.size();
     CHECK_FALSE(editor.window->saveDocumentACopy(editor.document));
     CHECK(asked == 1);
     CHECK(count == 2);
-    CHECK(editor.fixture.backend.forms.size() == writes);
+    CHECK(editor.fixture.backend.writtenForms.size() == writes);
     CHECK_FALSE(QFile::exists(target));
 
     // Keep the signatures: appended.
@@ -158,14 +158,14 @@ TEST_CASE("Save As asks before a rewrite breaks a signature, and each answer wri
     target = editor.target(names[1]);
     REQUIRE(editor.window->saveDocumentACopy(editor.document));
     CHECK(asked == 2);
-    CHECK(editor.fixture.backend.forms.back() == core::SaveForm::Append);
+    CHECK(editor.fixture.backend.writtenForms.back() == core::SaveForm::Append);
 
     // Rewrite: rewritten.
     answer = core::SignedRewriteAnswer::Rewrite;
     target = editor.target(names[2]);
     REQUIRE(editor.window->saveDocumentAs(editor.document));
     CHECK(asked == 3);
-    CHECK(editor.fixture.backend.forms.back() == core::SaveForm::Rewrite);
+    CHECK(editor.fixture.backend.writtenForms.back() == core::SaveForm::Rewrite);
     CHECK(editor.document->path() == QFileInfo(target).absoluteFilePath());
 
     // Nobody to ask -- no answer installed, and offscreen nobody to show a dialog to: kept, never asked.
@@ -173,7 +173,7 @@ TEST_CASE("Save As asks before a rewrite breaks a signature, and each answer wri
     REQUIRE(editor.fixture.actions.dispatch(ActionId::PageRotate, core::KeyContext::Viewer));
     target = editor.target("headless.pdf");
     REQUIRE(editor.window->saveDocumentAs(editor.document));
-    CHECK(editor.fixture.backend.forms.back() == core::SaveForm::Append);
+    CHECK(editor.fixture.backend.writtenForms.back() == core::SaveForm::Append);
     CHECK(asked == 3);
 }
 
@@ -190,12 +190,12 @@ TEST_CASE("documents/saveMode full makes Save rewrite, and an unsigned document 
     // The control first: incremental, the default, appends.
     CHECK(editor.fixture.settings.get(core::keys::documents::saveMode) == core::SaveMode::Incremental);
     REQUIRE(editor.window->saveDocument(editor.document));
-    CHECK(editor.fixture.backend.forms.back() == core::SaveForm::Append);
+    CHECK(editor.fixture.backend.writtenForms.back() == core::SaveForm::Append);
 
     editor.fixture.settings.set(core::keys::documents::saveMode, core::SaveMode::Full);
     REQUIRE(editor.fixture.actions.dispatch(ActionId::PageRotate, core::KeyContext::Viewer));
     REQUIRE(editor.window->saveDocument(editor.document));
-    CHECK(editor.fixture.backend.forms.back() == core::SaveForm::Rewrite);
+    CHECK(editor.fixture.backend.writtenForms.back() == core::SaveForm::Rewrite);
     CHECK_FALSE(editor.document->isDirty());
     CHECK(asked == 0);
 }

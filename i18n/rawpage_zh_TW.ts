@@ -3998,6 +3998,14 @@
         <translation>無法編輯具名目的地：兩種讀取結果不一致（%1）。</translation>
     </message>
     <message>
+        <source>error.form.readingsDisagree</source>
+        <translation>無法填寫或變更此表單：RawPage 讀取欄位的方式與繪製方式不一致（%1）。</translation>
+    </message>
+    <message>
+        <source>error.form.truncated</source>
+        <translation>無法填寫或變更此表單：表單過大或巢狀過深，無法完整讀取（物件 %1）。</translation>
+    </message>
+    <message>
         <source>error.destination.nameUnchanged</source>
         <translation>新名稱與舊名稱相同。</translation>
     </message>

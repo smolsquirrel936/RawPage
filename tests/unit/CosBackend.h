@@ -20,8 +20,10 @@
 #include "core/doc/AnnotationStore.h"
 #include "core/doc/Attachments.h"
 #include "core/doc/Fdf.h"
+#include "core/doc/FormModel.h"
 #include "pdf/ops/AttachmentFiles.h"
 #include "pdf/ops/FdfCodec.h"
+#include "pdf/ops/FormReader.h"
 #include "pdf/ops/EmbeddedFileReader.h"
 #include "pdf/ops/AnnotationReader.h"
 #include "core/doc/Destinations.h"
@@ -179,6 +181,9 @@ public:
             entry->layers = pdf::ops::LayerOps::read(sink.value()->table());
             // S7 T18 (D7-48): the tag tree, first-party -- the shipped backend's reading.
             entry->tags = pdf::ops::StructureOps::read(sink.value()->table());
+            // S9 T3 (D9-2): the form, first-party. No engine here, so nothing to hold it to: `assess` is the shipped
+            // backend's and `tst_formmodel`'s.
+            entry->forms = core::FormModel::fromReading(pdf::ops::FormReader::read(sink.value()->table(), sink.value()->pages()));
             // S8 T5 (D8-8): the metadata, first-party -- the shipped backend's reading.
             entry->metadata = sink.value()->diskMetadata().metadata;
             entry->metadata.refusal.reset();
@@ -433,6 +438,12 @@ public:
         const auto* entry = find(handle);
         return entry ? &entry->tags : nullptr;
     }
+    // S9 T3: the form as read at open.
+    const core::FormModel* forms(core::DocumentHandle handle) const override
+    {
+        const auto* entry = find(handle);
+        return entry ? &entry->forms : nullptr;
+    }
     core::Status markedContentBoxes(core::DocumentHandle, int, std::vector<core::MarkedContentBox>&) override
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "markedContentBoxes");
@@ -685,6 +696,8 @@ private:
         core::Metadata metadata = refusedMetadata();       // S8 T5
         core::TagTree tags = core::TagTree::refused(
             core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});   // S7 T18
+        core::FormModel forms = core::FormModel::fromEngine(
+            {}, 0, core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});   // S9 T3
         core::LayerTree layers = core::LayerTree::refused(
             core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});   // S7 T17
         QByteArray view;                       // S7 T17: the view section the last `showLayers` composed

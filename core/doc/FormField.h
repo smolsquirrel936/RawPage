@@ -1,0 +1,198 @@
+// core/doc/FormField -- one form field as the domain holds it. Stage 9 T3, decision D9-2 (`Stage9-Forms-Plan.md` §3.1).
+//
+// ===========================================================================================
+// WHAT A FIELD IS HERE
+// ===========================================================================================
+// A TERMINAL field of the catalog's `/AcroForm /Fields` tree (ISO 32000-1 §12.7.3.1): the node that carries a value
+// and whose `/Kids`, when it has any, are its widgets. A non-terminal node -- `person` above `person.first` -- is a
+// name and a place inherited attributes come from; it is not a field of its own here, and its name is reached through
+// `FormModel::fieldsUnder`. Every attribute ISO 32000-1 Table 220 calls inheritable (`/FT`, `/Ff`, `/V`, `/DV`) and
+// the variable-text ones of §12.7.3.3 (`/DA`, `/Q`) and `/MaxLen` and `/Opt` are RESOLVED at read -- what the field
+// means, not where the file wrote it -- and `inherited` names the keys that came from an ancestor, so an edit that
+// starts from the dictionary on disk (D9-3) knows which keys the field's own dictionary does not hold.
+//
+// IDENTITY IS NOT THE NAME (D9-2). A rename changes the name; a command names the field by `FieldId`, which is the
+// field's object number when it was read, its place in its parent when it is a direct object (as AnnotationId's
+// `Direct`), and -- when RawPage made it (Stage 9 T13) -- the identifier written as its first widget's `/NM`.
+//
+// WHAT IS NOT HERE: appearances (T4, `pdf/ops/FieldAppearanceBuilder`), XFA (T18, `core/forms/XfaPacket`), the
+// dependency graph (T8). The rich-text value `/RV` and a field's `/Lock` and `/SV` are carried in the file and
+// preserved by D9-3's rule; nothing models them yet.
+//
+// PURE: QtCore and std only, no engine -- `tst_formfield`.
+
+#ifndef RAWPAGE_CORE_DOC_FORMFIELD_H
+#define RAWPAGE_CORE_DOC_FORMFIELD_H
+
+#include "core/Geometry.h"
+
+#include <QLatin1String>
+#include <QString>
+#include <QStringList>
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <vector>
+
+namespace rawpage::core {
+
+// The field's kind, from `/FT` and the button and choice flags. THE VALUES ARE PDFIUM'S `FPDF_FORMFIELD_*` -- the
+// engine's reading is compared with this one (`FormModel::assess`), and `pdf/render` asserts the equality, so a
+// renumbering here is a compile error there rather than a silent disagreement.
+enum class FieldType : std::uint8_t {
+    Unknown = 0,
+    PushButton = 1,
+    CheckBox = 2,
+    RadioButton = 3,
+    ComboBox = 4,
+    ListBox = 5,
+    Text = 6,
+    Signature = 7,
+};
+
+// `/Ff` bits, ISO 32000-1 Tables 221, 226, 228 and 230. Bit n of the standard is `1 << (n - 1)`.
+namespace FieldFlag {
+inline constexpr std::uint32_t ReadOnly = 1u << 0;
+inline constexpr std::uint32_t Required = 1u << 1;
+inline constexpr std::uint32_t NoExport = 1u << 2;
+inline constexpr std::uint32_t Multiline = 1u << 12;
+inline constexpr std::uint32_t Password = 1u << 13;
+inline constexpr std::uint32_t NoToggleToOff = 1u << 14;
+inline constexpr std::uint32_t Radio = 1u << 15;
+inline constexpr std::uint32_t Pushbutton = 1u << 16;
+inline constexpr std::uint32_t Combo = 1u << 17;
+inline constexpr std::uint32_t Edit = 1u << 18;
+inline constexpr std::uint32_t Sort = 1u << 19;
+inline constexpr std::uint32_t FileSelect = 1u << 20;
+inline constexpr std::uint32_t MultiSelect = 1u << 21;
+inline constexpr std::uint32_t DoNotSpellCheck = 1u << 22;
+inline constexpr std::uint32_t DoNotScroll = 1u << 23;
+inline constexpr std::uint32_t Comb = 1u << 24;
+inline constexpr std::uint32_t RichText = 1u << 25;          // a text field's
+inline constexpr std::uint32_t RadiosInUnison = 1u << 25;    // a radio group's: the same bit
+inline constexpr std::uint32_t CommitOnSelChange = 1u << 26;
+} // namespace FieldFlag
+
+// `ft` is `/FT` as resolved (`Tx`, `Btn`, `Ch`, `Sig`); empty or anything else is Unknown.
+FieldType fieldTypeOf(const QString& ft, std::uint32_t flags) noexcept;
+// `text`, `checkbox`, `radio`, `combo`, `list`, `pushbutton`, `signature`, `unknown` -- the words the corpus labels
+// use (`corpus/labels/forms-*.json`) and a log line prints. Not user-facing.
+QLatin1String fieldTypeName(FieldType type) noexcept;
+
+struct FieldId {
+    enum class Kind : std::uint8_t { Object, Direct, Created };
+
+    Kind kind = Kind::Object;
+    long long object = -1;   // Object: the field's own number. Direct: the object whose /Kids (or the /Fields array's
+                             // document, 0) holds it ...
+    int position = -1;       // ... Direct: and its index there
+    QString nm;              // Created
+
+    static FieldId ofObject(long long number);
+    static FieldId ofDirect(long long holder, int position);
+    static FieldId ofCreated(const QString& nm);
+
+    bool isValid() const noexcept;
+    bool operator==(const FieldId&) const = default;
+    bool operator<(const FieldId& other) const;
+    // `obj:12`, `direct:7:2`, `nm:<nm>` -- stable text for a journal line and a log.
+    QString toString() const;
+    static std::optional<FieldId> fromString(const QString& text);
+};
+
+// One action a trigger runs. `type` is `/S` as written (`JavaScript`, `GoTo`, `ResetForm` ...); `script` is a
+// JavaScript action's `/JS`, decoded from a text string or a stream; `chained` counts the `/Next` actions after it
+// (what each does is D9-20's, at T9). Which trigger runs it is the key it is held under.
+struct FieldAction {
+    QString type;
+    QString script;
+    int chained = 0;
+    bool operator==(const FieldAction&) const = default;
+};
+// Keyed by the trigger's `/AA` key as written -- `K`, `F`, `V`, `C` on a field; `E`, `X`, `D`, `U`, `Fo`, `Bl`,
+// `PO`, `PC`, `PV`, `PI` on a widget -- and `A` for a widget's activation action.
+using FieldActions = std::map<QString, FieldAction>;
+
+// One entry of a choice field's `/Opt`: an export value and the text shown. A plain string entry is both.
+struct FieldOption {
+    QString exportValue;
+    QString display;
+    bool operator==(const FieldOption&) const = default;
+};
+
+// One widget of a field: where it is drawn and what it holds of its own.
+struct FieldWidget {
+    long long object = -1;     // its object number; -1 when it is a direct object inside its field's /Kids
+    int page = -1;             // the page whose /Annots lists it first; -1 when no page lists it
+    int position = -1;         // its index in that page's /Annots
+    PdfRect rect;              // normalized; zero when absent or not four finite numbers
+    bool hasRect = false;
+    QString state;             // /AS, a button's appearance state
+    QStringList states;        // the names of its /AP /N appearances, as written: a button's on state and Off
+    std::uint32_t annotationFlags = 0;   // /F
+    bool appearance = false;   // carries /AP
+    QString nm;                // /NM
+    FieldActions actions;      // its own /AA, and /A
+    bool operator==(const FieldWidget&) const = default;
+};
+
+// What `/V` (and `/DV`) held, as a reader must tell them apart: absent; a text string or a text stream; an array of
+// them (a multi-select list); a name (a button's state); or anything else -- a signature's dictionary.
+enum class ValueForm : std::uint8_t { Absent, Text, List, Name, Other };
+
+struct FieldValue {
+    ValueForm form = ValueForm::Absent;
+    QStringList items;   // Text and Name: one; List: each in order; Absent and Other: none
+    bool operator==(const FieldValue&) const = default;
+
+    bool isAbsent() const noexcept { return form == ValueForm::Absent; }
+    // The one value a single-valued reader states: the first item, or empty.
+    QString first() const { return items.isEmpty() ? QString() : items.front(); }
+};
+
+struct FormField {
+    FieldId id;
+    QString name;                      // the full name: every ancestor's /T and its own, joined by dots
+    QString partialName;               // its own /T, as written; empty when it has none
+    QString ft;                        // /FT resolved; empty when no ancestor says
+    FieldType type = FieldType::Unknown;
+    std::uint32_t flags = 0;           // /Ff resolved
+    FieldValue value;                  // /V resolved
+    FieldValue defaultValue;           // /DV resolved
+    std::optional<int> maxLen;         // /MaxLen resolved
+    int quadding = 0;                  // /Q resolved, else the form's
+    QString da;                        // /DA resolved, else the form's; empty when neither says
+    QString tooltip;                   // /TU
+    QString mappingName;               // /TM
+    std::vector<FieldOption> options;  // /Opt resolved
+    std::vector<int> selected;         // /I: a list's chosen indices, as written
+    std::vector<FieldWidget> widgets;  // in /Kids order; the field itself when it is merged with its one widget
+    FieldActions actions;              // the field's own triggers: K, F, V, C of its /AA
+    QStringList inherited;             // the keys resolved from an ancestor, of FT, Ff, V, DV, DA, Q, MaxLen, Opt
+
+    bool operator==(const FormField&) const = default;
+
+    bool isReadOnly() const noexcept { return (flags & FieldFlag::ReadOnly) != 0; }
+    bool isRequired() const noexcept { return (flags & FieldFlag::Required) != 0; }
+    bool isNoExport() const noexcept { return (flags & FieldFlag::NoExport) != 0; }
+    bool isPassword() const noexcept { return type == FieldType::Text && (flags & FieldFlag::Password) != 0; }
+
+    // THE VALUE AS THE ENGINE WOULD STATE IT, FROM WHAT THIS READING HOLDS -- what `FormModel::assess` compares with
+    // `FPDFAnnot_GetFormFieldValue` (D9-2). PDFium's rule, applied to RawPage's own facts:
+    //   * a check box or a radio group: `/V` -- `Off` when absent -- and, where the field has an `/Opt`, the entry at the
+    //     index of the widget whose on state `/V` names. PDFium states this one from the WIDGETS (the first whose `/AS`
+    //     is its on state), so the comparison holds `/V` to what is drawn: a file whose `/V` says one thing and whose
+    //     widgets show another is the disagreement the comparison exists for (guide A-12's plant). NOTHING TO COMPARE --
+    //     nullopt -- where a widget has no appearance dictionary naming an on state: PDFium then reads it as off
+    //     whatever the file says (`forms/needappearances.pdf`), and the other four facts are still compared;
+    //   * anything else: `/V` -- a text, a text stream, or an array's first item -- and, for every kind but text, `/DV`
+    //     the same way where `/V` is absent; a dictionary (a signature) is empty.
+    std::optional<QString> comparableValue() const;
+    // What a search finds of the field's value (D9-26): every item, joined by a line break; a password's never.
+    QString searchableValue() const;
+};
+
+} // namespace rawpage::core
+
+#endif // RAWPAGE_CORE_DOC_FORMFIELD_H

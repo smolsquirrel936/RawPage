@@ -459,7 +459,8 @@ void FindReplaceBar::startSearch()
     SearchEngine::Handlers handlers;
     handlers.progress = [this](const SearchEngine::Progress& progress) { onProgress(progress); };
     handlers.finished = [this](const SearchEngine::Outcome& outcome) { onFinished(outcome); };
-    const core::Status started = session_.start(entry_, query, std::move(handlers), commentSource_ ? commentSource_() : nullptr);
+    const core::Status started = session_.start(entry_, query, std::move(handlers), commentSource_ ? commentSource_() : nullptr,
+                                                fieldSource_ ? fieldSource_() : nullptr);
     if (!started) {
         // AN INVALID PATTERN SEARCHES NOTHING AND SAYS SO (guide A-57): the error, never an empty list.
         error_ = catalog::translateError(QString(started.error().messageKey), started.error().context);

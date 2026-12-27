@@ -70,7 +70,7 @@ TEST_CASE("the shipped backend refuses editing every encrypted corpus file by na
         CHECK(backend.close(handle.value()));
         ++files;
     }
-    CHECK(files == 6);   // the six encrypted files; five until S8 T12's no-copy.pdf
+    CHECK(files == 7);   // the seven encrypted files; six until S9 T3's form.pdf, five until S8 T12's no-copy.pdf
 }
 
 TEST_CASE("the shipped backend lets every ordinary, signed and assembly corpus file be edited", "[render][backend][permissions]")

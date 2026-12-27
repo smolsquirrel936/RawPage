@@ -25,6 +25,7 @@
 #include "core/doc/AnnotationStore.h"
 #include "core/doc/Attachments.h"
 #include "core/doc/DocumentId.h"
+#include "core/doc/FormModel.h"
 #include "core/doc/LayerTree.h"
 #include "core/doc/Metadata.h"
 #include "core/doc/Outline.h"
@@ -104,6 +105,12 @@ public:
     const Metadata& metadata() const noexcept { return metadata_; }
     Metadata& metadata() noexcept { return metadata_; }
 
+    // THE FORM -- Stage 9 T3 (D9-2). Copied from the backend's reading at hydration -- first-party and held to the engine's,
+    // read-only and saying why where the two disagree or there is no first-party reading -- and from then on changed ONLY by
+    // a form command (Stage 9 T5). A backend that supplies none leaves it unassessed, which refuses every change.
+    const FormModel& forms() const noexcept { return forms_; }
+    FormModel& forms() noexcept { return forms_; }
+
     const RepairReport& repairReport() const noexcept { return repair_; }
     const Permissions& permissions() const noexcept { return permissions_; }
     // Stage 7 T2: a page command carries the per-page refusals with the pages it moves (D7-21).
@@ -117,7 +124,7 @@ public:
 
     // A SHA-256 over the MODEL -- every page's index, boxes, rotation and label, in order, and since
     // Stage 6 T3 every page's annotation LISTING, entry by entry, with each annotation's every
-    // modelled field, and since Stage 6 T11 every document-level attachment, every field, and since Stage 7 T11 the outline, every item and field, and since T12 the named destinations, T17 the layers and T18 the tag tree -- and nothing else: not the revision, which only goes up, and not the handle or identity, which no
+    // modelled field, and since Stage 6 T11 every document-level attachment, every field, and since Stage 7 T11 the outline, every item and field, and since T12 the named destinations, T17 the layers and T18 the tag tree, and since Stage 9 T3 the form -- and nothing else: not the revision, which only goes up, and not the handle or identity, which no
     // command changes. Stage 3 T5. Two properties are measured with it: apply-then-revert restores it
     // exactly (guide case A-43), and a refused or failed command leaves it unchanged (A-40). Stage 6
     // and later extend it as the model grows; a model part a command can change and this hash cannot
@@ -135,6 +142,7 @@ private:
     LayerTree layers_ = LayerTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     TagTree tags_ = TagTree::refused(Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()});
     Metadata metadata_;
+    FormModel forms_;
     RepairReport repair_;
     Permissions permissions_;
     Revision revision_ = Revision::invalid();

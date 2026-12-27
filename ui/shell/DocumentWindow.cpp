@@ -372,6 +372,12 @@ void DocumentWindow::build(const Recovery* recovery)
         if (!journal_) return nullptr;
         return core::text::SearchEngine::commentUnits(journal_->document().annotations());
     });
+    // S9 T3 (D9-26): AND FIELDS FROM THE FORM MODEL -- so a value typed and not saved is found. A tab with no journal, or a
+    // document whose model holds no form, searches the file's, through the engine.
+    findBar_->setFieldSource([this]() -> std::shared_ptr<const core::text::SearchEngine::FieldUnits> {
+        if (!journal_) return nullptr;
+        return core::text::SearchEngine::fieldUnits(journal_->document().forms());
+    });
     connect(findBar_, &FindReplaceBar::annotationHitActivated, this, [this](const QString& locator) {
         const std::optional<core::AnnotationId> id = core::AnnotationId::fromString(locator);
         if (!id || annotations_ == nullptr || annotations_->store() == nullptr || !annotations_->store()->find(*id)) return;

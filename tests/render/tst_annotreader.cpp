@@ -499,7 +499,7 @@ TEST_CASE("an encrypted document's annotations are refused by key", "[annotreade
         ++refused;
         REQUIRE(backend.close(handle));
     }
-    CHECK(refused == 6);   // the six encrypted files; five until S8 T12's no-copy.pdf
+    CHECK(refused == 7);   // the seven encrypted files; six until S9 T3's form.pdf, five until S8 T12's no-copy.pdf
 }
 
 TEST_CASE("an annotation no page lists is reported in the log and absent from the store", "[annotreader][A-19]")

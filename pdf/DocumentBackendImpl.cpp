@@ -18,6 +18,7 @@
 #include "pdf/ops/FontSubsetter.h"
 #include "pdf/ops/DocumentMerger.h"
 #include "pdf/ops/FdfCodec.h"
+#include "pdf/ops/FormReader.h"
 #include "pdf/cos/XrefRepair.h"
 #include "pdf/ops/EmbeddedFileReader.h"
 #include "pdf/ops/LayerOps.h"
@@ -310,6 +311,9 @@ struct DocumentBackendImpl::Open {
     // S7 T18 (D7-10, D7-48): THE TAG TREE, read first-party at open -- the editing reading; refused, with the reason,
     // where the walk read nothing.
     core::TagTree tags;
+    // S9 T3 (D9-2): THE FORM, read first-party at open and held to the engine's reading widget by widget -- read-only, with
+    // the reason, where the two disagree; the engine's reading alone, read-only and saying why, where there is no sink.
+    core::FormModel forms;
     // S8 T5 (D8-8): THE METADATA as the newest revision on disk holds it -- first-party where there is a sink, read again
     // at every adopt; the engine's reading, read-only and saying why, where there is none. `pdfVersion` the engine's.
     core::Metadata metadata;
@@ -714,6 +718,28 @@ core::Result<core::DocumentHandle> DocumentBackendImpl::assemble(Opening& openin
             core::Error{core::ErrorCode::PermissionDenied,
                         reading == core::CosReading::Encrypted ? QLatin1String("error.edit.encrypted") : QLatin1String("error.edit.noPageMap"),
                         QString()});
+    }
+    // S9 T3 (D9-2): THE FORM, first-party, held to the engine's reading -- or the engine's alone where there is no sink.
+    if (sink) {
+        entry->forms = core::FormModel::fromReading(ops::FormReader::read(sink.value()->table(), sink.value()->pages()));
+        if (entry->forms.status()) {
+            if (const core::Status agreed = entry->forms.assess(entry->document->formFacts()); !agreed)
+                entry->forms.refuse(agreed.error());
+        }
+    } else {
+        entry->forms = core::FormModel::fromEngine(
+            entry->document->formFacts(), entry->document->pageCount(),
+            core::Error{core::ErrorCode::PermissionDenied,
+                        reading == core::CosReading::Encrypted ? QLatin1String("error.edit.encrypted") : QLatin1String("error.edit.noPageMap"),
+                        QString()});
+    }
+    if (entry->forms.hasForm()) {
+        const core::Status formStatus = entry->forms.status();
+        RAWPAGE_LOG_INFO(core::LogSubsystem::Render)
+            << "backend: the form of" << path << "--" << static_cast<qint64>(entry->forms.fields().size()) << "field(s),"
+            << static_cast<qint64>(entry->forms.notes().size()) << "note(s),"
+            << (formStatus ? QStringLiteral("fillable")
+                           : QStringLiteral("read-only (%1 %2)").arg(formStatus.error().messageKey, formStatus.error().context));
     }
     // S8 T5 (D8-8): THE METADATA -- the Info dictionary's every key and the XMP packet, first-party; the engine's reading of
     // the eight Info fields where there is no sink, read-only and saying why.
@@ -1756,6 +1782,13 @@ core::Status DocumentBackendImpl::structureHeadings(core::DocumentHandle documen
         return core::Error{core::ErrorCode::InvalidArgument, QLatin1String("error.backend.unknownDocument"),
                            QString::number(static_cast<qulonglong>(document.id))};
     return found->structureHeadings(page, headings, into);
+}
+
+const core::FormModel* DocumentBackendImpl::forms(core::DocumentHandle document) const
+{
+    const std::lock_guard<std::mutex> guard(mutex_);
+    const Open* entry = find(document);
+    return entry ? &entry->forms : nullptr;
 }
 
 const core::TagTree* DocumentBackendImpl::tags(core::DocumentHandle document) const

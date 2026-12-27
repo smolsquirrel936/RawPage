@@ -29,6 +29,7 @@
 #include "core/doc/TagTree.h"
 #include "core/doc/Destinations.h"
 #include "core/doc/Fdf.h"
+#include "core/doc/FormModel.h"
 #include "core/doc/Metadata.h"
 #include "core/doc/PageTransitions.h"
 #include "core/doc/Outline.h"
@@ -93,6 +94,7 @@ public:
     }
     const core::LayerTree* layers(core::DocumentHandle) const override { return &layers_; }   // S7 T17
     const core::TagTree* tags(core::DocumentHandle) const override { return &tags_; }          // S7 T18
+    const core::FormModel* forms(core::DocumentHandle) const override { return &forms_; }      // S9 T3
     core::Status markedContentBoxes(core::DocumentHandle, int, std::vector<core::MarkedContentBox>&) override
     {
         return core::notImplementedError(core::BackendInterface::DocumentBackend, "markedContentBoxes");
@@ -243,6 +245,7 @@ public:
     core::Destinations destinations_;
     core::LayerTree layers_;
     core::TagTree tags_;
+    core::FormModel forms_ = core::FormModel::fromReading({});
     core::Metadata metadata_;
     core::PageTransitions transitions_;
 

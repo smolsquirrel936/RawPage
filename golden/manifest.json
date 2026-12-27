@@ -299,6 +299,8 @@
     "second picture of the same page claiming nothing the twin's does not. The checker and veraPDF judge them, not pixels."
   ],
   "excluded": [
+    { "file": "encrypted/form.pdf",
+      "reason": "a form fixture (Stage 9 T3, guide A-17): the two pages of encrypted/aes-128.pdf, which is captured, but for their title line, and one text field whose appearance the forms/ baselines already draw -- what it is for is that the field is READ, not how it looks" },
     { "file": "encrypted/no-copy.pdf",
       "reason": "a permission fixture (Stage 8 T12, D8-25): the two pages of encrypted/aes-128.pdf, which is captured, but for their title line -- its permission bits change nothing drawn" },
     { "file": "malformed/missing-endobj.pdf",

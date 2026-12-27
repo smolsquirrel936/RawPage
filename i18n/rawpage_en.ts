@@ -3998,6 +3998,14 @@
         <translation>The named destinations cannot be edited: two readings of them disagree (%1).</translation>
     </message>
     <message>
+        <source>error.form.readingsDisagree</source>
+        <translation>The form cannot be filled or changed: RawPage reads its fields differently from how it draws them (%1).</translation>
+    </message>
+    <message>
+        <source>error.form.truncated</source>
+        <translation>The form cannot be filled or changed: it is too large or too deeply nested to read whole (object %1).</translation>
+    </message>
+    <message>
         <source>error.destination.nameUnchanged</source>
         <translation>The new name is the same as the old one.</translation>
     </message>

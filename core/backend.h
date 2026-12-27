@@ -124,6 +124,7 @@ enum class OutlineFormat : std::uint8_t;   // core/doc/OutlineExchange.h -- Stag
 class LayerTree;             // core/doc/LayerTree.h       -- Stage 7 T17 (D7-9)
 struct LayerId;              // core/doc/LayerTree.h       -- Stage 7 T17
 class TagTree;               // core/doc/TagTree.h         -- Stage 7 T18 (D7-10, D7-48)
+class FormModel;             // core/doc/FormModel.h       -- Stage 9 T3 (D9-2)
 struct TagHeading;           // core/doc/TagTree.h         -- Stage 7 T18
 struct MarkedContentBox;     // core/doc/TagTree.h         -- Stage 7 T18
 enum class TagExportFormat : std::uint8_t;   // core/doc/TagTree.h -- Stage 7 T18 (D7-25)
@@ -729,6 +730,13 @@ public:
     // oracle rather than a reading this one is held to. An untagged document's is an empty, editable one (its language
     // can still be set). One read only up to a bound, or not read at all (an encrypted file), is READ-ONLY AND SAYS WHY.
     virtual const TagTree* tags(DocumentHandle document) const = 0;
+
+    // THE FORM -- Stage 9 T3 (D9-2), read ONCE, at open, first-party (`pdf/ops/FormReader`): every terminal field, its
+    // widgets and actions, `/CO` and each page's `/Tabs`. PDFium still draws the widgets and is THE CHECK: the two readings
+    // are held to agree widget by widget (`FormModel::assess`), and a form they read differently is READ-ONLY, saying why
+    // (`status()`). A document with no first-party reading (an encrypted one, D2-6) has the engine's fields, read-only.
+    // A document with no form has an empty, editable one. Null for a handle this backend did not open.
+    virtual const FormModel* forms(DocumentHandle document) const = 0;
 
     // THE DOCUMENT'S PRESENTATION INSTRUCTIONS -- per-page `/Trans` and `/Dur`, and the catalog's
     // `/PageMode` -- added at Stage 4 T10 (D4-12), and read once at open like the three above.

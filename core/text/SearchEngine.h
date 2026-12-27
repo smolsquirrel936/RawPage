@@ -95,6 +95,7 @@
 
 namespace rawpage::core {
 class AnnotationStore;
+class FormModel;
 }
 
 namespace rawpage::core::text {
@@ -215,11 +216,25 @@ public:
     // order, its `locator` the annotation's identity (`AnnotationId::toString`), so a hit names what to select.
     static std::shared_ptr<const CommentUnits> commentUnits(const AnnotationStore& store);
 
+    // ---- Fields from the model (Stage 9 T3, D9-26) ------------------------------------------------
+    // THE FIELDS OF AN OPEN DOCUMENT ARE ITS FORM MODEL'S, as its comments are its store's (D6-11's shape), so a value
+    // nobody has saved yet is found: a run given them takes every Fields-class unit from them and none from the
+    // engine's page parts. A run not given them -- Advanced Search, a file no tab holds -- reads fields through the
+    // engine as before (D5-12). Keyed by page; each part's `part` is `kStoreFieldsPart`, which no engine part is.
+    static constexpr int kStoreFieldsPart = -4;
+    using FieldUnits = std::map<int, std::shared_ptr<const SearchUnitPart>>;
+    // One unit for the full name and one for the value of every field WIDGET a page lists, in its /Annots order --
+    // as the engine's reader makes them, a field of three widgets three times and found once by its `locator`, the
+    // field's full name. A password's value is never a unit (D9-5). NULL -- the engine's reading stands -- when the
+    // model holds no form: an unassessed model, or a document whose widgets name no `/AcroForm` field.
+    static std::shared_ptr<const FieldUnits> fieldUnits(const FormModel& forms);
+
     // ---- The run (asynchronous) ------------------------------------------------------------------
     // Nothing is delivered from inside `start`: even a search whose every page is already indexed
     // delivers from the next `deliverReady()`. An error means NO run was started.
     Result<SearchId> start(DocumentIndex::EntryId entry, const SearchQuery& query, Handlers handlers,
-                           std::shared_ptr<const CommentUnits> comments = nullptr);
+                           std::shared_ptr<const CommentUnits> comments = nullptr,
+                           std::shared_ptr<const FieldUnits> fields = nullptr);
     void cancel(SearchId id);
     bool isRunning(SearchId id) const;
 
@@ -272,6 +287,7 @@ private:
         std::vector<Piece> pieces;
         int limitPerPage = 0;
         bool storeComments = false;   // T9: the engine parts' comments are skipped, the store's matched
+        bool storeFields = false;     // S9 T3: and their fields, the model's matched
     };
 
     struct Completion {
@@ -293,6 +309,7 @@ private:
         // including bookmarks or attachments), in the one document slot, slot 0, when it is not empty.
         bool pageUnits = false;
         std::shared_ptr<const CommentUnits> comments;   // T9 (D6-11): the store's, when the query includes them
+        std::shared_ptr<const FieldUnits> fields;       // S9 T3 (D9-26): the model's, when the query includes them
         std::vector<int> docParts;
         int docSlots = 0;                // 0 or 1
         // Per slot: the document's first, then the pages in scope by offset from `firstPage`.
@@ -357,7 +374,8 @@ public:
 
     // An error cancels the previous run too: its results would answer a pattern nobody is asking for.
     Result<void> start(DocumentIndex::EntryId entry, const SearchQuery& query, SearchEngine::Handlers handlers,
-                       std::shared_ptr<const SearchEngine::CommentUnits> comments = nullptr);
+                       std::shared_ptr<const SearchEngine::CommentUnits> comments = nullptr,
+                       std::shared_ptr<const SearchEngine::FieldUnits> fields = nullptr);
     void cancel();
     bool isRunning() const { return current_ != 0 && engine_.isRunning(current_); }
     SearchEngine::SearchId current() const noexcept { return current_; }

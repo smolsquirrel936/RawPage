@@ -1,6 +1,7 @@
 #include "core/text/SearchEngine.h"
 
 #include "core/doc/AnnotationStore.h"
+#include "core/doc/FormModel.h"
 
 #include <QChar>
 
@@ -288,6 +289,36 @@ SearchEngine::~SearchEngine()
     for (WorkerThread& worker : workers_) worker.join();
 }
 
+std::shared_ptr<const SearchEngine::FieldUnits> SearchEngine::fieldUnits(const FormModel& forms)
+{
+    if (!forms.hasForm()) return nullptr;
+    auto out = std::make_shared<FieldUnits>();
+    for (int page = 0; page < forms.pageCount(); ++page) {
+        auto part = std::make_shared<SearchUnitPart>();
+        part->part = kStoreFieldsPart;
+        for (const WidgetRef& ref : forms.widgetsOn(page)) {
+            const FormField& field = forms.fields()[ref.field];
+            const FieldWidget& widget = field.widgets[ref.widget];
+            SearchUnit base;
+            base.contentClass = ContentClass::Fields;
+            base.page = page;
+            base.rect = widget.rect;
+            base.hasRect = widget.hasRect;
+            base.locator = field.name;
+            for (const auto& [kind, text] : {std::pair{SearchUnit::Field::FieldName, field.name},
+                                             std::pair{SearchUnit::Field::FieldValue, field.searchableValue()}}) {
+                if (text.isEmpty()) continue;
+                SearchUnit unit = base;
+                unit.field = kind;
+                unit.text = text;
+                part->units.push_back(std::move(unit));
+            }
+        }
+        if (!part->units.empty()) out->emplace(page, std::move(part));
+    }
+    return out;
+}
+
 std::shared_ptr<const SearchEngine::CommentUnits> SearchEngine::commentUnits(const AnnotationStore& store)
 {
     auto out = std::make_shared<CommentUnits>();
@@ -319,7 +350,8 @@ std::shared_ptr<const SearchEngine::CommentUnits> SearchEngine::commentUnits(con
 }
 
 Result<SearchEngine::SearchId> SearchEngine::start(DocumentIndex::EntryId entry, const SearchQuery& query,
-                                                   Handlers handlers, std::shared_ptr<const CommentUnits> comments)
+                                                   Handlers handlers, std::shared_ptr<const CommentUnits> comments,
+                                                   std::shared_ptr<const FieldUnits> fields)
 {
     Result<CompiledQuery> compiled = compile(query);
     if (!compiled) {
@@ -369,7 +401,9 @@ Result<SearchEngine::SearchId> SearchEngine::start(DocumentIndex::EntryId entry,
     const bool wholeDocument = query.scope.kind == SearchScope::Kind::WholeDocument;
     // T9 (D6-11): comments from the store, when given, and the engine's page parts then only for fields.
     if (!selection && classes.comments && comments) run.comments = std::move(comments);
-    run.pageUnits = !selection && (classes.fields || (classes.comments && !run.comments));
+    // S9 T3 (D9-26): fields from the model, when given, and the engine's page parts then only for what is left.
+    if (!selection && classes.fields && fields) run.fields = std::move(fields);
+    run.pageUnits = !selection && ((classes.fields && !run.fields) || (classes.comments && !run.comments));
     if (wholeDocument && classes.bookmarks) run.docParts.push_back(kOutlinePart);
     if (wholeDocument && classes.attachments) run.docParts.push_back(kAttachmentsPart);
     run.docSlots = run.docParts.empty() ? 0 : 1;
@@ -421,6 +455,9 @@ std::optional<SearchEngine::Piece> SearchEngine::collect(Run& run, int slot, boo
         if (run.comments) {
             if (const auto held = run.comments->find(page); held != run.comments->end()) piece.units.push_back(held->second);
         }
+        if (run.fields) {
+            if (const auto held = run.fields->find(page); held != run.fields->end()) piece.units.push_back(held->second);
+        }
     } else {
         for (const int part : run.docParts) needPart(part);
     }
@@ -458,6 +495,7 @@ void SearchEngine::submit(Run& run, std::vector<Piece> pieces)
             // and N+1 is what says there were more than N.
             job.limitPerPage = maxResults > 0 ? maxResults + 1 : 0;
             job.storeComments = static_cast<bool>(run.comments);
+            job.storeFields = static_cast<bool>(run.fields);
             const std::size_t end = std::min(pieces.size(), at + kPagesPerJob);
             job.pieces.assign(std::make_move_iterator(pieces.begin() + static_cast<std::ptrdiff_t>(at)),
                               std::make_move_iterator(pieces.begin() + static_cast<std::ptrdiff_t>(end)));
@@ -592,9 +630,12 @@ void SearchEngine::workerLoop()
                 }
                 // T9: with the store's comments in the job, an engine part's are the file's -- not what is open.
                 const bool engineComments = job.storeComments && part->part != kStoreCommentsPart;
+                // S9 T3 (D9-26): and with the model's fields, an engine part's fields are the file's.
+                const bool engineFields = job.storeFields && part->part != kStoreFieldsPart;
                 for (std::size_t i = 0; i < part->units.size(); ++i) {
                     if (!classes.includes(part->units[i].contentClass)) continue;
                     if (engineComments && part->units[i].contentClass == ContentClass::Comments) continue;
+                    if (engineFields && part->units[i].contentClass == ContentClass::Fields) continue;
                     const int room = job.limitPerPage > 0
                                          ? job.limitPerPage - static_cast<int>(result.hits.size())
                                          : 0;
@@ -797,12 +838,14 @@ bool SearchEngine::waitForIdle(int milliseconds)
 // =====================================================================================================
 
 Status SearchSession::start(DocumentIndex::EntryId entry, const SearchQuery& query, SearchEngine::Handlers handlers,
-                            std::shared_ptr<const SearchEngine::CommentUnits> comments)
+                            std::shared_ptr<const SearchEngine::CommentUnits> comments,
+                            std::shared_ptr<const SearchEngine::FieldUnits> fields)
 {
     // THE NEW RUN ASKS FIRST, THEN THE OLD ONE LETS GO (the class comment): the pages both want keep their
     // tickets instead of being cancelled and asked again.
     const SearchEngine::SearchId previous = current_;
-    const Result<SearchEngine::SearchId> started = engine_.start(entry, query, std::move(handlers), std::move(comments));
+    const Result<SearchEngine::SearchId> started =
+        engine_.start(entry, query, std::move(handlers), std::move(comments), std::move(fields));
     current_ = started ? started.value() : 0;
     if (previous != 0) engine_.cancel(previous);
     if (!started) return started.error();

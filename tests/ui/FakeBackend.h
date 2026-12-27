@@ -18,6 +18,7 @@
 #include "core/doc/Attachments.h"
 #include "core/doc/Destinations.h"
 #include "core/doc/Fdf.h"
+#include "core/doc/FormModel.h"
 #include "core/doc/LayerTree.h"
 #include "core/doc/Metadata.h"
 #include "core/doc/PageTransitions.h"
@@ -415,7 +416,7 @@ public:
     bool failWrites = false;     // a save's write step fails by key -- `IoFailure`, THE PLACE (Save-As is offered)
     bool failVerify = false;     // the composed bytes fail their own re-read -- `Corrupted`, OUR BYTES (refused)
     int writes = 0;
-    std::vector<core::SaveForm> forms;        // S7 T6: each `writeRevision`'s form, in order
+    std::vector<core::SaveForm> writtenForms; // S7 T6: each `writeRevision`'s form, in order (named so S9 T3)
     std::vector<std::optional<QDateTime>> dates;   // S8 T5: and the date each was handed
     std::map<std::uint64_t, int> signatures;  // S7 T6: what `signatureCount` answers, by handle; 0 when absent
     int signatureCount(core::DocumentHandle handle) const override
@@ -1021,6 +1022,10 @@ public:
     std::map<int, std::vector<core::TagHeading>> headingsAskedFor;
     // Stage 7 T18: the tag tree a case fills (`tags_`), each page's marked-content boxes, and every export asked for.
     const core::TagTree* tags(core::DocumentHandle) const override { return &tags_; }
+    // Stage 9 T3: the form a case sets (`formModel`): an empty, editable one unless it does. `writtenForms` is
+    // Stage 7 T6's record of each revision's save form.
+    const core::FormModel* forms(core::DocumentHandle) const override { return &formModel; }
+    core::FormModel formModel = core::FormModel::fromReading({});
     core::Status markedContentBoxes(core::DocumentHandle, int page, std::vector<core::MarkedContentBox>& into) override
     {
         const std::lock_guard<std::mutex> guard(headingsMutex_);
@@ -1213,7 +1218,7 @@ public:
     core::Status writeRevision(core::DocumentHandle handle, const QString& temporaryPath, core::SaveForm form,
                                const std::optional<QDateTime>& modified = std::nullopt) override
     {
-        forms.push_back(form);
+        writtenForms.push_back(form);
         dates.push_back(modified);   // S8 T5
         const auto found = edits.find(handle.id);
         if (found == edits.end() || !found->second->permissions.canEditPages())

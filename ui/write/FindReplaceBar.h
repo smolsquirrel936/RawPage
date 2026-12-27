@@ -127,6 +127,10 @@ public:
     // at each search; with none set, comments are read from the file through the engine.
     using CommentSource = std::function<std::shared_ptr<const core::text::SearchEngine::CommentUnits>()>;
     void setCommentSource(CommentSource source) { commentSource_ = std::move(source); }
+    // S9 T3 (D9-26): the form fields of the document as it is NOW -- its model's, unsaved values included -- asked for at
+    // each search; with none set, or a model that holds no form, fields are read from the file through the engine.
+    using FieldSource = std::function<std::shared_ptr<const core::text::SearchEngine::FieldUnits>()>;
+    void setFieldSource(FieldSource source) { fieldSource_ = std::move(source); }
 
     // ---- The five things its commands do ------------------------------------------------------------
     void open();             // `find.find`: shown, focused, its text selected
@@ -219,6 +223,7 @@ private:
     QPointer<SelectionOverlay> overlay_;
     std::function<int()> currentPage_;
     CommentSource commentSource_;
+    FieldSource fieldSource_;
 
     QHBoxLayout* row_ = nullptr;
     QWidget* options_ = nullptr;          // the toggles, Highlight all, the scope and the range

@@ -895,7 +895,7 @@ rawpage_add_fuzz_workflows_test(NAME gates.fuzz_workflows.repository
     CMAKELISTS "${CMAKE_SOURCE_DIR}/tests/fuzz/CMakeLists.txt"
     CI "${CMAKE_SOURCE_DIR}/.github/workflows/ci.yml"
     SOAK "${CMAKE_SOURCE_DIR}/.github/workflows/fuzz-soak.yml"
-    EXPECT_EXIT 0 EXPECT_MATCH "fuzz workflows: 9 target\\(s\\), each run by ci.yml and fuzz-soak.yml")
+    EXPECT_EXIT 0 EXPECT_MATCH "fuzz workflows: 10 target\\(s\\), each run by ci.yml and fuzz-soak.yml")
 
 # THE CONTROL: two targets, both linked, run and soaked -- and a third named only in a comment.
 rawpage_add_fuzz_workflows_test(NAME gates.fuzz_workflows.clean_pair_passes

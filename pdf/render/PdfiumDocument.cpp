@@ -141,6 +141,50 @@ QString wideStringFrom(Reader reader)
                               static_cast<qsizetype>((written / 2) - 1));
 }
 
+// S9 T3 (D9-2): the field types are PDFium's numbers, so the engine's reading and the first-party one compare as they are.
+static_assert(static_cast<int>(core::FieldType::Unknown) == FPDF_FORMFIELD_UNKNOWN);
+static_assert(static_cast<int>(core::FieldType::PushButton) == FPDF_FORMFIELD_PUSHBUTTON);
+static_assert(static_cast<int>(core::FieldType::CheckBox) == FPDF_FORMFIELD_CHECKBOX);
+static_assert(static_cast<int>(core::FieldType::RadioButton) == FPDF_FORMFIELD_RADIOBUTTON);
+static_assert(static_cast<int>(core::FieldType::ComboBox) == FPDF_FORMFIELD_COMBOBOX);
+static_assert(static_cast<int>(core::FieldType::ListBox) == FPDF_FORMFIELD_LISTBOX);
+static_assert(static_cast<int>(core::FieldType::Text) == FPDF_FORMFIELD_TEXTFIELD);
+static_assert(static_cast<int>(core::FieldType::Signature) == FPDF_FORMFIELD_SIGNATURE);
+
+// S9 T3 (D9-2): every WIDGET of one loaded page, as the engine reads its field -- the full name, the type, the value,
+// the flags and how many widgets the field has -- for `core::FormModel::assess`. Only a widget the engine files under a
+// field gives a name; one it does not is kept with none, because a widget the first-party reader calls a field and the
+// engine does not is a disagreement. Without a form-fill environment there is nothing to ask, and nothing is appended:
+// a form then disagrees with an engine that reads no field, and is read-only. The caller holds the engine lock.
+void appendFormFacts(FPDF_FORMHANDLE form, FPDF_PAGE page, int pageIndex, std::vector<core::FormFieldFact>& into)
+{
+    if (form == nullptr) return;
+    const int count = FPDFPage_GetAnnotCount(page);
+    for (int index = 0; index < count; ++index) {
+        FPDF_ANNOTATION annotation = FPDFPage_GetAnnot(page, index);
+        if (annotation == nullptr) continue;
+        if (FPDFAnnot_GetSubtype(annotation) == FPDF_ANNOT_WIDGET) {
+            core::FormFieldFact fact;
+            fact.page = pageIndex;
+            fact.position = index;
+            fact.name = wideStringFrom([form, annotation](void* buffer, unsigned long size) {
+                return FPDFAnnot_GetFormFieldName(form, annotation, static_cast<FPDF_WCHAR*>(buffer), size);
+            });
+            const int type = FPDFAnnot_GetFormFieldType(form, annotation);
+            fact.type = type >= FPDF_FORMFIELD_UNKNOWN && type <= FPDF_FORMFIELD_SIGNATURE ? static_cast<core::FieldType>(type)
+                                                                                           : core::FieldType::Unknown;
+            fact.value = wideStringFrom([form, annotation](void* buffer, unsigned long size) {
+                return FPDFAnnot_GetFormFieldValue(form, annotation, static_cast<FPDF_WCHAR*>(buffer), size);
+            });
+            const int flags = FPDFAnnot_GetFormFieldFlags(form, annotation);
+            fact.flags = flags < 0 ? 0u : static_cast<std::uint32_t>(flags);
+            fact.widgets = std::max(0, FPDFAnnot_GetFormControlCount(form, annotation));
+            into.push_back(std::move(fact));
+        }
+        FPDFPage_CloseAnnot(annotation);
+    }
+}
+
 core::Destination destinationFrom(FPDF_DOCUMENT document, FPDF_DEST dest)
 {
     core::Destination destination;
@@ -2101,6 +2145,8 @@ core::Status PdfiumDocument::Opening::step()
             // `FPDFPage_GetAnnotCount` is the ARRAY's length, whatever its entries are; an entry that
             // is not a dictionary gives no annotation handle, and is a fact in its own right.
             annotationFacts_.push_back(annotationFactsOf(page));
+            // S9 T3 (D9-2): and each widget's field, as the engine reads it.
+            appendFormFacts(self->engine_->form, page, index, formFacts_);
 
             FPDF_ClosePage(page);
             pages_.push_back(std::move(built));
@@ -2142,6 +2188,9 @@ core::Status PdfiumDocument::Opening::step()
         pages_.clear();
         self->annotationFacts_ = std::move(annotationFacts_);
         annotationFacts_.clear();
+        // The trailing pages dropped above loaded nothing, so none of their widgets is here to drop.
+        self->formFacts_ = std::move(formFacts_);
+        formFacts_.clear();
         stage_ = Stage::Readers;
         return {};
     }

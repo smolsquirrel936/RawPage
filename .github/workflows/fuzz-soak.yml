@@ -94,6 +94,9 @@ jobs:
           # Stage 8c T3 (D8c-4, S8c guide A-13): the shaper -- ICU's bidi and breaks, HarfBuzz's shaping.
           - target: fuzz_text_shaper
             seeds: tests/unicode/shaper-seeds
+          # Stage 9 T3 (D9-2, S9 guide A-16): the form reader and model -- the reading half.
+          - target: fuzz_form_pipeline
+            seeds: corpus/forms corpus/malformed
     env:
       SOAK_SECONDS: ${{ github.event.inputs.seconds || '600' }}
     steps:

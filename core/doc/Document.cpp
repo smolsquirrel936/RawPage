@@ -85,6 +85,8 @@ QByteArray Document::modelHash() const
     buffer.append(tags_.digest());
     // The metadata (Stage 8 T5): every field a command can change, the custom keys and the packet -- not the dates.
     buffer.append(metadata_.digest());
+    // The form (Stage 9 T3): every field, widget and action, the orders, and whether it may be changed.
+    buffer.append(forms_.digest());
     return QCryptographicHash::hash(buffer, QCryptographicHash::Sha256);
 }
 
@@ -124,6 +126,7 @@ Status Document::hydrate(const IDocumentBackend& backend, DocumentHandle handle)
     const LayerTree* layers = backend.layers(handle);
     const TagTree* tags = backend.tags(handle);
     const Metadata* metadata = backend.metadata(handle);
+    const FormModel* forms = backend.forms(handle);
 
     handle_ = handle;
     pages_ = *pages;
@@ -144,6 +147,7 @@ Status Document::hydrate(const IDocumentBackend& backend, DocumentHandle handle)
         metadata_ = Metadata{};
         metadata_.refusal = Error{ErrorCode::Unavailable, QLatin1String("error.edit.notAssessed"), QString()};
     }
+    forms_ = forms ? *forms : FormModel{};
     revision_ = Revision::initial();
     return Status{};
 }

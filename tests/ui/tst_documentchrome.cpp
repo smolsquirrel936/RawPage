@@ -21,6 +21,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/cmd/ActionRegistry.h"
+#include "core/doc/FormModel.h"
 #include "core/doc/RepairReport.h"
 #include "tests/ui/ColorDistance.h"
 #include "tests/ui/ShellFixture.h"
@@ -232,6 +233,46 @@ TEST_CASE("a repaired file shows a banner naming what was reconstructed", "[chro
         QLatin1String(core::repairKindName(core::RepairKind::StreamLengthRecovered))));
     CHECK(detail.contains(QStringLiteral("obj 12")));
     CHECK_FALSE(detail.contains(QStringLiteral("shell.repair")));   // the frame resolved too
+}
+
+TEST_CASE("a form that cannot be filled says why on the message bar", "[chrome][9][9-A-12]")
+{
+    // Stage 9 T3 (D9-2): the backend's model is REFUSED -- its two readings disagree -- and the bar says so, in the
+    // catalog's words with the field the refusal names. WHAT IT DOES NOT COVER (convention 19): the refusal itself,
+    // which is `tst_formmodel`'s and `tst_formreader`'s; this fake hands the window a model already refused.
+    Fixture fixture;
+    core::FormModel::Reading reading;
+    reading.present = true;
+    core::FormField field;
+    field.id = core::FieldId::ofObject(7);
+    field.name = QStringLiteral("agree");
+    field.type = core::FieldType::CheckBox;
+    reading.fields = {field};
+    fixture.backend.formModel = core::FormModel::fromReading(reading);
+    fixture.backend.formModel.refuse(core::Error{core::ErrorCode::Corrupted, QLatin1String("error.form.readingsDisagree"),
+                                             QStringLiteral("agree: the value")});
+
+    ui::MainWindow window(fixture.services());
+    window.resize(900, 700);
+    window.openFiles({fixture.writeFile(QStringLiteral("form.pdf"))});
+    driveLayout(&window);
+    ui::MessageBar* bar = window.messageBar();
+    REQUIRE(bar != nullptr);
+    REQUIRE(bar->isShowing(ui::MessageBar::Kind::HasForm));
+    const QString shown = bar->textFor(ui::MessageBar::Kind::HasForm);
+    CHECK(shown.contains(QStringLiteral("agree: the value")));
+    CHECK_FALSE(shown.contains(QStringLiteral("error.form")));   // the key resolved
+
+    // THE CONTROL: the same model fillable shows nothing -- nor does one refused for a protected file's reason, whose
+    // own banner already says why.
+    fixture.backend.formModel = core::FormModel::fromReading(reading);
+    window.openFiles({fixture.writeFile(QStringLiteral("fillable.pdf"))});
+    driveLayout(&window);
+    CHECK_FALSE(window.messageBar()->isShowing(ui::MessageBar::Kind::HasForm));
+    fixture.backend.formModel.refuse(core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});
+    window.openFiles({fixture.writeFile(QStringLiteral("encrypted.pdf"))});
+    driveLayout(&window);
+    CHECK_FALSE(window.messageBar()->isShowing(ui::MessageBar::Kind::HasForm));
 }
 
 TEST_CASE("the banner belongs to the tab, not to the window", "[chrome]")
