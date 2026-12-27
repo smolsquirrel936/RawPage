@@ -1,0 +1,87 @@
+{
+ "file": "forms/recognize-boxes.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "fields": [],
+ "recognize": [
+  {
+   "page": 0,
+   "rect": [
+    40,
+    740,
+    440,
+    760
+   ],
+   "type": "text",
+   "label": "Surname"
+  },
+  {
+   "page": 0,
+   "rect": [
+    40,
+    696,
+    440,
+    716
+   ],
+   "type": "text",
+   "label": "Given names"
+  },
+  {
+   "page": 0,
+   "rect": [
+    40,
+    654,
+    200,
+    674
+   ],
+   "type": "comb",
+   "label": "Postcode"
+  },
+  {
+   "page": 0,
+   "rect": [
+    40,
+    600,
+    51,
+    611
+   ],
+   "type": "checkbox",
+   "label": "Student"
+  },
+  {
+   "page": 0,
+   "rect": [
+    160,
+    600,
+    171,
+    611
+   ],
+   "type": "checkbox",
+   "label": "Employed"
+  },
+  {
+   "page": 0,
+   "rect": [
+    280,
+    600,
+    291,
+    611
+   ],
+   "type": "checkbox",
+   "label": "Retired"
+  },
+  {
+   "page": 0,
+   "rect": [
+    40,
+    470,
+    540,
+    562
+   ],
+   "type": "multiline",
+   "label": "Comments"
+  }
+ ],
+ "bars": "guide section 3.4: IoU >= 0.5; precision >= 0.90, recall >= 0.85, type right >= 0.90"
+}

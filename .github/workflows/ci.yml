@@ -546,6 +546,21 @@ jobs:
           done
           python3 tests/gates/check-qpdf.py --qpdf qpdf $sources build/portable-asan/written/*.pdf
 
+      # Stage 9 T1, guide cases A-03 and A-04 (Stage9-Forms-Plan.md D9-38): the form fixtures read by two judges that are not
+      # RawPage, each shown its controls first. pypdf holds every labels/forms-*.json to its file -- names with inheritance,
+      # /FT, /Ff, /V, widgets, /CO, /Tabs -- after four damaged labels it must report; qpdf --check reads every forms/*.pdf
+      # after its truncated-stream control. pypdf is a VERIFICATION tool, pinned by version and installed into a throwaway
+      # environment (the runner's Python is externally managed), never imported by the product. The gates job runs the
+      # standard-library half, corpus/formscheck.py, inside gates.corpus.faults.
+      - name: Stage 9 A-03, A-04 -- pypdf and qpdf judge the form fixtures
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pypdf"
+          "$RUNNER_TEMP/pypdf/bin/python" -m pip install --quiet pypdf==6.16.1
+          "$RUNNER_TEMP/pypdf/bin/python" tests/gates/check-forms-pypdf.py --self-test
+          python3 tests/gates/check-qpdf.py --qpdf qpdf corpus/forms/*.pdf
+
       # Stage 8 T1, guide case A-16 (D8-5): the judge of linearized files, shown its controls before any file is ours.
       # A reader that has the whole file ignores its hint tables, so only qpdf's own check of them can say they are right.
       # From Stage 8 T4 (S8 guide A-27) every linearized copy the suite wrote joins this command -- tst_linearize's over

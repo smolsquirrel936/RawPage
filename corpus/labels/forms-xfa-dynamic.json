@@ -1,0 +1,45 @@
+{
+ "file": "forms/xfa-dynamic.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "EDF6681AF11A389AB65CDF9B4DA4F688",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  []
+ ],
+ "xfa": {
+  "kind": "dynamic",
+  "reasons": [
+   "subform form1 has layout=tb",
+   "subform item repeats (occur max -1)",
+   "/NeedsRendering true"
+  ],
+  "subforms": [
+   "form1",
+   "form1.header",
+   "form1.item"
+  ],
+  "fieldPaths": [
+   "form1.header.title",
+   "form1.item.description",
+   "form1.item.cost",
+   "form1.total"
+  ],
+  "scripts": [
+   {
+    "path": "form1.header.title",
+    "activity": "initialize"
+   },
+   {
+    "path": "form1.item.cost",
+    "activity": "exit"
+   }
+  ]
+ },
+ "fields": []
+}

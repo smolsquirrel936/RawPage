@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fields [<!ENTITY probe SYSTEM "file:///C:/rawpage-probe/probe.txt">]>
+<fields><name>&probe;</name></fields>

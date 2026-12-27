@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fields xmlns:xfdf="http://ns.adobe.com/xfdf-transition/">
+<autosize>small</autosize>
+<centred>middle</centred>
+<check-check>Yes</check-check>
+<check-circle>Off</check-circle>
+<check-cross>Yes</check-cross>
+<check-diamond>Off</check-diamond>
+<check-square>Yes</check-square>
+<check-star>Off</check-star>
+<choice>B</choice>
+<city>Reykjavik</city>
+<comb>AB12CD34</comb>
+<country>TW</country>
+<fruit>pear</fruit>
+<maxlen>12345</maxlen>
+<name>Ada Lovelace</name>
+<nospell>as typed</nospell>
+<notes>line one&#xD;line two</notes>
+<phone_number xfdf:original="phone number">555-0100</phone_number>
+<readonly>fixed</readonly>
+<required></required>
+<rich>plain and bold</rich>
+<right>1,234.50</right>
+<unison>same</unison>
+</fields>

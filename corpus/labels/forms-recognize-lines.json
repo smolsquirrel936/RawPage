@@ -1,0 +1,98 @@
+{
+ "file": "forms/recognize-lines.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "fields": [],
+ "recognize": [
+  {
+   "page": 0,
+   "rect": [
+    77.45,
+    748,
+    540,
+    764
+   ],
+   "type": "text",
+   "label": "Name"
+  },
+  {
+   "page": 0,
+   "rect": [
+    87.46,
+    708,
+    540,
+    724
+   ],
+   "type": "text",
+   "label": "Address"
+  },
+  {
+   "page": 0,
+   "rect": [
+    68.0,
+    668,
+    540,
+    684
+   ],
+   "type": "text",
+   "label": "City"
+  },
+  {
+   "page": 0,
+   "rect": [
+    98.03,
+    628,
+    540,
+    644
+   ],
+   "type": "text",
+   "label": "Telephone"
+  },
+  {
+   "page": 0,
+   "rect": [
+    79.11,
+    588,
+    540,
+    604
+   ],
+   "type": "text",
+   "label": "E-mail"
+  },
+  {
+   "page": 0,
+   "rect": [
+    101.36,
+    548,
+    540,
+    564
+   ],
+   "type": "text",
+   "label": "Occupation"
+  },
+  {
+   "page": 0,
+   "rect": [
+    100,
+    468,
+    300,
+    484
+   ],
+   "type": "signature",
+   "label": "Signature"
+  },
+  {
+   "page": 0,
+   "rect": [
+    352,
+    468,
+    540,
+    484
+   ],
+   "type": "text",
+   "label": "Date"
+  }
+ ],
+ "bars": "guide section 3.4: IoU >= 0.5; precision >= 0.90, recall >= 0.85, type right >= 0.90"
+}

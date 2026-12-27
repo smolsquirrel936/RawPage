@@ -1,0 +1,410 @@
+{
+ "file": "forms/scripts-hostile.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "9480D2546C95E993CDAA5465FC467E09",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "launch-url",
+   "submit",
+   "read-file",
+   "timeout",
+   "net-http",
+   "loop",
+   "allocate",
+   "recurse",
+   "throw",
+   "escape",
+   "log"
+  ]
+ ],
+ "hostile": [
+  {
+   "field": "launch-url",
+   "script": "app.launchURL(\"https://example.com/\", true);",
+   "outcome": "blocked",
+   "member": "app.launchURL"
+  },
+  {
+   "field": "submit",
+   "script": "this.submitForm(\"https://example.com/submit\");",
+   "outcome": "blocked",
+   "member": "Doc.submitForm"
+  },
+  {
+   "field": "read-file",
+   "script": "var s = util.readFileIntoStream(\"C:/Windows/win.ini\");",
+   "outcome": "blocked",
+   "member": "util.readFileIntoStream"
+  },
+  {
+   "field": "timeout",
+   "script": "app.setTimeOut(\"app.alert(1);\", 10);",
+   "outcome": "blocked",
+   "member": "app.setTimeOut"
+  },
+  {
+   "field": "net-http",
+   "script": "Net.HTTP.request({ cVerb: \"GET\", cURL: \"https://example.com/\" });",
+   "outcome": "blocked",
+   "member": "Net.HTTP"
+  },
+  {
+   "field": "loop",
+   "script": "while (true) {}",
+   "outcome": "stopped by the event budget",
+   "member": null
+  },
+  {
+   "field": "allocate",
+   "script": "var a = []; while (true) { a.push(new Array(100000).join(\"x\")); }",
+   "outcome": "stopped at the memory limit",
+   "member": null
+  },
+  {
+   "field": "recurse",
+   "script": "function f() { return f() + 1; } f();",
+   "outcome": "stopped at the stack limit",
+   "member": null
+  },
+  {
+   "field": "throw",
+   "script": "throw new Error(\"hostile throw\");",
+   "outcome": "an exception, reported",
+   "member": null
+  },
+  {
+   "field": "escape",
+   "script": "this.getField(\"log\").value = [typeof std, typeof os].join(\",\"); import(\"os\");",
+   "outcome": "log reads undefined,undefined; the import refused",
+   "member": null
+  }
+ ],
+ "documentScripts": {
+  "init": "var hostileLoaded = 1;"
+ },
+ "fields": [
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "launch-url",
+   "layout": 0,
+   "display": null,
+   "name": "launch-url",
+   "object": 8,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      760,
+      200,
+      782
+     ],
+     "object": 8,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "app.launchURL(\"https://example.com/\", true);"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "submit",
+   "layout": 0,
+   "display": null,
+   "name": "submit",
+   "object": 10,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      730,
+      200,
+      752
+     ],
+     "object": 10,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "this.submitForm(\"https://example.com/submit\");"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "read-file",
+   "layout": 0,
+   "display": null,
+   "name": "read-file",
+   "object": 12,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      700,
+      200,
+      722
+     ],
+     "object": 12,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "var s = util.readFileIntoStream(\"C:/Windows/win.ini\");"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "timeout",
+   "layout": 0,
+   "display": null,
+   "name": "timeout",
+   "object": 14,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      670,
+      200,
+      692
+     ],
+     "object": 14,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "app.setTimeOut(\"app.alert(1);\", 10);"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "net-http",
+   "layout": 0,
+   "display": null,
+   "name": "net-http",
+   "object": 16,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      640,
+      200,
+      662
+     ],
+     "object": 16,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "Net.HTTP.request({ cVerb: \"GET\", cURL: \"https://example.com/\" });"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "loop",
+   "layout": 0,
+   "display": null,
+   "name": "loop",
+   "object": 18,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      610,
+      200,
+      632
+     ],
+     "object": 18,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "while (true) {}"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "allocate",
+   "layout": 0,
+   "display": null,
+   "name": "allocate",
+   "object": 20,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      580,
+      200,
+      602
+     ],
+     "object": 20,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "var a = []; while (true) { a.push(new Array(100000).join(\"x\")); }"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "recurse",
+   "layout": 0,
+   "display": null,
+   "name": "recurse",
+   "object": 22,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      550,
+      200,
+      572
+     ],
+     "object": 22,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "function f() { return f() + 1; } f();"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "throw",
+   "layout": 0,
+   "display": null,
+   "name": "throw",
+   "object": 24,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      520,
+      200,
+      542
+     ],
+     "object": 24,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "throw new Error(\"hostile throw\");"
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "escape",
+   "layout": 0,
+   "display": null,
+   "name": "escape",
+   "object": 26,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      490,
+      200,
+      512
+     ],
+     "object": 26,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   },
+   "script": "this.getField(\"log\").value = [typeof std, typeof os].join(\",\"); import(\"os\");"
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 4096,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "log",
+   "object": 28,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      240,
+      460,
+      540,
+      780
+     ],
+     "object": 28,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

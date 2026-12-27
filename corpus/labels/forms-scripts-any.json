@@ -1,0 +1,502 @@
+{
+ "file": "forms/scripts-any.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "9A564F10CC358279FFA1EB60E645F774",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "latin",
+   "greek",
+   "cyrillic",
+   "armenian",
+   "georgian",
+   "hebrew",
+   "arabic",
+   "devanagari",
+   "thai",
+   "chinese-simplified",
+   "chinese-traditional",
+   "japanese",
+   "korean",
+   "cjk-punctuation",
+   "thai-multiline"
+  ]
+ ],
+ "samples": [
+  {
+   "field": "latin",
+   "script": "Latin",
+   "sample": "The quick brown fox — ąćęłńóśźż Ệệ Ğğ Şş ŉ Ŋ"
+  },
+  {
+   "field": "greek",
+   "script": "Greek",
+   "sample": "Καλημέρα κόσμε Ω ά έ ή ί ό ύ ώ"
+  },
+  {
+   "field": "cyrillic",
+   "script": "Cyrillic",
+   "sample": "Проверено: см. раздел 4 Зоя Мюллер Цена Ж ё"
+  },
+  {
+   "field": "armenian",
+   "script": "Armenian",
+   "sample": "Բարեւ աշխարհ Ա"
+  },
+  {
+   "field": "georgian",
+   "script": "Georgian",
+   "sample": "გამარჯობა მსოფლიო ა Ა"
+  },
+  {
+   "field": "hebrew",
+   "script": "Hebrew",
+   "sample": "שָׁלוֹם עולם א"
+  },
+  {
+   "field": "arabic",
+   "script": "Arabic",
+   "sample": "مرحبا بالعالم ع Ali said: مرحبا"
+  },
+  {
+   "field": "devanagari",
+   "script": "Devanagari",
+   "sample": "नमस्ते दुनिया क्ष क्षत्रिय (Kshatriya)"
+  },
+  {
+   "field": "thai",
+   "script": "Thai",
+   "sample": "สวัสดีชาวโลก น้ำ ก ภาษาไทยไม่มีการเว้นวรรคระหว่างคำ"
+  },
+  {
+   "field": "chinese-simplified",
+   "script": "Chinese, simplified",
+   "sample": "汉字中文测试简体 检查 第四节"
+  },
+  {
+   "field": "chinese-traditional",
+   "script": "Chinese, traditional",
+   "sample": "漢字中文測試繁體 檢查 第四節 相似度報告 畢業論文格式條例"
+  },
+  {
+   "field": "japanese",
+   "script": "Japanese",
+   "sample": "日本語のテキスト あいうえお アイウエオ かきくけこ 漢字"
+  },
+  {
+   "field": "korean",
+   "script": "Korean",
+   "sample": "한국어 텍스트 한글 안녕하세요"
+  },
+  {
+   "field": "cjk-punctuation",
+   "script": "CJK punctuation",
+   "sample": "、。「」『』（）！？：；・ー〜"
+  },
+  {
+   "field": "thai-multiline",
+   "script": "Thai",
+   "sample": "สวัสดีชาวโลก น้ำ ก ภาษาไทยไม่มีการเว้นวรรคระหว่างคำ",
+   "breaks": "between words, by Stage 8c's layout"
+  }
+ ],
+ "source": "tests/fonts/samples.txt",
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "latin",
+   "object": 7,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      790,
+      560,
+      810
+     ],
+     "object": 7,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "greek",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      754,
+      560,
+      774
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "cyrillic",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      718,
+      560,
+      738
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "armenian",
+   "object": 13,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      682,
+      560,
+      702
+     ],
+     "object": 13,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "georgian",
+   "object": 15,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      646,
+      560,
+      666
+     ],
+     "object": 15,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "hebrew",
+   "object": 17,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      610,
+      560,
+      630
+     ],
+     "object": 17,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "arabic",
+   "object": 19,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      574,
+      560,
+      594
+     ],
+     "object": 19,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "devanagari",
+   "object": 21,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      538,
+      560,
+      558
+     ],
+     "object": 21,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "thai",
+   "object": 23,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      502,
+      560,
+      522
+     ],
+     "object": 23,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "chinese-simplified",
+   "object": 25,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      466,
+      560,
+      486
+     ],
+     "object": 25,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "chinese-traditional",
+   "object": 27,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      430,
+      560,
+      450
+     ],
+     "object": 27,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "japanese",
+   "object": 29,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      394,
+      560,
+      414
+     ],
+     "object": 29,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "korean",
+   "object": 31,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      358,
+      560,
+      378
+     ],
+     "object": 31,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "cjk-punctuation",
+   "object": 33,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      322,
+      560,
+      342
+     ],
+     "object": 33,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 4096,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "thai-multiline",
+   "object": 35,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      226,
+      300,
+      286
+     ],
+     "object": 35,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

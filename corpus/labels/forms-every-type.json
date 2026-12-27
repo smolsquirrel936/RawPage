@@ -1,0 +1,1185 @@
+{
+ "file": "forms/every-type.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "CB4BE503F53D14849EF772B85DE51FDC",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "name",
+   "notes",
+   "secret",
+   "comb",
+   "upload",
+   "nospell",
+   "rich",
+   "required",
+   "readonly",
+   "noexport",
+   "centred",
+   "right",
+   "maxlen",
+   "autosize",
+   "phone number",
+   "check-check",
+   "check-circle",
+   "check-cross",
+   "check-diamond",
+   "check-square",
+   "check-star",
+   "choice",
+   "choice",
+   "choice",
+   "unison",
+   "unison",
+   "unison",
+   "country",
+   "city",
+   "fruit",
+   "tags",
+   "label-only",
+   "icon-only",
+   "icon-over",
+   "sig"
+  ]
+ ],
+ "exchange": {
+  "exchange/forms-every-type.fdf": {
+   "autosize": "small",
+   "centred": "middle",
+   "check-check": "Yes",
+   "check-circle": "Off",
+   "check-cross": "Yes",
+   "check-diamond": "Off",
+   "check-square": "Yes",
+   "check-star": "Off",
+   "choice": "B",
+   "city": "Reykjavik",
+   "comb": "AB12CD34",
+   "country": "TW",
+   "fruit": "pear",
+   "maxlen": "12345",
+   "name": "Ada Lovelace",
+   "nospell": "as typed",
+   "notes": "line one\rline two",
+   "phone number": "555-0100",
+   "readonly": "fixed",
+   "required": "",
+   "rich": "plain and bold",
+   "right": "1,234.50",
+   "tags": [
+    "render",
+    "cache"
+   ],
+   "unison": "same"
+  },
+  "exchange/forms-every-type.xfdf": {
+   "autosize": "small",
+   "centred": "middle",
+   "check-check": "Yes",
+   "check-circle": "Off",
+   "check-cross": "Yes",
+   "check-diamond": "Off",
+   "check-square": "Yes",
+   "check-star": "Off",
+   "choice": "B",
+   "city": "Reykjavik",
+   "comb": "AB12CD34",
+   "country": "TW",
+   "fruit": "pear",
+   "maxlen": "12345",
+   "name": "Ada Lovelace",
+   "nospell": "as typed",
+   "notes": "line one\rline two",
+   "phone number": "555-0100",
+   "readonly": "fixed",
+   "required": "",
+   "rich": "plain and bold",
+   "right": "1,234.50",
+   "tags": [
+    "render",
+    "cache"
+   ],
+   "unison": "same"
+  },
+  "exchange/forms-every-type.xml": {
+   "autosize": "small",
+   "centred": "middle",
+   "check-check": "Yes",
+   "check-circle": "Off",
+   "check-cross": "Yes",
+   "check-diamond": "Off",
+   "check-square": "Yes",
+   "check-star": "Off",
+   "choice": "B",
+   "city": "Reykjavik",
+   "comb": "AB12CD34",
+   "country": "TW",
+   "fruit": "pear",
+   "maxlen": "12345",
+   "name": "Ada Lovelace",
+   "nospell": "as typed",
+   "notes": "line one\rline two",
+   "phone number": "555-0100",
+   "readonly": "fixed",
+   "required": "",
+   "rich": "plain and bold",
+   "right": "1,234.50",
+   "unison": "same"
+  },
+  "exchange/forms-every-type.csv": {
+   "autosize": "small",
+   "centred": "middle",
+   "check-check": "Yes",
+   "check-circle": "Off",
+   "check-cross": "Yes",
+   "check-diamond": "Off",
+   "check-square": "Yes",
+   "check-star": "Off",
+   "choice": "B",
+   "city": "Reykjavik",
+   "comb": "AB12CD34",
+   "country": "TW",
+   "fruit": "pear",
+   "maxlen": "12345",
+   "name": "Ada Lovelace",
+   "nospell": "as typed",
+   "notes": "line one\rline two",
+   "phone number": "555-0100",
+   "readonly": "fixed",
+   "required": "",
+   "rich": "plain and bold",
+   "right": "1,234.50",
+   "unison": "same"
+  },
+  "exchange/forms-every-type.tsv": {
+   "autosize": "small",
+   "centred": "middle",
+   "check-check": "Yes",
+   "check-circle": "Off",
+   "check-cross": "Yes",
+   "check-diamond": "Off",
+   "check-square": "Yes",
+   "check-star": "Off",
+   "choice": "B",
+   "city": "Reykjavik",
+   "comb": "AB12CD34",
+   "country": "TW",
+   "fruit": "pear",
+   "maxlen": "12345",
+   "name": "Ada Lovelace",
+   "nospell": "as typed",
+   "notes": "line one\rline two",
+   "phone number": "555-0100",
+   "readonly": "fixed",
+   "required": "",
+   "rich": "plain and bold",
+   "right": "1,234.50",
+   "unison": "same"
+  }
+ },
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "Ada Lovelace",
+   "default": null,
+   "display": [
+    "Ada Lovelace"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Your full name",
+   "name": "name",
+   "object": 7,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      800,
+      370,
+      818
+     ],
+     "object": 7,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 4096,
+   "value": "line one\rline two",
+   "default": null,
+   "display": [
+    "line one",
+    "line two"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "notes",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      754,
+      430,
+      794
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 8192,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "secret",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      728,
+      370,
+      746
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 25165824,
+   "value": "AB12CD34",
+   "default": null,
+   "display": [
+    "AB12CD34"
+   ],
+   "maxLen": 8,
+   "quadding": 0,
+   "name": "comb",
+   "object": 13,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      704,
+      330,
+      722
+     ],
+     "object": 13,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1048576,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "upload",
+   "object": 15,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      680,
+      370,
+      698
+     ],
+     "object": 15,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 12582912,
+   "value": "as typed",
+   "default": null,
+   "display": [
+    "as typed"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "nospell",
+   "object": 17,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      656,
+      370,
+      674
+     ],
+     "object": 17,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 33554432,
+   "value": "plain and bold",
+   "default": null,
+   "display": [
+    "plain and bold"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "rich",
+   "object": 19,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      632,
+      370,
+      650
+     ],
+     "object": 19,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 2,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "required",
+   "object": 21,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      608,
+      370,
+      626
+     ],
+     "object": 21,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "fixed",
+   "default": null,
+   "display": [
+    "fixed"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "readonly",
+   "object": 23,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      584,
+      370,
+      602
+     ],
+     "object": 23,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 4,
+   "value": "internal",
+   "default": null,
+   "display": [
+    "internal"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "noexport",
+   "object": 25,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      560,
+      370,
+      578
+     ],
+     "object": 25,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "middle",
+   "default": null,
+   "display": [
+    "middle"
+   ],
+   "maxLen": null,
+   "quadding": 1,
+   "name": "centred",
+   "object": 27,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      536,
+      370,
+      554
+     ],
+     "object": 27,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "1,234.50",
+   "default": null,
+   "display": [
+    "1,234.50"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "right",
+   "object": 29,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      512,
+      370,
+      530
+     ],
+     "object": 29,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "12345",
+   "default": null,
+   "display": [
+    "12345"
+   ],
+   "maxLen": 5,
+   "quadding": 0,
+   "name": "maxlen",
+   "object": 31,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      488,
+      250,
+      506
+     ],
+     "object": 31,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "small",
+   "default": null,
+   "display": [
+    "small"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "autosize",
+   "object": 33,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      464,
+      370,
+      482
+     ],
+     "object": 33,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "555-0100",
+   "default": "555-0000",
+   "display": [
+    "555-0100"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "phone number",
+   "object": 35,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      440,
+      370,
+      458
+     ],
+     "object": 35,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Yes",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "check-check",
+   "object": 38,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      416,
+      186,
+      432
+     ],
+     "object": 38,
+     "appearance": true,
+     "state": "Yes",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "circle",
+   "export": "Yes",
+   "display": null,
+   "name": "check-circle",
+   "object": 41,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      416,
+      216,
+      432
+     ],
+     "object": 41,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Yes",
+   "default": null,
+   "style": "cross",
+   "export": "Yes",
+   "display": null,
+   "name": "check-cross",
+   "object": 44,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      416,
+      246,
+      432
+     ],
+     "object": 44,
+     "appearance": true,
+     "state": "Yes",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "diamond",
+   "export": "Yes",
+   "display": null,
+   "name": "check-diamond",
+   "object": 47,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      260,
+      416,
+      276,
+      432
+     ],
+     "object": 47,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Yes",
+   "default": null,
+   "style": "square",
+   "export": "Yes",
+   "display": null,
+   "name": "check-square",
+   "object": 50,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      290,
+      416,
+      306,
+      432
+     ],
+     "object": 50,
+     "appearance": true,
+     "state": "Yes",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "star",
+   "export": "Yes",
+   "display": null,
+   "name": "check-star",
+   "object": 53,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      320,
+      416,
+      336,
+      432
+     ],
+     "object": 53,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 49152,
+   "value": "B",
+   "default": null,
+   "exports": [
+    "A",
+    "B",
+    "C"
+   ],
+   "display": null,
+   "name": "choice",
+   "object": 60,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      392,
+      186,
+      408
+     ],
+     "object": 61,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "A",
+      "Off"
+     ]
+    },
+    {
+     "page": 0,
+     "rect": [
+      200,
+      392,
+      216,
+      408
+     ],
+     "object": 62,
+     "appearance": true,
+     "state": "B",
+     "states": [
+      "B",
+      "Off"
+     ]
+    },
+    {
+     "page": 0,
+     "rect": [
+      230,
+      392,
+      246,
+      408
+     ],
+     "object": 63,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "C",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 33587200,
+   "value": "same",
+   "default": null,
+   "exports": [
+    "same",
+    "same",
+    "other"
+   ],
+   "display": null,
+   "name": "unison",
+   "object": 70,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      368,
+      186,
+      384
+     ],
+     "object": 71,
+     "appearance": true,
+     "state": "same",
+     "states": [
+      "same",
+      "Off"
+     ]
+    },
+    {
+     "page": 0,
+     "rect": [
+      200,
+      368,
+      216,
+      384
+     ],
+     "object": 72,
+     "appearance": true,
+     "state": "same",
+     "states": [
+      "same",
+      "Off"
+     ]
+    },
+    {
+     "page": 0,
+     "rect": [
+      230,
+      368,
+      246,
+      384
+     ],
+     "object": 73,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "other",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 67239936,
+   "value": "TW",
+   "default": null,
+   "options": [
+    [
+     "SC",
+     "Scotland"
+    ],
+    [
+     "TW",
+     "Taiwan"
+    ],
+    [
+     "IS",
+     "Iceland"
+    ]
+   ],
+   "display": [
+    "Taiwan"
+   ],
+   "name": "country",
+   "object": 75,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      344,
+      370,
+      362
+     ],
+     "object": 75,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 917504,
+   "value": "Reykjavik",
+   "default": null,
+   "options": [
+    [
+     "Edinburgh",
+     "Edinburgh"
+    ],
+    [
+     "Taipei",
+     "Taipei"
+    ]
+   ],
+   "display": [
+    "Reykjavik"
+   ],
+   "name": "city",
+   "object": 77,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      320,
+      370,
+      338
+     ],
+     "object": 77,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "list",
+   "ft": "Ch",
+   "flags": 0,
+   "value": "pear",
+   "default": null,
+   "options": [
+    [
+     "apple",
+     "apple"
+    ],
+    [
+     "pear",
+     "pear"
+    ],
+    [
+     "plum",
+     "plum"
+    ]
+   ],
+   "display": [
+    "apple",
+    "pear"
+   ],
+   "name": "fruit",
+   "object": 79,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      274,
+      290,
+      314
+     ],
+     "object": 79,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "list",
+   "ft": "Ch",
+   "flags": 2097152,
+   "value": [
+    "render",
+    "cache"
+   ],
+   "default": null,
+   "options": [
+    [
+     "render",
+     "render"
+    ],
+    [
+     "parse",
+     "parse"
+    ],
+    [
+     "cache",
+     "cache"
+    ]
+   ],
+   "display": [
+    "render",
+    "parse"
+   ],
+   "name": "tags",
+   "object": 81,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      226,
+      290,
+      266
+     ],
+     "object": 81,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "Label",
+   "layout": 0,
+   "display": null,
+   "name": "label-only",
+   "object": 83,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      200,
+      250,
+      220
+     ],
+     "object": 83,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "Icon",
+   "layout": 1,
+   "display": null,
+   "name": "icon-only",
+   "object": 86,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      260,
+      200,
+      300,
+      220
+     ],
+     "object": 86,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "Both",
+   "layout": 2,
+   "display": null,
+   "name": "icon-over",
+   "object": 90,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      190,
+      390,
+      220
+     ],
+     "object": 90,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "signature",
+   "ft": "Sig",
+   "flags": 0,
+   "value": null,
+   "default": null,
+   "display": null,
+   "name": "sig",
+   "object": 92,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      140,
+      370,
+      170
+     ],
+     "object": 92,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

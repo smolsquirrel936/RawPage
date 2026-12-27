@@ -1,0 +1,35 @@
+{
+ "file": "exchange/forms-malformed.fdf",
+ "generator": "corpus/make-forms.py",
+ "files": {
+  "exchange/forms-malformed.fdf": {
+   "fault": "truncated: no end",
+   "refusedBy": "D9-21, D9-22: refused by name, nothing changed"
+  },
+  "exchange/forms-malformed.xfdf": {
+   "fault": "not well-formed: mismatched tag",
+   "refusedBy": "D9-21, D9-22: refused by name, nothing changed"
+  },
+  "exchange/forms-malformed.xml": {
+   "fault": "not well-formed: mismatched tag",
+   "refusedBy": "D9-21, D9-22: refused by name, nothing changed"
+  },
+  "exchange/forms-malformed.csv": {
+   "fault": "a row with more cells than the header",
+   "refusedBy": "D9-21, D9-22: refused by name, nothing changed"
+  },
+  "exchange/forms-malformed.tsv": {
+   "fault": "a row with more cells than the header",
+   "refusedBy": "D9-21, D9-22: refused by name, nothing changed"
+  },
+  "exchange/forms-doctype.xfdf": {
+   "fault": "a document type declaration with an external entity",
+   "refusedBy": "D9-21, D9-22: refused by name, nothing changed"
+  },
+  "exchange/forms-doctype.xml": {
+   "fault": "a document type declaration with an external entity",
+   "refusedBy": "D9-21, D9-22: refused by name, nothing changed"
+  }
+ },
+ "probe": "file:///C:/rawpage-probe/probe.txt"
+}

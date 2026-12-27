@@ -230,7 +230,8 @@ void everyPage(double dpi, core::PageRotation turned)
             }
         }
     }
-    CHECK(pages == 204);   // 201 until Stage 8 guide I-57 added `export/paper.pdf`'s three pages
+    CHECK(pages == 230);   // 201 until Stage 8 guide I-57 added `export/paper.pdf`'s three pages; 204 until Stage 9 T1's
+                           // twenty-five form fixtures, twenty-six golden pages
     WARN(pages << " pages at " << dpi << " dpi (" << lowered << " too large, at 144), turned " << static_cast<int>(turned) << ": " << exact
                << " exact, at most " << mostOver << " pixels of a page over " << kTolerance << " levels (" << worst.toStdString() << "), the most "
                << most << "; " << seamsOver << " with one at a seam");
@@ -345,7 +346,7 @@ TEST_CASE("viewer tiles make the page: every golden page at the viewer's own res
                 }
             }
         }
-        CHECK(pages == 204);   // 201 until Stage 8 guide I-57's `export/paper.pdf`
+        CHECK(pages == 230);   // 201 until Stage 8 guide I-57's `export/paper.pdf`; 204 until Stage 9 T1's form fixtures
         WARN(pages << " pages at " << dpi << " dpi: " << exact << " exact, " << over << " pixels over " << kTolerance << " levels in all and at most " << mostOver << " of a page ("
                    << worst.toStdString() << "), the most " << most << "; " << seams << " with one at a seam");
     }

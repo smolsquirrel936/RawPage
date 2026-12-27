@@ -1043,10 +1043,12 @@ if(Python3_Interpreter_FOUND)
     # in its pattern, an operator changed, a byte moved between two categories, a disagreement unclaimed, an
     # export fixture with no label), each matched to the FILE it damaged so it cannot fire for another file's
     # reason (convention 7); and Stage 8 T10's two (a conformance bad file with no fault -- its good twin's bytes
-    # under its name -- and one whose label names an object the file does not have).
+    # under its name -- and one whose label names an object the file does not have); and Stage 9 T1's five (a wrong value
+    # in a form label, a page's /Tabs changed, a malformed XFDF made well-formed, a form fixture with no label, a CSV
+    # with no PROVENANCE.md row).
     rawpage_add_gate_test(NAME gates.corpus.self_test
         COMMAND ${Python3_EXECUTABLE} ${CORPUS_DRIVER} --self-test
-        EXPECT_EXIT 0 EXPECT_MATCH "27 of 27 controls fired")
+        EXPECT_EXIT 0 EXPECT_MATCH "32 of 32 controls fired")
 
     # Stage 5 T1 (Stage5-TextSearch-Testing-Guide.md A-14): each text fixture carries the fault or
     # feature its PROVENANCE.md row claims, read from its bytes with every stream decoded -- a
@@ -1058,10 +1060,13 @@ if(Python3_Interpreter_FOUND)
     # entry to the object it names. Stage 7 T1 (Stage7-Assembly-Testing-Guide.md A-15) adds the
     # assembly fixtures: every labels/assembly-*.json claim -- the page tree's order, the identity
     # each page shows, each reference's form and target -- held to the bytes. Stage 8 T1
-    # (Stage8-SaveExport-Testing-Guide.md A-15) adds corpus/exportcheck.py for the export fixtures.
+    # (Stage8-SaveExport-Testing-Guide.md A-15) adds corpus/exportcheck.py for the export fixtures. Stage 9 T1
+    # (Stage9-Forms-Testing-Guide.md A-03, A-04) adds corpus/formscheck.py: every labels/forms-*.json claim -- each
+    # field's name, type, inherited flags, value, widgets, actions; /CO, /Tabs, the /Annots order -- held to the bytes,
+    # and each exchange/forms-* file read by Python's own xml and csv parsers, the bad ones failing as labelled.
     rawpage_add_gate_test(NAME gates.corpus.faults
         COMMAND ${Python3_EXECUTABLE} ${CORPUS_DRIVER} --check-faults
-        EXPECT_EXIT 0 EXPECT_MATCH "every Stage 5, 6, 7 and 8 fixture carries what its row claims")
+        EXPECT_EXIT 0 EXPECT_MATCH "every Stage 5, 6, 7, 8 and 9 fixture carries what its row claims")
 
     # Stage 8 T1 (Stage8-SaveExport-Testing-Guide.md A-16): the two scripts that ask an OUTSIDE judge -- veraPDF and
     # `qpdf --check-linearization`, both in ci.yml's portable-asan job, neither on a developer's machine. These cases are

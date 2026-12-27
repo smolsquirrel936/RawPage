@@ -185,11 +185,11 @@ verification dependency and deliberately **not** a build one (`cmake --build` ne
 run as `gates.corpus.*` in the `gates` preset; by hand:
 
 ```powershell
-python corpus/make-corpus.py                     # REWRITES all 209 PDFs, 135 JSON sidecars, 8 FDF/XFDF, 2 images
+python corpus/make-corpus.py                     # REWRITES every generated file (424 at S9 T1, as --verify counts them)
 python corpus/make-corpus.py --verify            # they regenerate BYTE-IDENTICALLY (D2-11, S2 T4); only reads
 python corpus/make-corpus.py --check-provenance  # every file has a PROVENANCE.md row, and vice versa
 python corpus/make-corpus.py --self-test         # the negative control: each detection must fire
-python corpus/make-corpus.py --check-faults      # S5 … S8: each fixture carries what its row and its label claim
+python corpus/make-corpus.py --check-faults      # S5 … S9: each fixture carries what its row and its label claim
 python corpus/make-compare.py --self-test        # S5: every comparison record re-derives its pair (A-15)
 python corpus/make-annots.py                     # S6: writes ONLY the annotation fixtures, labels, exchange/ and stamps/
 python corpus/make-assembly.py                   # S7: writes ONLY assembly/ and labels/assembly-*.json -- every page a
@@ -197,6 +197,10 @@ python corpus/make-assembly.py                   # S7: writes ONLY assembly/ and
                                                  #   `ctest -R "assembly labels"` (Stage 7 guide A-15)
 python corpus/make-export.py                     # S8: writes ONLY export/ and labels/export-*.json; the engine's half is
                                                  #   `ctest -R "export labels"` (Stage 8 guide A-15)
+python corpus/make-forms.py                      # S9: writes ONLY forms/, labels/forms-*.json and exchange/forms-*;
+                                                 #   corpus/formscheck.py is its standard-library judge (--check-faults)
+python tests/gates/check-forms-pypdf.py --self-test   # S9: pypdf reads every form label back, four damaged labels first
+                                                 #   (pypdf is in the user site: no `python -I`); CI's portable-asan
 python corpus/make-scan.py --megabytes 200 tests/manual/M-03/scan-200.pdf   # S8: a scan on demand, NEVER into the corpus
 python tools/cjk-coverage/make-cjk-coverage.py   # S6 T7: REWRITES core/doc/CjkCoverage.inc, the CJK characters a typed
                                                  #   comment can show; --verify and --self-test are its two gate cases.

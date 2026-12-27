@@ -4,7 +4,7 @@
     python corpus/make-corpus.py                  # write every file
     python corpus/make-corpus.py --verify         # regenerate in memory, compare against disk
     python corpus/make-corpus.py --check-provenance
-    python corpus/make-corpus.py --check-faults    # the Stage 5, 6, 7 and 8 fixtures carry what they claim
+    python corpus/make-corpus.py --check-faults    # the Stage 5, 6, 7, 8 and 9 fixtures carry what they claim
     python corpus/make-corpus.py --list
 
 WHY `--verify` IS THE POINT OF THIS FILE. D2-11 (`Stage2-Rendering-Plan.md` section 3) makes every
@@ -66,7 +66,8 @@ def build_all():
     files["minimal.pdf"] = _load("make-minimal.py").build()
     files["a2-text-page.pdf"] = _load("make-a2-text-page.py").build()
     for script in ("make-ordinary.py", "make-malformed.py", "make-encrypted.py", "make-signed.py",
-                   "make-text.py", "make-compare.py", "make-annots.py", "make-assembly.py", "make-export.py"):
+                   "make-text.py", "make-compare.py", "make-annots.py", "make-assembly.py", "make-export.py",
+                   "make-forms.py"):
         files.update(_load(script).generate())
     return files
 
@@ -80,12 +81,15 @@ def build_all():
 # (`exchange/`) and the custom-stamp images (`stamps/`). Each is generated, checked byte for byte
 # and given a PROVENANCE.md row like a PDF -- an orphan .xfdf is as much a file from nowhere as an
 # orphan .pdf.
+#
+# Stage 9 T1 adds the form-data kinds Acrobat exchanges besides FDF and XFDF: its XML export and the two delimited
+# text forms (`exchange/forms-*.xml`, `.csv`, `.tsv`), each generated and rowed like the others.
 DATA_GLOBS = ("*.pdf", "labels/*.json", "compare/*.json", "exchange/*.fdf", "exchange/*.xfdf",
-              "stamps/*.png", "stamps/*.jpg")
+              "exchange/*.xml", "exchange/*.csv", "exchange/*.tsv", "stamps/*.png", "stamps/*.jpg")
 
 # The file kinds that carry a PROVENANCE.md row of their own. Labels and comparison records do not:
 # each is the sidecar of a PDF whose row names it.
-ROWED = (".pdf", ".fdf", ".xfdf", ".png", ".jpg")
+ROWED = (".pdf", ".fdf", ".xfdf", ".xml", ".csv", ".tsv", ".png", ".jpg")
 
 
 def _on_disk():
@@ -186,13 +190,15 @@ def check_sidecars(files, labelled=None):
     Stage 6 T1 adds the annotation fixtures, whose labels are `labels/annots-<name>.json`, and the
     migration label, which names a revised document as well. Stage 7 T1 adds `assembly/`, whose
     labels are `labels/assembly-<name>.json` -- every fixture there but the one that is not a PDF.
-    Stage 8 T1 adds `export/`, whose labels are `labels/export-<name>.json`, a folder in a name a hyphen."""
+    Stage 8 T1 adds `export/`, whose labels are `labels/export-<name>.json`, a folder in a name a hyphen.
+    Stage 9 T1 adds `forms/`, whose labels are `labels/forms-<name>.json`."""
     problems = []
     if labelled is None:
         labelled = ["ordinary/" + name for name in _load("make-text.py").FILES]
         labelled += ["ordinary/" + name for name in _load("make-annots.py").FILES]
         labelled += ["assembly/" + name for name in _load("make-assembly.py").FILES]
         labelled += ["export/" + name for name in _load("make-export.py").FILES]
+        labelled += ["forms/" + name for name in _load("make-forms.py").FILES]
     for relative, data in files.items():
         if relative.startswith("labels/"):
             body = json.loads(data.decode("utf-8"))
@@ -210,12 +216,15 @@ def check_sidecars(files, labelled=None):
     annots = _load("make-annots.py")
     assembly = _load("make-assembly.py")
     export = _load("make-export.py")
+    forms = _load("make-forms.py")
     for fixture in labelled:
         name = fixture.split("/")[-1]
         if fixture.startswith("assembly/"):
             label = assembly.label_name(name)
         elif fixture.startswith("export/"):
             label = export.label_name(fixture[len("export/"):])
+        elif fixture.startswith("forms/"):
+            label = forms.label_name(fixture[len("forms/"):])
         elif name in annots.FILES:
             label = annots.label_name(name)
         else:
@@ -239,7 +248,8 @@ def self_test(files):
     2 T4, the five Stage 5 T1 added for labels, comparison records and fixture faults, the four
     Stage 6 T1 added for the annotation fixtures, their labels and the exchange files, Stage 6's two
     for Acrobat's exchange shapes, the three Stage 7 T1 added for the assembly fixtures, and the six Stage 8 T1
-    added for the export ones -- and a detection that stays quiet fails this test.
+    added for the export ones, and the five Stage 9 T1 added for the form fixtures and their data files -- and a detection
+    that stays quiet fails this test.
 
     Nothing here touches the corpus on disk: the stand-in tree and the stand-in row list are
     built in memory, so an interrupted run cannot leave the real files damaged.
@@ -386,6 +396,27 @@ def self_test(files):
     control("export fixture, no label", check_sidecars(no_export_label),
             "UNLABELLED export/conform/good-a1b.pdf")
 
+    # Stage 9 T1 (Stage9-Forms-Testing-Guide.md A-03, A-04): a wrong value in a form label, a page's /Tabs changed in
+    # the file, a malformed form-data file made well-formed, a form fixture with no label, and a delimited form-data
+    # file with no PROVENANCE.md row -- each matched to the file it damaged.
+    control("a wrong value in a form label is FAULT",
+            check_faults(relabel("labels/forms-every-type.json", lambda b: b["fields"][0].update(value="Grace"))),
+            "FAULT     forms/every-type.pdf -- name's /V")
+    retabbed = dict(clean)
+    retabbed["forms/taborder-rows.pdf"] = clean["forms/taborder-rows.pdf"].replace(b"/Tabs /R", b"/Tabs /C", 1)
+    control("a page's /Tabs changed is FAULT", check_faults(retabbed),
+            "FAULT     forms/taborder-rows.pdf -- page 0's /Tabs")
+    mended = dict(clean)
+    mended["exchange/forms-malformed.xfdf"] = clean["exchange/forms-malformed.xfdf"].replace(
+        b"Ada</field>", b"Ada</value></field>", 1)
+    control("a malformed XFDF made well-formed is FAULT", check_faults(mended),
+            "FAULT     exchange/forms-malformed.xfdf -- does not carry its fault")
+    no_form_label = {k: v for k, v in clean.items() if k != "labels/forms-invoice.json"}
+    control("form fixture, no label", check_sidecars(no_form_label), "UNLABELLED forms/invoice.pdf")
+    control("unrowed CSV is UNLISTED",
+            check_provenance(clean, [row for row in rows if row != "exchange/forms-invoice.csv"]),
+            "UNLISTED  exchange/forms-invoice.csv")
+
     for name, fired, sample in results:
         print("  %-32s %s%s" % (name, "detected" if fired else "NOT DETECTED",
                                 ("  <- " + sample[0]) if fired and sample else ""))
@@ -403,7 +434,7 @@ def main():
     parser.add_argument("--check-provenance", action="store_true",
                         help="every file has a PROVENANCE.md row and every row has a file")
     parser.add_argument("--check-faults", action="store_true",
-                        help="the Stage 5, 6, 7 and 8 fixtures carry the fault or feature each claims")
+                        help="the Stage 5, 6, 7, 8 and 9 fixtures carry the fault or feature each claims")
     parser.add_argument("--self-test", action="store_true",
                         help="the negative controls: prove each --verify failure path fires")
     parser.add_argument("--list", action="store_true",
@@ -449,7 +480,7 @@ def main():
             sum(1 for k in files if k.startswith("labels/")),
             sum(1 for k in files if k.startswith("compare/") and k.endswith(".json"))))
     if arguments.check_faults:
-        checked.append("every Stage 5, 6, 7 and 8 fixture carries what its row claims")
+        checked.append("every Stage 5, 6, 7, 8 and 9 fixture carries what its row claims")
     if checked:
         print("corpus check ok: " + "; ".join(checked))
     return 0

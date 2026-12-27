@@ -1,0 +1,129 @@
+{
+ "file": "forms/xfa-static.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "7E9AE37E97817316A3796110E6D045B3",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "form1[0].page1[0].name[0]",
+   "form1[0].page1[0].amount[0]",
+   "form1[0].page1[0].agree[0]"
+  ]
+ ],
+ "xfa": {
+  "kind": "static",
+  "reasons": [
+   "every subform has layout=position",
+   "no /NeedsRendering"
+  ],
+  "bindings": {
+   "form1[0].page1[0].name[0]": {
+    "datasets": "Grace Hopper",
+    "acroform": "Ada Lovelace"
+   },
+   "form1[0].page1[0].amount[0]": {
+    "datasets": "250",
+    "acroform": "100"
+   },
+   "form1[0].page1[0].agree[0]": {
+    "datasets": "1",
+    "acroform": "Off"
+   }
+  }
+ },
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "Ada Lovelace",
+   "default": null,
+   "display": [
+    "Ada Lovelace"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "form1[0].page1[0].name[0]",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      770,
+      368,
+      790
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "100",
+   "default": null,
+   "display": [
+    "100"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "form1[0].page1[0].amount[0]",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      728,
+      283,
+      748
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "1",
+   "display": null,
+   "name": "form1[0].page1[0].agree[0]",
+   "object": 14,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      170,
+      686,
+      184,
+      700
+     ],
+     "object": 14,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "1",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

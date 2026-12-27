@@ -1,0 +1,293 @@
+{
+ "file": "forms/needappearances.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "9FBA45D528F3C01D477325FBE061CEE3",
+ "needAppearances": true,
+ "co": null,
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "text-a",
+   "text-b",
+   "multi",
+   "check-a",
+   "check-b",
+   "radio",
+   "radio",
+   "combo",
+   "list"
+  ]
+ ],
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "value text-a",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "text-a",
+   "object": 6,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      780,
+      400,
+      798
+     ],
+     "object": 6,
+     "appearance": false
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "value text-b",
+   "default": null,
+   "display": [
+    "value text-b"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "text-b",
+   "object": 8,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      730,
+      400,
+      748
+     ],
+     "object": 8,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 4096,
+   "value": "two\rlines",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "multi",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      660,
+      400,
+      698
+     ],
+     "object": 9,
+     "appearance": false
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Yes",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "check-a",
+   "object": 12,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      630,
+      216,
+      646
+     ],
+     "object": 12,
+     "appearance": true,
+     "state": "Yes",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Yes",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "check-b",
+   "object": 13,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      580,
+      216,
+      596
+     ],
+     "object": 13,
+     "appearance": false,
+     "state": "Yes",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "q",
+   "default": null,
+   "exports": [
+    "p",
+    "q"
+   ],
+   "display": null,
+   "name": "radio",
+   "object": 18,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      530,
+      216,
+      546
+     ],
+     "object": 19,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "p",
+      "Off"
+     ]
+    },
+    {
+     "page": 0,
+     "rect": [
+      230,
+      530,
+      246,
+      546
+     ],
+     "object": 20,
+     "appearance": true,
+     "state": "q",
+     "states": [
+      "q",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "green",
+   "default": null,
+   "options": [
+    [
+     "red",
+     "red"
+    ],
+    [
+     "green",
+     "green"
+    ]
+   ],
+   "display": null,
+   "name": "combo",
+   "object": 21,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      480,
+      400,
+      498
+     ],
+     "object": 21,
+     "appearance": false
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "list",
+   "ft": "Ch",
+   "flags": 0,
+   "value": "south",
+   "default": null,
+   "options": [
+    [
+     "north",
+     "north"
+    ],
+    [
+     "south",
+     "south"
+    ],
+    [
+     "east",
+     "east"
+    ]
+   ],
+   "display": [
+    "north",
+    "south"
+   ],
+   "name": "list",
+   "object": 23,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      408,
+      400,
+      448
+     ],
+     "object": 23,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

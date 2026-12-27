@@ -1,0 +1,960 @@
+{
+ "file": "forms/formats.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "F69996418FB8BCD7B8DC3D1EE571A20A",
+ "needAppearances": false,
+ "co": [
+  "sum",
+  "prd",
+  "avg",
+  "min",
+  "max",
+  "sfn",
+  "printf",
+  "printd"
+ ],
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "n-comma",
+   "n-plain",
+   "n-dotcomma",
+   "n-parens",
+   "n-euro",
+   "percent",
+   "date",
+   "time",
+   "zip4",
+   "phone",
+   "ssn",
+   "range",
+   "keys-number",
+   "keys-mask",
+   "a",
+   "b",
+   "sum",
+   "prd",
+   "avg",
+   "min",
+   "max",
+   "sfn",
+   "printf",
+   "printd"
+  ]
+ ],
+ "rows": [
+  {
+   "field": "n-comma",
+   "row": 1,
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"\", true);"
+   },
+   "in": "1234.5",
+   "keystrokes": null,
+   "expect": "1,234.50"
+  },
+  {
+   "field": "n-plain",
+   "row": 2,
+   "actions": {
+    "F": "AFNumber_Format(2, 1, 0, 0, \"\", true);"
+   },
+   "in": "1234.5",
+   "keystrokes": null,
+   "expect": "1234.50"
+  },
+  {
+   "field": "n-dotcomma",
+   "row": 3,
+   "actions": {
+    "F": "AFNumber_Format(2, 2, 0, 0, \"\", true);"
+   },
+   "in": "1234.5",
+   "keystrokes": null,
+   "expect": "1.234,50"
+  },
+  {
+   "field": "n-parens",
+   "row": 4,
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 2, 0, \"\", true);"
+   },
+   "in": "-3",
+   "keystrokes": null,
+   "expect": "(3.00)"
+  },
+  {
+   "field": "n-euro",
+   "row": 5,
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"\\u20ac\", false);"
+   },
+   "in": "5",
+   "keystrokes": null,
+   "expect": "5.00€"
+  },
+  {
+   "field": "percent",
+   "row": 6,
+   "actions": {
+    "F": "AFPercent_Format(1, 0);"
+   },
+   "in": "0.256",
+   "keystrokes": null,
+   "expect": "25.6%"
+  },
+  {
+   "field": "date",
+   "row": 7,
+   "actions": {
+    "F": "AFDate_FormatEx(\"yyyy-mm-dd\");"
+   },
+   "in": "December 27, 2026",
+   "keystrokes": null,
+   "expect": "2026-12-27"
+  },
+  {
+   "field": "time",
+   "row": 8,
+   "actions": {
+    "F": "AFTime_Format(1);"
+   },
+   "in": "14:05",
+   "keystrokes": null,
+   "expect": "2:05 PM"
+  },
+  {
+   "field": "zip4",
+   "row": 9,
+   "actions": {
+    "F": "AFSpecial_Format(1);"
+   },
+   "in": "123456789",
+   "keystrokes": null,
+   "expect": "12345-6789"
+  },
+  {
+   "field": "phone",
+   "row": 10,
+   "actions": {
+    "F": "AFSpecial_Format(2);"
+   },
+   "in": "5551234567",
+   "keystrokes": null,
+   "expect": "(555) 123-4567"
+  },
+  {
+   "field": "ssn",
+   "row": 11,
+   "actions": {
+    "F": "AFSpecial_Format(3);"
+   },
+   "in": "123456789",
+   "keystrokes": null,
+   "expect": "123-45-6789"
+  },
+  {
+   "field": "range",
+   "row": 12,
+   "actions": {
+    "V": "AFRange_Validate(true, 0, true, 100);"
+   },
+   "in": "101",
+   "keystrokes": null,
+   "expect": "refused"
+  },
+  {
+   "field": "keys-number",
+   "row": 16,
+   "actions": {
+    "K": "AFNumber_Keystroke(2, 0, 0, 0, \"\", true);"
+   },
+   "in": null,
+   "keystrokes": [
+    [
+     "12",
+     "a",
+     "refused"
+    ],
+    [
+     "12",
+     ".3",
+     "accepted"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "field": "keys-mask",
+   "row": 17,
+   "actions": {
+    "K": "AFSpecial_KeystrokeEx(\"999-AAA\");"
+   },
+   "in": null,
+   "keystrokes": [
+    [
+     "",
+     "123-abc",
+     "accepted"
+    ],
+    [
+     "",
+     "12a-abc",
+     "refused"
+    ]
+   ],
+   "expect": null
+  },
+  {
+   "field": "sum",
+   "row": 13,
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"a\", \"b\"));"
+   },
+   "in": null,
+   "expect": "5"
+  },
+  {
+   "field": "prd",
+   "row": 13,
+   "actions": {
+    "C": "AFSimple_Calculate(\"PRD\", new Array (\"a\", \"b\"));"
+   },
+   "in": null,
+   "expect": "6"
+  },
+  {
+   "field": "avg",
+   "row": 13,
+   "actions": {
+    "C": "AFSimple_Calculate(\"AVG\", new Array (\"a\", \"b\"));"
+   },
+   "in": null,
+   "expect": "2.5"
+  },
+  {
+   "field": "min",
+   "row": 13,
+   "actions": {
+    "C": "AFSimple_Calculate(\"MIN\", new Array (\"a\", \"b\"));"
+   },
+   "in": null,
+   "expect": "2"
+  },
+  {
+   "field": "max",
+   "row": 13,
+   "actions": {
+    "C": "AFSimple_Calculate(\"MAX\", new Array (\"a\", \"b\"));"
+   },
+   "in": null,
+   "expect": "3"
+  },
+  {
+   "field": "sfn",
+   "row": 14,
+   "actions": {
+    "C": "/** BVCALC a * (b + 1) EVCALC **/ event.value = AFMakeNumber(getField(\"a\").value) * (AFMakeNumber(getField(\"b\").value) + 1)"
+   },
+   "in": null,
+   "expect": "8"
+  },
+  {
+   "field": "printf",
+   "row": 15,
+   "actions": {
+    "C": "event.value = util.printf(\"%.2f\", 3.14159);"
+   },
+   "in": null,
+   "expect": "3.14"
+  },
+  {
+   "field": "printd",
+   "row": 15,
+   "actions": {
+    "C": "event.value = util.printd(\"yyyy-mm-dd\", new Date(2026, 11, 27));"
+   },
+   "in": null,
+   "expect": "2026-12-27"
+  }
+ ],
+ "source": "Stage9-Forms-Testing-Guide.md section 3.3, written from Adobe's JavaScript for Acrobat API Reference; NOT computed by this generator",
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "n-comma",
+   "object": 7,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      800,
+      400,
+      818
+     ],
+     "object": 7,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "n-plain",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      776,
+      400,
+      794
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 1, 0, 0, \"\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "n-dotcomma",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      752,
+      400,
+      770
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 2, 0, 0, \"\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "n-parens",
+   "object": 13,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      728,
+      400,
+      746
+     ],
+     "object": 13,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 2, 0, \"\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "n-euro",
+   "object": 15,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      704,
+      400,
+      722
+     ],
+     "object": 15,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"\\u20ac\", false);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "percent",
+   "object": 17,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      680,
+      400,
+      698
+     ],
+     "object": 17,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFPercent_Format(1, 0);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "date",
+   "object": 19,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      656,
+      400,
+      674
+     ],
+     "object": 19,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFDate_FormatEx(\"yyyy-mm-dd\");"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "time",
+   "object": 21,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      632,
+      400,
+      650
+     ],
+     "object": 21,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFTime_Format(1);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "zip4",
+   "object": 23,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      608,
+      400,
+      626
+     ],
+     "object": 23,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFSpecial_Format(1);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "phone",
+   "object": 25,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      584,
+      400,
+      602
+     ],
+     "object": 25,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFSpecial_Format(2);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "ssn",
+   "object": 27,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      560,
+      400,
+      578
+     ],
+     "object": 27,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFSpecial_Format(3);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "range",
+   "object": 29,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      536,
+      400,
+      554
+     ],
+     "object": 29,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "V": "AFRange_Validate(true, 0, true, 100);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "keys-number",
+   "object": 31,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      512,
+      400,
+      530
+     ],
+     "object": 31,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFNumber_Keystroke(2, 0, 0, 0, \"\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "keys-mask",
+   "object": 33,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      488,
+      400,
+      506
+     ],
+     "object": 33,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFSpecial_KeystrokeEx(\"999-AAA\");"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "2",
+   "default": null,
+   "display": [
+    "2"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "a",
+   "object": 35,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      464,
+      400,
+      482
+     ],
+     "object": 35,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "3",
+   "default": null,
+   "display": [
+    "3"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "b",
+   "object": 37,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      440,
+      400,
+      458
+     ],
+     "object": 37,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "sum",
+   "object": 38,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      416,
+      400,
+      434
+     ],
+     "object": 38,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"a\", \"b\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "prd",
+   "object": 39,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      392,
+      400,
+      410
+     ],
+     "object": 39,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"PRD\", new Array (\"a\", \"b\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "avg",
+   "object": 40,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      368,
+      400,
+      386
+     ],
+     "object": 40,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"AVG\", new Array (\"a\", \"b\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "min",
+   "object": 41,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      344,
+      400,
+      362
+     ],
+     "object": 41,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"MIN\", new Array (\"a\", \"b\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "max",
+   "object": 42,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      320,
+      400,
+      338
+     ],
+     "object": 42,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"MAX\", new Array (\"a\", \"b\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "sfn",
+   "object": 43,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      296,
+      400,
+      314
+     ],
+     "object": 43,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "/** BVCALC a * (b + 1) EVCALC **/ event.value = AFMakeNumber(getField(\"a\").value) * (AFMakeNumber(getField(\"b\").value) + 1)"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "printf",
+   "object": 44,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      272,
+      400,
+      290
+     ],
+     "object": 44,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "event.value = util.printf(\"%.2f\", 3.14159);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "",
+   "default": null,
+   "display": null,
+   "maxLen": null,
+   "quadding": 0,
+   "name": "printd",
+   "object": 45,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      230,
+      248,
+      400,
+      266
+     ],
+     "object": 45,
+     "appearance": false
+    }
+   ],
+   "actions": {
+    "C": "event.value = util.printd(\"yyyy-mm-dd\", new Date(2026, 11, 27));"
+   }
+  }
+ ]
+}

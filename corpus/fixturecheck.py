@@ -77,7 +77,9 @@ def check(files):
     """{relative path: bytes} -> list of problems. Checks only the files it knows; the absence of
     a file it knows is itself a problem, so renaming a fixture cannot quietly skip its check."""
     import exportcheck                    # Stage 8 T1's fixtures; it imports this module's readings
+    import formscheck                     # Stage 9 T1's fixtures and form-data files; standard library only
     problems = exportcheck.check(files)
+    problems += formscheck.check(files)
 
     def need(name):
         if name not in files:

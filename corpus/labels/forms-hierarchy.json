@@ -1,0 +1,261 @@
+{
+ "file": "forms/hierarchy.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 2,
+ "id": "2EA0F1183FB1381083BB84B40AA10537",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null,
+  null
+ ],
+ "annotsOrder": [
+  [
+   "person.first",
+   "person.last",
+   "address.street",
+   "address.city",
+   "a.b.c",
+   "phone",
+   "phone",
+   "total"
+  ],
+  [
+   "total"
+  ]
+ ],
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "Grace",
+   "default": null,
+   "display": [
+    "Grace"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "person.first",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      780,
+      330,
+      798
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "Hopper",
+   "default": null,
+   "display": [
+    "Hopper"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "person.last",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      780,
+      470,
+      798
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 2,
+   "value": "1 Main St",
+   "default": null,
+   "display": [
+    "1 Main St"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "address.street",
+   "object": 14,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      740,
+      330,
+      758
+     ],
+     "object": 14,
+     "appearance": true
+    }
+   ],
+   "actions": {},
+   "inherited": [
+    "FT",
+    "Ff",
+    "DA"
+   ],
+   "da": "/Helv 9 Tf 0 0 1 rg"
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 2,
+   "value": "Arlington",
+   "default": null,
+   "display": [
+    "Arlington"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "address.city",
+   "object": 16,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      740,
+      470,
+      758
+     ],
+     "object": 16,
+     "appearance": true
+    }
+   ],
+   "actions": {},
+   "inherited": [
+    "FT",
+    "Ff",
+    "DA"
+   ],
+   "da": "/Helv 9 Tf 0 0 1 rg"
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "deep",
+   "default": null,
+   "display": [
+    "deep"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "a.b.c",
+   "object": 20,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      700,
+      330,
+      718
+     ],
+     "object": 20,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "555-0199",
+   "default": null,
+   "display": [
+    "555-0199"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "phone",
+   "object": 23,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      660,
+      330,
+      678
+     ],
+     "object": 24,
+     "appearance": true
+    },
+    {
+     "page": 0,
+     "rect": [
+      340,
+      660,
+      470,
+      678
+     ],
+     "object": 25,
+     "appearance": true
+    }
+   ],
+   "actions": {},
+   "sharedValue": true
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "42",
+   "default": null,
+   "display": [
+    "42"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "total",
+   "object": 28,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      620,
+      330,
+      638
+     ],
+     "object": 29,
+     "appearance": true
+    },
+    {
+     "page": 1,
+     "rect": [
+      200,
+      780,
+      330,
+      798
+     ],
+     "object": 30,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

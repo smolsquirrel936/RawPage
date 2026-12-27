@@ -1,0 +1,6464 @@
+{
+ "file": "forms/calc-200.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 4,
+ "id": "A057166CF2F2C548C55D16EFA0630B66",
+ "needAppearances": false,
+ "co": [
+  "c001",
+  "c002",
+  "c003",
+  "c004",
+  "c005",
+  "c006",
+  "c007",
+  "c008",
+  "c009",
+  "c010",
+  "c011",
+  "c012",
+  "c013",
+  "c014",
+  "c015",
+  "c016",
+  "c017",
+  "c018",
+  "c019",
+  "c020",
+  "c021",
+  "c022",
+  "c023",
+  "c024",
+  "c025",
+  "c026",
+  "c027",
+  "c028",
+  "c029",
+  "c030",
+  "c031",
+  "c032",
+  "c033",
+  "c034",
+  "c035",
+  "c036",
+  "c037",
+  "c038",
+  "c039",
+  "c040",
+  "c041",
+  "c042",
+  "c043",
+  "c044",
+  "c045",
+  "c046",
+  "c047",
+  "c048",
+  "c049",
+  "c050",
+  "c051",
+  "c052",
+  "c053",
+  "c054",
+  "c055",
+  "c056",
+  "c057",
+  "c058",
+  "c059",
+  "c060",
+  "c061",
+  "c062",
+  "c063",
+  "c064",
+  "c065",
+  "c066",
+  "c067",
+  "c068",
+  "c069",
+  "c070",
+  "c071",
+  "c072",
+  "c073",
+  "c074",
+  "c075",
+  "c076",
+  "c077",
+  "c078",
+  "c079",
+  "c080",
+  "c081",
+  "c082",
+  "c083",
+  "c084",
+  "c085",
+  "c086",
+  "c087",
+  "c088",
+  "c089",
+  "c090",
+  "c091",
+  "c092",
+  "c093",
+  "c094",
+  "c095",
+  "c096",
+  "c097",
+  "c098",
+  "c099",
+  "c100",
+  "c101",
+  "c102",
+  "c103",
+  "c104",
+  "c105",
+  "c106",
+  "c107",
+  "c108",
+  "c109",
+  "c110",
+  "c111",
+  "c112",
+  "c113",
+  "c114",
+  "c115",
+  "c116",
+  "c117",
+  "c118",
+  "c119",
+  "c120",
+  "c121",
+  "c122",
+  "c123",
+  "c124",
+  "c125",
+  "c126",
+  "c127",
+  "c128",
+  "c129",
+  "c130",
+  "c131",
+  "c132",
+  "c133",
+  "c134",
+  "c135",
+  "c136",
+  "c137",
+  "c138",
+  "c139",
+  "c140",
+  "c141",
+  "c142",
+  "c143",
+  "c144",
+  "c145",
+  "c146",
+  "c147",
+  "c148",
+  "c149",
+  "c150",
+  "c151",
+  "c152",
+  "c153",
+  "c154",
+  "c155",
+  "c156",
+  "c157",
+  "c158",
+  "c159",
+  "c160",
+  "c161",
+  "c162",
+  "c163",
+  "c164",
+  "c165",
+  "c166",
+  "c167",
+  "c168",
+  "c169",
+  "c170",
+  "c171",
+  "c172",
+  "c173",
+  "c174",
+  "c175",
+  "c176",
+  "c177",
+  "c178",
+  "c179",
+  "c180",
+  "c181",
+  "c182",
+  "c183",
+  "c184",
+  "c185",
+  "c186",
+  "c187",
+  "c188",
+  "c189",
+  "c190",
+  "c191",
+  "c192",
+  "c193",
+  "c194",
+  "c195",
+  "c196",
+  "c197",
+  "c198",
+  "c199",
+  "c200"
+ ],
+ "tabs": [
+  null,
+  null,
+  null,
+  null
+ ],
+ "annotsOrder": [
+  [
+   "seed",
+   "c001",
+   "c002",
+   "c003",
+   "c004",
+   "c005",
+   "c006",
+   "c007",
+   "c008",
+   "c009",
+   "c010",
+   "c011",
+   "c012",
+   "c013",
+   "c014",
+   "c015",
+   "c016",
+   "c017",
+   "c018",
+   "c019",
+   "c020",
+   "c021",
+   "c022",
+   "c023",
+   "c024",
+   "c025",
+   "c026",
+   "c027",
+   "c028",
+   "c029",
+   "c030",
+   "c031",
+   "c032",
+   "c033",
+   "c034",
+   "c035",
+   "c036",
+   "c037",
+   "c038",
+   "c039",
+   "c040",
+   "c041",
+   "c042",
+   "c043",
+   "c044",
+   "c045",
+   "c046",
+   "c047",
+   "c048",
+   "c049",
+   "c050"
+  ],
+  [
+   "c051",
+   "c052",
+   "c053",
+   "c054",
+   "c055",
+   "c056",
+   "c057",
+   "c058",
+   "c059",
+   "c060",
+   "c061",
+   "c062",
+   "c063",
+   "c064",
+   "c065",
+   "c066",
+   "c067",
+   "c068",
+   "c069",
+   "c070",
+   "c071",
+   "c072",
+   "c073",
+   "c074",
+   "c075",
+   "c076",
+   "c077",
+   "c078",
+   "c079",
+   "c080",
+   "c081",
+   "c082",
+   "c083",
+   "c084",
+   "c085",
+   "c086",
+   "c087",
+   "c088",
+   "c089",
+   "c090",
+   "c091",
+   "c092",
+   "c093",
+   "c094",
+   "c095",
+   "c096",
+   "c097",
+   "c098",
+   "c099",
+   "c100"
+  ],
+  [
+   "c101",
+   "c102",
+   "c103",
+   "c104",
+   "c105",
+   "c106",
+   "c107",
+   "c108",
+   "c109",
+   "c110",
+   "c111",
+   "c112",
+   "c113",
+   "c114",
+   "c115",
+   "c116",
+   "c117",
+   "c118",
+   "c119",
+   "c120",
+   "c121",
+   "c122",
+   "c123",
+   "c124",
+   "c125",
+   "c126",
+   "c127",
+   "c128",
+   "c129",
+   "c130",
+   "c131",
+   "c132",
+   "c133",
+   "c134",
+   "c135",
+   "c136",
+   "c137",
+   "c138",
+   "c139",
+   "c140",
+   "c141",
+   "c142",
+   "c143",
+   "c144",
+   "c145",
+   "c146",
+   "c147",
+   "c148",
+   "c149",
+   "c150"
+  ],
+  [
+   "c151",
+   "c152",
+   "c153",
+   "c154",
+   "c155",
+   "c156",
+   "c157",
+   "c158",
+   "c159",
+   "c160",
+   "c161",
+   "c162",
+   "c163",
+   "c164",
+   "c165",
+   "c166",
+   "c167",
+   "c168",
+   "c169",
+   "c170",
+   "c171",
+   "c172",
+   "c173",
+   "c174",
+   "c175",
+   "c176",
+   "c177",
+   "c178",
+   "c179",
+   "c180",
+   "c181",
+   "c182",
+   "c183",
+   "c184",
+   "c185",
+   "c186",
+   "c187",
+   "c188",
+   "c189",
+   "c190",
+   "c191",
+   "c192",
+   "c193",
+   "c194",
+   "c195",
+   "c196",
+   "c197",
+   "c198",
+   "c199",
+   "c200"
+  ]
+ ],
+ "calculations": {
+  "rule": "c001 = seed; cNNN = seed + c(NNN-1); with seed s every cNNN is NNN * s",
+  "seedValues": {
+   "1": "cNNN = NNN",
+   "2": "cNNN = 2 * NNN"
+  }
+ },
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "1",
+   "default": null,
+   "display": [
+    "1"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "seed",
+   "object": 10,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      100,
+      805,
+      200,
+      823
+     ],
+     "object": 10,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "1",
+   "default": null,
+   "display": [
+    "1"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c001",
+   "object": 12,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      780,
+      240,
+      798
+     ],
+     "object": 12,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "2",
+   "default": null,
+   "display": [
+    "2"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c002",
+   "object": 14,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      751,
+      240,
+      769
+     ],
+     "object": 14,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c001\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "3",
+   "default": null,
+   "display": [
+    "3"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c003",
+   "object": 16,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      722,
+      240,
+      740
+     ],
+     "object": 16,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c002\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "4",
+   "default": null,
+   "display": [
+    "4"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c004",
+   "object": 18,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      693,
+      240,
+      711
+     ],
+     "object": 18,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c003\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "5",
+   "default": null,
+   "display": [
+    "5"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c005",
+   "object": 20,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      664,
+      240,
+      682
+     ],
+     "object": 20,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c004\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "6",
+   "default": null,
+   "display": [
+    "6"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c006",
+   "object": 22,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      635,
+      240,
+      653
+     ],
+     "object": 22,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c005\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "7",
+   "default": null,
+   "display": [
+    "7"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c007",
+   "object": 24,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      606,
+      240,
+      624
+     ],
+     "object": 24,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c006\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "8",
+   "default": null,
+   "display": [
+    "8"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c008",
+   "object": 26,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      577,
+      240,
+      595
+     ],
+     "object": 26,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c007\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "9",
+   "default": null,
+   "display": [
+    "9"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c009",
+   "object": 28,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      548,
+      240,
+      566
+     ],
+     "object": 28,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c008\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "10",
+   "default": null,
+   "display": [
+    "10"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c010",
+   "object": 30,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      519,
+      240,
+      537
+     ],
+     "object": 30,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c009\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "11",
+   "default": null,
+   "display": [
+    "11"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c011",
+   "object": 32,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      490,
+      240,
+      508
+     ],
+     "object": 32,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c010\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "12",
+   "default": null,
+   "display": [
+    "12"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c012",
+   "object": 34,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      461,
+      240,
+      479
+     ],
+     "object": 34,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c011\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "13",
+   "default": null,
+   "display": [
+    "13"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c013",
+   "object": 36,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      432,
+      240,
+      450
+     ],
+     "object": 36,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c012\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "14",
+   "default": null,
+   "display": [
+    "14"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c014",
+   "object": 38,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      403,
+      240,
+      421
+     ],
+     "object": 38,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c013\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "15",
+   "default": null,
+   "display": [
+    "15"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c015",
+   "object": 40,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      374,
+      240,
+      392
+     ],
+     "object": 40,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c014\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "16",
+   "default": null,
+   "display": [
+    "16"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c016",
+   "object": 42,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      345,
+      240,
+      363
+     ],
+     "object": 42,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c015\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "17",
+   "default": null,
+   "display": [
+    "17"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c017",
+   "object": 44,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      316,
+      240,
+      334
+     ],
+     "object": 44,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c016\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "18",
+   "default": null,
+   "display": [
+    "18"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c018",
+   "object": 46,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      287,
+      240,
+      305
+     ],
+     "object": 46,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c017\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "19",
+   "default": null,
+   "display": [
+    "19"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c019",
+   "object": 48,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      258,
+      240,
+      276
+     ],
+     "object": 48,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c018\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "20",
+   "default": null,
+   "display": [
+    "20"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c020",
+   "object": 50,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      229,
+      240,
+      247
+     ],
+     "object": 50,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c019\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "21",
+   "default": null,
+   "display": [
+    "21"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c021",
+   "object": 52,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      200,
+      240,
+      218
+     ],
+     "object": 52,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c020\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "22",
+   "default": null,
+   "display": [
+    "22"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c022",
+   "object": 54,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      171,
+      240,
+      189
+     ],
+     "object": 54,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c021\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "23",
+   "default": null,
+   "display": [
+    "23"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c023",
+   "object": 56,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      142,
+      240,
+      160
+     ],
+     "object": 56,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c022\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "24",
+   "default": null,
+   "display": [
+    "24"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c024",
+   "object": 58,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      113,
+      240,
+      131
+     ],
+     "object": 58,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c023\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "25",
+   "default": null,
+   "display": [
+    "25"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c025",
+   "object": 60,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      80,
+      84,
+      240,
+      102
+     ],
+     "object": 60,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c024\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "26",
+   "default": null,
+   "display": [
+    "26"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c026",
+   "object": 62,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      780,
+      510,
+      798
+     ],
+     "object": 62,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c025\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "27",
+   "default": null,
+   "display": [
+    "27"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c027",
+   "object": 64,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      751,
+      510,
+      769
+     ],
+     "object": 64,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c026\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "28",
+   "default": null,
+   "display": [
+    "28"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c028",
+   "object": 66,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      722,
+      510,
+      740
+     ],
+     "object": 66,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c027\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "29",
+   "default": null,
+   "display": [
+    "29"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c029",
+   "object": 68,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      693,
+      510,
+      711
+     ],
+     "object": 68,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c028\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "30",
+   "default": null,
+   "display": [
+    "30"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c030",
+   "object": 70,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      664,
+      510,
+      682
+     ],
+     "object": 70,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c029\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "31",
+   "default": null,
+   "display": [
+    "31"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c031",
+   "object": 72,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      635,
+      510,
+      653
+     ],
+     "object": 72,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c030\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "32",
+   "default": null,
+   "display": [
+    "32"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c032",
+   "object": 74,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      606,
+      510,
+      624
+     ],
+     "object": 74,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c031\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "33",
+   "default": null,
+   "display": [
+    "33"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c033",
+   "object": 76,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      577,
+      510,
+      595
+     ],
+     "object": 76,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c032\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "34",
+   "default": null,
+   "display": [
+    "34"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c034",
+   "object": 78,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      548,
+      510,
+      566
+     ],
+     "object": 78,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c033\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "35",
+   "default": null,
+   "display": [
+    "35"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c035",
+   "object": 80,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      519,
+      510,
+      537
+     ],
+     "object": 80,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c034\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "36",
+   "default": null,
+   "display": [
+    "36"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c036",
+   "object": 82,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      490,
+      510,
+      508
+     ],
+     "object": 82,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c035\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "37",
+   "default": null,
+   "display": [
+    "37"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c037",
+   "object": 84,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      461,
+      510,
+      479
+     ],
+     "object": 84,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c036\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "38",
+   "default": null,
+   "display": [
+    "38"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c038",
+   "object": 86,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      432,
+      510,
+      450
+     ],
+     "object": 86,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c037\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "39",
+   "default": null,
+   "display": [
+    "39"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c039",
+   "object": 88,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      403,
+      510,
+      421
+     ],
+     "object": 88,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c038\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "40",
+   "default": null,
+   "display": [
+    "40"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c040",
+   "object": 90,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      374,
+      510,
+      392
+     ],
+     "object": 90,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c039\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "41",
+   "default": null,
+   "display": [
+    "41"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c041",
+   "object": 92,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      345,
+      510,
+      363
+     ],
+     "object": 92,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c040\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "42",
+   "default": null,
+   "display": [
+    "42"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c042",
+   "object": 94,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      316,
+      510,
+      334
+     ],
+     "object": 94,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c041\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "43",
+   "default": null,
+   "display": [
+    "43"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c043",
+   "object": 96,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      287,
+      510,
+      305
+     ],
+     "object": 96,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c042\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "44",
+   "default": null,
+   "display": [
+    "44"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c044",
+   "object": 98,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      258,
+      510,
+      276
+     ],
+     "object": 98,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c043\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "45",
+   "default": null,
+   "display": [
+    "45"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c045",
+   "object": 100,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      229,
+      510,
+      247
+     ],
+     "object": 100,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c044\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "46",
+   "default": null,
+   "display": [
+    "46"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c046",
+   "object": 102,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      200,
+      510,
+      218
+     ],
+     "object": 102,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c045\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "47",
+   "default": null,
+   "display": [
+    "47"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c047",
+   "object": 104,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      171,
+      510,
+      189
+     ],
+     "object": 104,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c046\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "48",
+   "default": null,
+   "display": [
+    "48"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c048",
+   "object": 106,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      142,
+      510,
+      160
+     ],
+     "object": 106,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c047\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "49",
+   "default": null,
+   "display": [
+    "49"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c049",
+   "object": 108,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      113,
+      510,
+      131
+     ],
+     "object": 108,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c048\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "50",
+   "default": null,
+   "display": [
+    "50"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c050",
+   "object": 110,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      350,
+      84,
+      510,
+      102
+     ],
+     "object": 110,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c049\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "51",
+   "default": null,
+   "display": [
+    "51"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c051",
+   "object": 112,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      780,
+      240,
+      798
+     ],
+     "object": 112,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c050\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "52",
+   "default": null,
+   "display": [
+    "52"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c052",
+   "object": 114,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      751,
+      240,
+      769
+     ],
+     "object": 114,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c051\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "53",
+   "default": null,
+   "display": [
+    "53"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c053",
+   "object": 116,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      722,
+      240,
+      740
+     ],
+     "object": 116,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c052\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "54",
+   "default": null,
+   "display": [
+    "54"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c054",
+   "object": 118,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      693,
+      240,
+      711
+     ],
+     "object": 118,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c053\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "55",
+   "default": null,
+   "display": [
+    "55"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c055",
+   "object": 120,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      664,
+      240,
+      682
+     ],
+     "object": 120,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c054\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "56",
+   "default": null,
+   "display": [
+    "56"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c056",
+   "object": 122,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      635,
+      240,
+      653
+     ],
+     "object": 122,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c055\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "57",
+   "default": null,
+   "display": [
+    "57"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c057",
+   "object": 124,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      606,
+      240,
+      624
+     ],
+     "object": 124,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c056\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "58",
+   "default": null,
+   "display": [
+    "58"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c058",
+   "object": 126,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      577,
+      240,
+      595
+     ],
+     "object": 126,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c057\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "59",
+   "default": null,
+   "display": [
+    "59"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c059",
+   "object": 128,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      548,
+      240,
+      566
+     ],
+     "object": 128,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c058\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "60",
+   "default": null,
+   "display": [
+    "60"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c060",
+   "object": 130,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      519,
+      240,
+      537
+     ],
+     "object": 130,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c059\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "61",
+   "default": null,
+   "display": [
+    "61"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c061",
+   "object": 132,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      490,
+      240,
+      508
+     ],
+     "object": 132,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c060\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "62",
+   "default": null,
+   "display": [
+    "62"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c062",
+   "object": 134,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      461,
+      240,
+      479
+     ],
+     "object": 134,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c061\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "63",
+   "default": null,
+   "display": [
+    "63"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c063",
+   "object": 136,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      432,
+      240,
+      450
+     ],
+     "object": 136,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c062\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "64",
+   "default": null,
+   "display": [
+    "64"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c064",
+   "object": 138,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      403,
+      240,
+      421
+     ],
+     "object": 138,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c063\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "65",
+   "default": null,
+   "display": [
+    "65"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c065",
+   "object": 140,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      374,
+      240,
+      392
+     ],
+     "object": 140,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c064\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "66",
+   "default": null,
+   "display": [
+    "66"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c066",
+   "object": 142,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      345,
+      240,
+      363
+     ],
+     "object": 142,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c065\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "67",
+   "default": null,
+   "display": [
+    "67"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c067",
+   "object": 144,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      316,
+      240,
+      334
+     ],
+     "object": 144,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c066\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "68",
+   "default": null,
+   "display": [
+    "68"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c068",
+   "object": 146,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      287,
+      240,
+      305
+     ],
+     "object": 146,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c067\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "69",
+   "default": null,
+   "display": [
+    "69"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c069",
+   "object": 148,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      258,
+      240,
+      276
+     ],
+     "object": 148,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c068\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "70",
+   "default": null,
+   "display": [
+    "70"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c070",
+   "object": 150,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      229,
+      240,
+      247
+     ],
+     "object": 150,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c069\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "71",
+   "default": null,
+   "display": [
+    "71"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c071",
+   "object": 152,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      200,
+      240,
+      218
+     ],
+     "object": 152,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c070\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "72",
+   "default": null,
+   "display": [
+    "72"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c072",
+   "object": 154,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      171,
+      240,
+      189
+     ],
+     "object": 154,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c071\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "73",
+   "default": null,
+   "display": [
+    "73"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c073",
+   "object": 156,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      142,
+      240,
+      160
+     ],
+     "object": 156,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c072\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "74",
+   "default": null,
+   "display": [
+    "74"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c074",
+   "object": 158,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      113,
+      240,
+      131
+     ],
+     "object": 158,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c073\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "75",
+   "default": null,
+   "display": [
+    "75"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c075",
+   "object": 160,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      80,
+      84,
+      240,
+      102
+     ],
+     "object": 160,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c074\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "76",
+   "default": null,
+   "display": [
+    "76"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c076",
+   "object": 162,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      780,
+      510,
+      798
+     ],
+     "object": 162,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c075\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "77",
+   "default": null,
+   "display": [
+    "77"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c077",
+   "object": 164,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      751,
+      510,
+      769
+     ],
+     "object": 164,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c076\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "78",
+   "default": null,
+   "display": [
+    "78"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c078",
+   "object": 166,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      722,
+      510,
+      740
+     ],
+     "object": 166,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c077\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "79",
+   "default": null,
+   "display": [
+    "79"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c079",
+   "object": 168,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      693,
+      510,
+      711
+     ],
+     "object": 168,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c078\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "80",
+   "default": null,
+   "display": [
+    "80"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c080",
+   "object": 170,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      664,
+      510,
+      682
+     ],
+     "object": 170,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c079\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "81",
+   "default": null,
+   "display": [
+    "81"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c081",
+   "object": 172,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      635,
+      510,
+      653
+     ],
+     "object": 172,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c080\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "82",
+   "default": null,
+   "display": [
+    "82"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c082",
+   "object": 174,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      606,
+      510,
+      624
+     ],
+     "object": 174,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c081\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "83",
+   "default": null,
+   "display": [
+    "83"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c083",
+   "object": 176,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      577,
+      510,
+      595
+     ],
+     "object": 176,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c082\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "84",
+   "default": null,
+   "display": [
+    "84"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c084",
+   "object": 178,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      548,
+      510,
+      566
+     ],
+     "object": 178,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c083\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "85",
+   "default": null,
+   "display": [
+    "85"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c085",
+   "object": 180,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      519,
+      510,
+      537
+     ],
+     "object": 180,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c084\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "86",
+   "default": null,
+   "display": [
+    "86"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c086",
+   "object": 182,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      490,
+      510,
+      508
+     ],
+     "object": 182,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c085\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "87",
+   "default": null,
+   "display": [
+    "87"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c087",
+   "object": 184,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      461,
+      510,
+      479
+     ],
+     "object": 184,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c086\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "88",
+   "default": null,
+   "display": [
+    "88"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c088",
+   "object": 186,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      432,
+      510,
+      450
+     ],
+     "object": 186,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c087\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "89",
+   "default": null,
+   "display": [
+    "89"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c089",
+   "object": 188,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      403,
+      510,
+      421
+     ],
+     "object": 188,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c088\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "90",
+   "default": null,
+   "display": [
+    "90"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c090",
+   "object": 190,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      374,
+      510,
+      392
+     ],
+     "object": 190,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c089\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "91",
+   "default": null,
+   "display": [
+    "91"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c091",
+   "object": 192,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      345,
+      510,
+      363
+     ],
+     "object": 192,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c090\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "92",
+   "default": null,
+   "display": [
+    "92"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c092",
+   "object": 194,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      316,
+      510,
+      334
+     ],
+     "object": 194,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c091\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "93",
+   "default": null,
+   "display": [
+    "93"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c093",
+   "object": 196,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      287,
+      510,
+      305
+     ],
+     "object": 196,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c092\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "94",
+   "default": null,
+   "display": [
+    "94"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c094",
+   "object": 198,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      258,
+      510,
+      276
+     ],
+     "object": 198,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c093\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "95",
+   "default": null,
+   "display": [
+    "95"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c095",
+   "object": 200,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      229,
+      510,
+      247
+     ],
+     "object": 200,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c094\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "96",
+   "default": null,
+   "display": [
+    "96"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c096",
+   "object": 202,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      200,
+      510,
+      218
+     ],
+     "object": 202,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c095\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "97",
+   "default": null,
+   "display": [
+    "97"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c097",
+   "object": 204,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      171,
+      510,
+      189
+     ],
+     "object": 204,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c096\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "98",
+   "default": null,
+   "display": [
+    "98"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c098",
+   "object": 206,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      142,
+      510,
+      160
+     ],
+     "object": 206,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c097\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "99",
+   "default": null,
+   "display": [
+    "99"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c099",
+   "object": 208,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      113,
+      510,
+      131
+     ],
+     "object": 208,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c098\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "100",
+   "default": null,
+   "display": [
+    "100"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c100",
+   "object": 210,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      350,
+      84,
+      510,
+      102
+     ],
+     "object": 210,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c099\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "101",
+   "default": null,
+   "display": [
+    "101"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c101",
+   "object": 212,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      780,
+      240,
+      798
+     ],
+     "object": 212,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c100\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "102",
+   "default": null,
+   "display": [
+    "102"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c102",
+   "object": 214,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      751,
+      240,
+      769
+     ],
+     "object": 214,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c101\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "103",
+   "default": null,
+   "display": [
+    "103"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c103",
+   "object": 216,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      722,
+      240,
+      740
+     ],
+     "object": 216,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c102\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "104",
+   "default": null,
+   "display": [
+    "104"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c104",
+   "object": 218,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      693,
+      240,
+      711
+     ],
+     "object": 218,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c103\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "105",
+   "default": null,
+   "display": [
+    "105"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c105",
+   "object": 220,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      664,
+      240,
+      682
+     ],
+     "object": 220,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c104\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "106",
+   "default": null,
+   "display": [
+    "106"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c106",
+   "object": 222,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      635,
+      240,
+      653
+     ],
+     "object": 222,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c105\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "107",
+   "default": null,
+   "display": [
+    "107"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c107",
+   "object": 224,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      606,
+      240,
+      624
+     ],
+     "object": 224,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c106\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "108",
+   "default": null,
+   "display": [
+    "108"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c108",
+   "object": 226,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      577,
+      240,
+      595
+     ],
+     "object": 226,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c107\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "109",
+   "default": null,
+   "display": [
+    "109"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c109",
+   "object": 228,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      548,
+      240,
+      566
+     ],
+     "object": 228,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c108\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "110",
+   "default": null,
+   "display": [
+    "110"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c110",
+   "object": 230,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      519,
+      240,
+      537
+     ],
+     "object": 230,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c109\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "111",
+   "default": null,
+   "display": [
+    "111"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c111",
+   "object": 232,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      490,
+      240,
+      508
+     ],
+     "object": 232,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c110\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "112",
+   "default": null,
+   "display": [
+    "112"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c112",
+   "object": 234,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      461,
+      240,
+      479
+     ],
+     "object": 234,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c111\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "113",
+   "default": null,
+   "display": [
+    "113"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c113",
+   "object": 236,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      432,
+      240,
+      450
+     ],
+     "object": 236,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c112\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "114",
+   "default": null,
+   "display": [
+    "114"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c114",
+   "object": 238,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      403,
+      240,
+      421
+     ],
+     "object": 238,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c113\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "115",
+   "default": null,
+   "display": [
+    "115"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c115",
+   "object": 240,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      374,
+      240,
+      392
+     ],
+     "object": 240,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c114\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "116",
+   "default": null,
+   "display": [
+    "116"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c116",
+   "object": 242,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      345,
+      240,
+      363
+     ],
+     "object": 242,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c115\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "117",
+   "default": null,
+   "display": [
+    "117"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c117",
+   "object": 244,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      316,
+      240,
+      334
+     ],
+     "object": 244,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c116\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "118",
+   "default": null,
+   "display": [
+    "118"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c118",
+   "object": 246,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      287,
+      240,
+      305
+     ],
+     "object": 246,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c117\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "119",
+   "default": null,
+   "display": [
+    "119"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c119",
+   "object": 248,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      258,
+      240,
+      276
+     ],
+     "object": 248,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c118\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "120",
+   "default": null,
+   "display": [
+    "120"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c120",
+   "object": 250,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      229,
+      240,
+      247
+     ],
+     "object": 250,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c119\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "121",
+   "default": null,
+   "display": [
+    "121"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c121",
+   "object": 252,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      200,
+      240,
+      218
+     ],
+     "object": 252,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c120\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "122",
+   "default": null,
+   "display": [
+    "122"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c122",
+   "object": 254,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      171,
+      240,
+      189
+     ],
+     "object": 254,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c121\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "123",
+   "default": null,
+   "display": [
+    "123"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c123",
+   "object": 256,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      142,
+      240,
+      160
+     ],
+     "object": 256,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c122\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "124",
+   "default": null,
+   "display": [
+    "124"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c124",
+   "object": 258,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      113,
+      240,
+      131
+     ],
+     "object": 258,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c123\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "125",
+   "default": null,
+   "display": [
+    "125"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c125",
+   "object": 260,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      80,
+      84,
+      240,
+      102
+     ],
+     "object": 260,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c124\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "126",
+   "default": null,
+   "display": [
+    "126"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c126",
+   "object": 262,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      780,
+      510,
+      798
+     ],
+     "object": 262,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c125\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "127",
+   "default": null,
+   "display": [
+    "127"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c127",
+   "object": 264,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      751,
+      510,
+      769
+     ],
+     "object": 264,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c126\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "128",
+   "default": null,
+   "display": [
+    "128"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c128",
+   "object": 266,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      722,
+      510,
+      740
+     ],
+     "object": 266,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c127\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "129",
+   "default": null,
+   "display": [
+    "129"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c129",
+   "object": 268,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      693,
+      510,
+      711
+     ],
+     "object": 268,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c128\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "130",
+   "default": null,
+   "display": [
+    "130"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c130",
+   "object": 270,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      664,
+      510,
+      682
+     ],
+     "object": 270,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c129\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "131",
+   "default": null,
+   "display": [
+    "131"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c131",
+   "object": 272,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      635,
+      510,
+      653
+     ],
+     "object": 272,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c130\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "132",
+   "default": null,
+   "display": [
+    "132"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c132",
+   "object": 274,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      606,
+      510,
+      624
+     ],
+     "object": 274,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c131\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "133",
+   "default": null,
+   "display": [
+    "133"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c133",
+   "object": 276,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      577,
+      510,
+      595
+     ],
+     "object": 276,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c132\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "134",
+   "default": null,
+   "display": [
+    "134"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c134",
+   "object": 278,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      548,
+      510,
+      566
+     ],
+     "object": 278,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c133\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "135",
+   "default": null,
+   "display": [
+    "135"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c135",
+   "object": 280,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      519,
+      510,
+      537
+     ],
+     "object": 280,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c134\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "136",
+   "default": null,
+   "display": [
+    "136"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c136",
+   "object": 282,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      490,
+      510,
+      508
+     ],
+     "object": 282,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c135\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "137",
+   "default": null,
+   "display": [
+    "137"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c137",
+   "object": 284,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      461,
+      510,
+      479
+     ],
+     "object": 284,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c136\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "138",
+   "default": null,
+   "display": [
+    "138"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c138",
+   "object": 286,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      432,
+      510,
+      450
+     ],
+     "object": 286,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c137\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "139",
+   "default": null,
+   "display": [
+    "139"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c139",
+   "object": 288,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      403,
+      510,
+      421
+     ],
+     "object": 288,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c138\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "140",
+   "default": null,
+   "display": [
+    "140"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c140",
+   "object": 290,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      374,
+      510,
+      392
+     ],
+     "object": 290,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c139\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "141",
+   "default": null,
+   "display": [
+    "141"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c141",
+   "object": 292,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      345,
+      510,
+      363
+     ],
+     "object": 292,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c140\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "142",
+   "default": null,
+   "display": [
+    "142"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c142",
+   "object": 294,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      316,
+      510,
+      334
+     ],
+     "object": 294,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c141\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "143",
+   "default": null,
+   "display": [
+    "143"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c143",
+   "object": 296,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      287,
+      510,
+      305
+     ],
+     "object": 296,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c142\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "144",
+   "default": null,
+   "display": [
+    "144"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c144",
+   "object": 298,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      258,
+      510,
+      276
+     ],
+     "object": 298,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c143\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "145",
+   "default": null,
+   "display": [
+    "145"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c145",
+   "object": 300,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      229,
+      510,
+      247
+     ],
+     "object": 300,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c144\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "146",
+   "default": null,
+   "display": [
+    "146"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c146",
+   "object": 302,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      200,
+      510,
+      218
+     ],
+     "object": 302,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c145\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "147",
+   "default": null,
+   "display": [
+    "147"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c147",
+   "object": 304,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      171,
+      510,
+      189
+     ],
+     "object": 304,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c146\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "148",
+   "default": null,
+   "display": [
+    "148"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c148",
+   "object": 306,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      142,
+      510,
+      160
+     ],
+     "object": 306,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c147\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "149",
+   "default": null,
+   "display": [
+    "149"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c149",
+   "object": 308,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      113,
+      510,
+      131
+     ],
+     "object": 308,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c148\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "150",
+   "default": null,
+   "display": [
+    "150"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c150",
+   "object": 310,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      350,
+      84,
+      510,
+      102
+     ],
+     "object": 310,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c149\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "151",
+   "default": null,
+   "display": [
+    "151"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c151",
+   "object": 312,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      780,
+      240,
+      798
+     ],
+     "object": 312,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c150\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "152",
+   "default": null,
+   "display": [
+    "152"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c152",
+   "object": 314,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      751,
+      240,
+      769
+     ],
+     "object": 314,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c151\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "153",
+   "default": null,
+   "display": [
+    "153"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c153",
+   "object": 316,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      722,
+      240,
+      740
+     ],
+     "object": 316,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c152\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "154",
+   "default": null,
+   "display": [
+    "154"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c154",
+   "object": 318,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      693,
+      240,
+      711
+     ],
+     "object": 318,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c153\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "155",
+   "default": null,
+   "display": [
+    "155"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c155",
+   "object": 320,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      664,
+      240,
+      682
+     ],
+     "object": 320,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c154\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "156",
+   "default": null,
+   "display": [
+    "156"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c156",
+   "object": 322,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      635,
+      240,
+      653
+     ],
+     "object": 322,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c155\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "157",
+   "default": null,
+   "display": [
+    "157"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c157",
+   "object": 324,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      606,
+      240,
+      624
+     ],
+     "object": 324,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c156\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "158",
+   "default": null,
+   "display": [
+    "158"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c158",
+   "object": 326,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      577,
+      240,
+      595
+     ],
+     "object": 326,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c157\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "159",
+   "default": null,
+   "display": [
+    "159"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c159",
+   "object": 328,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      548,
+      240,
+      566
+     ],
+     "object": 328,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c158\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "160",
+   "default": null,
+   "display": [
+    "160"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c160",
+   "object": 330,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      519,
+      240,
+      537
+     ],
+     "object": 330,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c159\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "161",
+   "default": null,
+   "display": [
+    "161"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c161",
+   "object": 332,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      490,
+      240,
+      508
+     ],
+     "object": 332,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c160\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "162",
+   "default": null,
+   "display": [
+    "162"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c162",
+   "object": 334,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      461,
+      240,
+      479
+     ],
+     "object": 334,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c161\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "163",
+   "default": null,
+   "display": [
+    "163"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c163",
+   "object": 336,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      432,
+      240,
+      450
+     ],
+     "object": 336,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c162\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "164",
+   "default": null,
+   "display": [
+    "164"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c164",
+   "object": 338,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      403,
+      240,
+      421
+     ],
+     "object": 338,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c163\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "165",
+   "default": null,
+   "display": [
+    "165"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c165",
+   "object": 340,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      374,
+      240,
+      392
+     ],
+     "object": 340,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c164\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "166",
+   "default": null,
+   "display": [
+    "166"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c166",
+   "object": 342,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      345,
+      240,
+      363
+     ],
+     "object": 342,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c165\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "167",
+   "default": null,
+   "display": [
+    "167"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c167",
+   "object": 344,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      316,
+      240,
+      334
+     ],
+     "object": 344,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c166\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "168",
+   "default": null,
+   "display": [
+    "168"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c168",
+   "object": 346,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      287,
+      240,
+      305
+     ],
+     "object": 346,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c167\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "169",
+   "default": null,
+   "display": [
+    "169"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c169",
+   "object": 348,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      258,
+      240,
+      276
+     ],
+     "object": 348,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c168\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "170",
+   "default": null,
+   "display": [
+    "170"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c170",
+   "object": 350,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      229,
+      240,
+      247
+     ],
+     "object": 350,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c169\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "171",
+   "default": null,
+   "display": [
+    "171"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c171",
+   "object": 352,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      200,
+      240,
+      218
+     ],
+     "object": 352,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c170\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "172",
+   "default": null,
+   "display": [
+    "172"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c172",
+   "object": 354,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      171,
+      240,
+      189
+     ],
+     "object": 354,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c171\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "173",
+   "default": null,
+   "display": [
+    "173"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c173",
+   "object": 356,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      142,
+      240,
+      160
+     ],
+     "object": 356,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c172\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "174",
+   "default": null,
+   "display": [
+    "174"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c174",
+   "object": 358,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      113,
+      240,
+      131
+     ],
+     "object": 358,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c173\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "175",
+   "default": null,
+   "display": [
+    "175"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c175",
+   "object": 360,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      80,
+      84,
+      240,
+      102
+     ],
+     "object": 360,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c174\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "176",
+   "default": null,
+   "display": [
+    "176"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c176",
+   "object": 362,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      780,
+      510,
+      798
+     ],
+     "object": 362,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c175\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "177",
+   "default": null,
+   "display": [
+    "177"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c177",
+   "object": 364,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      751,
+      510,
+      769
+     ],
+     "object": 364,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c176\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "178",
+   "default": null,
+   "display": [
+    "178"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c178",
+   "object": 366,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      722,
+      510,
+      740
+     ],
+     "object": 366,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c177\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "179",
+   "default": null,
+   "display": [
+    "179"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c179",
+   "object": 368,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      693,
+      510,
+      711
+     ],
+     "object": 368,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c178\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "180",
+   "default": null,
+   "display": [
+    "180"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c180",
+   "object": 370,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      664,
+      510,
+      682
+     ],
+     "object": 370,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c179\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "181",
+   "default": null,
+   "display": [
+    "181"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c181",
+   "object": 372,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      635,
+      510,
+      653
+     ],
+     "object": 372,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c180\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "182",
+   "default": null,
+   "display": [
+    "182"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c182",
+   "object": 374,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      606,
+      510,
+      624
+     ],
+     "object": 374,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c181\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "183",
+   "default": null,
+   "display": [
+    "183"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c183",
+   "object": 376,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      577,
+      510,
+      595
+     ],
+     "object": 376,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c182\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "184",
+   "default": null,
+   "display": [
+    "184"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c184",
+   "object": 378,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      548,
+      510,
+      566
+     ],
+     "object": 378,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c183\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "185",
+   "default": null,
+   "display": [
+    "185"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c185",
+   "object": 380,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      519,
+      510,
+      537
+     ],
+     "object": 380,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c184\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "186",
+   "default": null,
+   "display": [
+    "186"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c186",
+   "object": 382,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      490,
+      510,
+      508
+     ],
+     "object": 382,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c185\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "187",
+   "default": null,
+   "display": [
+    "187"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c187",
+   "object": 384,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      461,
+      510,
+      479
+     ],
+     "object": 384,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c186\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "188",
+   "default": null,
+   "display": [
+    "188"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c188",
+   "object": 386,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      432,
+      510,
+      450
+     ],
+     "object": 386,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c187\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "189",
+   "default": null,
+   "display": [
+    "189"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c189",
+   "object": 388,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      403,
+      510,
+      421
+     ],
+     "object": 388,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c188\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "190",
+   "default": null,
+   "display": [
+    "190"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c190",
+   "object": 390,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      374,
+      510,
+      392
+     ],
+     "object": 390,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c189\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "191",
+   "default": null,
+   "display": [
+    "191"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c191",
+   "object": 392,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      345,
+      510,
+      363
+     ],
+     "object": 392,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c190\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "192",
+   "default": null,
+   "display": [
+    "192"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c192",
+   "object": 394,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      316,
+      510,
+      334
+     ],
+     "object": 394,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c191\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "193",
+   "default": null,
+   "display": [
+    "193"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c193",
+   "object": 396,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      287,
+      510,
+      305
+     ],
+     "object": 396,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c192\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "194",
+   "default": null,
+   "display": [
+    "194"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c194",
+   "object": 398,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      258,
+      510,
+      276
+     ],
+     "object": 398,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c193\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "195",
+   "default": null,
+   "display": [
+    "195"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c195",
+   "object": 400,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      229,
+      510,
+      247
+     ],
+     "object": 400,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c194\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "196",
+   "default": null,
+   "display": [
+    "196"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c196",
+   "object": 402,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      200,
+      510,
+      218
+     ],
+     "object": 402,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c195\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "197",
+   "default": null,
+   "display": [
+    "197"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c197",
+   "object": 404,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      171,
+      510,
+      189
+     ],
+     "object": 404,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c196\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "198",
+   "default": null,
+   "display": [
+    "198"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c198",
+   "object": 406,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      142,
+      510,
+      160
+     ],
+     "object": 406,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c197\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "199",
+   "default": null,
+   "display": [
+    "199"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c199",
+   "object": 408,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      113,
+      510,
+      131
+     ],
+     "object": 408,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c198\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "200",
+   "default": null,
+   "display": [
+    "200"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "c200",
+   "object": 410,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      350,
+      84,
+      510,
+      102
+     ],
+     "object": 410,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"seed\", \"c199\"));"
+   }
+  }
+ ]
+}

@@ -4,9 +4,10 @@
 > [`Stage9-Forms-Plan.md`](./Stage9-Forms-Plan.md) **before any Stage 9 code exists** — verification written afterwards
 > only ever confirms whatever got built, including the parts built wrong.
 >
-> **Status:** ⚪ **DRAFT, written 2026-12-27 from the plan's draft, before its §0 is answered and before any Stage 9
+> **Status:** 🟡 **IN PROGRESS — written 2026-12-27 from the plan's draft, before its §0 is answered and before any Stage 9
 > code.** **The plan's §0 was answered 2026-12-27** (Q1, Q2, Q3, Q5, Q6, Q7 and Q8 as proposed; Q4: no split, one
-> sign-off after T19) and every case was re-read against the answers the same day. No case carries a result.
+> sign-off after T19) and every case was re-read against the answers the same day. **T1 done 2026-12-27: A-01 …
+> A-04 carry a result** (A-03's and A-04's CI step owed to the next push); no other case does.
 >
 > **122 automated** (A-01 … A-122) and **13 manual** (M-01 … M-13): one sign-off for the
 > whole stage (plan Q4 ✅). Labels are this guide's own: *Stage 9 guide A-07*, never *A-07*.
@@ -89,7 +90,7 @@ commit of an `invoice`-shaped field runs a cascade over the form's calculations)
 `pages-900.pdf`** at Stage 4's D4-16 rate. Measured: (a) **the other pane's queued latency** — the quantity of Stage 2
 T18 and Stages 4 to 8; (b) **a keystroke's script round trip** — an `AFNumber_Keystroke` event posted from the UI thread
 to its answer applied; (c) **a cascade's time** — the commit posted to the script thread's last field answer, over a
-form whose every one of 200 fields has a calculation; (d) **commit-to-pixels** — the commit to the revision's first tile
+form whose every one of 200 fields has a calculation (`forms/calc-200.pdf`, added at T1); (d) **commit-to-pixels** — the commit to the revision's first tile
 on screen. The control column is the scroll alone, read first.
 
 | Result | Means |
@@ -205,16 +206,20 @@ Each case: **Steps** · **Expect** · **If it fails**. A case's result is writte
 ### 5.1 The forms corpus (T1)
 
 **A-01 · The generator is deterministic**
-**Steps** `python corpus/make-forms.py --verify`, twice. **Expect** Every file byte-identical to the tree's, both runs. **If it fails** S2.
+**Steps** `python corpus/make-corpus.py --verify`, twice — it regenerates every generator's files twice in one process and compares them with the tree (amended at T1: `make-forms.py` has no `--verify` of its own, as no generator has). **Expect** Every file byte-identical to the tree's, both runs. **If it fails** S2.
+**Result (T1, 2026-12-27):** ✅ *"424 files regenerate byte-identically"*, twice; no earlier corpus file moved (`git diff -- corpus/*/` empty). 68 of the 424 are T1's: 25 PDFs, 26 labels (one a PDF and one for the malformed exchange files) and 17 exchange files.
 
 **A-02 · Every new fixture is a golden case or excluded with a reason**
 **Steps** `golden-update --check-manifest`. **Expect** Clean; each `forms/` file a case or a row with its reason. **If it fails** S3.
+**Result (T1, 2026-12-27):** ✅ *"235 corpus files, 177 with baselines and 58 excluded with a reason"* — every `forms/` file a case, none excluded; **78 baselines** (26 pages at three resolutions), every page looked at before it was kept, three files recaptured after looking (`golden/UPDATES.md`, four entries 2026-12-27). Measured, not graded: with `/NeedAppearances` true PDFium draws its OWN appearance for every field, those with an `/AP` too (`golden/manifest.json`'s note on `forms/needappearances.pdf`; A-24 is the case that measures it).
 
 **A-03 · An independent reader agrees with the labels**
-**Steps** A script reads each fixture with `pypdf` (`get_fields`, `/CO`, each page's `/Tabs`). **Expect** Names, types, flags, values, defaults, options, `/CO` and `/Tabs` equal the labels — so the labels describe the files, not RawPage. **If it fails** S2 (the corpus is wrong).
+**Steps** `python tests/gates/check-forms-pypdf.py --self-test` — its four damaged labels first, each of which must be reported — reading each fixture with `pypdf` (names with inheritance, `/FT`, `/Ff`, `/V`, widgets, `/CO`, each page's `/Tabs`); and `make-corpus.py --check-faults`, whose `corpus/formscheck.py` holds the same claims and the actions to the bytes with the standard library. **Expect** Names, types, flags, values, defaults, options, `/CO` and `/Tabs` equal the labels — so the labels describe the files, not RawPage. **If it fails** S2 (the corpus is wrong).
+**Result (T1, 2026-12-27, here):** ✅ *"check-forms-pypdf self-test: 4 of 4 controls fired"*, then *"(pypdf 6.16.1): 25 fixtures, 708 fields, 0 problem(s)"*; *"every Stage 5, 6, 7, 8 and 9 fixture carries what its row claims"*, and `make-corpus.py --self-test` *"32 of 32 controls fired"* (five of them T1's, each matched to the file it damaged). **Owed:** the same step in CI's `portable-asan` job, *Stage 9 A-03, A-04*, not yet run.
 
 **A-04 · The files are what they claim**
-**Steps** `qpdf --check` over `forms/`; `xml.etree` and `csv` over `exchange/forms-*`. **Expect** Good files clean; each malformed one failing as its label says. **If it fails** S3.
+**Steps** `tests/gates/check-qpdf.py` over `forms/*.pdf`, its truncated-stream control first; `xml.etree` and `csv` over `exchange/forms-*` (in `formscheck.py`). **Expect** Good files clean; each malformed one failing as its label says. **If it fails** S3.
+**Result (T1, 2026-12-27, here, qpdf 11.9.1):** ✅ *"25 file(s), 0 failed …; the truncated-stream control rejected"*; the ten good exchange files read by `xml.etree` and `csv` equal to their labels, the five `forms-malformed.*` files each refused and the two `forms-doctype.*` files each carrying their DOCTYPE (`formscheck.py`, inside `--check-faults`). **Owed:** the same step in CI.
 
 ### 5.2 The engine (T2) — plan Q1 ✅
 

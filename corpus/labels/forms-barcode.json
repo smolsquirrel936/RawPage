@@ -1,0 +1,122 @@
+{
+ "file": "forms/barcode.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "83718143EEB973A2CCFB1A7882DE046C",
+ "needAppearances": false,
+ "co": [
+  "barcode"
+ ],
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "name",
+   "id",
+   "barcode"
+  ]
+ ],
+ "encodes": [
+  "name",
+  "id"
+ ],
+ "delimiter": "tab",
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "Ada Lovelace",
+   "default": null,
+   "display": [
+    "Ada Lovelace"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "name",
+   "object": 7,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      120,
+      780,
+      320,
+      798
+     ],
+     "object": 7,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "A-1815",
+   "default": null,
+   "display": [
+    "A-1815"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "id",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      120,
+      740,
+      320,
+      758
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "Ada Lovelace\tA-1815",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "barcode",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      120,
+      560,
+      420,
+      700
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "C": "event.value = this.getField(\"name\").value + \"\\t\" + this.getField(\"id\").value;"
+   },
+   "pmd": {
+    "Symbology": "PDF417",
+    "ECC": "5",
+    "XSymWidth": "4",
+    "XSymHeight": "12",
+    "YModToXMod": "3",
+    "nCodeWordRow": "0",
+    "nCodeWordCol": "0",
+    "DataPrep": "0"
+   }
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve">
+<f href="every-type.pdf"/>
+<ids original="CB4BE503F53D14849EF772B85DE51FDC" modified="CB4BE503F53D14849EF772B85DE51FDC"/>
+<fields>
+<field name="autosize">
+<value>small</value>
+</field>
+<field name="centred">
+<value>middle</value>
+</field>
+<field name="check-check">
+<value>Yes</value>
+</field>
+<field name="check-circle">
+<value>Off</value>
+</field>
+<field name="check-cross">
+<value>Yes</value>
+</field>
+<field name="check-diamond">
+<value>Off</value>
+</field>
+<field name="check-square">
+<value>Yes</value>
+</field>
+<field name="check-star">
+<value>Off</value>
+</field>
+<field name="choice">
+<value>B</value>
+</field>
+<field name="city">
+<value>Reykjavik</value>
+</field>
+<field name="comb">
+<value>AB12CD34</value>
+</field>
+<field name="country">
+<value>TW</value>
+</field>
+<field name="fruit">
+<value>pear</value>
+</field>
+<field name="maxlen">
+<value>12345</value>
+</field>
+<field name="name">
+<value>Ada Lovelace</value>
+</field>
+<field name="nospell">
+<value>as typed</value>
+</field>
+<field name="notes">
+<value>line one&#xD;line two</value>
+</field>
+<field name="phone number">
+<value>555-0100</value>
+</field>
+<field name="readonly">
+<value>fixed</value>
+</field>
+<field name="required">
+<value></value>
+</field>
+<field name="rich">
+<value>plain and bold</value>
+</field>
+<field name="right">
+<value>1,234.50</value>
+</field>
+<field name="tags">
+<value>render</value>
+<value>cache</value>
+</field>
+<field name="unison">
+<value>same</value>
+</field>
+</fields>
+</xfdf>

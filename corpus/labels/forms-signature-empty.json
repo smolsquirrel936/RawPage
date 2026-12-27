@@ -1,0 +1,106 @@
+{
+ "file": "forms/signature-empty.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "533BE4E18FC33557F8A5D9D7D682957E",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "name",
+   "date",
+   "approval"
+  ]
+ ],
+ "sigFlags": 1,
+ "signed": 0,
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "name",
+   "object": 7,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      120,
+      780,
+      320,
+      798
+     ],
+     "object": 7,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "date",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      120,
+      740,
+      320,
+      758
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "signature",
+   "ft": "Sig",
+   "flags": 0,
+   "value": null,
+   "default": null,
+   "display": null,
+   "name": "approval",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      120,
+      660,
+      360,
+      710
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {},
+   "lock": {
+    "action": "Include",
+    "fields": [
+     "name",
+     "date"
+    ]
+   }
+  }
+ ]
+}

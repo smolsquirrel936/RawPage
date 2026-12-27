@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fields xmlns:xfdf="http://ns.adobe.com/xfdf-transition/">
+<date>2026-12-27</date>
+<discount>0.05</discount>
+<line1>25</line1>
+<line2>40</line2>
+<line3>0</line3>
+<price1>12.5</price1>
+<price2>40</price2>
+<price3></price3>
+<qty1>2</qty1>
+<qty2>1</qty2>
+<qty3></qty3>
+<subtotal>65</subtotal>
+<tax>6.5</tax>
+<total>71.5</total>
+</fields>

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE xfdf [<!ENTITY probe SYSTEM "file:///C:/rawpage-probe/probe.txt">]>
+<xfdf xmlns="http://ns.adobe.com/xfdf/"><fields><field name="name"><value>&probe;</value></field></fields></xfdf>

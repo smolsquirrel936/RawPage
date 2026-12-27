@@ -1,0 +1,6215 @@
+{
+ "file": "forms/fields-200.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 10,
+ "id": "26FCC5E3EB865645DACDFA6E2F57D514",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  "R",
+  "R",
+  "R",
+  "R",
+  "R",
+  "R",
+  "R",
+  "R",
+  "R",
+  "R"
+ ],
+ "annotsOrder": [
+  [
+   "p01.t01",
+   "p01.t02",
+   "p01.t03",
+   "p01.t04",
+   "p01.t05",
+   "p01.t06",
+   "p01.t07",
+   "p01.t08",
+   "p01.t09",
+   "p01.t10",
+   "p01.t11",
+   "p01.t12",
+   "p01.t13",
+   "p01.t14",
+   "p01.c1",
+   "p01.c2",
+   "p01.c3",
+   "p01.d1",
+   "p01.d2",
+   "p01.r",
+   "p01.r"
+  ],
+  [
+   "p02.t01",
+   "p02.t02",
+   "p02.t03",
+   "p02.t04",
+   "p02.t05",
+   "p02.t06",
+   "p02.t07",
+   "p02.t08",
+   "p02.t09",
+   "p02.t10",
+   "p02.t11",
+   "p02.t12",
+   "p02.t13",
+   "p02.t14",
+   "p02.c1",
+   "p02.c2",
+   "p02.c3",
+   "p02.d1",
+   "p02.d2",
+   "p02.r",
+   "p02.r"
+  ],
+  [
+   "p03.t01",
+   "p03.t02",
+   "p03.t03",
+   "p03.t04",
+   "p03.t05",
+   "p03.t06",
+   "p03.t07",
+   "p03.t08",
+   "p03.t09",
+   "p03.t10",
+   "p03.t11",
+   "p03.t12",
+   "p03.t13",
+   "p03.t14",
+   "p03.c1",
+   "p03.c2",
+   "p03.c3",
+   "p03.d1",
+   "p03.d2",
+   "p03.r",
+   "p03.r"
+  ],
+  [
+   "p04.t01",
+   "p04.t02",
+   "p04.t03",
+   "p04.t04",
+   "p04.t05",
+   "p04.t06",
+   "p04.t07",
+   "p04.t08",
+   "p04.t09",
+   "p04.t10",
+   "p04.t11",
+   "p04.t12",
+   "p04.t13",
+   "p04.t14",
+   "p04.c1",
+   "p04.c2",
+   "p04.c3",
+   "p04.d1",
+   "p04.d2",
+   "p04.r",
+   "p04.r"
+  ],
+  [
+   "p05.t01",
+   "p05.t02",
+   "p05.t03",
+   "p05.t04",
+   "p05.t05",
+   "p05.t06",
+   "p05.t07",
+   "p05.t08",
+   "p05.t09",
+   "p05.t10",
+   "p05.t11",
+   "p05.t12",
+   "p05.t13",
+   "p05.t14",
+   "p05.c1",
+   "p05.c2",
+   "p05.c3",
+   "p05.d1",
+   "p05.d2",
+   "p05.r",
+   "p05.r"
+  ],
+  [
+   "p06.t01",
+   "p06.t02",
+   "p06.t03",
+   "p06.t04",
+   "p06.t05",
+   "p06.t06",
+   "p06.t07",
+   "p06.t08",
+   "p06.t09",
+   "p06.t10",
+   "p06.t11",
+   "p06.t12",
+   "p06.t13",
+   "p06.t14",
+   "p06.c1",
+   "p06.c2",
+   "p06.c3",
+   "p06.d1",
+   "p06.d2",
+   "p06.r",
+   "p06.r"
+  ],
+  [
+   "p07.t01",
+   "p07.t02",
+   "p07.t03",
+   "p07.t04",
+   "p07.t05",
+   "p07.t06",
+   "p07.t07",
+   "p07.t08",
+   "p07.t09",
+   "p07.t10",
+   "p07.t11",
+   "p07.t12",
+   "p07.t13",
+   "p07.t14",
+   "p07.c1",
+   "p07.c2",
+   "p07.c3",
+   "p07.d1",
+   "p07.d2",
+   "p07.r",
+   "p07.r"
+  ],
+  [
+   "p08.t01",
+   "p08.t02",
+   "p08.t03",
+   "p08.t04",
+   "p08.t05",
+   "p08.t06",
+   "p08.t07",
+   "p08.t08",
+   "p08.t09",
+   "p08.t10",
+   "p08.t11",
+   "p08.t12",
+   "p08.t13",
+   "p08.t14",
+   "p08.c1",
+   "p08.c2",
+   "p08.c3",
+   "p08.d1",
+   "p08.d2",
+   "p08.r",
+   "p08.r"
+  ],
+  [
+   "p09.t01",
+   "p09.t02",
+   "p09.t03",
+   "p09.t04",
+   "p09.t05",
+   "p09.t06",
+   "p09.t07",
+   "p09.t08",
+   "p09.t09",
+   "p09.t10",
+   "p09.t11",
+   "p09.t12",
+   "p09.t13",
+   "p09.t14",
+   "p09.c1",
+   "p09.c2",
+   "p09.c3",
+   "p09.d1",
+   "p09.d2",
+   "p09.r",
+   "p09.r"
+  ],
+  [
+   "p10.t01",
+   "p10.t02",
+   "p10.t03",
+   "p10.t04",
+   "p10.t05",
+   "p10.t06",
+   "p10.t07",
+   "p10.t08",
+   "p10.t09",
+   "p10.t10",
+   "p10.t11",
+   "p10.t12",
+   "p10.t13",
+   "p10.t14",
+   "p10.c1",
+   "p10.c2",
+   "p10.c3",
+   "p10.d1",
+   "p10.d2",
+   "p10.r",
+   "p10.r"
+  ]
+ ],
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 1",
+   "name": "p01.t01",
+   "object": 17,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 17,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 1",
+   "name": "p01.t02",
+   "object": 19,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 19,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 1",
+   "name": "p01.t03",
+   "object": 21,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 21,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 1",
+   "name": "p01.t04",
+   "object": 23,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 23,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 1",
+   "name": "p01.t05",
+   "object": 25,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 25,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 1",
+   "name": "p01.t06",
+   "object": 27,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 27,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 1",
+   "name": "p01.t07",
+   "object": 29,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 29,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 1",
+   "name": "p01.t08",
+   "object": 31,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 31,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 1",
+   "name": "p01.t09",
+   "object": 33,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 33,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 1",
+   "name": "p01.t10",
+   "object": 35,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 35,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 1",
+   "name": "p01.t11",
+   "object": 37,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 37,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 1",
+   "name": "p01.t12",
+   "object": 39,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 39,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 1",
+   "name": "p01.t13",
+   "object": 41,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 41,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 1",
+   "name": "p01.t14",
+   "object": 43,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 43,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p01.c1",
+   "object": 46,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 46,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p01.c2",
+   "object": 49,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 49,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p01.c3",
+   "object": 52,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 52,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p01.d1",
+   "object": 54,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 54,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p01.d2",
+   "object": 56,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 56,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p01.r",
+   "object": 61,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 62,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 0,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 63,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 2",
+   "name": "p02.t01",
+   "object": 66,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 66,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 2",
+   "name": "p02.t02",
+   "object": 68,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 68,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 2",
+   "name": "p02.t03",
+   "object": 70,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 70,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 2",
+   "name": "p02.t04",
+   "object": 72,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 72,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 2",
+   "name": "p02.t05",
+   "object": 74,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 74,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 2",
+   "name": "p02.t06",
+   "object": 76,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 76,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 2",
+   "name": "p02.t07",
+   "object": 78,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 78,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 2",
+   "name": "p02.t08",
+   "object": 80,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 80,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 2",
+   "name": "p02.t09",
+   "object": 82,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 82,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 2",
+   "name": "p02.t10",
+   "object": 84,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 84,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 2",
+   "name": "p02.t11",
+   "object": 86,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 86,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 2",
+   "name": "p02.t12",
+   "object": 88,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 88,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 2",
+   "name": "p02.t13",
+   "object": 90,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 90,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 2",
+   "name": "p02.t14",
+   "object": 92,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 92,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p02.c1",
+   "object": 95,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 95,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p02.c2",
+   "object": 98,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 98,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p02.c3",
+   "object": 101,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 101,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p02.d1",
+   "object": 103,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 103,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p02.d2",
+   "object": 105,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 105,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p02.r",
+   "object": 110,
+   "widgets": [
+    {
+     "page": 1,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 111,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 1,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 112,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 3",
+   "name": "p03.t01",
+   "object": 115,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 115,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 3",
+   "name": "p03.t02",
+   "object": 117,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 117,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 3",
+   "name": "p03.t03",
+   "object": 119,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 119,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 3",
+   "name": "p03.t04",
+   "object": 121,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 121,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 3",
+   "name": "p03.t05",
+   "object": 123,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 123,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 3",
+   "name": "p03.t06",
+   "object": 125,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 125,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 3",
+   "name": "p03.t07",
+   "object": 127,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 127,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 3",
+   "name": "p03.t08",
+   "object": 129,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 129,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 3",
+   "name": "p03.t09",
+   "object": 131,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 131,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 3",
+   "name": "p03.t10",
+   "object": 133,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 133,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 3",
+   "name": "p03.t11",
+   "object": 135,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 135,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 3",
+   "name": "p03.t12",
+   "object": 137,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 137,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 3",
+   "name": "p03.t13",
+   "object": 139,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 139,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 3",
+   "name": "p03.t14",
+   "object": 141,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 141,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p03.c1",
+   "object": 144,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 144,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p03.c2",
+   "object": 147,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 147,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p03.c3",
+   "object": 150,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 150,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p03.d1",
+   "object": 152,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 152,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p03.d2",
+   "object": 154,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 154,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p03.r",
+   "object": 159,
+   "widgets": [
+    {
+     "page": 2,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 160,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 2,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 161,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 4",
+   "name": "p04.t01",
+   "object": 164,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 164,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 4",
+   "name": "p04.t02",
+   "object": 166,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 166,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 4",
+   "name": "p04.t03",
+   "object": 168,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 168,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 4",
+   "name": "p04.t04",
+   "object": 170,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 170,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 4",
+   "name": "p04.t05",
+   "object": 172,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 172,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 4",
+   "name": "p04.t06",
+   "object": 174,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 174,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 4",
+   "name": "p04.t07",
+   "object": 176,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 176,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 4",
+   "name": "p04.t08",
+   "object": 178,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 178,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 4",
+   "name": "p04.t09",
+   "object": 180,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 180,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 4",
+   "name": "p04.t10",
+   "object": 182,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 182,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 4",
+   "name": "p04.t11",
+   "object": 184,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 184,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 4",
+   "name": "p04.t12",
+   "object": 186,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 186,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 4",
+   "name": "p04.t13",
+   "object": 188,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 188,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 4",
+   "name": "p04.t14",
+   "object": 190,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 190,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p04.c1",
+   "object": 193,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 193,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p04.c2",
+   "object": 196,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 196,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p04.c3",
+   "object": 199,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 199,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p04.d1",
+   "object": 201,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 201,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p04.d2",
+   "object": 203,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 203,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p04.r",
+   "object": 208,
+   "widgets": [
+    {
+     "page": 3,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 209,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 3,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 210,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 5",
+   "name": "p05.t01",
+   "object": 213,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 213,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 5",
+   "name": "p05.t02",
+   "object": 215,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 215,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 5",
+   "name": "p05.t03",
+   "object": 217,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 217,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 5",
+   "name": "p05.t04",
+   "object": 219,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 219,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 5",
+   "name": "p05.t05",
+   "object": 221,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 221,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 5",
+   "name": "p05.t06",
+   "object": 223,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 223,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 5",
+   "name": "p05.t07",
+   "object": 225,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 225,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 5",
+   "name": "p05.t08",
+   "object": 227,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 227,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 5",
+   "name": "p05.t09",
+   "object": 229,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 229,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 5",
+   "name": "p05.t10",
+   "object": 231,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 231,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 5",
+   "name": "p05.t11",
+   "object": 233,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 233,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 5",
+   "name": "p05.t12",
+   "object": 235,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 235,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 5",
+   "name": "p05.t13",
+   "object": 237,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 237,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 5",
+   "name": "p05.t14",
+   "object": 239,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 239,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p05.c1",
+   "object": 242,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 242,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p05.c2",
+   "object": 245,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 245,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p05.c3",
+   "object": 248,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 248,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p05.d1",
+   "object": 250,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 250,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p05.d2",
+   "object": 252,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 252,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p05.r",
+   "object": 257,
+   "widgets": [
+    {
+     "page": 4,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 258,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 4,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 259,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 6",
+   "name": "p06.t01",
+   "object": 262,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 262,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 6",
+   "name": "p06.t02",
+   "object": 264,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 264,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 6",
+   "name": "p06.t03",
+   "object": 266,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 266,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 6",
+   "name": "p06.t04",
+   "object": 268,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 268,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 6",
+   "name": "p06.t05",
+   "object": 270,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 270,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 6",
+   "name": "p06.t06",
+   "object": 272,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 272,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 6",
+   "name": "p06.t07",
+   "object": 274,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 274,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 6",
+   "name": "p06.t08",
+   "object": 276,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 276,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 6",
+   "name": "p06.t09",
+   "object": 278,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 278,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 6",
+   "name": "p06.t10",
+   "object": 280,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 280,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 6",
+   "name": "p06.t11",
+   "object": 282,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 282,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 6",
+   "name": "p06.t12",
+   "object": 284,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 284,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 6",
+   "name": "p06.t13",
+   "object": 286,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 286,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 6",
+   "name": "p06.t14",
+   "object": 288,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 288,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p06.c1",
+   "object": 291,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 291,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p06.c2",
+   "object": 294,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 294,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p06.c3",
+   "object": 297,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 297,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p06.d1",
+   "object": 299,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 299,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p06.d2",
+   "object": 301,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 301,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p06.r",
+   "object": 306,
+   "widgets": [
+    {
+     "page": 5,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 307,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 5,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 308,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 7",
+   "name": "p07.t01",
+   "object": 311,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 311,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 7",
+   "name": "p07.t02",
+   "object": 313,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 313,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 7",
+   "name": "p07.t03",
+   "object": 315,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 315,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 7",
+   "name": "p07.t04",
+   "object": 317,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 317,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 7",
+   "name": "p07.t05",
+   "object": 319,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 319,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 7",
+   "name": "p07.t06",
+   "object": 321,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 321,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 7",
+   "name": "p07.t07",
+   "object": 323,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 323,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 7",
+   "name": "p07.t08",
+   "object": 325,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 325,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 7",
+   "name": "p07.t09",
+   "object": 327,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 327,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 7",
+   "name": "p07.t10",
+   "object": 329,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 329,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 7",
+   "name": "p07.t11",
+   "object": 331,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 331,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 7",
+   "name": "p07.t12",
+   "object": 333,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 333,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 7",
+   "name": "p07.t13",
+   "object": 335,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 335,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 7",
+   "name": "p07.t14",
+   "object": 337,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 337,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p07.c1",
+   "object": 340,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 340,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p07.c2",
+   "object": 343,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 343,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p07.c3",
+   "object": 346,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 346,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p07.d1",
+   "object": 348,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 348,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p07.d2",
+   "object": 350,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 350,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p07.r",
+   "object": 355,
+   "widgets": [
+    {
+     "page": 6,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 356,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 6,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 357,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 8",
+   "name": "p08.t01",
+   "object": 360,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 360,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 8",
+   "name": "p08.t02",
+   "object": 362,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 362,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 8",
+   "name": "p08.t03",
+   "object": 364,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 364,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 8",
+   "name": "p08.t04",
+   "object": 366,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 366,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 8",
+   "name": "p08.t05",
+   "object": 368,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 368,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 8",
+   "name": "p08.t06",
+   "object": 370,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 370,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 8",
+   "name": "p08.t07",
+   "object": 372,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 372,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 8",
+   "name": "p08.t08",
+   "object": 374,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 374,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 8",
+   "name": "p08.t09",
+   "object": 376,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 376,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 8",
+   "name": "p08.t10",
+   "object": 378,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 378,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 8",
+   "name": "p08.t11",
+   "object": 380,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 380,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 8",
+   "name": "p08.t12",
+   "object": 382,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 382,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 8",
+   "name": "p08.t13",
+   "object": 384,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 384,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 8",
+   "name": "p08.t14",
+   "object": 386,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 386,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p08.c1",
+   "object": 389,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 389,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p08.c2",
+   "object": 392,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 392,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p08.c3",
+   "object": 395,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 395,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p08.d1",
+   "object": 397,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 397,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p08.d2",
+   "object": 399,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 399,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p08.r",
+   "object": 404,
+   "widgets": [
+    {
+     "page": 7,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 405,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 7,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 406,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 9",
+   "name": "p09.t01",
+   "object": 409,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 409,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 9",
+   "name": "p09.t02",
+   "object": 411,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 411,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 9",
+   "name": "p09.t03",
+   "object": 413,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 413,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 9",
+   "name": "p09.t04",
+   "object": 415,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 415,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 9",
+   "name": "p09.t05",
+   "object": 417,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 417,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 9",
+   "name": "p09.t06",
+   "object": 419,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 419,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 9",
+   "name": "p09.t07",
+   "object": 421,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 421,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 9",
+   "name": "p09.t08",
+   "object": 423,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 423,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 9",
+   "name": "p09.t09",
+   "object": 425,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 425,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 9",
+   "name": "p09.t10",
+   "object": 427,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 427,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 9",
+   "name": "p09.t11",
+   "object": 429,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 429,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 9",
+   "name": "p09.t12",
+   "object": 431,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 431,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 9",
+   "name": "p09.t13",
+   "object": 433,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 433,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 9",
+   "name": "p09.t14",
+   "object": 435,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 435,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p09.c1",
+   "object": 438,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 438,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p09.c2",
+   "object": 441,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 441,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p09.c3",
+   "object": 444,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 444,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p09.d1",
+   "object": 446,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 446,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p09.d2",
+   "object": 448,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 448,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p09.r",
+   "object": 453,
+   "widgets": [
+    {
+     "page": 8,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 454,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 8,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 455,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 1 of page 10",
+   "name": "p10.t01",
+   "object": 458,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      770,
+      280,
+      788
+     ],
+     "object": 458,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 2 of page 10",
+   "name": "p10.t02",
+   "object": 460,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      730,
+      280,
+      748
+     ],
+     "object": 460,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 3 of page 10",
+   "name": "p10.t03",
+   "object": 462,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      690,
+      280,
+      708
+     ],
+     "object": 462,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 4 of page 10",
+   "name": "p10.t04",
+   "object": 464,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      650,
+      280,
+      668
+     ],
+     "object": 464,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 5 of page 10",
+   "name": "p10.t05",
+   "object": 466,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      610,
+      280,
+      628
+     ],
+     "object": 466,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 6 of page 10",
+   "name": "p10.t06",
+   "object": 468,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      570,
+      280,
+      588
+     ],
+     "object": 468,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 7 of page 10",
+   "name": "p10.t07",
+   "object": 470,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      530,
+      280,
+      548
+     ],
+     "object": 470,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 8 of page 10",
+   "name": "p10.t08",
+   "object": 472,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      770,
+      550,
+      788
+     ],
+     "object": 472,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 9 of page 10",
+   "name": "p10.t09",
+   "object": 474,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      730,
+      550,
+      748
+     ],
+     "object": 474,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 10 of page 10",
+   "name": "p10.t10",
+   "object": 476,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      690,
+      550,
+      708
+     ],
+     "object": 476,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 11 of page 10",
+   "name": "p10.t11",
+   "object": 478,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      650,
+      550,
+      668
+     ],
+     "object": 478,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 12 of page 10",
+   "name": "p10.t12",
+   "object": 480,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      610,
+      550,
+      628
+     ],
+     "object": 480,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 13 of page 10",
+   "name": "p10.t13",
+   "object": 482,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      570,
+      550,
+      588
+     ],
+     "object": 482,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "tooltip": "Field 14 of page 10",
+   "name": "p10.t14",
+   "object": 484,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      530,
+      550,
+      548
+     ],
+     "object": 484,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p10.c1",
+   "object": 487,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      480,
+      56,
+      496
+     ],
+     "object": 487,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p10.c2",
+   "object": 490,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      160,
+      480,
+      176,
+      496
+     ],
+     "object": 490,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "checkbox",
+   "ft": "Btn",
+   "flags": 0,
+   "value": "Off",
+   "default": null,
+   "style": "check",
+   "export": "Yes",
+   "display": null,
+   "name": "p10.c3",
+   "object": 493,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      280,
+      480,
+      296,
+      496
+     ],
+     "object": 493,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "Yes",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p10.d1",
+   "object": 495,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      430,
+      280,
+      448
+     ],
+     "object": 495,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "combo",
+   "ft": "Ch",
+   "flags": 131072,
+   "value": "",
+   "default": null,
+   "options": [
+    [
+     "one",
+     "one"
+    ],
+    [
+     "two",
+     "two"
+    ],
+    [
+     "three",
+     "three"
+    ]
+   ],
+   "display": [],
+   "name": "p10.d2",
+   "object": 497,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      310,
+      430,
+      550,
+      448
+     ],
+     "object": 497,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "radio",
+   "ft": "Btn",
+   "flags": 32768,
+   "value": "Off",
+   "default": null,
+   "exports": [
+    "x",
+    "y"
+   ],
+   "display": null,
+   "name": "p10.r",
+   "object": 502,
+   "widgets": [
+    {
+     "page": 9,
+     "rect": [
+      40,
+      390,
+      56,
+      406
+     ],
+     "object": 503,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "x",
+      "Off"
+     ]
+    },
+    {
+     "page": 9,
+     "rect": [
+      100,
+      390,
+      116,
+      406
+     ],
+     "object": 504,
+     "appearance": true,
+     "state": "Off",
+     "states": [
+      "y",
+      "Off"
+     ]
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

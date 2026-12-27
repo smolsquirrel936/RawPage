@@ -151,3 +151,27 @@
 - **PDFium** 153.0.8009.0
 - **Images regenerated** 9 (filtered on `export/paper`)
 - **Reason** Stage 8 guide I-57, I-58, I-62, I-63 (M-06): first capture of export/paper.pdf's three pages, each looked at before it was kept; additions only
+
+## 2026-12-27T05:52:11Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 78 (filtered on `forms/`)
+- **Reason** Stage 9 T1 (D9-38, guide A-02): first capture of the twenty-five form fixtures, every page looked at before it was kept; additions only
+
+## 2026-12-27T05:54:11Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 6 (filtered on `forms/hierarchy`)
+- **Reason** Stage 9 T1 (D9-38, guide A-02): hierarchy.pdf's inherited-DA fields drawn in their /DA's blue; looked at before it was kept
+
+## 2026-12-27T05:55:35Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 3 (filtered on `forms/fields-200`)
+- **Reason** Stage 9 T1 (D9-38, guide A-02): fields-200.pdf's combo boxes and radio group captioned for the walk; looked at before it was kept
+
+## 2026-12-27T05:57:02Z
+
+- **PDFium** 153.0.8009.0
+- **Images regenerated** 3 (filtered on `forms/barcode`)
+- **Reason** Stage 9 T1 (D9-38, guide A-02): barcode.pdf's field captioned; looked at before it was kept

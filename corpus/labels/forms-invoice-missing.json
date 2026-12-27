@@ -1,0 +1,891 @@
+{
+ "file": "forms/invoice-missing.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "id": "CB14CB17734AB29777E534E81D198C7D",
+ "needAppearances": false,
+ "co": [
+  "line1",
+  "line2",
+  "line3",
+  "subtotal",
+  "tax",
+  "total"
+ ],
+ "tabs": [
+  null
+ ],
+ "annotsOrder": [
+  [
+   "qty1",
+   "price1",
+   "line1",
+   "qty2",
+   "price2",
+   "line2",
+   "qty3",
+   "price3",
+   "line3",
+   "subtotal",
+   "tax",
+   "total",
+   "date",
+   "discount"
+  ]
+ ],
+ "calculations": {
+  "rule": "D9-18: each input set applied to the saved values, then every /CO field once, in /CO order",
+  "taxRate": "0.1 for any clock in 2026 or later (the document-level taxRate)",
+  "reads": {
+   "line1": [
+    "qty1",
+    "price1"
+   ],
+   "line2": [
+    "qty2",
+    "price2"
+   ],
+   "line3": [
+    "qty3",
+    "price3"
+   ],
+   "subtotal": [
+    "line1",
+    "line2",
+    "line3",
+    "line4"
+   ],
+   "tax": [
+    "subtotal"
+   ],
+   "total": [
+    "subtotal",
+    "tax"
+   ]
+  },
+  "dependencyOrder": [
+   "line1",
+   "line2",
+   "line3",
+   "subtotal",
+   "tax",
+   "total"
+  ],
+  "co": [
+   "line1",
+   "line2",
+   "line3",
+   "subtotal",
+   "tax",
+   "total"
+  ],
+  "runsBeforeWhatItReads": [],
+  "cycle": [],
+  "missing": [
+   "line4"
+  ],
+  "unlisted": [],
+  "inputSets": [
+   {
+    "inputs": {
+     "qty1": "2",
+     "price1": "12.5",
+     "qty2": "1",
+     "price2": "40",
+     "qty3": "",
+     "price3": ""
+    },
+    "values": {
+     "line1": {
+      "value": "25",
+      "display": "$25.00"
+     },
+     "line2": {
+      "value": "40",
+      "display": "$40.00"
+     },
+     "line3": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "subtotal": {
+      "value": "65",
+      "display": "$65.00"
+     },
+     "tax": {
+      "value": "6.5",
+      "display": "$6.50"
+     },
+     "total": {
+      "value": "71.5",
+      "display": "$71.50"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "1250",
+     "price1": "10",
+     "qty2": "",
+     "price2": "",
+     "qty3": "",
+     "price3": ""
+    },
+    "values": {
+     "line1": {
+      "value": "12500",
+      "display": "$12,500.00"
+     },
+     "line2": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "line3": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "subtotal": {
+      "value": "12500",
+      "display": "$12,500.00"
+     },
+     "tax": {
+      "value": "1250",
+      "display": "$1,250.00"
+     },
+     "total": {
+      "value": "13750",
+      "display": "$13,750.00"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "3",
+     "price1": "19.99",
+     "qty2": "2",
+     "price2": "5.25",
+     "qty3": "7",
+     "price3": "1.1"
+    },
+    "values": {
+     "line1": {
+      "value": "59.97",
+      "display": "$59.97"
+     },
+     "line2": {
+      "value": "10.5",
+      "display": "$10.50"
+     },
+     "line3": {
+      "value": "7.700000000000001",
+      "display": "$7.70"
+     },
+     "subtotal": {
+      "value": "78.17",
+      "display": "$78.17"
+     },
+     "tax": {
+      "value": "7.817",
+      "display": "$7.82"
+     },
+     "total": {
+      "value": "85.987",
+      "display": "$85.99"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "",
+     "price1": "",
+     "qty2": "",
+     "price2": "",
+     "qty3": "",
+     "price3": ""
+    },
+    "values": {
+     "line1": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "line2": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "line3": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "subtotal": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "tax": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "total": {
+      "value": "0",
+      "display": "$0.00"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "10",
+     "price1": "0.33",
+     "qty2": "",
+     "price2": "",
+     "qty3": "",
+     "price3": ""
+    },
+    "values": {
+     "line1": {
+      "value": "3.3000000000000003",
+      "display": "$3.30"
+     },
+     "line2": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "line3": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "subtotal": {
+      "value": "3.3000000000000003",
+      "display": "$3.30"
+     },
+     "tax": {
+      "value": "0.33000000000000007",
+      "display": "$0.33"
+     },
+     "total": {
+      "value": "3.6300000000000003",
+      "display": "$3.63"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "1",
+     "price1": "999.99",
+     "qty2": "1",
+     "price2": "0.01",
+     "qty3": "",
+     "price3": ""
+    },
+    "values": {
+     "line1": {
+      "value": "999.99",
+      "display": "$999.99"
+     },
+     "line2": {
+      "value": "0.01",
+      "display": "$0.01"
+     },
+     "line3": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "subtotal": {
+      "value": "1000",
+      "display": "$1,000.00"
+     },
+     "tax": {
+      "value": "100",
+      "display": "$100.00"
+     },
+     "total": {
+      "value": "1100",
+      "display": "$1,100.00"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "4",
+     "price1": "",
+     "qty2": "",
+     "price2": "8",
+     "qty3": "6",
+     "price3": "2.75"
+    },
+    "values": {
+     "line1": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "line2": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "line3": {
+      "value": "16.5",
+      "display": "$16.50"
+     },
+     "subtotal": {
+      "value": "16.5",
+      "display": "$16.50"
+     },
+     "tax": {
+      "value": "1.6500000000000001",
+      "display": "$1.65"
+     },
+     "total": {
+      "value": "18.15",
+      "display": "$18.15"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "100",
+     "price1": "100",
+     "qty2": "100",
+     "price2": "100",
+     "qty3": "100",
+     "price3": "100"
+    },
+    "values": {
+     "line1": {
+      "value": "10000",
+      "display": "$10,000.00"
+     },
+     "line2": {
+      "value": "10000",
+      "display": "$10,000.00"
+     },
+     "line3": {
+      "value": "10000",
+      "display": "$10,000.00"
+     },
+     "subtotal": {
+      "value": "30000",
+      "display": "$30,000.00"
+     },
+     "tax": {
+      "value": "3000",
+      "display": "$3,000.00"
+     },
+     "total": {
+      "value": "33000",
+      "display": "$33,000.00"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "9999",
+     "price1": "1.23",
+     "qty2": "",
+     "price2": "",
+     "qty3": "",
+     "price3": ""
+    },
+    "values": {
+     "line1": {
+      "value": "12298.77",
+      "display": "$12,298.77"
+     },
+     "line2": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "line3": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "subtotal": {
+      "value": "12298.77",
+      "display": "$12,298.77"
+     },
+     "tax": {
+      "value": "1229.8770000000002",
+      "display": "$1,229.88"
+     },
+     "total": {
+      "value": "13528.647",
+      "display": "$13,528.65"
+     }
+    }
+   },
+   {
+    "inputs": {
+     "qty1": "5",
+     "price1": "2.4",
+     "qty2": "5",
+     "price2": "2.6",
+     "qty3": "",
+     "price3": ""
+    },
+    "values": {
+     "line1": {
+      "value": "12",
+      "display": "$12.00"
+     },
+     "line2": {
+      "value": "13",
+      "display": "$13.00"
+     },
+     "line3": {
+      "value": "0",
+      "display": "$0.00"
+     },
+     "subtotal": {
+      "value": "25",
+      "display": "$25.00"
+     },
+     "tax": {
+      "value": "2.5",
+      "display": "$2.50"
+     },
+     "total": {
+      "value": "27.5",
+      "display": "$27.50"
+     }
+    }
+   }
+  ],
+  "missingRule": "the missing field counts as empty and is reported (the plan's D9-18 as drafted); what Acrobat does is read at the guide's M-02"
+ },
+ "documentScripts": {
+  "taxRate": "function taxRate(d) { return d.getFullYear() >= 2026 ? 0.1 : 0.08; }"
+ },
+ "fields": [
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "2",
+   "default": null,
+   "display": [
+    "2"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "qty1",
+   "object": 8,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      60,
+      714,
+      180,
+      732
+     ],
+     "object": 8,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFNumber_Keystroke(0, 0, 0, 0, \"\", true);",
+    "F": "AFNumber_Format(0, 0, 0, 0, \"\", true);",
+    "V": "AFRange_Validate(true, 0, true, 10000);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "12.5",
+   "default": null,
+   "display": [
+    "$12.50"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "price1",
+   "object": 10,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      714,
+      320,
+      732
+     ],
+     "object": 10,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFNumber_Keystroke(2, 0, 0, 0, \"$\", true);",
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "25",
+   "default": null,
+   "display": [
+    "$25.00"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "line1",
+   "object": 12,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      714,
+      460,
+      732
+     ],
+     "object": 12,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);",
+    "C": "AFSimple_Calculate(\"PRD\", new Array (\"qty1\", \"price1\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "1",
+   "default": null,
+   "display": [
+    "1"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "qty2",
+   "object": 14,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      60,
+      688,
+      180,
+      706
+     ],
+     "object": 14,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFNumber_Keystroke(0, 0, 0, 0, \"\", true);",
+    "F": "AFNumber_Format(0, 0, 0, 0, \"\", true);",
+    "V": "AFRange_Validate(true, 0, true, 10000);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "40",
+   "default": null,
+   "display": [
+    "$40.00"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "price2",
+   "object": 16,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      688,
+      320,
+      706
+     ],
+     "object": 16,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFNumber_Keystroke(2, 0, 0, 0, \"$\", true);",
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "40",
+   "default": null,
+   "display": [
+    "$40.00"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "line2",
+   "object": 18,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      688,
+      460,
+      706
+     ],
+     "object": 18,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);",
+    "C": "AFSimple_Calculate(\"PRD\", new Array (\"qty2\", \"price2\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "qty3",
+   "object": 20,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      60,
+      662,
+      180,
+      680
+     ],
+     "object": 20,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFNumber_Keystroke(0, 0, 0, 0, \"\", true);",
+    "F": "AFNumber_Format(0, 0, 0, 0, \"\", true);",
+    "V": "AFRange_Validate(true, 0, true, 10000);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "price3",
+   "object": 22,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      662,
+      320,
+      680
+     ],
+     "object": 22,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "K": "AFNumber_Keystroke(2, 0, 0, 0, \"$\", true);",
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "0",
+   "default": null,
+   "display": [
+    "$0.00"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "line3",
+   "object": 24,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      662,
+      460,
+      680
+     ],
+     "object": 24,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);",
+    "C": "AFSimple_Calculate(\"PRD\", new Array (\"qty3\", \"price3\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "65",
+   "default": null,
+   "display": [
+    "$65.00"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "subtotal",
+   "object": 26,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      620,
+      460,
+      638
+     ],
+     "object": 26,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);",
+    "C": "AFSimple_Calculate(\"SUM\", new Array (\"line1\", \"line2\", \"line3\", \"line4\"));"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "6.5",
+   "default": null,
+   "display": [
+    "$6.50"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "tax",
+   "object": 28,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      594,
+      460,
+      612
+     ],
+     "object": 28,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);",
+    "C": "var d = new Date();\nevent.value = this.getField(\"subtotal\").value * taxRate(d);"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 1,
+   "value": "71.5",
+   "default": null,
+   "display": [
+    "$71.50"
+   ],
+   "maxLen": null,
+   "quadding": 2,
+   "name": "total",
+   "object": 30,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      568,
+      460,
+      586
+     ],
+     "object": 30,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFNumber_Format(2, 0, 0, 0, \"$\", true);",
+    "C": "/** BVCALC subtotal + tax EVCALC **/ event.value = AFMakeNumber(getField(\"subtotal\").value) + AFMakeNumber(getField(\"tax\").value)"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "2026-12-27",
+   "default": null,
+   "display": [
+    "2026-12-27"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "date",
+   "object": 32,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      100,
+      520,
+      220,
+      538
+     ],
+     "object": 32,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFDate_FormatEx(\"yyyy-mm-dd\");",
+    "K": "AFDate_KeystrokeEx(\"yyyy-mm-dd\");"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "0.05",
+   "default": null,
+   "display": [
+    "5.0%"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "discount",
+   "object": 34,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      300,
+      520,
+      380,
+      538
+     ],
+     "object": 34,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "F": "AFPercent_Format(1, 0);",
+    "K": "AFPercent_Keystroke(1, 0);"
+   }
+  }
+ ]
+}

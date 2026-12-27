@@ -1,0 +1,829 @@
+{
+ "file": "forms/actions.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 2,
+ "id": "49585AE70788A7356FB684F4B925B041",
+ "needAppearances": false,
+ "co": null,
+ "tabs": [
+  null,
+  null
+ ],
+ "annotsOrder": [
+  [
+   "goto",
+   "uri-https",
+   "uri-file",
+   "javascript",
+   "reset-all",
+   "reset-named",
+   "hide",
+   "submit-fdf",
+   "submit-xfdf",
+   "submit-html",
+   "submit-pdf",
+   "named-next",
+   "named-print",
+   "named-unmapped",
+   "import",
+   "launch",
+   "sound",
+   "movie",
+   "rendition",
+   "chain",
+   "triggers",
+   "name",
+   "email",
+   "log"
+  ],
+  []
+ ],
+ "buttons": [
+  {
+   "field": "goto",
+   "action": "GoTo",
+   "expect": "navigates to page 2"
+  },
+  {
+   "field": "uri-https",
+   "action": "URI",
+   "expect": "followed by D7-35(h)"
+  },
+  {
+   "field": "uri-file",
+   "action": "URI",
+   "expect": "refused by D7-35(h)"
+  },
+  {
+   "field": "javascript",
+   "action": "JavaScript",
+   "expect": "runs"
+  },
+  {
+   "field": "reset-all",
+   "action": "ResetForm",
+   "expect": "every field to its default"
+  },
+  {
+   "field": "reset-named",
+   "action": "ResetForm",
+   "expect": "name and email only"
+  },
+  {
+   "field": "hide",
+   "action": "Hide",
+   "expect": "hides email"
+  },
+  {
+   "field": "submit-fdf",
+   "action": "SubmitForm",
+   "expect": "validates, offers Export Data as FDF, sends nothing"
+  },
+  {
+   "field": "submit-xfdf",
+   "action": "SubmitForm",
+   "expect": "validates, offers Export Data as XFDF, sends nothing"
+  },
+  {
+   "field": "submit-html",
+   "action": "SubmitForm",
+   "expect": "validates, offers Export Data as XFDF (HTML form encoding has no file), sends nothing"
+  },
+  {
+   "field": "submit-pdf",
+   "action": "SubmitForm",
+   "expect": "validates, offers Save a Copy, sends nothing"
+  },
+  {
+   "field": "named-next",
+   "action": "Named",
+   "expect": "mapped: the next page"
+  },
+  {
+   "field": "named-print",
+   "action": "Named",
+   "expect": "mapped: print"
+  },
+  {
+   "field": "named-unmapped",
+   "action": "Named",
+   "expect": "not mapped: reported"
+  },
+  {
+   "field": "import",
+   "action": "ImportData",
+   "expect": "reported"
+  },
+  {
+   "field": "launch",
+   "action": "Launch",
+   "expect": "reported"
+  },
+  {
+   "field": "sound",
+   "action": "Sound",
+   "expect": "reported"
+  },
+  {
+   "field": "movie",
+   "action": "Movie",
+   "expect": "reported"
+  },
+  {
+   "field": "rendition",
+   "action": "Rendition",
+   "expect": "reported"
+  },
+  {
+   "field": "chain",
+   "action": "JavaScript",
+   "expect": "first, second, third logged in order"
+  }
+ ],
+ "triggers": [
+  "E",
+  "X",
+  "D",
+  "U",
+  "Fo",
+  "Bl"
+ ],
+ "fields": [
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "goto",
+   "layout": 0,
+   "display": null,
+   "name": "goto",
+   "object": 9,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      770,
+      170,
+      792
+     ],
+     "object": 9,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "uri-https",
+   "layout": 0,
+   "display": null,
+   "name": "uri-https",
+   "object": 11,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      742,
+      170,
+      764
+     ],
+     "object": 11,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "uri-file",
+   "layout": 0,
+   "display": null,
+   "name": "uri-file",
+   "object": 13,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      714,
+      170,
+      736
+     ],
+     "object": 13,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "javascript",
+   "layout": 0,
+   "display": null,
+   "name": "javascript",
+   "object": 15,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      686,
+      170,
+      708
+     ],
+     "object": 15,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "reset-all",
+   "layout": 0,
+   "display": null,
+   "name": "reset-all",
+   "object": 17,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      658,
+      170,
+      680
+     ],
+     "object": 17,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "reset-named",
+   "layout": 0,
+   "display": null,
+   "name": "reset-named",
+   "object": 19,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      630,
+      170,
+      652
+     ],
+     "object": 19,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "hide",
+   "layout": 0,
+   "display": null,
+   "name": "hide",
+   "object": 21,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      602,
+      170,
+      624
+     ],
+     "object": 21,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "submit-fdf",
+   "layout": 0,
+   "display": null,
+   "name": "submit-fdf",
+   "object": 23,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      574,
+      170,
+      596
+     ],
+     "object": 23,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "submit-xfdf",
+   "layout": 0,
+   "display": null,
+   "name": "submit-xfdf",
+   "object": 25,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      546,
+      170,
+      568
+     ],
+     "object": 25,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "submit-html",
+   "layout": 0,
+   "display": null,
+   "name": "submit-html",
+   "object": 27,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      518,
+      170,
+      540
+     ],
+     "object": 27,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "submit-pdf",
+   "layout": 0,
+   "display": null,
+   "name": "submit-pdf",
+   "object": 29,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      770,
+      320,
+      792
+     ],
+     "object": 29,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "named-next",
+   "layout": 0,
+   "display": null,
+   "name": "named-next",
+   "object": 31,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      742,
+      320,
+      764
+     ],
+     "object": 31,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "named-print",
+   "layout": 0,
+   "display": null,
+   "name": "named-print",
+   "object": 33,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      714,
+      320,
+      736
+     ],
+     "object": 33,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "named-unmapped",
+   "layout": 0,
+   "display": null,
+   "name": "named-unmapped",
+   "object": 35,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      686,
+      320,
+      708
+     ],
+     "object": 35,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "import",
+   "layout": 0,
+   "display": null,
+   "name": "import",
+   "object": 37,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      658,
+      320,
+      680
+     ],
+     "object": 37,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "launch",
+   "layout": 0,
+   "display": null,
+   "name": "launch",
+   "object": 39,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      630,
+      320,
+      652
+     ],
+     "object": 39,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "sound",
+   "layout": 0,
+   "display": null,
+   "name": "sound",
+   "object": 41,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      602,
+      320,
+      624
+     ],
+     "object": 41,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "movie",
+   "layout": 0,
+   "display": null,
+   "name": "movie",
+   "object": 43,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      574,
+      320,
+      596
+     ],
+     "object": 43,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "rendition",
+   "layout": 0,
+   "display": null,
+   "name": "rendition",
+   "object": 45,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      546,
+      320,
+      568
+     ],
+     "object": 45,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "pushbutton",
+   "ft": "Btn",
+   "flags": 65536,
+   "value": null,
+   "default": null,
+   "caption": "chain",
+   "layout": 0,
+   "display": null,
+   "name": "chain",
+   "object": 47,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      190,
+      518,
+      320,
+      540
+     ],
+     "object": 47,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "A": "(an action)"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "triggers",
+   "object": 49,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      340,
+      470,
+      540,
+      490
+     ],
+     "object": 49,
+     "appearance": true
+    }
+   ],
+   "actions": {
+    "E": "this.getField(\"log\").value += \"E\\n\";",
+    "X": "this.getField(\"log\").value += \"X\\n\";",
+    "D": "this.getField(\"log\").value += \"D\\n\";",
+    "U": "this.getField(\"log\").value += \"U\\n\";",
+    "Fo": "this.getField(\"log\").value += \"Fo\\n\";",
+    "Bl": "this.getField(\"log\").value += \"Bl\\n\";"
+   }
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "Ada",
+   "default": "",
+   "display": [
+    "Ada"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "name",
+   "object": 51,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      430,
+      190,
+      448
+     ],
+     "object": 51,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 0,
+   "value": "ada@example.com",
+   "default": "",
+   "display": [
+    "ada@example.com"
+   ],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "email",
+   "object": 53,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      200,
+      430,
+      350,
+      448
+     ],
+     "object": 53,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  },
+  {
+   "type": "text",
+   "ft": "Tx",
+   "flags": 4096,
+   "value": "",
+   "default": null,
+   "display": [],
+   "maxLen": null,
+   "quadding": 0,
+   "name": "log",
+   "object": 55,
+   "widgets": [
+    {
+     "page": 0,
+     "rect": [
+      40,
+      60,
+      540,
+      420
+     ],
+     "object": 55,
+     "appearance": true
+    }
+   ],
+   "actions": {}
+  }
+ ]
+}

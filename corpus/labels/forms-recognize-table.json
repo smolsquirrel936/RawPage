@@ -1,0 +1,175 @@
+{
+ "file": "forms/recognize-table.pdf",
+ "generator": "corpus/make-forms.py",
+ "units": "PDF points, page space",
+ "pages": 1,
+ "fields": [],
+ "recognize": [
+  {
+   "page": 0,
+   "rect": [
+    41,
+    717,
+    139,
+    737
+   ],
+   "type": "text",
+   "label": "Date, row 1"
+  },
+  {
+   "page": 0,
+   "rect": [
+    141,
+    717,
+    419,
+    737
+   ],
+   "type": "text",
+   "label": "Description, row 1"
+  },
+  {
+   "page": 0,
+   "rect": [
+    421,
+    717,
+    539,
+    737
+   ],
+   "type": "text",
+   "label": "Amount, row 1"
+  },
+  {
+   "page": 0,
+   "rect": [
+    41,
+    695,
+    139,
+    715
+   ],
+   "type": "text",
+   "label": "Date, row 2"
+  },
+  {
+   "page": 0,
+   "rect": [
+    141,
+    695,
+    419,
+    715
+   ],
+   "type": "text",
+   "label": "Description, row 2"
+  },
+  {
+   "page": 0,
+   "rect": [
+    421,
+    695,
+    539,
+    715
+   ],
+   "type": "text",
+   "label": "Amount, row 2"
+  },
+  {
+   "page": 0,
+   "rect": [
+    41,
+    673,
+    139,
+    693
+   ],
+   "type": "text",
+   "label": "Date, row 3"
+  },
+  {
+   "page": 0,
+   "rect": [
+    141,
+    673,
+    419,
+    693
+   ],
+   "type": "text",
+   "label": "Description, row 3"
+  },
+  {
+   "page": 0,
+   "rect": [
+    421,
+    673,
+    539,
+    693
+   ],
+   "type": "text",
+   "label": "Amount, row 3"
+  },
+  {
+   "page": 0,
+   "rect": [
+    41,
+    651,
+    139,
+    671
+   ],
+   "type": "text",
+   "label": "Date, row 4"
+  },
+  {
+   "page": 0,
+   "rect": [
+    141,
+    651,
+    419,
+    671
+   ],
+   "type": "text",
+   "label": "Description, row 4"
+  },
+  {
+   "page": 0,
+   "rect": [
+    421,
+    651,
+    539,
+    671
+   ],
+   "type": "text",
+   "label": "Amount, row 4"
+  },
+  {
+   "page": 0,
+   "rect": [
+    41,
+    629,
+    139,
+    649
+   ],
+   "type": "text",
+   "label": "Date, row 5"
+  },
+  {
+   "page": 0,
+   "rect": [
+    141,
+    629,
+    419,
+    649
+   ],
+   "type": "text",
+   "label": "Description, row 5"
+  },
+  {
+   "page": 0,
+   "rect": [
+    421,
+    629,
+    539,
+    649
+   ],
+   "type": "text",
+   "label": "Amount, row 5"
+  }
+ ],
+ "bars": "guide section 3.4: IoU >= 0.5; precision >= 0.90, recall >= 0.85, type right >= 0.90"
+}
