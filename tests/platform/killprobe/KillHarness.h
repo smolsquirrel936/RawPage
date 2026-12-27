@@ -90,6 +90,26 @@ inline void sleepOffTheTick(qint64 us)
     CloseHandle(timer);
 }
 
+// Raises a KILLED probe's priority class to above normal, so its end does not wait on a busy machine. Stage 8 guide I-40,
+// found 2026-12-27: a killed process ends when its LAST thread has run the process's teardown in the kernel, at that
+// thread's own priority -- and a probe that has printed holds a thread of `jscript9Legacy.dll` at BELOW NORMAL (relative
+// -1), started by the default printer's driver, which `QPrinter`'s constructor opens (*Microsoft Print to PDF*:
+// `PrintConfig.dll` evaluates its constraints in JScript). On a machine whose every processor is busy at normal priority
+// that thread runs only when Windows' balance-set manager lifts a thread starved for about 4 s: the print case's kills,
+// with 40 spinners on 32 processors, ended 0.7 ... 11.6 s after the kill against 50 ... 68 ms idle, and one read as CI's
+// did -- one thread left, Ready, priority 7, base 7, ended by 11.6 s with the kill's code. CI's priority 5 is that thread in
+// a process of the below-normal class. Above normal, it outranks every thread of the normal class and the below-normal.
+// Called AFTER `TerminateProcess`, so nothing the probe does before the kill runs at the raised priority. Returns
+// GetLastError when the call fails, 0 when it took.
+inline DWORD hurryTheEnd(qint64 pid)
+{
+    const HANDLE process = OpenProcess(PROCESS_SET_INFORMATION, FALSE, static_cast<DWORD>(pid));
+    if (process == nullptr) return GetLastError();
+    const DWORD error = SetPriorityClass(process, ABOVE_NORMAL_PRIORITY_CLASS) ? 0 : GetLastError();
+    CloseHandle(process);
+    return error;
+}
+
 // Whether the probe has written `line` whole -- read with `peek`, so `killProbe` still collects every line.
 inline bool hasWritten(QProcess& probe, const QByteArray& line)
 {
@@ -131,14 +151,17 @@ inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteA
     sleepOffTheTick(afterUs);
     QElapsedTimer sinceKill;
     sinceKill.start();
+    const qint64 pid = probe.processId();
     probe.kill();                                            // TerminateProcess
+    const DWORD hurried = hurryTheEnd(pid);                  // I-40: its teardown outranks a busy machine
     INFO("the probe's state " << probe.state() << ", error " << probe.error() << ": " << probe.errorString().toStdString());
     const bool finished = probe.waitForFinished(kKillEndsWithinMs);
     if (!finished && probe.state() != QProcess::Running) endedByItself("before the kill");
     INFO(standardErrorTail(probe));
     // ALIVE 10 s after its kill (Stage 8 guide I-40): what its threads were doing, `TerminateProcess` asked again, and whether
     // it ends by 60 s after the kill -- `StuckProcess.h` says why each. CI run 49613461329 read it: the kill HAD taken, one
-    // thread left, Ready and never given a processor on a loaded runner, the probe ending with the kill's code within 12 s.
+    // thread left, Ready and never given a processor on a loaded runner, the probe ending with the kill's code within 12 s --
+    // the print driver's below-normal JScript thread, reproduced 2026-12-27 and since met by `hurryTheEnd` above.
     // So a slow end is graded killed when it is ONE: the second `TerminateProcess` refused because the process was already
     // ending (a second that succeeds ends a probe the first never reached, with the same code), the kill's exit code, and an
     // end by 60 s. Anything else is a red with the whole report. A slow end that passes is said on lines starting
@@ -152,7 +175,9 @@ inline QList<QByteArray> killProbe(QProcess& probe, qint64 afterUs, const QByteA
         const std::string then = std::string("  then: ") + (endedLater ? "ended by " : "still running ") + std::to_string(endedBy)
                                  + " ms after the kill"
                                  + (endedLater ? ", code 0x" + QString::number(static_cast<uint>(probe.exitCode()), 16).toStdString()
-                                               : std::string());
+                                               : std::string())
+                                 + (hurried == 0 ? std::string("\n  its class was raised to above normal after the kill")
+                                                 : "\n  its class could not be raised after the kill, error " + std::to_string(hurried));
         if (!endedLater || !stuck.alreadyEnding || probe.exitCode() != kKilledExitCode)
             FAIL(stuck.text << then
                             << (stuck.alreadyEnding ? "" : "\n  the second TerminateProcess was not refused: the kill had not taken"));
