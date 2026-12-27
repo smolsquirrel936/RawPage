@@ -483,6 +483,76 @@ TEST_CASE("ActualText where a glyph cannot carry its text", "[8c][8c-A-16]")
         CHECK_FALSE(drawn.wholeLine);
     }
 
+    const auto spansIn = [](const std::string& content) {
+        std::size_t spans = 0;
+        for (std::size_t at = content.find("BDC"); at != std::string::npos; at = content.find("BDC", at + 1)) ++spans;
+        return spans;
+    };
+
+    // A left-to-right run in a script written without spaces wraps ONLY the clusters that need it (Stage 8c guide I-06:
+    // Acrobat's search finds no Thai word inside a span round the whole line, which is one run). `ตาราง น้ำ`: `น้ำ`, four
+    // glyphs, wrapped alone; `ตาราง` read through `/ToUnicode`. `น้ำ` above left SARA AA's glyph (half of SARA AM)
+    // carrying nothing, so `ตาราง`'s first use of it sets its mapping -- and is not wrapped for it.
+    const QString thai = QStringLiteral(u"\u0E15\u0E32\u0E23\u0E32\u0E07 \u0E19\u0E49\u0E33");
+    const Drawn line = writer.draw(thai);
+    {
+        INFO("a Thai line: " << thai.toStdString());
+        REQUIRE(line.spanned.size() == 1);
+        CHECK(line.spanned.front());
+        CHECK_FALSE(line.wholeLine);
+        CHECK(spansIn(line.content) == 1);
+        CHECK(line.content.find("/ActualText " + pdf::ops::hexTextString(QStringLiteral(u"\u0E19\u0E49\u0E33"))) != std::string::npos);
+        CHECK(line.content.find("/ActualText " + pdf::ops::hexTextString(thai)) == std::string::npos);
+        // `ตาราง`'s glyphs are shown before the span opens.
+        CHECK(line.content.find("TJ") < line.content.find("BDC"));
+        const ShapedRun& run = line.shaped.lines.front().runs.front();
+        for (const core::text::ShapedGlyph& g : run.glyphs) {
+            if (g.cluster != 1) continue;
+            const auto& unicode = writer.fonts.at(run.face->family())->unicode();
+            REQUIRE(unicode.count(g.glyph) == 1);
+            CHECK(unicode.at(g.glyph) == std::u16string(u"\u0E32"));
+        }
+    }
+
+    // In a script written WITH spaces the run is wrapped whole, as before I-06's fix: M-01's Hindi line, whose clusters
+    // of several glyphs (`ता`, `लि`, `का` ...) Acrobat's search did not find wrapped one by one -- in Edge's file either --
+    // and found wrapped whole.
+    const QString hindi = QStringLiteral(u"\u0915\u0943\u092A\u092F\u093E \u0924\u093E\u0932\u093F\u0915\u093E \u091C\u093E\u0901\u091A\u0947\u0902");
+    const Drawn devanagari = writer.draw(hindi);
+    {
+        INFO("a Hindi line: " << hindi.toStdString());
+        REQUIRE(devanagari.spanned.size() == 1);
+        CHECK(devanagari.spanned.front());
+        CHECK(spansIn(devanagari.content) == 1);
+        CHECK(devanagari.content.find("/ActualText " + pdf::ops::hexTextString(hindi)) != std::string::npos);
+    }
+
+    // A glyph whose mapping an earlier use set to something else needs a span too: HYPHEN-MINUS and HYPHEN are one
+    // glyph in Segoe UI (its `cmap`, read 2026-12-27), and the second use carries U+2010 -- a Latin run, so wrapped whole.
+    const QString hyphens = QStringLiteral(u"a-b\u2010c");
+    const Drawn twice = writer.draw(hyphens);
+    {
+        INFO("hyphen-minus, then hyphen");
+        REQUIRE(twice.spanned.size() == 1);
+        const ShapedRun& run = twice.shaped.lines.front().runs.front();
+        REQUIRE(run.glyphs.size() == 5);
+        REQUIRE(run.glyphs[1].glyph == run.glyphs[3].glyph);
+        CHECK(twice.spanned.front());
+        CHECK(spansIn(twice.content) == 1);
+        CHECK(twice.content.find("/ActualText " + pdf::ops::hexTextString(hyphens)) != std::string::npos);
+    }
+
+    // Each read back by the engine as written, in order.
+    pdf::ops::CollectedAppearanceObjects objects(3);
+    auto opened = openBytes(writer.pdf({line, devanagari, twice}, objects), "8c-A-16-clusters.pdf");
+    for (const auto& [page, drawn] : std::vector<std::pair<int, const Drawn*>>{{0, &line}, {1, &devanagari}, {2, &twice}}) {
+        QString read;
+        const core::text::PageTextModel model = extract(*opened, page);
+        for (const core::text::TextChar& c : model.chars()) read += QChar(static_cast<char16_t>(c.codepoint));
+        INFO("page " << page << " read back: " << read.toStdString());
+        CHECK(withoutSpaces(read).toStdString() == withoutSpaces(drawn->text).toStdString());
+    }
+
     // A line displayed out of logical order: wrapped ONCE, whole, its runs not wrapped inside it.
     const QString mixed = QStringLiteral(u"\u0645\u0631\u062D\u0628\u0627 Ali \u0628\u0627\u0644\u0639\u0627\u0644\u0645");
     const Drawn drawn = writer.draw(mixed);
@@ -490,9 +560,7 @@ TEST_CASE("ActualText where a glyph cannot carry its text", "[8c][8c-A-16]")
     REQUIRE(drawn.spanned.size() >= 3);
     for (const bool spanned : drawn.spanned) CHECK_FALSE(spanned);
     CHECK(drawn.content.find("/ActualText " + pdf::ops::hexTextString(mixed)) != std::string::npos);
-    std::size_t spans = 0;
-    for (std::size_t at = drawn.content.find("BDC"); at != std::string::npos; at = drawn.content.find("BDC", at + 1)) ++spans;
-    CHECK(spans == 1);
+    CHECK(spansIn(drawn.content) == 1);
 }
 
 TEST_CASE("the subset holds exactly the glyphs shown", "[8c][8c-A-17]")

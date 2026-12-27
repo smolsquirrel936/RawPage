@@ -27,9 +27,17 @@
 // A glyph that is ALONE in its cluster carries the cluster's characters -- `क्ष`'s one glyph carries all three, an
 // Arabic letter its one. A glyph in a cluster of SEVERAL carries the character the face's `cmap` maps to it, if one of
 // the cluster's does, else nothing (`น้ำ`'s four glyphs: the consonant, the tone mark and SARA AM's two halves). One
-// mapping per glyph: the first use sets it. So a run is wrapped in `/Span << /ActualText (...) >> BDC ... EMC`, its
-// characters in LOGICAL order, when its glyphs cannot give them back alone: a right-to-left run (its glyphs are in
-// display order), a cluster drawn by several glyphs, or a glyph whose mapping an earlier use set otherwise.
+// mapping per glyph: the first use that carries something sets it. Where glyphs cannot give their text back alone,
+// `/Span << /ActualText (...) >> BDC ... EMC` gives it, in LOGICAL order:
+//   - a right-to-left run (its glyphs are in display order) is wrapped WHOLE;
+//   - a left-to-right run needs a span where a cluster is drawn by several glyphs, or a glyph's mapping an earlier use
+//     set to something else. In a script WRITTEN WITHOUT SPACES (`spansByCluster`: Thai, Lao, Khmer, Myanmar) ONLY
+//     THOSE CLUSTERS are wrapped, each in its own span, the rest of the run read through `/ToUnicode`; in any other
+//     script the whole run is wrapped. Stage 8c guide I-06 (2026-12-27), Acrobat's search in an untagged file: a Thai
+//     line wrapped whole (it is one run) gives no word inside it, wrapped by cluster (Edge's shape) every word read --
+//     ตาราง, กรุณา, หน้า; a Hindi run wrapped whole gives its words (its span holds spaces), wrapped by cluster none --
+//     in Edge's file too. Only Thai and Devanagari were read; Lao, Khmer and Myanmar follow Thai as written without
+//     spaces.
 // AND A LINE whose runs are displayed out of their logical order -- a right-to-left paragraph holding a Latin word, a
 // left-to-right one holding two Arabic runs -- is wrapped WHOLE, its characters from its start to its ink's end in
 // logical order, and its runs are then not wrapped themselves (a span inside a span with `/ActualText` is ignored by
@@ -85,7 +93,7 @@ public:
     // glyph recorded as used. Empty for a run of another kind, or one with no glyph.
     // `spanAllowed` false: the caller has wrapped the whole line (`lineDisplayedOutOfOrder`), and no run is wrapped.
     std::string show(const core::text::ShapedRun& run, QStringView paragraph, double size, bool spanAllowed = true);
-    // Whether `show` wrapped its last run in `/ActualText`.
+    // Whether `show` wrapped its last run, or any cluster of it, in `/ActualText`.
     bool lastRunSpanned() const noexcept { return lastSpanned_; }
 
     bool empty() const noexcept { return widths_.empty(); }
@@ -117,6 +125,9 @@ private:
 // Whether `line`'s runs are displayed in another order than their logical one: then its text comes back from a reader
 // only through one `/ActualText` around the whole line.
 bool lineDisplayedOutOfOrder(const core::text::ShapedLine& line) noexcept;
+// Whether a left-to-right run of `script` is wrapped cluster by cluster rather than whole: a script written without
+// spaces between its words (Stage 8c guide I-06).
+bool spansByCluster(core::text::Script script) noexcept;
 
 // A PDF number as a content stream writes it: at most three decimals, no exponent, `0` for nothing.
 std::string pdfNumber3(double value);

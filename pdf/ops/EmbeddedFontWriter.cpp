@@ -145,6 +145,12 @@ std::string EmbeddedFont::baseFont() const
     return subsetTag(static_cast<long long>(seed), glyphs) + "+" + name;
 }
 
+bool spansByCluster(core::text::Script script) noexcept
+{
+    using core::text::Script;
+    return script == Script::Thai || script == Script::Lao || script == Script::Khmer || script == Script::Myanmar;
+}
+
 bool lineDisplayedOutOfOrder(const core::text::ShapedLine& line) noexcept
 {
     for (std::size_t i = 1; i < line.runs.size(); ++i)
@@ -168,18 +174,28 @@ std::string EmbeddedFont::show(const core::text::ShapedRun& run, QStringView par
     };
     std::map<int, int> glyphsIn;
     for (const core::text::ShapedGlyph& g : run.glyphs) ++glyphsIn[g.cluster];
+    const auto clusterText = [&](int start) {
+        const int end = std::min<int>(clusterEnd(start), static_cast<int>(paragraph.size()));
+        return start < end ? paragraph.mid(start, end - start) : QStringView();
+    };
 
-    bool span = run.rightToLeft();
+    // The run is wrapped WHOLE when its glyphs are not in logical order: right to left, or (never seen from HarfBuzz's
+    // default cluster level) a left-to-right run whose clusters go backwards. Otherwise, in a script written without
+    // spaces, only the clusters whose glyphs cannot give their text back alone are wrapped, each in its own span; in
+    // any other script the run is wrapped whole when one of them needs it (`spansByCluster`, Stage 8c guide I-06).
+    bool whole = run.rightToLeft();
+    for (std::size_t i = 1; i < run.glyphs.size(); ++i)
+        if (run.glyphs[i].cluster < run.glyphs[i - 1].cluster) whole = true;
+    std::set<int> needsSpan;   // cluster starts
     for (const core::text::ShapedGlyph& g : run.glyphs) {
         width(g.glyph);
         const int start = g.cluster;
-        const int end = std::min<int>(clusterEnd(start), static_cast<int>(paragraph.size()));
-        const QStringView text = start < end ? paragraph.mid(start, end - start) : QStringView();
+        const QStringView text = clusterText(start);
         std::u16string carries;
         if (glyphsIn[start] == 1) {
             carries.assign(reinterpret_cast<const char16_t*>(text.utf16()), static_cast<std::size_t>(text.size()));
         } else {
-            span = true;
+            needsSpan.insert(start);
             // A glyph of several: the cluster's character the face maps to it, if any.
             for (qsizetype i = 0; i < text.size(); ++i) {
                 char32_t c = text[i].unicode();
@@ -197,14 +213,25 @@ std::string EmbeddedFont::show(const core::text::ShapedRun& run, QStringView par
             }
         }
         const auto [at, fresh] = unicode_.emplace(g.glyph, carries);
-        if (!fresh && at->second != carries && glyphsIn[start] == 1) span = true;
-        if (!fresh && at->second.empty() && !carries.empty()) at->second = carries;
+        if (!fresh && at->second.empty() && !carries.empty()) {
+            // An earlier use carried nothing -- a glyph of several, inside its own cluster's span -- so this one sets
+            // the mapping and needs no span (`น้ำ`'s SARA AM is drawn with า's glyph: every later า would be wrapped).
+            at->second = carries;
+        } else if (!fresh && at->second != carries && glyphsIn[start] == 1) {
+            needsSpan.insert(start);
+        }
+    }
+    if (!spanAllowed) {
+        whole = false;
+        needsSpan.clear();
+    } else if (whole || (!needsSpan.empty() && !spansByCluster(run.script))) {
+        whole = true;
+        needsSpan.clear();
     }
 
-    // The glyphs, in one TJ array split where the rise changes.
-    span = span && spanAllowed;
+    // The glyphs, in one TJ array split where the rise changes and around each cluster's span.
     std::string out;
-    if (span) {
+    if (whole) {
         out += "/Span << /ActualText " + hexTextString(paragraph.mid(run.start, run.end - run.start)) + " >> BDC\n";
         lastSpanned_ = true;
     }
@@ -219,7 +246,21 @@ std::string EmbeddedFont::show(const core::text::ShapedRun& run, QStringView par
         if (!array.empty()) out += "[" + array + "] TJ\n";
         array.clear();
     };
+    int open = -1;   // the cluster whose span is open
     for (const core::text::ShapedGlyph& g : run.glyphs) {
+        if (g.cluster != open) {
+            if (open >= 0) {
+                flush();
+                out += "EMC\n";
+                open = -1;
+            }
+            if (needsSpan.count(g.cluster) != 0) {
+                flush();
+                out += "/Span << /ActualText " + hexTextString(clusterText(g.cluster)) + " >> BDC\n";
+                open = g.cluster;
+                lastSpanned_ = true;
+            }
+        }
         const double y = g.yOffset * size;
         if (std::abs(y - rise) >= 0.0005) {
             flush();
@@ -234,8 +275,9 @@ std::string EmbeddedFont::show(const core::text::ShapedRun& run, QStringView par
         pending = xOffset + widths_.at(g.glyph) - g.advance * 1000.0;
     }
     flush();
+    if (open >= 0) out += "EMC\n";
     if (rise != 0.0) out += "0 Ts\n";
-    if (span) out += "EMC\n";
+    if (whole) out += "EMC\n";
     return out;
 }
 
