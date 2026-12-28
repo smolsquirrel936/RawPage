@@ -1,6 +1,7 @@
 #include "ui/dialogs/PreferencesDialog.h"
 
 #include "core/Log.h"
+#include "core/settings/AutoCompleteHistory.h"
 #include "ui/dialogs/SettingsPage.h"
 #include "ui/dialogs/ShortcutsPage.h"
 #include "ui/dialogs/ToolDefaultsEditor.h"
@@ -8,6 +9,7 @@
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -66,6 +68,12 @@ const std::vector<SettingsGroup>& PreferencesDialog::shippedPages()
         // `commenting/default<Property>.<tool>` family, which is a family and not rows. **Eleven of 26 groups
         // ship.** Between Full Screen and Identity, where `Features.md` §9.1 puts it.
         SettingsGroup::Commenting,
+
+        // S9 T6 (D9-10, D9-11). The `Forms` group, empty in `SettingsGroup` since Stage 1, filled by the eight `forms/*`
+        // display and auto-complete rows -- and, under them, the button that clears auto-complete's history, which is an
+        // Internal key and has no row. **Fourteen of 26 groups ship.** Between Commenting and Identity, where
+        // `Features.md` §9.1 puts it.
+        SettingsGroup::Forms,
 
         // S6 T6. The `Identity` group, empty in `SettingsGroup` since Stage 1, filled by the three
         // `identity/*` rows (D6-13): who a comment is by. **Ten of 26 groups ship.** After Full Screen,
@@ -137,6 +145,35 @@ PreferencesDialog::PreferencesDialog(const app::Services& services, QWidget* par
             stack->addWidget(page);
             toolDefaults_ = new ToolDefaultsEditor(services_.settings, holder);
             stack->addWidget(toolDefaults_);
+            stack->addStretch(1);
+            pageStack_->addWidget(holder);
+            continue;
+        }
+        // S9 T6 (D9-11): the Forms page is its generated rows AND auto-complete's Clear -- what it remembers is what
+        // people typed into forms, and removing it is one press, whether or not auto-complete is on now.
+        if (group == SettingsGroup::Forms) {
+            auto* holder = new QWidget(this);
+            auto* stack = new QVBoxLayout(holder);
+            stack->setContentsMargins(0, 0, 0, 0);
+            stack->addWidget(page);
+            auto* row = new QHBoxLayout;
+            clearHistory_ = new QPushButton(catalog::translate(catalog::key::PrefsFormsClearHistory), holder);
+            clearHistory_->setObjectName(QStringLiteral("prefsFormsClearHistory"));
+            auto* cleared = new QLabel(holder);
+            cleared->setObjectName(QStringLiteral("prefsFormsHistoryState"));
+            const auto sayCount = [this, cleared] {
+                const int count = static_cast<int>(services_.settings.get(core::keys::forms::autoCompleteHistory).size());
+                cleared->setText(catalog::translate(catalog::key::PrefsFormsHistoryCount).arg(count));
+                clearHistory_->setEnabled(count > 0);
+            };
+            connect(clearHistory_, &QPushButton::clicked, this, [this, sayCount] {
+                core::AutoCompleteHistory::clear(services_.settings);
+                sayCount();
+            });
+            sayCount();
+            row->addWidget(clearHistory_);
+            row->addWidget(cleared, 1);
+            stack->addLayout(row);
             stack->addStretch(1);
             pageStack_->addWidget(holder);
             continue;

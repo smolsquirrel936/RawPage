@@ -15,6 +15,8 @@
 #include "platform/platform.h"
 #include "ui/shell/Catalog.h"
 #include "ui/viewer/AnnotationOverlay.h"
+#include "ui/viewer/FormOverlay.h"
+#include "core/settings/AutoCompleteHistory.h"
 #include "ui/viewer/GridGuideLayer.h"
 #include "ui/viewer/PageView.h"
 #include "ui/viewer/PropertiesBar.h"
@@ -287,6 +289,21 @@ void DocumentWindow::build(const Recovery* recovery)
         refreshPropertiesBar();
         emit annotationStateChanged();
     });
+    // THE FORM (S9 T6): one overlay for every pane, given its model and its runner once the journal exists (below). A
+    // refused value and a rich-text field filled plainly are said in the status bar (D9-12); a committed text is what
+    // auto-complete may remember (D9-11) -- only while `forms/autoComplete` is on, and never a password's.
+    forms_ = new FormOverlay(this);
+    connect(forms_, &FormOverlay::refused, this, [this](const core::Error& error) {
+        emit formNotice(catalog::translate(catalog::key::FormsStatusRefused)
+                            .arg(catalog::translateError(QString(error.messageKey), error.context)));
+    });
+    connect(forms_, &FormOverlay::richTextDropped, this, [this](const QString& name) {
+        emit formNotice(catalog::translate(catalog::key::FormsStatusRichTextDropped).arg(name));
+    });
+    connect(forms_, &FormOverlay::committedText, this, [this](const core::FormField& field, const QString& text) {
+        (void)core::AutoCompleteHistory::note(services_.settings, field, text);
+    });
+    connect(forms_, &FormOverlay::focusChanged, this, [this] { emit formFocusChanged(); });
     horizontalRuler_ = new RulerWidget(Qt::Horizontal, surface);
     verticalRuler_ = new RulerWidget(Qt::Vertical, surface);
 
@@ -556,6 +573,14 @@ void DocumentWindow::build(const Recovery* recovery)
             annotations_->setAuthor([this] {
                 return core::identityAuthor(services_.settings.get(core::keys::identity::author), services_.loginName);
             });
+            // THE FORM READS THIS DOCUMENT'S MODEL AND RUNS THROUGH THIS JOURNAL (S9 T6, D9-4) -- and a page whose
+            // `/Tabs` is `/S` is ordered by this document's structure tree (D9-9).
+            forms_->setForms(&journal_->document().forms(), journal_->revision());
+            forms_->setRunner([this](std::unique_ptr<core::Command> command) { return journal_->run(std::move(command)); });
+            forms_->setStructure([this](int page) { return core::FormModel::structureOrder(journal_->document().tags(), page); });
+            forms_->setSuggestions([this](const core::FormField& field) {
+                return core::AutoCompleteHistory::offered(services_.settings, field);
+            });
             // A THREAD'S POP-UP ANSWERS FROM ITS FOOT (S6 guide I-29): its button says what `comment.reply` says.
             annotations_->setReplyLabel(catalog::translateAction(core::ActionId::CommentReply));
             // S6 guide I-34: and a comment only its replies wrote in says so at its head.
@@ -635,8 +660,36 @@ void DocumentWindow::build(const Recovery* recovery)
 
         // S6 T8: `K` and the pop-ups, and a tool default the Commenting page changed -- every pane, every tab.
         if (change.group == core::SettingsGroup::Commenting) applyCommentingSettings();
+        // S9 T6 (D9-10): the highlight, its colours, the focus rectangle, tooltips and Tab across pages.
+        if (change.group == core::SettingsGroup::Forms) applyFormSettings();
     });
     applyCommentingSettings();
+    applyFormSettings();
+}
+
+PageView* DocumentWindow::formPane() const
+{
+    if (split_ == nullptr || forms_ == nullptr || !forms_->hasFocus()) return nullptr;
+    for (PageView* pane : split_->views())
+        if (pane->hasFormFocus()) return pane;
+    return nullptr;
+}
+
+void DocumentWindow::applyFormSettings()
+{
+    if (forms_ == nullptr) return;
+    const core::Settings& settings = services_.settings;
+    FormOverlay::Display display;
+    display.highlight = settings.get(core::keys::forms::highlightFields);
+    // A colour the file cannot read keeps the table's -- never a black wash over every field.
+    const QColor highlight(settings.get(core::keys::forms::highlightColour));
+    if (highlight.isValid()) display.highlightColour = highlight;
+    const QColor required(settings.get(core::keys::forms::requiredFieldColour));
+    if (required.isValid()) display.requiredColour = required;
+    display.focusRect = settings.get(core::keys::forms::showFocusRect);
+    display.tooltips = settings.get(core::keys::forms::showFieldTooltips);
+    display.tabAcrossPages = settings.get(core::keys::forms::tabAcrossPages);
+    forms_->setDisplay(display);
 }
 
 void DocumentWindow::recordMeasurement(const QString& reading)
@@ -1013,6 +1066,7 @@ void DocumentWindow::handDocumentTo(PageView* pane)
     // decides what the bar shows, so a pane arming one re-asks it (a member slot: `UniqueConnection` is safe).
     pane->setSelectionOverlay(selection_);
     pane->setAnnotationOverlay(annotations_);
+    pane->setFormOverlay(forms_);   // S9 T6
     pane->setOrderBoxes(orderBoxes_);   // S7 T18: a pane a split adds shows the overlay too
     pane->setSnapTargets(snapTargets_);
     connect(pane, &PageView::toolChanged, this, &DocumentWindow::refreshPropertiesBar, Qt::UniqueConnection);
@@ -1365,6 +1419,13 @@ DocumentWindow::~DocumentWindow()
         delete propertiesBar_;
         propertiesBar_ = nullptr;
     }
+    if (forms_ != nullptr) {
+        if (split_)
+            for (PageView* pane : split_->views()) pane->setFormOverlay(nullptr);
+        disconnect(forms_, nullptr, this, nullptr);
+        delete forms_;
+        forms_ = nullptr;
+    }
     if (annotations_ != nullptr) {
         if (split_)
             for (PageView* pane : split_->views()) pane->setAnnotationOverlay(nullptr);
@@ -1479,6 +1540,8 @@ void DocumentWindow::afterMutation()
     for (PageView* pane : split_->views()) pane->modelChanged(journal_->revision());
     // S6 T5: an annotation the model no longer holds leaves the selection; the bar shows what it is now.
     if (annotations_ != nullptr) annotations_->modelChanged();
+    // S9 T6 (D9-8): a value changed is drawn over its widget until each pane shows its page at this revision.
+    if (forms_ != nullptr) forms_->modelChanged(journal_->revision());
     refreshPropertiesBar();
     if (orderOverlay_) refreshOrderOverlay();   // S7 T18: a move renumbers, a page command moves the pages
     if (recovery_ && !recovery_->isRecoverable() && !recoveryReported_) {

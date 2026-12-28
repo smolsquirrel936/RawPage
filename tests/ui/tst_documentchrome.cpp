@@ -263,12 +263,14 @@ TEST_CASE("a form that cannot be filled says why on the message bar", "[chrome][
     CHECK(shown.contains(QStringLiteral("agree: the value")));
     CHECK_FALSE(shown.contains(QStringLiteral("error.form")));   // the key resolved
 
-    // THE CONTROL: the same model fillable shows nothing -- nor does one refused for a protected file's reason, whose
-    // own banner already says why.
+    // THE CONTROL: the same model fillable says something else -- since Stage 9 T6 (D9-10) a form to fill has its bar,
+    // and the refusal's words are not on it (guide A-42 owns that bar) -- and one refused for a protected file's
+    // reason says nothing, its own banner already saying why.
     fixture.backend.formModel = core::FormModel::fromReading(reading);
     window.openFiles({fixture.writeFile(QStringLiteral("fillable.pdf"))});
     driveLayout(&window);
-    CHECK_FALSE(window.messageBar()->isShowing(ui::MessageBar::Kind::HasForm));
+    REQUIRE(window.messageBar()->isShowing(ui::MessageBar::Kind::HasForm));
+    CHECK_FALSE(window.messageBar()->textFor(ui::MessageBar::Kind::HasForm).contains(QStringLiteral("agree: the value")));
     fixture.backend.formModel.refuse(core::Error{core::ErrorCode::PermissionDenied, QLatin1String("error.edit.encrypted"), QString()});
     window.openFiles({fixture.writeFile(QStringLiteral("encrypted.pdf"))});
     driveLayout(&window);

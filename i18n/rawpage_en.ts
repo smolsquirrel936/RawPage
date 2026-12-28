@@ -5144,6 +5144,50 @@
         <translation>Write the measurement into the comment</translation>
     </message>
     <message>
+        <source>prefs.group.forms</source>
+        <translation>Forms</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.highlightFields</source>
+        <translation>Highlight form fields</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.highlightColour</source>
+        <translation>Field highlight colour</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.requiredFieldColour</source>
+        <translation>Required field border colour</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.showFocusRect</source>
+        <translation>Show the focus rectangle</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.showFieldTooltips</source>
+        <translation>Show field tooltips</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.showFormBar</source>
+        <translation>Show the message bar on documents with form fields</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.tabAcrossPages</source>
+        <translation>Tab continues onto the next page</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.autoComplete</source>
+        <translation>Auto-complete text fields from what was typed before</translation>
+    </message>
+    <message>
+        <source>prefs.forms.clearHistory</source>
+        <translation>Clear Auto-Complete History</translation>
+    </message>
+    <message>
+        <source>prefs.forms.historyCount</source>
+        <translation>%1 entries remembered</translation>
+    </message>
+    <message>
         <source>prefs.choice.measureUnit.pt</source>
         <translation>Points (pt)</translation>
     </message>
@@ -10939,6 +10983,80 @@
     <message>
         <source>summary.csvText</source>
         <translation>Text</translation>
+    </message>
+</context>
+<context>
+    <name>forms</name>
+    <message>
+        <source>forms.bar.fillable</source>
+        <translation>This document has form fields you can fill in.</translation>
+    </message>
+    <message>
+        <source>forms.status.refused</source>
+        <translation>The field was not filled: %1</translation>
+    </message>
+    <message>
+        <source>forms.status.richTextDropped</source>
+        <translation>%1 is a rich-text field: it was filled as plain text and its formatting was dropped.</translation>
+    </message>
+    <message>
+        <source>forms.status.notFillable</source>
+        <translation>%1 cannot be filled.</translation>
+    </message>
+    <message>
+        <source>forms.tooltip.needsField</source>
+        <translation>Click a form field first.</translation>
+    </message>
+</context>
+<context>
+    <name>fields</name>
+    <message>
+        <source>fields.column.name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>fields.column.type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>fields.column.page</source>
+        <translation>Page</translation>
+    </message>
+    <message>
+        <source>fields.type.button</source>
+        <translation>Button</translation>
+    </message>
+    <message>
+        <source>fields.type.checkBox</source>
+        <translation>Check box</translation>
+    </message>
+    <message>
+        <source>fields.type.radio</source>
+        <translation>Radio button</translation>
+    </message>
+    <message>
+        <source>fields.type.combo</source>
+        <translation>Drop-down</translation>
+    </message>
+    <message>
+        <source>fields.type.list</source>
+        <translation>List box</translation>
+    </message>
+    <message>
+        <source>fields.type.text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>fields.type.signature</source>
+        <translation>Signature</translation>
+    </message>
+    <message>
+        <source>fields.type.unknown</source>
+        <translation>Unknown</translation>
+    </message>
+    <message>
+        <source>fields.empty</source>
+        <translation>This document has no form fields.</translation>
     </message>
 </context>
 </TS>

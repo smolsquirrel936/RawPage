@@ -1424,6 +1424,7 @@ in Write mode alone, so the multi-table count is **52** -- a script parsing thes
 | `Ctrl+Alt+D` | Distance measurement — arms the tool (S6 decision D6-9) |
 | `Ctrl+Alt+A` | Area measurement — arms the tool (S6 decision D6-9) |
 | `Ctrl+Alt+K` | Mark for redaction — arms the tool (S6 decision D6-9) |
+| `Ctrl+Alt+G` | Toggle field highlighting — also a *Forms — Fill* row, which is active only while a field has the keyboard (S9 decision D9-39) |
 
 **A `Ctrl+Alt` chord is a common target for other programs' system-wide hotkeys**, which Windows
 gives to the program that registered them before any window sees the key. On the walker's machine
@@ -1570,6 +1571,11 @@ same bar, is unregistered.
 | `Ctrl+Alt+G` | Toggle field highlighting |
 
 ### Forms — Fill
+
+**This context is a field with the keyboard, on the page, and it resolves through the Viewer** since Stage 9 T6
+(`Stage9-Forms-Plan.md` Q7 (b), D9-39) — Forms — Fill → Viewer → Common → Global — so `Ctrl+=` still zooms and
+`Page Down` still pages while a field is filled, and the rows below win where they collide. `Ctrl+Alt+G` is also a
+Viewer row, so highlighting can be turned on from the page before any field has the keyboard.
 
 | Key | Command |
 |---|---|

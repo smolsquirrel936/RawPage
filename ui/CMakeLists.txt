@@ -39,6 +39,7 @@ add_library(rawpage_ui STATIC
     shell/MainWindowImpose.cpp      # Stage 7 T16 -- imposition.booklet and imposition.nUp (D7-8, D7-46)
     shell/MainWindowLayers.cpp      # Stage 7 T17 -- the Layers pane's commands and its eye (D7-9)
     shell/MainWindowTags.cpp        # Stage 7 T18 -- the Tags pane's commands, its order overlay and the export (D7-48)
+    shell/MainWindowForms.cpp       # Stage 9 T6 -- the Forms -- Fill commands, the Fields pane, the form's message bar
     shell/MainWindowMetadata.cpp    # Stage 8 T5 -- Document Properties' command and Revert (D8-8, D8-10)
     shell/MainWindowOptimize.cpp    # Stage 8 T9 -- save.optimize and save.reduceSize: the copy, its run, its bar (D8-17)
     shell/MainWindowConformance.cpp # Stage 8 T10 -- save.checkConformance: the report, its check, a row to its page (D8-18)
@@ -234,6 +235,10 @@ add_library(rawpage_ui STATIC
     # command handed to the journal; and the properties bar `Ctrl+E` opens over the page.
     viewer/AnnotationOverlay.h
     viewer/AnnotationOverlay.cpp
+    # S9 T6 (Q2, D9-8 ... D9-11) -- filling a form: the field with the keyboard, the one editor over it, the highlight,
+    # and a committed value drawn until the page's tiles show it.
+    viewer/FormOverlay.h
+    viewer/FormOverlay.cpp
     viewer/PropertiesBar.h
     viewer/PropertiesBar.cpp
     # Stage 6 T8 (D6-13): what a tool draws with -- the settings family under the session's change.
@@ -298,6 +303,8 @@ add_library(rawpage_ui STATIC
     panes/LayersPane.cpp
     panes/TagsPane.h                # Stage 7 T18 (D7-10, D7-48): the tag tree, the document's language, its menu
     panes/TagsPane.cpp
+    panes/FieldsPane.h              # Stage 9 T6: the form's fields as a tree of their names, for navigation
+    panes/FieldsPane.cpp
     # S5 T9 (D5-13) -- Advanced Search, a dock of its own like the log pane: core/text/FolderSearch does the
     # work off the UI thread and core/text/SearchResults owns the list's rules. Holds the stage's one planned
     # filesystem-write waiver, the CSV export.

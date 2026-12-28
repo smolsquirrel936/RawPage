@@ -107,12 +107,14 @@ TEST_CASE("the two new Preferences pages are built from the table, not laid out 
     // nine since Stage 5 T6 added Search with its ten `search/*` rows (D5-20), and ten since Stage 6
     // T6 added Identity with its three `identity/*` rows (D6-13, guide A-54), eleven since Stage 6 T8
     // added Commenting with its two `commenting/*` rows and the tool-defaults family (D6-13), and twelve since
-    // Stage 6 T12 added Measuring with its five `measuring/*` rows (D6-14, guide A-92); corrected in place
+    // Stage 6 T12 added Measuring with its five `measuring/*` rows (D6-14, guide A-92), thirteen since Stage 8 T12 added
+    // Convert from PDF, and fourteen since Stage 9 T6 added Forms with its eight `forms/*` rows (D9-10, D9-11); corrected in place
     // rather than loosened. The count is asserted as well as the members, because "two new pages
     // appear" is a claim about the list and a member check stays green when another is added by
     // accident.
     const std::vector<SettingsGroup>& pages = ui::PreferencesDialog::shippedPages();
-    CHECK(pages.size() == 13);   // S6 T12: Measuring; S8 T12: Convert from PDF
+    CHECK(pages.size() == 14);   // S6 T12: Measuring; S8 T12: Convert from PDF; S9 T6: Forms
+    CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::Forms) != pages.end());
     CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::ConvertFromPdf) != pages.end());
     CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::PageDisplay) != pages.end());
     CHECK(std::find(pages.begin(), pages.end(), SettingsGroup::PerformanceAndCache) != pages.end());
@@ -124,7 +126,7 @@ TEST_CASE("the two new Preferences pages are built from the table, not laid out 
 
     QListWidget* list = dialog.findChild<QListWidget*>(QStringLiteral("preferencesPageList"));
     REQUIRE(list != nullptr);
-    CHECK(list->count() == 13);   // S8 T12: Convert from PDF
+    CHECK(list->count() == 14);   // S8 T12: Convert from PDF; S9 T6: Forms
 
     // ONE EDITOR PER DECLARED KEY, and the count comes from the TABLE rather than from a literal --
     // a case that said "11" would be a second copy of the row count and would go stale the day a

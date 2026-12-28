@@ -144,6 +144,11 @@ RAWPAGE_BINDING(Viewer, "Ctrl+Alt+D",    AnnotMeasureDistance)
 RAWPAGE_BINDING(Viewer, "Ctrl+Alt+A",    AnnotMeasureArea)
 RAWPAGE_BINDING(Viewer, "Ctrl+Alt+K",    RedactMark)
 
+// Stage 9 T6 (`Stage9-Forms-Plan.md` Q7 (a), D9-39): field highlighting from the page. *Forms -- Fill* binds it too,
+// but that context is active only while a field has the keyboard, so the chord could not be pressed from the page
+// it highlights. No Write-mode row shares it: not a collision. (`Ctrl+Alt+F`, Q7's other Viewer row, is T13's.)
+RAWPAGE_BINDING(Viewer, "Ctrl+Alt+G",    FormHighlightFields)
+
 // =============================================================================================
 // Write mode -- the context the "twelve deliberate collisions" figure is scoped to (twelve until 2026-10-04,
 // thirteen from then until Stage 7 D7-42 withdrew the Viewer's Ctrl+E on 2026-11-22)

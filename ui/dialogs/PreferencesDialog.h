@@ -54,6 +54,7 @@
 #include <vector>
 
 class QListWidget;
+class QPushButton;
 class QStackedWidget;
 
 namespace rawpage::ui {
@@ -81,6 +82,8 @@ public:
     ShortcutsPage* shortcutsPage() const { return shortcuts_; }
     // S6 T8: the Commenting page's per-tool editor, below its generated rows.
     ToolDefaultsEditor* toolDefaultsEditor() const { return toolDefaults_; }
+    // S9 T6 (D9-11): the Forms page's Clear of auto-complete's history, below its generated rows.
+    QPushButton* clearHistoryButton() const { return clearHistory_; }
 
 private:
     void restoreCurrentPageDefaults();
@@ -91,6 +94,7 @@ private:
     QStackedWidget* pageStack_ = nullptr;
     ShortcutsPage*  shortcuts_ = nullptr;
     ToolDefaultsEditor* toolDefaults_ = nullptr;
+    QPushButton* clearHistory_ = nullptr;
 
     std::map<core::SettingsGroup, SettingsPage*> pages_;
     std::vector<core::SettingsGroup>             order_;

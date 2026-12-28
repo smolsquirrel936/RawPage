@@ -5144,6 +5144,50 @@
         <translation>將測量結果寫入註解</translation>
     </message>
     <message>
+        <source>prefs.group.forms</source>
+        <translation>表單</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.highlightFields</source>
+        <translation>醒目提示表單欄位</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.highlightColour</source>
+        <translation>欄位醒目提示色彩</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.requiredFieldColour</source>
+        <translation>必填欄位框線色彩</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.showFocusRect</source>
+        <translation>顯示焦點矩形</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.showFieldTooltips</source>
+        <translation>顯示欄位工具提示</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.showFormBar</source>
+        <translation>在含表單欄位的文件顯示訊息列</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.tabAcrossPages</source>
+        <translation>Tab 鍵延續到下一頁</translation>
+    </message>
+    <message>
+        <source>prefs.setting.forms.autoComplete</source>
+        <translation>依先前輸入的內容自動完成文字欄位</translation>
+    </message>
+    <message>
+        <source>prefs.forms.clearHistory</source>
+        <translation>清除自動完成記錄</translation>
+    </message>
+    <message>
+        <source>prefs.forms.historyCount</source>
+        <translation>已記住 %1 筆</translation>
+    </message>
+    <message>
         <source>prefs.choice.measureUnit.pt</source>
         <translation>點 (pt)</translation>
     </message>
@@ -10939,6 +10983,80 @@
     <message>
         <source>summary.csvText</source>
         <translation>文字</translation>
+    </message>
+</context>
+<context>
+    <name>forms</name>
+    <message>
+        <source>forms.bar.fillable</source>
+        <translation>此文件含有可填寫的表單欄位。</translation>
+    </message>
+    <message>
+        <source>forms.status.refused</source>
+        <translation>欄位未填入：%1</translation>
+    </message>
+    <message>
+        <source>forms.status.richTextDropped</source>
+        <translation>%1 是格式化文字欄位：已以純文字填入，格式已捨棄。</translation>
+    </message>
+    <message>
+        <source>forms.status.notFillable</source>
+        <translation>無法填寫 %1。</translation>
+    </message>
+    <message>
+        <source>forms.tooltip.needsField</source>
+        <translation>請先點選一個表單欄位。</translation>
+    </message>
+</context>
+<context>
+    <name>fields</name>
+    <message>
+        <source>fields.column.name</source>
+        <translation>名稱</translation>
+    </message>
+    <message>
+        <source>fields.column.type</source>
+        <translation>類型</translation>
+    </message>
+    <message>
+        <source>fields.column.page</source>
+        <translation>頁面</translation>
+    </message>
+    <message>
+        <source>fields.type.button</source>
+        <translation>按鈕</translation>
+    </message>
+    <message>
+        <source>fields.type.checkBox</source>
+        <translation>核取方塊</translation>
+    </message>
+    <message>
+        <source>fields.type.radio</source>
+        <translation>選項按鈕</translation>
+    </message>
+    <message>
+        <source>fields.type.combo</source>
+        <translation>下拉式清單</translation>
+    </message>
+    <message>
+        <source>fields.type.list</source>
+        <translation>清單方塊</translation>
+    </message>
+    <message>
+        <source>fields.type.text</source>
+        <translation>文字</translation>
+    </message>
+    <message>
+        <source>fields.type.signature</source>
+        <translation>簽名</translation>
+    </message>
+    <message>
+        <source>fields.type.unknown</source>
+        <translation>未知</translation>
+    </message>
+    <message>
+        <source>fields.empty</source>
+        <translation>此文件沒有表單欄位。</translation>
     </message>
 </context>
 </TS>

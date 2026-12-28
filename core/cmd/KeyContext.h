@@ -76,9 +76,14 @@ constexpr std::string_view keyContextName(KeyContext context)
 // means -- `Ctrl+=` still zooms with the highlighter armed, `Page Down` still pages. Without it arming a
 // tool would take every Viewer chord away. Every other context keeps its single step (`Features.md` §8's
 // own text: "This context resolves through the Viewer").
+//
+// STAGE 9 T6 (`Stage9-Forms-Plan.md` Q7 (b), D9-39): *Forms -- Fill* is the second. It is a field with the keyboard ON THE
+// PAGE, so `Ctrl+=` still zooms and `Page Down` still pages while a field is filled; the Fill rows win where they collide
+// (`Enter`, `Esc`, `Space`). *Forms -- Design*'s step is T13's, with the mode.
 constexpr std::optional<KeyContext> keyContextFallback(KeyContext context)
 {
     if (context == KeyContext::AnnotationTools) return KeyContext::Viewer;
+    if (context == KeyContext::FormsFill) return KeyContext::Viewer;
     return std::nullopt;
 }
 

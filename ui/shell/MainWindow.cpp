@@ -34,6 +34,8 @@
 #include "ui/panes/DestinationsPane.h"
 #include "ui/panes/LayersPane.h"
 #include "ui/panes/TagsPane.h"
+#include "ui/panes/FieldsPane.h"
+#include "ui/viewer/FormOverlay.h"
 #include "ui/panes/ThumbnailsPane.h"
 #include "ui/shell/ActionFactory.h"
 #include "ui/shell/ActionToolButton.h"
@@ -395,6 +397,10 @@ MainWindow::MainWindow(const app::Services& services, QWidget* parent)
     // registered in `registerTagActions`; the order overlay's row says whether the overlay is on.
     tags_ = new TagsPane(sidebar_);
     sidebar_->addPane(core::ActionId::PaneTags, catalog::translate(catalog::key::TagsTitle), tags_);
+    // S9 T6 -- THE FIELDS PANE (navigation; Design mode's work from it is T13's).
+    fields_ = new FieldsPane(sidebar_);
+    sidebar_->addPane(core::ActionId::PaneFields, catalog::translateAction(core::ActionId::PaneFields), fields_);
+    connect(fields_, &FieldsPane::fieldActivated, this, [this](const core::FieldId& id) { focusFieldFromPane(id); });
     connect(tags_, &TagsPane::actionRequested, this,
             [this](core::ActionId id) { (void)services_.actions.dispatch(id, core::KeyContext::Global); });
     tags_->setChordText([this](core::ActionId id) {
@@ -1127,6 +1133,17 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
     connect(document, &DocumentWindow::measureNotice, this, [this, document](const QString& message) {
         if (document != currentDocument() || !status_) return;
         status_->setMessage(message);
+    });
+    // S9 T6 (D9-12): a value refused, or a rich-text field filled as plain text, said in the status bar; the field with
+    // the keyboard followed in the Fields pane.
+    connect(document, &DocumentWindow::formNotice, this, [this, document](const QString& message) {
+        if (document != currentDocument() || !status_) return;
+        status_->setMessage(message);
+    });
+    connect(document, &DocumentWindow::formFocusChanged, this, [this, document] {
+        if (document != currentDocument() || !fields_) return;
+        if (const FormOverlay* forms = document->formOverlay(); forms != nullptr && forms->focusedField() != nullptr)
+            fields_->selectField(forms->focusedField()->id);
     });
     connect(document, &DocumentWindow::calibrationMeasured, this, [this, document](double points) {
         if (document != currentDocument()) return;
@@ -2869,18 +2886,9 @@ void MainWindow::showDocumentConditions(DocumentWindow* document)
         messageBar_->showMessage(std::move(protectedMessage));
     }
 
-    // Stage 9 T3 (D9-2): A FORM THAT CANNOT BE FILLED SAYS WHY -- its two readings disagree, or it was too large to read
-    // whole. A protected file's form is read-only for the reason its own banner already gives, and is not said twice.
-    if (const core::CommandJournal* journal = document->journal()) {
-        const core::FormModel& forms = journal->document().forms();
-        const core::Status status = forms.status();
-        if (forms.hasForm() && !status && status.error().messageKey != QLatin1String("error.edit.encrypted")) {
-            MessageBar::Message formMessage;
-            formMessage.kind = MessageBar::Kind::HasForm;
-            formMessage.text = catalog::translateError(QString(status.error().messageKey), status.error().context);
-            messageBar_->showMessage(std::move(formMessage));
-        }
-    }
+    // Stage 9 T3 (D9-2), T6 (D9-10): A FORM SAYS SO -- with *Highlight Fields* -- and a form that cannot be filled says
+    // why (`ui/shell/MainWindowForms.cpp`).
+    showFormBar(document);
 
     // What the document itself keeps (Stage 3 T10): a failed save, a forced Save As's reason, recovery off.
     for (const auto& [kind, text] : document->conditions())
@@ -2964,6 +2972,7 @@ void MainWindow::updateDocumentPanes()
     updateDestinationsPane(current);   // S7 T12 (D7-10): the model's table
     updateLayersPane(current);   // S7 T17 (D7-9): the tree, and what this tab's screen hides
     updateTagsPane(current);     // S7 T18 (D7-48): the tag tree and the document's language
+    updateFieldsPane(current);   // S9 T6: the form's fields, for navigation
 
     // THE MODEL'S TREE FOR WHAT IS SHOWN, THE ENGINE'S FOR THE DELTA (D3-15) -- the same pair
     // `DocumentWindow` hands `PageView`, so an unsaved rotation is in the thumbnail and in the page
@@ -3534,6 +3543,7 @@ void MainWindow::registerActions()
     registerImpositionActions();   // S7 T16
     registerLayerActions();        // S7 T17
     registerTagActions();          // S7 T18
+    registerFormActions();         // S9 T6
     registerOptimizeActions();     // S8 T9
     registerConformanceActions();  // S8 T10
     registerExportActions();       // S8 T12

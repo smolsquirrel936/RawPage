@@ -42,6 +42,7 @@
 #include <QScreen>
 #include <QScrollBar>
 #include <QTimer>
+#include <QToolTip>
 #include <QTransform>
 #include <QVariantAnimation>
 #include <QCoreApplication>
@@ -162,6 +163,8 @@ PageView::PageView(core::render::RenderScheduler& scheduler,
         // discard them -- and would make the hand tool's `isDragging()` the only thing standing
         // between a hover and a pan.
         updateMouseTracking();
+        // S9 T6: a tool that does not fill forms lets the field go -- what was typed committed first.
+        if (!fillsForms() && hasFormFocus()) forms_->clearFocus();
         // AND THE CONTEXT (S6 T5, D6-9): an annotation tool armed puts the page in Annotation tools.
         updateKeyContext();
         // S8 T19: the snapshot kept to be dragged out is the Snapshot tool's, and goes with it.
@@ -193,6 +196,8 @@ PageView::~PageView()
     // is written out because guide case A-39 is precisely *a `PageView` destroyed with tiles in
     // flight*, and the ordering is the thing that case is about. The lens's client goes with it,
     // for the same reason: it too holds a subscription and may hold a ticket (D4-20).
+    // S9 T6: the window's form is told nothing more of this pane -- its editor goes with the viewport.
+    if (forms_ != nullptr) disconnect(forms_, nullptr, this, nullptr);
     loupeRaster_.reset();
     snapshotRaster_.reset();
     presenter_.reset();
@@ -1211,6 +1216,12 @@ void PageView::updateKeyContext()
 {
     // A PRESENTATION'S SURFACE IS FULL SCREEN and stays so: that context is the controller's to undo.
     if (ShortcutBinder::declaredContext(this) == core::KeyContext::FullScreen) return;
+    // S9 T6 (D9-9): A FIELD WITH THE KEYBOARD HERE is *Forms -- Fill*, and it comes first -- a field is given the
+    // keyboard only with the hand or the Selection tool armed, and arming another tool lets it go.
+    if (hasFormFocus()) {
+        ShortcutBinder::declareContext(this, core::KeyContext::FormsFill);
+        return;
+    }
     const bool annotating = (tools_ != nullptr && tools_->armed() == ToolKind::Annotate)
                             || (annotations_ != nullptr && annotations_->hasSelection());
     ShortcutBinder::declareContext(this, annotating ? core::KeyContext::AnnotationTools : core::KeyContext::Viewer);
@@ -1372,6 +1383,23 @@ void PageView::mousePressEvent(QMouseEvent* event)
     // Selection tool armed a `Shift`+press on a link is the overlay's, whose drag constrains the link's move (Stage 6),
     // and a release where it went down is still a click on a link -- and with the click's OWN modifiers, so a `Shift`
     // whose key went to another widget is the hand here too.
+    // S9 T6 (D9-9): A PRESS ON A FIELD, with the hand or the Selection tool, gives it the keyboard -- and presses a check
+    // box or a radio button -- before a link, an annotation or the tool sees it: a widget IS an annotation, and the
+    // person aimed at the field. A press anywhere else lets the field go, what was typed committed.
+    if (event->button() == Qt::LeftButton && forms_ != nullptr && fillsForms()) {
+        if (const std::optional<core::WidgetRef> ref = forms_->widgetAt(annotationViewport(), event->pos());
+            ref && forms_->isFillable() && forms_->forms()->isTabStop(*ref)) {
+            if (focusFormField(*ref, false)) {
+                const core::FormField& field = forms_->forms()->fields()[ref->field];
+                if (field.type == core::FieldType::CheckBox || field.type == core::FieldType::RadioButton)
+                    (void)forms_->toggle(*ref);
+                event->accept();
+                return;
+            }
+        }
+        if (hasFormFocus()) forms_->clearFocus();
+    }
+
     pressedLink_.reset();
     if (event->button() == Qt::LeftButton) tools_->setModifiers(event->modifiers());
     if (event->button() == Qt::LeftButton && tools_->effective() == ToolKind::Hand && annotations_ != nullptr
@@ -1628,6 +1656,7 @@ void PageView::refresh()
         controller_->setCurrentPage(dominant);
 
     refreshing_ = false;
+    placeFormEditor();
 
     emit viewChanged(controller_->currentPage(), pageCount(), controller_->zoom().factor);
     viewport()->update();
@@ -1675,6 +1704,7 @@ void PageView::scrollContentsBy(int dx, int dy)
     if (syncing_) return;
 
     syncControllerFromScrollBars();
+    placeFormEditor();
 }
 
 void PageView::resizeEvent(QResizeEvent* event)
@@ -1908,8 +1938,231 @@ void PageView::focusOutEvent(QFocusEvent* event)
     QAbstractScrollArea::focusOutEvent(event);
 }
 
+void PageView::setFormOverlay(FormOverlay* forms)
+{
+    if (forms_ == forms) return;
+    if (forms_ != nullptr) {
+        disconnect(forms_, nullptr, this, nullptr);
+        dropFormEditor();
+    }
+    forms_ = forms;
+    if (forms_ != nullptr) {
+        connect(forms_, &FormOverlay::changed, this, [this] {
+            // AN UNDO OR A REDO OF THE FOCUSED FIELD shows in its editor, unless something has been typed there since.
+            if (formEditor_ != nullptr && hasFormFocus() && !formEditor_->isChanged()) {
+                const core::FormField* field = forms_->focusedField();
+                const std::vector<int> chosen = field != nullptr ? field->selected : std::vector<int>{};
+                const bool differs = formEditor_->kind() == FormFieldEditor::Kind::List ? formEditor_->choices() != chosen
+                                                                                       : formEditor_->text() != forms_->editorText();
+                if (differs) formEditor_->reset(forms_->editorText(), chosen);
+            }
+            viewport()->update();
+        });
+        connect(forms_, &FormOverlay::aboutToMoveFocus, this, [this] { (void)commitFormEditor(); });
+        connect(forms_, &FormOverlay::focusChanged, this, [this] {
+            syncFormEditor();
+            updateKeyContext();
+            viewport()->update();
+        });
+    }
+    syncFormEditor();
+    updateKeyContext();
+    viewport()->update();
+}
+
+bool PageView::fillsForms() const
+{
+    return tools_ != nullptr && (tools_->armed() == ToolKind::Hand || tools_->armed() == ToolKind::Select);
+}
+
+bool PageView::hasFormFocus() const
+{
+    return forms_ != nullptr && forms_->hasFocus() && forms_->host() == this;
+}
+
+bool PageView::focusFormField(const core::WidgetRef& ref, bool reveal)
+{
+    if (forms_ == nullptr || !forms_->isFillable()) return false;
+    // The hand, if another tool was armed: filling is the hand's and the Selection tool's.
+    if (!fillsForms()) tools_->arm(ToolKind::Hand);
+    if (!forms_->focus(ref, this)) return false;
+    if (reveal) {
+        if (const std::optional<core::PdfRect> rect = forms_->focusedRect()) revealPageRect(forms_->focusedPage(), *rect);
+    }
+    syncFormEditor();
+    if (formEditor_ != nullptr) formEditor_->takeFocus(true);
+    else setFocus(Qt::OtherFocusReason);
+    return true;
+}
+
+bool PageView::formAdvance(bool forward)
+{
+    if (forms_ == nullptr || !forms_->isFillable()) return false;
+    const int start = hasFormFocus() ? forms_->focusedPage() : std::max(0, controller_->currentPage());
+    if (!hasFormFocus() && forms_->hasFocus()) {
+        // The field has the keyboard in another pane: Tab here starts from this pane's page.
+        forms_->clearFocus();
+    }
+    if (!forms_->advance(forward, start, this)) return false;
+    if (const std::optional<core::PdfRect> rect = forms_->focusedRect()) revealPageRect(forms_->focusedPage(), *rect);
+    syncFormEditor();
+    if (formEditor_ != nullptr) formEditor_->takeFocus(true);
+    else setFocus(Qt::TabFocusReason);
+    return true;
+}
+
+void PageView::syncFormEditor()
+{
+    const bool wanted = hasFormFocus() && forms_->focusedField() != nullptr;
+    if (!wanted) {
+        dropFormEditor();
+        return;
+    }
+    if (formEditor_ != nullptr && formEditorFor_ && *formEditorFor_ == *forms_->focused()) {
+        placeFormEditor();
+        return;
+    }
+    dropFormEditor();
+    const core::FormField& field = *forms_->focusedField();
+    FormFieldEditor* editor =
+        FormFieldEditor::create(field, forms_->editorText(), forms_->suggestionsFor(field), viewport());
+    if (editor == nullptr) return;   // a check box, a radio button, a push button: the page keeps the keyboard
+    formEditor_ = editor;
+    formEditorFor_ = *forms_->focused();
+    connect(editor, &FormFieldEditor::selectionCommitted, this, [this] { (void)formCommit(); });
+    connect(editor, &FormFieldEditor::tabbed, this, [this](bool forward) { (void)formAdvance(forward); });
+    connect(editor, &FormFieldEditor::left, this, [this] {
+        // THE KEYBOARD WENT ELSEWHERE -- another pane, the ribbon, a dialog: the field is committed and let go.
+        if (hasFormFocus()) forms_->clearFocus();
+    });
+    placeFormEditor();
+    editor->show();
+}
+
+void PageView::placeFormEditor()
+{
+    if (formEditor_ == nullptr || forms_ == nullptr || !formEditorFor_) return;
+    const AnnotationOverlay::Viewport view = annotationViewport();
+    const std::optional<QRectF> rect = forms_->widgetRect(view, *formEditorFor_);
+    if (!rect) {
+        formEditor_->hide();
+        return;
+    }
+    // ROUNDED, not aligned outward: `toAlignedRect` would make every editor a pixel or two wider than its widget.
+    QRect box(QPoint(qRound(rect->left()), qRound(rect->top())), QPoint(qRound(rect->right()) - 1, qRound(rect->bottom()) - 1));
+    // A line is never shorter than its text; a list or several lines never less than two rows.
+    const double pixels = forms_->textPixels(view, *formEditorFor_);
+    const int least = static_cast<int>(std::ceil(pixels * 1.4));
+    if (box.height() < least) box.setHeight(least);
+    formEditor_->place(box, pixels);
+    if (!formEditor_->isVisible()) formEditor_->show();
+}
+
+void PageView::dropFormEditor()
+{
+    if (formEditor_ == nullptr) {
+        formEditorFor_.reset();
+        return;
+    }
+    FormFieldEditor* editor = formEditor_.data();
+    formEditor_.clear();
+    formEditorFor_.reset();
+    const bool hadFocus = editor->isAncestorOf(QApplication::focusWidget());
+    editor->disconnect(this);
+    // THE KEYBOARD TO THE PAGE FIRST, THEN HIDDEN: a focused widget hidden makes Qt hand the focus on along its chain,
+    // to whatever follows the editor -- never where the person is.
+    if (hadFocus) setFocus(Qt::OtherFocusReason);
+    editor->hide();
+    editor->deleteLater();
+}
+
+bool PageView::commitFormEditor()
+{
+    if (formEditor_ == nullptr || !hasFormFocus() || !formEditorFor_ || !(*formEditorFor_ == *forms_->focused()))
+        return false;
+    if (!formEditor_->isChanged()) return false;
+    const core::Status status = formEditor_->kind() == FormFieldEditor::Kind::List
+                                    ? forms_->commitChoices(formEditor_->choices())
+                                    : forms_->commitText(formEditor_->text());
+    if (!status) return false;
+    if (formEditor_ != nullptr) {
+        const core::FormField* field = forms_->focusedField();
+        formEditor_->reset(forms_->editorText(), field != nullptr ? field->selected : std::vector<int>{});
+    }
+    return true;
+}
+
+bool PageView::formCommit()
+{
+    if (!hasFormFocus()) return false;
+    (void)commitFormEditor();
+    return true;
+}
+
+bool PageView::formRevert()
+{
+    if (!hasFormFocus()) return false;
+    if (formEditor_ != nullptr && formEditor_->isChanged()) {
+        formEditor_->reset();
+        formEditor_->takeFocus(true);
+        return true;
+    }
+    // NOTHING TYPED: `Esc` lets the field go, and the page has the keyboard again.
+    forms_->clearFocus();
+    setFocus(Qt::OtherFocusReason);
+    return true;
+}
+
+bool PageView::formBeginEdit()
+{
+    if (!hasFormFocus() || formEditor_ == nullptr) return false;
+    formEditor_->beginEdit();
+    return true;
+}
+
+bool PageView::formInsertNewLine()
+{
+    return hasFormFocus() && formEditor_ != nullptr && formEditor_->insertNewLine();
+}
+
+bool PageView::formToggleFocused()
+{
+    if (!hasFormFocus()) return false;
+    if (formEditor_ != nullptr) return formEditor_->pressSpace();
+    const core::FormField* field = forms_->focusedField();
+    if (field == nullptr) return false;
+    if (field->type != core::FieldType::CheckBox && field->type != core::FieldType::RadioButton) return false;   // T9
+    return static_cast<bool>(forms_->toggle(*forms_->focused()));
+}
+
+QString PageView::formShowTooltip()
+{
+    if (!hasFormFocus()) return QString();
+    const QString text = forms_->tooltipFor(*forms_->focused());
+    if (const std::optional<QRectF> rect = forms_->widgetRect(annotationViewport(), *forms_->focused()))
+        QToolTip::showText(viewport()->mapToGlobal(rect->bottomLeft().toPoint()), text, viewport());
+    return text;
+}
+
 bool PageView::event(QEvent* event)
 {
+    // S9 T6 (D9-9): TAB MOVES THROUGH THE FORM -- from the page, which enters it at the current page, or with a check box
+    // or radio button focused (an editor's own `Tab` is its `tabbed` signal). Taken as a KEY here, before
+    // `QWidget::event` turns it into a focus-chain walk: Qt walks that chain for other reasons too (a focused widget
+    // hidden), and only a key press may move the person to another field. A document with nothing to fill keeps Qt's
+    // chain; a form whose last stop is behind with `forms/tabAcrossPages` off keeps the field.
+    if (event->type() == QEvent::KeyPress && forms_ != nullptr && forms_->isFillable()) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        const bool plain = (key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) == 0;
+        if (plain && (key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab)) {
+            const bool forward = key->key() == Qt::Key_Tab && (key->modifiers() & Qt::ShiftModifier) == 0;
+            const bool inForm = hasFormFocus();
+            if (formAdvance(forward) || inForm) {
+                event->accept();
+                return true;
+            }
+        }
+    }
     switch (event->type()) {
     // THE MONITOR CHANGED UNDER US. Qt raises these when the widget moves to another screen or
     // when its screen's scale factor changes mid-session, which is the mixed-DPI drag manual case
@@ -1961,6 +2214,14 @@ bool PageView::viewportEvent(QEvent* event)
     if (event->type() == QEvent::Leave) {
         emit cursorMoved(QPoint(), false);
         if (annotations_ != nullptr) annotations_->hover(annotationViewport(), std::nullopt);
+    }
+    // S9 T6 (D9-10): A FIELD'S `/TU` beside the pointer, while `forms/showFieldTooltips` is on.
+    if (event->type() == QEvent::ToolTip && forms_ != nullptr && forms_->display().tooltips) {
+        const auto* help = static_cast<QHelpEvent*>(event);
+        if (const std::optional<core::WidgetRef> ref = forms_->widgetAt(annotationViewport(), help->pos())) {
+            QToolTip::showText(help->globalPos(), forms_->tooltipFor(*ref), viewport());
+            return true;
+        }
     }
     return QAbstractScrollArea::viewportEvent(event);
 }
@@ -2069,6 +2330,16 @@ void PageView::paintContent(QPainter& painter, const QRect& area)
     // THE ANNOTATIONS' SELECTION, A GESTURE'S PREVIEW AND THE POP-UPS (S6 T5), over everything: they are
     // what the person is handling. Painted, never rasterized (D4-11, D6-28) -- a snapshot has none of them.
     if (annotations_ != nullptr) annotations_->paint(painter, annotationViewport());
+
+    // S9 T6 (D9-8, D9-10): THE FORM -- its highlight, the focus rectangle, and a committed value this pane's tiles do not
+    // show yet -- over the annotations' outline. Painted, never rasterized, for D4-11's reason.
+    if (forms_ != nullptr) {
+        const TilePresenter* presenter = presenter_.get();
+        forms_->paint(
+            painter, annotationViewport(),
+            [presenter](int page, core::Revision revision) { return presenter != nullptr && presenter->pageShows(page, revision); },
+            formEditor_ != nullptr && formEditor_->isVisible());
+    }
 }
 
 // THE PAGE'S COLOURS, NOT THE THEME'S -- and that is the argument for constants here where the selection

@@ -116,6 +116,7 @@ class DeferredMimeData;
 class DestinationsPane;
 class LayersPane;
 class TagsPane;
+class FieldsPane;
 class LogPane;
 class MeasurementScaleDialog;
 class SearchPane;
@@ -272,6 +273,15 @@ public:
     // ---------------------------------------------------------------------------------------
     // The Tags pane handed `document`'s tree.
     void updateTagsPane(DocumentWindow* document);
+    // ---------------------------------------------------------------------------------------
+    // FORMS -- Stage 9 T6 (`Stage9-Forms-Plan.md` D9-9, D9-10). `ui/shell/MainWindowForms.cpp`.
+    // ---------------------------------------------------------------------------------------
+    // The Fields pane handed `document`'s fields, the field with the keyboard current in it.
+    void updateFieldsPane(DocumentWindow* document);
+    // A Fields pane row activated: the field given the keyboard on the page in front, its page brought into view.
+    void focusFieldFromPane(const core::FieldId& id);
+    // The form's message bar (D9-10): a form to fill, with *Highlight Fields*, or why it cannot be filled (D9-2).
+    void showFormBar(DocumentWindow* document);
     // EVERY TAG COMMAND A SURFACE RUNS GOES THROUGH HERE: what it did or why not on the status bar.
     core::Status runTagCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
     // The tag tree of `document` written to `path` (D7-25), and what was written or why not on the status bar.
@@ -555,6 +565,7 @@ public:
     DestinationsPane*   destinationsPane() const { return destinations_; }
     LayersPane*         layersPane() const { return layers_; }   // S7 T17
     TagsPane*           tagsPane() const { return tags_; }       // S7 T18
+    FieldsPane*         fieldsPane() const { return fields_; }   // S9 T6
     // S6 T9 (D6-12): the Comments pane, one per window like the others, over the store of the tab in front.
     CommentsPane*       commentsPane() const { return comments_; }
 
@@ -994,6 +1005,7 @@ private:
     void registerImpositionActions();   // S7 T16 -- `ui/shell/MainWindowImpose.cpp`
     void registerLayerActions();        // S7 T17 -- `ui/shell/MainWindowLayers.cpp`
     void registerTagActions();          // S7 T18 -- `ui/shell/MainWindowTags.cpp`
+    void registerFormActions();         // S9 T6 -- `ui/shell/MainWindowForms.cpp`
     void registerOptimizeActions();     // S8 T9 -- `ui/shell/MainWindowOptimize.cpp`
     void registerConformanceActions();  // S8 T10 -- `ui/shell/MainWindowConformance.cpp`
     void registerExportActions();       // S8 T12 -- `ui/shell/MainWindowExport.cpp`
@@ -1142,6 +1154,7 @@ private:
     DestinationsPane* destinations_ = nullptr;
     LayersPane* layers_ = nullptr;   // S7 T17 (D7-9)
     TagsPane* tags_ = nullptr;       // S7 T18 (D7-48)
+    FieldsPane* fields_ = nullptr;   // S9 T6
     CommentsPane*     comments_ = nullptr;
     AttachmentsPane*  attachments_ = nullptr;   // S6 T11
     // S6 T9: the overlay the pane's sequence numbers were last given -- cleared when the tab in front changes.

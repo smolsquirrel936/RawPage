@@ -224,7 +224,9 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     // The count is asserted as well as the names on purpose: a name-only check stays green when a
     // forty-ninth registration is added by accident, and "the window registers exactly what it can
     // service" is a claim about the whole set rather than about four members of it.
-    CHECK(fixture.actions.registeredCount() == 254);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 262);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+                                                       // +8 at S9 T6 (`MainWindowForms.cpp`: the six *Forms -- Fill*
+                                                       //   commands, `form.highlightFields` and `pane.fields`, D9-9, D9-10);
                                                        // +1 at S8 T18 (`compare.showReport`, declared since Stage 1 -- the comparison's report, D8-30);
                                                        // +1 at S8 T17 (`comment.summarize`, declared since Stage 1 -- the comments summary, D8-29);
                                                        // +2 at S8 T16 (`export.excel` and `export.powerPoint`, declared since

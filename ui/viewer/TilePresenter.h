@@ -181,6 +181,12 @@ public:
     // actually claimed is that page 0's tiles are GONE, and only a set of pages can say so.
     std::set<int> heldPages() const;
 
+    // WHETHER `pageIndex` IS ON SCREEN WHOLE AT `revision` OR LATER (Stage 9 T6, D9-8): this presenter is at that
+    // revision, a tile of the page has arrived, and nothing of the page is still being waited for -- no superseded tile
+    // painted in its place, no ticket outstanding. What a form's overlay asks before it stops drawing a committed value
+    // over the page: until then the page may still show the old one.
+    bool pageShows(int pageIndex, core::Revision revision) const;
+
     // THE KEYS THEMSELVES. Added when a negative control refused to fire: a case asserting that
     // rotating the view "re-keyed the tiles" was really asserting that new tiles were requested,
     // which is true anyway because a rotated page has a different shape and therefore different

@@ -106,6 +106,7 @@ class PageWorkRunner;
 namespace rawpage::ui {
 
 class AnnotationOverlay;
+class FormOverlay;
 class PageView;
 class PropertiesBar;
 class ReflowView;
@@ -369,6 +370,15 @@ public:
     // every change is a command run through the journal -- so a refusal comes back by key, and is said in
     // the status bar (`annotationRefused`). A companion window has none to change (no journal): inert.
     AnnotationOverlay* annotations() const noexcept { return annotations_; }
+    // ---- THE FORM (S9 T6, D9-8 … D9-11) ---------------------------------------------------------------------------
+    // ONE overlay per document window, as the annotations': the field with the keyboard, its editor's pane, the
+    // highlight, and the values a pane's tiles do not show yet. Its model is the JOURNAL's form; every value is a
+    // command run through the journal. A companion window has none to fill (no journal): inert.
+    FormOverlay* formOverlay() const noexcept { return forms_; }
+    // The pane whose field has the keyboard, or null -- what the *Forms -- Fill* commands act on.
+    PageView* formPane() const;
+    // The eight `forms/` display keys onto the overlay (D9-10). Public, as `applyViewSettings` is, for a case.
+    void applyFormSettings();
     // The properties bar. Since Stage 7 D7-42 it SHOWS ITSELF -- while an annotation is selected, or an annotation
     // tool is armed with nothing selected -- and hides when neither holds; `Ctrl+E` no longer toggles it. It FLOATS
     // over the top of the page area, so showing it never moves the page under a press.
@@ -485,6 +495,10 @@ signals:
     void calibrationMeasured(double points);
     void measureNotice(const QString& message);
     void annotationStateChanged();
+    // S9 T6 (D9-12): something filling a field wants said in the status bar -- a rich-text field filled as plain text,
+    // a value refused -- in the person's words. And the field with the keyboard changed, so the chrome re-asks.
+    void formNotice(const QString& message);
+    void formFocusChanged();
 
     // S5 T10 -- a snapshot from any pane of this tab reached the clipboard, or its raster failed;
     // forwarded from `PageView` for the same reason as the five above.
@@ -627,6 +641,7 @@ private:
 
     // S6 T5. Both children, deleted EXPLICITLY in the destructor before the journal whose store the overlay reads.
     AnnotationOverlay* annotations_ = nullptr;
+    FormOverlay* forms_ = nullptr;   // S9 T6
     PropertiesBar* propertiesBar_ = nullptr;
     bool placingPropertiesBar_ = false;   // S7 D7-42: a placement's own resize does not place again
 

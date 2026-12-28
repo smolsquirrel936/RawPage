@@ -2,6 +2,9 @@
 
 #include "core/doc/FormModel.h"
 
+#include "core/doc/Annotation.h"
+#include "core/doc/TagTree.h"
+
 #include <QCryptographicHash>
 
 #include <algorithm>
@@ -272,6 +275,211 @@ bool FormModel::truncated() const noexcept
         if (note.kind == FormNoteKind::FieldLimit || note.kind == FormNoteKind::DepthLimit) return true;
     }
     return false;
+}
+
+// ===========================================================================================
+// Tab order (Stage 9 T6, D9-9)
+// ===========================================================================================
+
+std::vector<long long> FormModel::structureOrder(const TagTree& tags, int page)
+{
+    // DEPTH FIRST, in kid order -- the tree's reading order. Each element once: a tree that reaches one twice was said
+    // at read (`TagTree`'s own bound), and walking it twice here would visit a widget twice.
+    std::vector<long long> out;
+    std::set<TagElementId> seen;
+    std::vector<const TagKid*> stack;
+    const auto pushKids = [&stack](const std::vector<TagKid>& kids) {
+        for (auto it = kids.rbegin(); it != kids.rend(); ++it) stack.push_back(&*it);
+    };
+    pushKids(tags.rootKids());
+    while (!stack.empty()) {
+        const TagKid* kid = stack.back();
+        stack.pop_back();
+        if (kid->isElement) {
+            if (!seen.insert(kid->element).second) continue;
+            if (const TagElement* element = tags.find(kid->element)) pushKids(element->kids);
+            continue;
+        }
+        const TagContent& content = kid->content;
+        if (content.kind == TagContent::Kind::Object && content.object >= 0 && (content.page == page || content.page < 0))
+            out.push_back(content.object);
+    }
+    return out;
+}
+
+namespace {
+
+struct Placed {
+    WidgetRef ref;
+    PdfRect rect;
+    int annots = 0;   // its place in the page's /Annots
+};
+
+// Rows (or, `columns`, columns): the first remaining widget along the reading axis starts a band, and every widget whose
+// centre on the other axis lies inside its extent joins it; a band is read along its own axis. See `tabOrder`.
+std::vector<WidgetRef> banded(std::vector<Placed> placed, bool columns)
+{
+    std::vector<WidgetRef> out;
+    // The band's leader: the topmost (rows) or leftmost (columns), ties by /Annots order.
+    const auto leads = [columns](const Placed& a, const Placed& b) {
+        if (columns) {
+            if (a.rect.left() != b.rect.left()) return a.rect.left() < b.rect.left();
+        } else if (a.rect.top() != b.rect.top()) {
+            return a.rect.top() > b.rect.top();
+        }
+        return a.annots < b.annots;
+    };
+    while (!placed.empty()) {
+        const auto leader = std::min_element(placed.begin(), placed.end(), leads);
+        const double low = columns ? leader->rect.left() : leader->rect.bottom();
+        const double high = columns ? leader->rect.right() : leader->rect.top();
+        std::vector<Placed> band{*leader};
+        placed.erase(leader);
+        for (auto it = placed.begin(); it != placed.end();) {
+            const double centre = columns ? (it->rect.left() + it->rect.right()) / 2.0
+                                          : (it->rect.bottom() + it->rect.top()) / 2.0;
+            if (centre > low && centre < high) {
+                band.push_back(*it);
+                it = placed.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        // Along the band: left to right (rows), top to bottom (columns), ties by /Annots order.
+        std::stable_sort(band.begin(), band.end(), [columns](const Placed& a, const Placed& b) {
+            if (columns) {
+                if (a.rect.top() != b.rect.top()) return a.rect.top() > b.rect.top();
+            } else if (a.rect.left() != b.rect.left()) {
+                return a.rect.left() < b.rect.left();
+            }
+            return a.annots < b.annots;
+        });
+        for (const Placed& p : band) out.push_back(p.ref);
+    }
+    return out;
+}
+
+} // namespace
+
+std::vector<WidgetRef> FormModel::tabOrder(int page, const StructureOrder& structure) const
+{
+    const std::vector<WidgetRef>& annots = widgetsOn(page);
+    const QString kind = tabs(page);
+    if (kind == QLatin1String("S")) {
+        std::vector<WidgetRef> out;
+        std::vector<bool> taken(annots.size(), false);
+        if (structure) {
+            for (const long long object : structure(page)) {
+                for (std::size_t i = 0; i < annots.size(); ++i) {
+                    if (taken[i]) continue;
+                    const FormField& field = fields_[annots[i].field];
+                    const FieldWidget& widget = field.widgets[annots[i].widget];
+                    if (widget.object >= 0 && widget.object == object) {
+                        out.push_back(annots[i]);
+                        taken[i] = true;
+                    }
+                }
+            }
+        }
+        for (std::size_t i = 0; i < annots.size(); ++i)
+            if (!taken[i]) out.push_back(annots[i]);
+        return out;
+    }
+    if (kind != QLatin1String("R") && kind != QLatin1String("C")) return annots;
+
+    std::vector<Placed> placed;
+    std::vector<WidgetRef> unplaced;
+    for (std::size_t i = 0; i < annots.size(); ++i) {
+        const FieldWidget& widget = fields_[annots[i].field].widgets[annots[i].widget];
+        if (widget.hasRect) placed.push_back(Placed{annots[i], widget.rect, static_cast<int>(i)});
+        else unplaced.push_back(annots[i]);
+    }
+    std::vector<WidgetRef> out = banded(std::move(placed), kind == QLatin1String("C"));
+    out.insert(out.end(), unplaced.begin(), unplaced.end());
+    return out;
+}
+
+bool FormModel::isTabStop(const WidgetRef& ref) const
+{
+    if (!status()) return false;
+    if (ref.field >= fields_.size()) return false;
+    const FormField& field = fields_[ref.field];
+    if (ref.widget >= field.widgets.size()) return false;
+    switch (field.type) {
+    case FieldType::Text:
+    case FieldType::CheckBox:
+    case FieldType::RadioButton:
+    case FieldType::ComboBox:
+    case FieldType::ListBox:
+    case FieldType::PushButton:
+        break;
+    default:
+        return false;
+    }
+    if (field.isReadOnly()) return false;
+    const std::uint32_t flags = field.widgets[ref.widget].annotationFlags;
+    return (flags & (AnnotationFlag::Hidden | AnnotationFlag::NoView)) == 0;
+}
+
+std::optional<WidgetRef> FormModel::nextTabStop(std::optional<WidgetRef> from, int startPage, bool forward,
+                                                bool acrossPages, const StructureOrder& structure) const
+{
+    const int pages = pageCount();
+    if (pages <= 0 || !status()) return std::nullopt;
+
+    // Where `from` stands: its page, and its place in that page's order.
+    int page = std::clamp(startPage, 0, pages - 1);
+    std::optional<std::size_t> at;
+    if (from && from->field < fields_.size() && from->widget < fields_[from->field].widgets.size()) {
+        const int itsPage = fields_[from->field].widgets[from->widget].page;
+        if (itsPage >= 0 && itsPage < pages) {
+            page = itsPage;
+            const std::vector<WidgetRef> order = tabOrder(page, structure);
+            const auto found = std::find(order.begin(), order.end(), *from);
+            if (found != order.end()) at = static_cast<std::size_t>(found - order.begin());
+        }
+    }
+
+    // The rest of this page past `at` (or all of it), then -- across pages -- each page after it, wrapping, and finally
+    // this page again up to `at`: every widget of the document once, the first stop found wins.
+    const auto scan = [this](const std::vector<WidgetRef>& order, std::size_t begin, std::size_t end,
+                             bool ahead) -> std::optional<WidgetRef> {
+        if (ahead) {
+            for (std::size_t i = begin; i < end; ++i)
+                if (isTabStop(order[i])) return order[i];
+        } else {
+            for (std::size_t i = end; i > begin; --i)
+                if (isTabStop(order[i - 1])) return order[i - 1];
+        }
+        return std::nullopt;
+    };
+
+    const std::vector<WidgetRef> here = tabOrder(page, structure);
+    if (forward) {
+        const std::size_t begin = at ? *at + 1 : 0;
+        if (const auto stop = scan(here, begin, here.size(), true)) return stop;
+    } else {
+        const std::size_t end = at ? *at : here.size();
+        if (const auto stop = scan(here, 0, end, false)) return stop;
+    }
+    if (!acrossPages) {
+        // No `from`: the page's first (or last) stop was the whole search, and it found none.
+        return std::nullopt;
+    }
+    for (int step = 1; step < pages; ++step) {
+        const int next = forward ? (page + step) % pages : (page - step + pages) % pages;
+        const std::vector<WidgetRef> order = tabOrder(next, structure);
+        if (const auto stop = scan(order, 0, order.size(), forward)) return stop;
+    }
+    // Round the whole document: this page again, from its start (forward) or its end, up to and including `from`.
+    if (at) {
+        if (forward) {
+            if (const auto stop = scan(here, 0, *at + 1, true)) return stop;
+        } else if (const auto stop = scan(here, *at, here.size(), false)) {
+            return stop;
+        }
+    }
+    return std::nullopt;
 }
 
 FormField* FormModel::mutableField(const FieldId& id)

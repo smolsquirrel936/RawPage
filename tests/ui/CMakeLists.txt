@@ -200,6 +200,9 @@ add_executable(rawpage_ui_tests
     # kept by every widget that owns it, pop-ups as view state. Over the fake backend, which draws nothing:
     # the same gestures against the INK are tests/composition/tst_annotink.cpp's (A-41).
     tst_annotoverlay.cpp
+    # S9 T6 -- filling a form on the page (Stage 9 guide A-37 ... A-46, A-31's overlay half, A-36's status bar): the
+    # Fill chords from key events, Tab, the editor's place, the display keys, the bar, auto-complete, D9-8's frames.
+    tst_formoverlay.cpp
     tst_annottools.cpp
     tst_drawtools.cpp
     tst_commentspane.cpp       # Stage 6 T9 -- the Comments pane: its table from key events (A-70), the list as

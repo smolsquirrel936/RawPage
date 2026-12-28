@@ -47,6 +47,7 @@
 #include "core/render/PagePresentation.h"
 #include "core/render/RenderRequest.h"
 #include "ui/viewer/AnnotationOverlay.h"
+#include "ui/viewer/FormOverlay.h"
 #include "ui/viewer/GridGuideLayer.h"
 #include "ui/viewer/ToolController.h"
 #include "ui/viewer/PageLayoutEngine.h"
@@ -373,7 +374,30 @@ public:
     // THE CONTEXT THIS PANE DECLARES (D6-9): **Annotation tools** while an annotation tool is armed or an
     // annotation is selected, the **Viewer** otherwise -- and nothing while a presentation has made it
     // Full Screen. Annotation tools resolves through the Viewer, so every page chord still acts.
+    // S9 T6 (D9-9): **Forms -- Fill** while a field has the keyboard in this pane; it too resolves through the Viewer.
     void updateKeyContext();
+
+    // ---- Filling a form (S9 T6, D9-8 … D9-10) -------------------------------------------------------------
+    // The DOCUMENT WINDOW's overlay, handed in as the annotations' is; null detaches. With the hand or the Selection
+    // tool armed, a press on a field's widget gives it the keyboard (and presses a check box or a radio button) before
+    // anything else sees the press; `Tab` from the page enters the form, and moves through it by each page's `/Tabs`.
+    void setFormOverlay(FormOverlay* forms);
+    FormOverlay* formOverlay() const noexcept { return forms_; }
+    // The editor over the focused widget, while this pane holds one -- for a case.
+    FormFieldEditor* formEditor() const noexcept { return formEditor_.data(); }
+    // Gives `ref` the keyboard here, the page scrolled to it when `reveal`. False: not a field Tab stops at.
+    bool focusFormField(const core::WidgetRef& ref, bool reveal = true);
+    // Whether a field has the keyboard in THIS pane -- the commands below act only then.
+    bool hasFormFocus() const;
+    // The *Forms -- Fill* commands (`ui/shell/MainWindowForms.cpp`). Each returns whether it did anything.
+    bool formCommit();          // `Enter`: the editor's text or choices made the field's value; the field keeps the keyboard
+    bool formRevert();          // `Esc`: the editor back to the field's value -- or, unchanged, the field let go
+    bool formBeginEdit();       // `F2`
+    bool formInsertNewLine();   // `Ctrl+Enter`
+    bool formToggleFocused();   // `Space`: a check box or radio button pressed, a list's row chosen, a combo opened
+    QString formShowTooltip();  // `Ctrl+Shift+K`: shown beside the field, and returned
+    // The next or previous field in tab order (`Tab`, `Shift+Tab`), the editor's value committed first.
+    bool formAdvance(bool forward);
 
     // ---- Marks (S5 T13, D5-18) -----------------------------------------------------------------
     // Rectangles in PAGE SPACE painted over the tiles, under the selection -- a comparison's differences on
@@ -848,6 +872,18 @@ private:
     QPointer<AnnotationTextEditor> editor_;
     // Whether the armed tool hands a press to the overlay first: the Selection tool and the annotation tools.
     bool overlayFirst() const;
+    // S9 T6: the window's form (not owned), and the one editor this pane holds over the focused widget.
+    FormOverlay* forms_ = nullptr;
+    QPointer<FormFieldEditor> formEditor_;
+    std::optional<core::WidgetRef> formEditorFor_;
+    // Whether the armed tool fills a form: the hand and the Selection tool.
+    bool fillsForms() const;
+    // The editor made, placed or put away to match the overlay's focus.
+    void syncFormEditor();
+    void placeFormEditor();
+    void dropFormEditor();
+    // The editor's value made the field's, if it changed -- before the keyboard moves anywhere.
+    bool commitFormEditor();
 
     // S5 T13: a comparison's marks on this side (`setPageMarks`).
     std::vector<PageMark> marks_;

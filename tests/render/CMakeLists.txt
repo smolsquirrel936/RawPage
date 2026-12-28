@@ -190,6 +190,8 @@ add_executable(rawpage_render_tests
                                   #   shipped backend, against the generator's labels and the engine, widget by widget
     tst_fieldappearance.cpp      # Stage 9 T4 -- Stage 9 guide A-18 ... A-27 (D9-6, D9-7): every field's appearance
                                   #   RawPage builds, written, flattened and read back by the engine; /NeedAppearances measured
+    tst_formtaborder.cpp         # Stage 9 T6 -- Stage 9 guide A-39's model half (D9-9): each /Tabs kind's order and Tab
+                                  #   across pages, against the generator's labels, through the shipped backend
     tst_formwrite.cpp            # Stage 9 T5 -- Stage 9 guide A-28's engine half, A-35's writing half (D9-1, D9-4): values set
                                   #   through SetFieldValuesCommand, saved and read back by PDFium through the shipped backend
     tst_saveengine.cpp           # Stage 3 T8 -- guide cases A-54's real half, A-57's writing half, A-58:

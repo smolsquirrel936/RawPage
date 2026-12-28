@@ -147,6 +147,9 @@ add_executable(rawpage_composition_tests
     # Stage 8 guide A-110 -- TerminateProcess while a copy, an export or a print runs in rawpage_workprobe (below), the
     # product's composition: the source unchanged, the unsaved edit replayed, no half a file under a final name.
     tst_workkill.cpp
+    # Stage 9 T6 -- guide A-15's typed half: a value typed into a field on the page through the overlay's editor,
+    # committed with Enter and not saved, found by the REAL find bar from the form model (D9-26).
+    tst_formfind.cpp
     ${CMAKE_SOURCE_DIR}/tests/bench/HeapCensus.cpp
 
     ${CMAKE_SOURCE_DIR}/app/Application.cpp

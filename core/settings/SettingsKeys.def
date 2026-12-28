@@ -752,6 +752,46 @@ RAWPAGE_SETTING(measuring, writeToComment, bool,
                 "measuring/writeToComment", true, Measuring, true)
 
 // =============================================================================================
+// The Stage 9 `forms/` rows a person filling meets -- S9 T6, `Stage9-Forms-Plan.md` D9-9 … D9-11 and D9-36. They fill
+// the `Forms` group, declared in `SettingsGroup` since Stage 1 with no keys, and one line in
+// `PreferencesDialog::shippedPages()` is the page (convention 17) -- with, below its rows, the button that empties the
+// auto-complete history, which is state and not a row. **Fourteen of 26 groups ship.** `forms/warnCalcOrder` is T8's
+// and `forms/printFields` T11's, each declared by the task that reads it (D8-33's rule).
+//
+// THE COLOURS ARE THE PAGE'S, NOT THE THEME'S (convention 20): a field is highlighted over paper, so the same colour is
+// drawn in both themes, as `units/gridColour` is. Text, `#RRGGBB`, read through `QColor`; a text that is no colour
+// draws the default (`ui/viewer/FormOverlay`).
+// =============================================================================================
+
+// --- Forms ------------------------------------------------------------------------------------------
+// ON: a form's fields are shown where they are -- Acrobat's *Highlight Existing Fields*, which a person filling a form
+// for the first time needs; `Ctrl+Alt+G` and the message bar's button turn it off.
+RAWPAGE_SETTING(forms, highlightFields, bool,
+                "forms/highlightFields", true, Forms, true)
+// Acrobat's field highlight, a pale blue (204, 215, 255), drawn under the field's own appearance's ink.
+RAWPAGE_SETTING(forms, highlightColour, QString,
+                "forms/highlightColour", "#CCD7FF", Forms, true)
+// A required field's border while fields are highlighted: red, Acrobat's.
+RAWPAGE_SETTING(forms, requiredFieldColour, QString,
+                "forms/requiredFieldColour", "#FF0000", Forms, true)
+// A dotted rectangle round the field that has the keyboard (§6.1's *focus rectangle*). ON: without it a check box
+// with the focus looks like every other.
+RAWPAGE_SETTING(forms, showFocusRect, bool,
+                "forms/showFocusRect", true, Forms, true)
+// The field's `/TU` as a tooltip when the pointer rests on it, and on `Ctrl+Shift+K`.
+RAWPAGE_SETTING(forms, showFieldTooltips, bool,
+                "forms/showFieldTooltips", true, Forms, true)
+// The message bar on a document with fields (§6.1). ON; a refusal to fill (D9-2) is said whatever this says.
+RAWPAGE_SETTING(forms, showFormBar, bool,
+                "forms/showFormBar", true, Forms, true)
+// Whether Tab goes on to the next page's first field after a page's last (§6.4), wrapping at the end of the document.
+RAWPAGE_SETTING(forms, tabAcrossPages, bool,
+                "forms/tabAcrossPages", true, Forms, true)
+// OFF (D9-11): it records what people type into forms -- names, addresses, numbers -- so a person turns it on.
+RAWPAGE_SETTING(forms, autoComplete, bool,
+                "forms/autoComplete", false, Forms, true)
+
+// =============================================================================================
 // Internal state -- same file, same versioning, no Preferences row (rule 4).
 // =============================================================================================
 
@@ -796,6 +836,13 @@ RAWPAGE_SETTING(documents, recentList, QStringList,
 // `core/settings/ComparePairs` is its one reader and writer, and bounds it.
 RAWPAGE_SETTING(documents, recentComparisons, QStringList,
                 "documents/recentComparisons", "", Internal, false)
+
+// S9 T6 (D9-11): the AUTO-COMPLETE HISTORY -- committed text-field values, newest first, at most 500
+// (`core::recordAutoComplete`), never a password's or a file-select field's. Written only while
+// `forms/autoComplete` is on, on this machine only; the Forms page's button empties it. State, not a
+// preference: no row.
+RAWPAGE_SETTING(forms, autoCompleteHistory, QStringList,
+                "forms/autoCompleteHistory", "", Internal, false)
 
 #undef RAWPAGE_SETTING
 #undef RAWPAGE_SETTING_RANGED

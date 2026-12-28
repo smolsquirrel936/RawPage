@@ -248,6 +248,23 @@ struct FormField {
 // changes, and `display` is the caller's.
 FormField withValue(FormField field, FieldValue value);
 
+// ---- WHAT A PERSON'S FILL MEANS (Stage 9 T6) -------------------------------------------------------------------------
+// One rule for the overlay and for any caller with no widget -- the batch path (flow K) builds the same
+// `SetFieldValuesCommand` from the same gesture (guide A-46). Each returns the value; `SetFieldValuesCommand::fits` is
+// still what decides whether the field may hold it.
+//
+// Text typed into a text field, or into (or chosen from) a combo box: the text -- and, for a combo box, the EXPORT value
+// of the option whose display text it is, as Acrobat writes a choice; a text no option shows is kept as typed (an
+// editable combo box's own entry; a fixed one's is refused by `fits`).
+FieldValue typedValue(const FormField& field, const QString& text);
+// Widget `index` of a check box or a radio button pressed (a click, or `Space`): a check box turns on in that widget's
+// state, or off if it was on; a radio button turns on in its state -- and pressing the one already on turns the group
+// OFF unless the field says NoToggleToOff (ISO 32000-1 Table 227), which most radio groups do.
+FieldValue toggledValue(const FormField& field, int index);
+// A list box's chosen options, by index into `/Opt` -- their export values in option order; an index past the options
+// is ignored. One choice is a text, several a list, none an empty list.
+FieldValue chosenValue(const FormField& field, std::vector<int> indices);
+
 } // namespace rawpage::core
 
 #endif // RAWPAGE_CORE_DOC_FORMFIELD_H

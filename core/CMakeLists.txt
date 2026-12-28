@@ -130,6 +130,8 @@ add_library(rawpage_core STATIC
     # The Compare dialog's memory of each older file's newer one (the user's request, S5 guide A-126).
     settings/ComparePairs.h
     settings/ComparePairs.cpp
+    settings/AutoCompleteHistory.h       # S9 T6, D9-11
+    settings/AutoCompleteHistory.cpp
 
     # Stage 6 T10 (D6-16): the custom-stamp library -- one file per stamp under the stamps root, so a damaged
     # one loses only itself. In core/settings/ because it WRITES files, that directory's one added privilege.

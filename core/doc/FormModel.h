@@ -40,10 +40,13 @@
 #include <QStringList>
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <vector>
 
 namespace rawpage::core {
+
+class TagTree;
 
 // One widget the engine read as a field's, where a page's `/Annots` lists it -- what `assess` compares.
 struct FormFieldFact {
@@ -142,6 +145,35 @@ public:
     const std::vector<FormNote>& notes() const noexcept { return notes_; }
     // The walk stopped at a bound (FieldLimit or DepthLimit).
     bool truncated() const noexcept;
+
+    // ---- Tab order (Stage 9 T6, D9-9) -------------------------------------------------------------------------------
+    // The object numbers the structure tree's `/OBJR` kids name on `page`, in its reading order (depth first) -- what
+    // `/Tabs /S` follows. A pure function of the tree, so the caller hands it to `tabOrder` without this model naming it.
+    using StructureOrder = std::function<std::vector<long long>(int page)>;
+    static std::vector<long long> structureOrder(const TagTree& tags, int page);
+
+    // EVERY field widget of `page` in the order Tab visits it, the ones it skips included, by the page's `/Tabs`:
+    //   * `R` -- ROWS: the topmost widget left starts a row, and every widget whose vertical centre lies inside that
+    //     widget's height joins it; a row is read left to right, and rows top to bottom. A band rather than an exact
+    //     top, because a real form's row is rarely level to the point (PDFium's own iterator bands the same way);
+    //   * `C` -- COLUMNS: the same with the axes exchanged, a column read top to bottom, columns left to right;
+    //   * `S` -- THE STRUCTURE: the widgets `structure` names, in its order, then any it does not, in `/Annots` order;
+    //   * anything else, or none -- `/Annots` order (ISO 32000-2's `A` and `W`, and Acrobat's manual order).
+    // In page space, unrotated: a page shown turned is tabbed as it was written. A widget with no rectangle follows
+    // the ones that have one, in `/Annots` order.
+    std::vector<WidgetRef> tabOrder(int page, const StructureOrder& structure = {}) const;
+
+    // Whether Tab stops at `ref`: a field a person fills or presses (text, check box, radio button, combo, list, push
+    // button -- not a signature, whose signing is Stage 11's, nor a field of no known kind), NOT READ-ONLY, and its
+    // widget not hidden (`/F` Hidden or NoView). A form that may not be filled (`status()`) has no stop.
+    bool isTabStop(const WidgetRef& ref) const;
+
+    // The stop after `from` (forward) or before it. With no `from`, the first stop at or after `startPage` (or the
+    // last at or before it, backward). `acrossPages` (`forms/tabAcrossPages`): on, the next page's stops follow the
+    // last of this one, WRAPPING at the end of the document; off, Tab stays inside `from`'s page and STOPS at its last
+    // stop (and Shift+Tab at its first) -- nullopt. Nullopt too when there is no stop at all.
+    std::optional<WidgetRef> nextTabStop(std::optional<WidgetRef> from, int startPage, bool forward, bool acrossPages,
+                                         const StructureOrder& structure = {}) const;
 
     // A FIELD TO CHANGE -- for a command's `apply()` and `revert()`, which the journal hands a mutable `Document`
     // (D3-10): `SetFieldValuesCommand` since Stage 9 T5, and tests reaching a name through it, each saying so where it

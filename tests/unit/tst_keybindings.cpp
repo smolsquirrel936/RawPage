@@ -460,14 +460,38 @@ TEST_CASE("annotation tools resolve through the viewer and then the layers", "[k
     CHECK(store.lookup(*Chord::parse("Ctrl+Z"), tools) == ActionId::EditUndo);
     CHECK(store.lookup(*Chord::parse("Ctrl+O"), tools) == ActionId::FileOpen);
 
-    // NO OTHER CONTEXT HAS A CHAIN: a Viewer chord means nothing from a pane.
+    // NO OTHER CONTEXT HAS A CHAIN but Forms -- Fill's (Stage 9 T6, D9-39, below): a Viewer chord means nothing from a pane.
     CHECK_FALSE(store.lookup(*Chord::parse("Ctrl+Alt+H"), KeyContext::Bookmarks).has_value());
     CHECK_FALSE(store.lookup(*Chord::parse("Ctrl+="), KeyContext::PageThumbnails).has_value());
     CHECK(keyContextFallback(KeyContext::AnnotationTools) == KeyContext::Viewer);
+    CHECK(keyContextFallback(KeyContext::FormsFill) == KeyContext::Viewer);
     for (std::size_t i = 0; i < kKeyContextCount; ++i) {
         const auto context = static_cast<KeyContext>(i);
-        if (context != KeyContext::AnnotationTools) CHECK_FALSE(keyContextFallback(context).has_value());
+        if (context != KeyContext::AnnotationTools && context != KeyContext::FormsFill)
+            CHECK_FALSE(keyContextFallback(context).has_value());
     }
+}
+
+// Stage 9 T6 (`Stage9-Forms-Plan.md` Q7 (a) and (b), D9-39; guide A-38): a field with the keyboard is ON THE PAGE.
+TEST_CASE("Forms -- Fill resolves through the Viewer and its own rows win", "[keybindings][9][9-A-38]")
+{
+    const KeyBindingStore store;
+    const KeyContext fill = KeyContext::FormsFill;
+    // A Viewer chord still acts while a field is filled ...
+    CHECK(store.lookup(*Chord::parse("Ctrl+="), fill) == ActionId::ViewZoomIn);
+    CHECK(store.lookup(*Chord::parse("Ctrl+Alt+H"), fill) == ActionId::AnnotHighlight);
+    // ... the Fill rows win where they collide ...
+    CHECK(store.lookup(*Chord::parse("Enter"), fill) == ActionId::FormCommitField);
+    CHECK(store.lookup(*Chord::parse("Esc"), fill) == ActionId::FormRevertField);
+    CHECK(store.lookup(*Chord::parse("Space"), fill) == ActionId::FormToggleFocused);
+    const std::optional<KeyBinding> tab = store.resolve(*Chord::parse("Tab"), fill);
+    REQUIRE(tab.has_value());
+    CHECK(tab->kind == BindingKind::WidgetNative);
+    // ... and highlighting is reachable from the page before any field has the keyboard.
+    CHECK(store.lookup(*Chord::parse("Ctrl+Alt+G"), KeyContext::Viewer) == ActionId::FormHighlightFields);
+    CHECK(store.lookup(*Chord::parse("Ctrl+Alt+G"), fill) == ActionId::FormHighlightFields);
+    // The control: Design mode keeps its single step until T13.
+    CHECK_FALSE(keyContextFallback(KeyContext::FormsDesign).has_value());
 }
 
 TEST_CASE("a widget-native row resolves to no action but is still a known binding", "[keybindings]")

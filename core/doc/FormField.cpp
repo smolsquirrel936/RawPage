@@ -2,6 +2,8 @@
 
 #include "core/doc/FormField.h"
 
+#include <algorithm>
+
 namespace rawpage::core {
 
 FieldType fieldTypeOf(const QString& ft, std::uint32_t flags) noexcept
@@ -205,6 +207,51 @@ FormField withValue(FormField field, FieldValue value)
         widget.state = !on[i].isEmpty() && field.value.first() == on[i] ? on[i] : QStringLiteral("Off");
     }
     return field;
+}
+
+
+// ---- What a person's fill means (Stage 9 T6) -- the header says why one rule serves both callers ---------------------
+
+FieldValue typedValue(const FormField& field, const QString& text)
+{
+    QString value = text;
+    if (field.type == FieldType::ComboBox) {
+        for (const FieldOption& option : field.options) {
+            const QString shown = option.display.isEmpty() ? option.exportValue : option.display;
+            if (shown == text) {
+                value = option.exportValue;
+                break;
+            }
+        }
+    }
+    return FieldValue{ValueForm::Text, QStringList{value}};
+}
+
+FieldValue toggledValue(const FormField& field, int index)
+{
+    const QString off = QStringLiteral("Off");
+    if (index < 0 || index >= static_cast<int>(field.widgets.size())) return field.value;
+    const QString on = field.onState(index);
+    const bool isOn = !field.value.isAbsent() && field.value.first() == on && on != off;
+    if (field.type == FieldType::CheckBox) return FieldValue{ValueForm::Name, QStringList{isOn ? off : on}};
+    if (field.type == FieldType::RadioButton) {
+        if (isOn && (field.flags & FieldFlag::NoToggleToOff) != 0) return FieldValue{ValueForm::Name, QStringList{on}};
+        return FieldValue{ValueForm::Name, QStringList{isOn ? off : on}};
+    }
+    return field.value;
+}
+
+FieldValue chosenValue(const FormField& field, std::vector<int> indices)
+{
+    std::sort(indices.begin(), indices.end());
+    indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
+    QStringList items;
+    for (const int index : indices) {
+        if (index >= 0 && index < static_cast<int>(field.options.size()))
+            items << field.options[static_cast<std::size_t>(index)].exportValue;
+    }
+    if (items.size() == 1) return FieldValue{ValueForm::Text, items};
+    return FieldValue{ValueForm::List, items};
 }
 
 } // namespace rawpage::core

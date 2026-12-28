@@ -195,6 +195,18 @@ std::set<int> TilePresenter::heldPages() const
     return pages;
 }
 
+bool TilePresenter::pageShows(int pageIndex, core::Revision revision) const
+{
+    if (!document_.isValid() || revision_ < revision) return false;
+    for (const auto& [request, held] : stale_)
+        if (request.pageIndex == pageIndex) return false;
+    for (const auto& [request, ticket] : tickets_)
+        if (request.pageIndex == pageIndex) return false;
+    for (const auto& [request, held] : tiles_)
+        if (request.pageIndex == pageIndex) return true;
+    return false;
+}
+
 std::vector<RenderRequest> TilePresenter::heldRequests() const
 {
     std::vector<RenderRequest> out;
