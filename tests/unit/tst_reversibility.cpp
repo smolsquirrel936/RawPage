@@ -36,6 +36,7 @@
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/DestinationCommands.h"
 #include "core/cmd/commands/FlattenCommands.h"
+#include "core/cmd/commands/FormCommands.h"
 #include "core/doc/Flatten.h"
 #include "core/cmd/commands/MetadataCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
@@ -671,6 +672,63 @@ const Generators& registeredGenerators()
                      out.push_back(std::make_unique<core::EditMetadataCommand>(std::move(packet)));
                  }
              }
+             return out;
+         }},
+        // Stage 9 T5 (D9-1, D9-4): every field with a widget on the page given a new value in ONE command -- a text, the other
+        // state of a check box, another radio button, another choice -- where the form may be filled. A field the sink
+        // cannot write by construction is left out: not an object, a widget written inline or with no rectangle, a password.
+        {"form.setValues",
+         [](const core::Document& document, int page) {
+             std::vector<std::unique_ptr<Command>> out;
+             if (!document.forms().status() || !document.permissions().may(core::Operation::FillForm)) return out;
+             std::vector<core::FieldValueChange> changes;
+             for (const core::FormField& field : document.forms().fields()) {
+                 if (field.id.kind != core::FieldId::Kind::Object || field.widgets.empty() || field.isPassword()) continue;
+                 bool here = false;
+                 bool writable = true;
+                 for (const core::FieldWidget& widget : field.widgets) {
+                     here = here || widget.page == page;
+                     writable = writable && widget.object >= 0 && widget.hasRect && widget.rect.size.width > 1 && widget.rect.size.height > 1;
+                 }
+                 if (!here || !writable) continue;
+                 core::FieldValueChange change;
+                 change.id = field.id;
+                 switch (field.type) {
+                 case core::FieldType::Text: {
+                     QString text = QStringLiteral("Reversibility \u00dc");
+                     if (field.maxLen && *field.maxLen > 0) text = text.left(*field.maxLen);
+                     change.value = core::FieldValue{core::ValueForm::Text, {text}};
+                     break;
+                 }
+                 case core::FieldType::CheckBox: {
+                     const QString on = field.onState(0);
+                     change.value = core::FieldValue{core::ValueForm::Name, {field.value.first() == on ? QStringLiteral("Off") : on}};
+                     break;
+                 }
+                 case core::FieldType::RadioButton: {
+                     QString pick;
+                     for (int w = static_cast<int>(field.widgets.size()) - 1; w >= 0 && pick.isEmpty(); --w)
+                         if (field.onState(w) != field.value.first()) pick = field.onState(w);
+                     if (pick.isEmpty()) continue;
+                     change.value = core::FieldValue{core::ValueForm::Name, {pick}};
+                     break;
+                 }
+                 case core::FieldType::ComboBox:
+                 case core::FieldType::ListBox: {
+                     QString pick = field.type == core::FieldType::ComboBox && field.options.empty() ? QStringLiteral("Reversibility") : QString();
+                     for (const core::FieldOption& option : field.options)
+                         if (pick.isEmpty() && !field.value.items.contains(option.exportValue)) pick = option.exportValue;
+                     if (pick.isEmpty()) continue;
+                     change.value = core::FieldValue{core::ValueForm::Text, {pick}};
+                     break;
+                 }
+                 default:
+                     continue;
+                 }
+                 if (!core::SetFieldValuesCommand::fits(field, change.value)) continue;
+                 changes.push_back(std::move(change));
+             }
+             if (!changes.empty()) out.push_back(std::make_unique<core::SetFieldValuesCommand>(std::move(changes)));
              return out;
          }},
         {"bates.remove",
@@ -1381,7 +1439,7 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
                                                                           "watermark.remove", "layer.create", "layer.delete",
                                                                           "layer.merge", "layer.setProperties", "tag.retype",
                                                                           "tag.move", "tag.setLanguage", "metadata.edit",
-                                                                          "content.flatten"});
+                                                                          "content.flatten", "form.setValues"});
     }
 }
 
@@ -1389,7 +1447,7 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
 // A-43 -- reversibility over the corpus
 // ==========================================================================================
 
-TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand][revert:EditMetadataCommand][revert:FlattenContentCommand]")
+TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand][revert:EditMetadataCommand][revert:FlattenContentCommand][revert:SetFieldValuesCommand]")
 {
     const std::vector<std::string> missing = missingGenerators(registeredGenerators());
     INFO("registered type ids with no generator: " << missing.size());
@@ -1447,7 +1505,7 @@ TEST_CASE("every registered command is undone and done again after a Save As tha
     std::vector<std::string> failures;
     for (const std::string relative : {"ordinary/annots-mixed.pdf", "ordinary/annots-direct.pdf", "ordinary/dests-named.pdf",
                                        "assembly/refs-every-kind.pdf", "assembly/layers.pdf", "assembly/tagged-headings.pdf",
-                                       "ordinary/attachments.pdf"}) {
+                                       "ordinary/attachments.pdf", "forms/every-type.pdf"}) {
         for (const auto& [typeId, generate] : registeredGenerators()) {
             for (const bool last : {false, true}) {
                 for (std::size_t sample = 0;; ++sample) {

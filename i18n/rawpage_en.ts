@@ -4006,6 +4006,46 @@
         <translation>The form cannot be filled or changed: it is too large or too deeply nested to read whole (object %1).</translation>
     </message>
     <message>
+        <source>error.form.noField</source>
+        <translation>This form has no field %1.</translation>
+    </message>
+    <message>
+        <source>error.form.fieldTwice</source>
+        <translation>The field %1 is given two values in one change.</translation>
+    </message>
+    <message>
+        <source>error.form.fieldNotFillable</source>
+        <translation>The field %1 holds no value that can be filled.</translation>
+    </message>
+    <message>
+        <source>error.form.passwordNotStored</source>
+        <translation>The value of the password field %1 is never saved in the file.</translation>
+    </message>
+    <message>
+        <source>error.form.badValue</source>
+        <translation>This value cannot be filled in (%1).</translation>
+    </message>
+    <message>
+        <source>error.form.valueMoved</source>
+        <translation>The field %1 no longer holds the value this change was made from.</translation>
+    </message>
+    <message>
+        <source>error.form.fieldNotWritable</source>
+        <translation>The field %1 cannot be written: the file keeps it where RawPage cannot change it.</translation>
+    </message>
+    <message>
+        <source>error.form.fieldGone</source>
+        <translation>A field this change writes is no longer in the file (object %1).</translation>
+    </message>
+    <message>
+        <source>error.form.writtenTwice</source>
+        <translation>A field and a comment change the same object (%1); save, then fill the field again.</translation>
+    </message>
+    <message>
+        <source>error.form.noForm</source>
+        <translation>The document has no form to write into.</translation>
+    </message>
+    <message>
         <source>error.destination.nameUnchanged</source>
         <translation>The new name is the same as the old one.</translation>
     </message>
@@ -6089,6 +6129,14 @@
     <message>
         <source>command.flatten.content</source>
         <translation>Flatten</translation>
+    </message>
+    <message>
+        <source>command.form.setValue</source>
+        <translation>Fill %1</translation>
+    </message>
+    <message>
+        <source>command.form.setValues</source>
+        <translation>Fill %1 fields</translation>
     </message>
 </context>
 <context>

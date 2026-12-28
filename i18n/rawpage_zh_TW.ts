@@ -4006,6 +4006,46 @@
         <translation>無法填寫或變更此表單：表單過大或巢狀過深，無法完整讀取（物件 %1）。</translation>
     </message>
     <message>
+        <source>error.form.noField</source>
+        <translation>此表單沒有欄位 %1。</translation>
+    </message>
+    <message>
+        <source>error.form.fieldTwice</source>
+        <translation>欄位 %1 在同一次變更中被指定了兩個值。</translation>
+    </message>
+    <message>
+        <source>error.form.fieldNotFillable</source>
+        <translation>欄位 %1 沒有可填寫的值。</translation>
+    </message>
+    <message>
+        <source>error.form.passwordNotStored</source>
+        <translation>密碼欄位 %1 的值絕不會儲存到檔案中。</translation>
+    </message>
+    <message>
+        <source>error.form.badValue</source>
+        <translation>無法填入此值（%1）。</translation>
+    </message>
+    <message>
+        <source>error.form.valueMoved</source>
+        <translation>欄位 %1 已不再是這項變更所依據的值。</translation>
+    </message>
+    <message>
+        <source>error.form.fieldNotWritable</source>
+        <translation>無法寫入欄位 %1：檔案將它存放在 RawPage 無法變更的位置。</translation>
+    </message>
+    <message>
+        <source>error.form.fieldGone</source>
+        <translation>此變更要寫入的欄位已不在檔案中（物件 %1）。</translation>
+    </message>
+    <message>
+        <source>error.form.writtenTwice</source>
+        <translation>欄位與註解變更了同一個物件（%1）；請先儲存，再重新填寫欄位。</translation>
+    </message>
+    <message>
+        <source>error.form.noForm</source>
+        <translation>此文件沒有可寫入的表單。</translation>
+    </message>
+    <message>
         <source>error.destination.nameUnchanged</source>
         <translation>新名稱與舊名稱相同。</translation>
     </message>
@@ -6089,6 +6129,14 @@
     <message>
         <source>command.flatten.content</source>
         <translation>平面化</translation>
+    </message>
+    <message>
+        <source>command.form.setValue</source>
+        <translation>填寫 %1</translation>
+    </message>
+    <message>
+        <source>command.form.setValues</source>
+        <translation>填寫 %1 個欄位</translation>
     </message>
 </context>
 <context>

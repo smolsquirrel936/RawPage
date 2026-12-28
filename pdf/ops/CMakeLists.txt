@@ -152,6 +152,11 @@ add_library(rawpage_ops STATIC
     FieldAppearanceBuilder.h
     FieldAppearanceBuilder.cpp
 
+    # S9 T5 (D9-3, D9-4, D9-12): what a value owns on a field's and a widget's dictionaries -- /V, /I, /RV, /DA, /AP,
+    # /AS -- written, or put back as the file had them; /AcroForm /DR /Font gaining what a /DA names.
+    FormFieldOps.h
+    FormFieldOps.cpp
+
     # S7 T11 (D7-10). The fourth first-party reader: the outline, because editing an item needs its object and its
     # dictionary as written -- held to agree with PDFium's reading -- and what an edited item's dictionary becomes.
     OutlineReader.h

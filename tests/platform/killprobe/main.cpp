@@ -22,6 +22,9 @@
 //   rawpage_killprobe stage8 <document> <recovery root> <dwell ms>
 //       `commands`, but each step is Stage 8's cycle of `Stage8Steps.h` -- a metadata edit, a highlight, a flatten of its
 //       page. Stage 8 guide A-110, 2026-12-14.
+//   rawpage_killprobe stage9 <document> <recovery root> <dwell ms>
+//       `commands`, but each step is Stage 9's cycle of `Stage9Steps.h` over `forms/invoice.pdf` -- one field, five
+//       fields at once, a field with a display text. Stage 9 guide A-30, Stage 9 T5.
 //   rawpage_killprobe rewrite <document> <recovery root> <dwell ms> <target>
 //       `pages`, but after the cycle's first `kPageCycle` steps a SAVE AS THAT REWRITES to <target> (D7-25), and only
 //       then `ready` -- so every kill lands after the rewrite, on a journal that now names <target>. Stage 7 T6, guide
@@ -45,6 +48,7 @@
 #include "core/cmd/commands/PageCommands.h"
 #include "tests/platform/killprobe/PageSteps.h"
 #include "tests/platform/killprobe/Stage8Steps.h"
+#include "tests/platform/killprobe/Stage9Steps.h"
 #include "core/doc/Document.h"
 #include "core/doc/SaveCoordinator.h"
 #include "platform/win/WinDurableFiles.h"
@@ -108,17 +112,19 @@ int main(int argc, char** argv)
     const bool annotating = mode == QLatin1String("annotations") || mode == QLatin1String("annotsaves");
     const bool paging = mode == QLatin1String("pages");
     const bool stage8 = mode == QLatin1String("stage8");
+    const bool stage9 = mode == QLatin1String("stage9");
     // Step `k` of what this mode edits: a rotation, the annotation cycle (A-107), the page cycle (S7 A-28), or Stage 8's
     // two commands (S8 A-110).
     const auto stepFor = [&](int k, int rotatePage) -> std::unique_ptr<core::Command> {
         if (annotating) return tests::killsteps::step(k, journal.document());
         if (paging) return tests::killsteps::pageStep(k, journal.document());
         if (stage8) return tests::killsteps::stage8Step(k, journal.document());
+        if (stage9) return tests::killsteps::stage9Step(k, journal.document());
         return std::make_unique<core::RotatePageCommand>(rotatePage, 90);
     };
 
     const bool rewriting = mode == QLatin1String("rewrite");
-    if ((mode == QLatin1String("commands") || mode == QLatin1String("annotations") || paging || stage8 || rewriting) && args.size() >= 5) {
+    if ((mode == QLatin1String("commands") || mode == QLatin1String("annotations") || paging || stage8 || stage9 || rewriting) && args.size() >= 5) {
         const int dwellMs = args.at(4).toInt();
         auto recovery = core::RecoveryJournal::open(args.at(3), documentPath, journal.document().id(), &durableFiles);
         if (!recovery->isRecoverable())
@@ -156,7 +162,8 @@ int main(int argc, char** argv)
         say("ready " + std::to_string(QCoreApplication::applicationPid()));
         for (current = first; current < 1000000; ++current) {
             say("apply " + std::to_string(current));
-            if (!journal.run(rewriting ? tests::killsteps::pageStep(current, journal.document()) : stepFor(current, current % pages)))
+            auto step = rewriting ? tests::killsteps::pageStep(current, journal.document()) : stepFor(current, current % pages);
+            if (!step || !journal.run(std::move(step)))
                 return 5;
             say("ack " + std::to_string(current));
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates `corpus/signed/` -- four genuinely signed documents. Stage 3 T1, decision D3-2.
+"""Generates `corpus/signed/` -- five genuinely signed documents. Stage 3 T1, decision D3-2.
 
 WHAT THEY ARE FOR. Risk A4 (`Tech-Stack-Plan.md` section 3.3): *does an incremental save preserve
 the original bytes closely enough that a pre-existing signature still validates?* Stage 3 T2 writes
@@ -9,7 +9,7 @@ Acrobat (policy). A signature a verifier has never been seen to reject proves no
 `gates.corpus.signed` flips one byte inside each signed range FIRST and requires a rejection before
 it lets the real check count (guide case A-15).
 
-THE FOUR FILES, and what distinguishes them:
+THE FIVE FILES, and what distinguishes them:
 
     approval.pdf                one approval signature over a classic cross-reference table
     approval-xrefstream.pdf     the same over an xref STREAM with object streams -- the signature
@@ -20,6 +20,8 @@ THE FOUR FILES, and what distinguishes them:
     approval-then-update.pdf    an approval signature and then an unsigned incremental update, so
                                 a save appends a THIRD revision and the signed range ends at the
                                 first %%EOF rather than the last
+    approval-form.pdf           approval.pdf with a fillable TEXT field beside the signature -- Stage 9 T5
+                                (guide A-35): a value filled and saved must leave the signature valid
 
 HOW A PDF SIGNATURE IS BUILT, in the order this file does it. The signature dictionary carries a
 `/ByteRange [0 a b c]` and a `/Contents <...>` hex string, and the signed bytes are the whole file
@@ -35,7 +37,7 @@ FILE. A compressed object stream has no such offsets for what it holds, so a pac
 dictionary is a signature whose excluded range is nowhere. `pdfbuild.Pdf.serialize(keep_loose=...)`
 exists for this one reason.
 
-THE KEY IS DERIVED, NEVER STORED -- `cmsenc.py` says why. One identity signs all four files, named in
+THE KEY IS DERIVED, NEVER STORED -- `cmsenc.py` says why. One identity signs all five files, named in
 its certificate as a corpus test identity. `generate()` asserts the private exponent appears in no
 output, which is the committed-key check done where the key is known; guide case A-16 repeats it on
 the files, where it is not.
@@ -121,8 +123,9 @@ def sign(data, identity):
     return data[:contents_at + 1] + body + data[second_start - 1:]
 
 
-def _document(identity, filename, lines, reason, certification=False, objstm=False):
-    """One signed single-page document. Returns (bytes, catalog, info, object count)."""
+def _document(identity, filename, lines, reason, certification=False, objstm=False, form=False):
+    """One signed single-page document. Returns (bytes, catalog, info, object count). With `form`, a
+    text field too, after every object the other files have -- so they are written as before."""
     pdf = pb.Pdf()
     regular = pb.base14(pdf, "Helvetica")
     bold = pb.base14(pdf, "Helvetica-Bold")
@@ -142,13 +145,21 @@ def _document(identity, filename, lines, reason, certification=False, objstm=Fal
              for index, line in enumerate(pb.text_body(700 + len(filename), 40))]
     contents = pb.content_stream(pdf, b"\n".join(text) + b"\n")
 
-    root_extra = [(b"/AcroForm", pb.dictionary([(b"/Fields", pb.array([pb.ref(field)])),
-                                                 (b"/SigFlags", b"3")]))]
+    fields = [pb.ref(field)]
+    annots = [pb.ref(field)]
+    acroform = [(b"/SigFlags", b"3")]
+    if form:
+        text_field = pdf.reserve()
+        fields.append(pb.ref(text_field))
+        annots.append(pb.ref(text_field))
+        acroform.append((b"/DR", pb.dictionary([(b"/Font", pb.dictionary([(b"/Helv", pb.ref(regular))]))])))
+        acroform.append((b"/DA", pb.literal(b"/Helv 0 Tf 0 g")))
+    root_extra = [(b"/AcroForm", pb.dictionary([(b"/Fields", pb.array(fields))] + acroform))]
     if certification:
         root_extra.append((b"/Perms", pb.dictionary([(b"/DocMDP", pb.ref(signature))])))
     catalog, _, pages = pb.simple_document(
         pdf, [lambda parent: pb.page(parent, pb.A4, contents, resources,
-                                     extra=[(b"/Annots", pb.array([pb.ref(field)]))])],
+                                     extra=[(b"/Annots", pb.array(annots))])],
         root_extra=root_extra)
 
     # An invisible signature: a merged field and widget with an empty /Rect, /F 132 (Print, Locked).
@@ -157,6 +168,13 @@ def _document(identity, filename, lines, reason, certification=False, objstm=Fal
         (b"/T", pb.literal("Signature1")), (b"/V", pb.ref(signature)),
         (b"/F", b"132"), (b"/Rect", pb.rect(0, 0, 0, 0)), (b"/P", pb.ref(pages[0]))]))
     pdf.set(signature, _signature_dictionary(reason, certification))
+    if form:
+        # An empty text field with no appearance of its own: a fill writes one, the field's /V and nothing signed.
+        pdf.set(text_field, pb.dictionary([
+            (b"/Type", b"/Annot"), (b"/Subtype", b"/Widget"), (b"/FT", b"/Tx"),
+            (b"/T", pb.literal("Reviewer")), (b"/DA", pb.literal(b"/Helv 11 Tf 0 g")),
+            (b"/F", b"4"), (b"/Rect", pb.rect(48, 96, 300, 118)), (b"/P", pb.ref(pages[0])),
+            (b"/MK", pb.dictionary([(b"/BC", pb.array([b"0"]))]))]))
 
     info = pb.info_object(pdf, "RawPage corpus: signed/" + filename)
     data = pdf.serialize(catalog, info, objstm=objstm,
@@ -221,6 +239,16 @@ def approval_then_update(identity):
     if last.start() < len(signed):
         raise AssertionError("the update carries no /ID of its own")
     return updated[:last.start(1)] + permanent + updated[last.end(1):]
+
+
+@generator("approval-form.pdf")
+def approval_form(identity):
+    """approval.pdf with a fillable text field, Reviewer, beside the signature: Stage 9 T5's case that a
+    value filled and saved incrementally leaves the signature over the original bytes valid (guide A-35)."""
+    return _document(identity, "approval-form.pdf", [
+        "One APPROVAL signature and an empty text field, Reviewer. Classic table, one revision.",
+        "Stage 9 A-35: after RawPage saves a value into the field, the signature must still verify."],
+        "RawPage corpus: approval signature beside a form", form=True)[0]
 
 
 def generate():

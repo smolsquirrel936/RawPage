@@ -15,6 +15,8 @@
 # Required: -DTEST_BINARY=<rawpage_render_tests> -DPRODUCT_DIR=<dir> -DCHECKS_DIR=<tests/gates>
 # Optional: -DCASE=<the saving case's name> -- Stage 6 T3's guide A-33 runs the same judgement over the
 # case that adds a COMMENT, the edit Acrobat's policy permits after an approval signature.
+# Optional: -DNAMES=<a@@b> -- the files the case writes, when not the four: Stage 9 T5's guide A-35 fills the one
+# signed file with a field, signed/approval-form.pdf.
 
 foreach(required TEST_BINARY PRODUCT_DIR CHECKS_DIR)
     if(NOT DEFINED ${required})
@@ -23,7 +25,12 @@ foreach(required TEST_BINARY PRODUCT_DIR CHECKS_DIR)
 endforeach()
 
 set(file_list "")
-foreach(name approval.pdf approval-xrefstream.pdf certified-nochanges.pdf approval-then-update.pdf)
+if(DEFINED NAMES)
+    string(REPLACE "@@" ";" names "${NAMES}")
+else()
+    set(names approval.pdf approval-xrefstream.pdf certified-nochanges.pdf approval-then-update.pdf)
+endif()
+foreach(name IN LISTS names)
     file(REMOVE "${PRODUCT_DIR}/${name}")
     list(APPEND file_list "${PRODUCT_DIR}/${name}")
 endforeach()

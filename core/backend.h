@@ -125,6 +125,7 @@ class LayerTree;             // core/doc/LayerTree.h       -- Stage 7 T17 (D7-9)
 struct LayerId;              // core/doc/LayerTree.h       -- Stage 7 T17
 class TagTree;               // core/doc/TagTree.h         -- Stage 7 T18 (D7-10, D7-48)
 class FormModel;             // core/doc/FormModel.h       -- Stage 9 T3 (D9-2)
+struct FormField;            // core/doc/FormField.h       -- Stage 9 T5 (D9-1, D9-4): the sink's form intent
 struct TagHeading;           // core/doc/TagTree.h         -- Stage 7 T18
 struct MarkedContentBox;     // core/doc/TagTree.h         -- Stage 7 T18
 enum class TagExportFormat : std::uint8_t;   // core/doc/TagTree.h -- Stage 7 T18 (D7-25)
@@ -531,6 +532,18 @@ public:
     // (`writeRevision`'s `modified`, D8-9). The revert hands the metadata before. Refused, with nothing changed, for a
     // packet where the document has none, or one that does not parse.
     virtual Status setMetadata(const Metadata& metadata) = 0;
+
+    // FORM FIELDS' VALUES -- Stage 9 T5 (`Stage9-Forms-Plan.md` D9-1, D9-3, D9-4, D9-5, D9-7). Each field as the model holds
+    // it after the command, WHOLE: its value, its list's chosen indices, its buttons' states, and `display` -- the text
+    // RawPage draws, or nullopt for the file's own appearance. Which bytes that means is the sink's (`pdf/ops/FormFieldOps`):
+    // a field with a display has `/V` (and a list's `/I`) on its dictionary, `/RV` removed (D9-12), and on each widget
+    // RawPage's appearance (`FieldAppearanceBuilder`) as `/AP`, with `/AS` for a button, `/DA` naming the face drawn in and
+    // `/AcroForm /DR /Font` the resource it names -- every other key as it was (D9-3); a field back to the file's own is
+    // its dictionaries as the file had them, before a save or after one. Compared with the disk: a field the file already
+    // holds as it is asked for writes nothing. The revert hands the fields before. Refused, with nothing changed, for a
+    // field the disk does not hold as an object, a password field (D9-5: its value is never written), or an appearance
+    // this build cannot draw -- a character no face covers, a widget with no rectangle.
+    virtual Status setFieldValues(const std::vector<FormField>& fields) = 0;
 };
 
 // =======================================================================================

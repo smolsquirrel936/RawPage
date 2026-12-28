@@ -346,6 +346,9 @@ core::Status verifyModel(cos::OpenedFile& opened, const MutationSinkImpl& sink)
     // And the form (Stage 8 T6): no field it lists is a widget a flatten baked.
     if (core::Status fields = sink.reconcileFlattenedFields(opened.table); !fields)
         return fields;
+    // And the fields' values (Stage 9 T5): each field written with its `/V`, each widget with its `/AS`.
+    if (core::Status values = sink.reconcileFields(opened.table); !values)
+        return values;
     return core::Status{};
 }
 } // namespace

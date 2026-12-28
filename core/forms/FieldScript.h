@@ -31,6 +31,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 
 namespace rawpage::core::forms {
@@ -95,6 +96,10 @@ public:
     std::size_t bytesInUse() const;
 
     const ScriptBudget& budget() const;
+
+    // Every run asked of any runtime in this process, NotRun included -- Stage 9 T5 (guide A-30): a journal replayed must
+    // leave it where it was, because recovery replays the values a session committed and never the scripts that made them.
+    static std::uint64_t runsStarted() noexcept;
 
 private:
     struct Impl;

@@ -154,4 +154,57 @@ QString FormField::searchableValue() const
     return value.items.join(QLatin1Char('\n'));
 }
 
+QString FormField::displayText() const
+{
+    switch (type) {
+    case FieldType::Text:
+        return isPassword() ? QString() : value.items.join(QLatin1Char('\r'));
+    case FieldType::ComboBox: {
+        const QString chosen = value.first();
+        for (const FieldOption& option : options) {
+            if (option.exportValue == chosen) return option.display;
+        }
+        return chosen;
+    }
+    default:
+        return QString();
+    }
+}
+
+QString FormField::onState(int index) const
+{
+    if (index < 0 || index >= static_cast<int>(widgets.size())) return QString();
+    const FieldWidget& widget = widgets[static_cast<std::size_t>(index)];
+    for (const QString& state : widget.states) {
+        if (state != QLatin1String("Off")) return state;
+    }
+    if (!widget.state.isEmpty() && widget.state != QLatin1String("Off")) return widget.state;
+    if (index < static_cast<int>(options.size()) && !options[static_cast<std::size_t>(index)].exportValue.isEmpty())
+        return options[static_cast<std::size_t>(index)].exportValue;
+    return type == FieldType::CheckBox ? QStringLiteral("Yes") : QString::number(index);
+}
+
+FormField withValue(FormField field, FieldValue value)
+{
+    field.value = std::move(value);
+    if (field.type == FieldType::ListBox) {
+        field.selected.clear();
+        for (int i = 0; i < static_cast<int>(field.options.size()); ++i) {
+            if (field.value.items.contains(field.options[static_cast<std::size_t>(i)].exportValue)) field.selected.push_back(i);
+        }
+    }
+    const bool button = field.type == FieldType::CheckBox || field.type == FieldType::RadioButton;
+    // Each on state first: a widget's is read from the states it has before this value redraws them.
+    std::vector<QString> on;
+    for (int i = 0; i < static_cast<int>(field.widgets.size()); ++i) on.push_back(button ? field.onState(i) : QString());
+    for (std::size_t i = 0; i < field.widgets.size(); ++i) {
+        FieldWidget& widget = field.widgets[i];
+        widget.appearance = true;
+        if (!button) continue;
+        widget.states = QStringList{on[i], QStringLiteral("Off")};
+        widget.state = !on[i].isEmpty() && field.value.first() == on[i] ? on[i] : QStringLiteral("Off");
+    }
+    return field;
+}
+
 } // namespace rawpage::core

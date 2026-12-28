@@ -205,6 +205,10 @@ struct FormField {
     std::vector<FieldWidget> widgets;  // in /Kids order; the field itself when it is merged with its one widget
     FieldActions actions;              // the field's own triggers: K, F, V, C of its /AA
     QStringList inherited;             // the keys resolved from an ancestor, of FT, Ff, V, DV, DA, Q, MaxLen, Opt
+    // T5 (D9-4): the text RawPage last drew for the value -- what a `SetFieldValuesCommand` recorded. Nullopt while the
+    // widgets show the FILE'S OWN appearance, which is what every field is read as: an undo back to it writes the
+    // field's dictionaries as the file had them, never a redrawing (`pdf/ops/FormFieldOps`).
+    std::optional<QString> display;
 
     bool operator==(const FormField&) const = default;
 
@@ -226,7 +230,23 @@ struct FormField {
     std::optional<QString> comparableValue() const;
     // What a search finds of the field's value (D9-26): every item, joined by a line break; a password's never.
     QString searchableValue() const;
+
+    // THE TEXT THE VALUE SHOWS, UNFORMATTED (T8 formats): a text field's value -- a password's nothing -- a combo box's
+    // option whose export value is the value (its display text), else the value; empty for the other kinds. T4's rule,
+    // moved here at T5 so a command records the text the appearance draws (`pdf/ops/FieldAppearanceBuilder` calls it).
+    QString displayText() const;
+    // THE ON STATE of widget `index` of a check box or a radio button: its `/AP /N` name that is not `Off`, else its
+    // `/AS`, else the field's `/Opt` entry for the widget, else `Yes` (a check box) or the widget's index (a radio
+    // button). T4's rule, moved here at T5: the model's `/AS` after a value is set and the appearance's must agree.
+    QString onState(int index) const;
 };
+
+// `field` holding `value` (T5, D9-4) -- everything a value decides, as a reader of the written file will read it: the
+// value; a list box's chosen indices (`/I`), the options whose export value it holds, in option order; and each
+// widget of a check box or a radio button, its `/AS` -- its on state when the value names it, else `Off` -- and the two
+// states RawPage draws for it (`onState`, then `Off`). Every widget is marked as carrying an appearance. Nothing else
+// changes, and `display` is the caller's.
+FormField withValue(FormField field, FieldValue value);
 
 } // namespace rawpage::core
 

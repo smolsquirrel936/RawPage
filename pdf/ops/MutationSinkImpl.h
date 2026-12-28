@@ -201,6 +201,19 @@
 // form's `/Fields`, `/Kids` and `/CO` are composed from it without the widgets in force -- before a save or after one, an
 // undo writing the ledger's value back by the same rule.
 //
+// FORM FIELDS' VALUES -- Stage 9 T5 (D9-1, D9-3, D9-4, D9-7): `setFieldValues` hands each field as the model holds it after a
+// value command, compared with the disk's reading (`FormReader`, read lazily) and with the display a save last wrote for it, and
+// held only where they differ -- so a fill undone before a save writes nothing. A field is refused when it is asked for if it is
+// not an object of the file, if a widget of it is a direct dictionary, if it is a password field (D9-5), or if its appearance
+// cannot be built (a dry build, into scratch objects). `composeFieldValues` writes, AFTER the flattened fields (it starts from
+// what that step left in a dictionary both touch): for a field with a display, each widget's `/AP` and `/AS` from RawPage's
+// appearance (`FieldAppearanceBuilder`) and the field's `/V`, `/I`, `/DA`, `/RV` removed (`FormFieldOps`), and `/AcroForm /DR
+// /Font` what the `/DA`s name; for a field back to the file's own, those keys as each dictionary had them before RawPage first
+// wrote it (`fieldOriginals_`, kept for the document's life). AN APPEARANCE IS BUILT ONCE per value: the build is kept with every
+// object it asked for (`fieldBuilds_`), and a compose whose field is what it was replays those requests -- each must answer the
+// number it answered -- instead of laying the text out again (D6-2 composes the whole unsaved update after every command).
+// `adopt` takes the save as the disk: each written display is the file's (`diskDisplay_`), and the builds go with the book.
+//
 // THE TAG TREE -- Stage 7 T18 (D7-10, D7-48): the tree a structure command hands over, WHOLE (`setStructure`), compared at
 // the compose with the tree the disk holds as the model last knew it (`structureBaseline_`) in what a command can change
 // -- type, language, parent, the order of each list's element kids -- and written only where they differ
@@ -232,6 +245,7 @@
 #include "core/doc/Annotation.h"
 #include "core/doc/Attachments.h"
 #include "core/doc/CopiedPages.h"
+#include "core/doc/FormModel.h"
 #include "core/doc/LayerTree.h"
 #include "core/doc/Outline.h"
 #include "core/doc/TagTree.h"
@@ -239,6 +253,8 @@
 #include "pdf/cos/XrefTable.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
 #include "pdf/ops/DestinationReader.h"
+#include "pdf/ops/FieldAppearanceBuilder.h"
+#include "pdf/ops/FormFieldOps.h"
 #include "pdf/ops/MetadataOps.h"
 #include "pdf/ops/OutlineReader.h"
 #include "pdf/ops/PageOps.h"
@@ -424,6 +440,17 @@ public:
     core::Status reconcileMetadata(cos::XrefTable& written) const;
     // Stage 8 T6 (D8-11): no field the written form lists is a widget a flatten in force baked.
     core::Status reconcileFlattenedFields(cos::XrefTable& written) const;
+
+    // --- Form fields' values (Stage 9 T5) -- see `setFieldValues` in `core/backend.h` and the header -------------------------
+    core::Status setFieldValues(const std::vector<core::FormField>& fields) override;
+    bool hasFieldChanges() const noexcept { return !fieldValues_.empty(); }
+    // THE CHECK `RevisionWriter::verify` AND `adopt()` SHARE: each field the last compose wrote reads back with its `/V`, and
+    // each of its widgets with its `/AS`.
+    core::Status reconcileFields(cos::XrefTable& written) const;
+    // How many field appearances the compose built, and how many it took from what it built before -- for the guide's cases
+    // and the bench.
+    long long fieldBuildsMade() const noexcept { return fieldBuildsMade_; }
+    long long fieldBuildsReused() const noexcept { return fieldBuildsReused_; }
 
     // --- The outline (Stage 7 T11) -- see the header ----------------------------------------------------------
     core::Status setOutline(const core::Outline& outline) override;
@@ -1059,6 +1086,31 @@ private:
 
     // --- The metadata (Stage 8 T5) -- see the header ----------------------------------------------------------------------
     std::optional<core::Metadata> metadata_;            // desired, once a metadata command ran; dropped by a save
+    // --- Form fields' values (Stage 9 T5) -- see the header ---------------------------------------------------------------
+    const core::FormModel::Reading& diskForms();
+    core::Status composeFieldValues(cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending);
+    // One request a field's appearance build made of the compose's objects, and what it was answered.
+    struct FieldObjectCall {
+        enum class Kind { Shared, Stream, Reserved } kind = Kind::Shared;
+        std::string key;
+        cos::CosObject object;
+        std::string data;
+        cos::CosRef answered;
+    };
+    struct FieldBuild {
+        core::FormField field;
+        std::vector<FieldAppearances> built;   // one per widget
+        std::vector<FieldObjectCall> calls;
+    };
+    core::Result<const std::vector<FieldAppearances>*> fieldAppearances(const core::FormField& field, AppearanceObjects& objects);
+    std::map<core::FieldId, core::FormField> fieldValues_;          // desired, only where it differs from the disk
+    std::optional<core::FormModel::Reading> diskForms_;              // read lazily, dropped by adopt
+    std::map<core::FieldId, QString> diskDisplay_;                   // the display a save wrote, while the file still holds it
+    std::map<long long, cos::CosObject> fieldOriginals_;             // each dictionary before RawPage first wrote it
+    std::map<core::FieldId, FieldBuild> fieldBuilds_;                // dropped by adopt, with the book
+    std::vector<FormFieldOps::Expected> composedFields_;             // what the last compose wrote
+    long long fieldBuildsMade_ = 0;
+    long long fieldBuildsReused_ = 0;
     std::optional<MetadataOps::Reading> diskMetadata_;  // read lazily, dropped by adopt
     std::optional<QDateTime> modified_;                 // the save's date (D8-9)
     MetadataOps::Expected composedMetadata_;            // what the last compose wrote

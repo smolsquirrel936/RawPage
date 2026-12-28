@@ -28,6 +28,8 @@
 #include "tests/platform/killprobe/KillHarness.h"
 #include "tests/platform/killprobe/PageSteps.h"
 #include "tests/platform/killprobe/Stage8Steps.h"
+#include "tests/platform/killprobe/Stage9Steps.h"
+#include "core/forms/FieldScript.h"
 #include "pdf/ops/RevisionWriter.h"
 #include "tests/unit/CosBackend.h"
 
@@ -781,4 +783,103 @@ TEST_CASE("recovery.kill_stage8: twenty kills during metadata edits and flattens
     CHECK(landed["inside the flush"] >= 1);
     CHECK(landed["between apply and the flush"] >= 1);
     CHECK(mostSteps >= tests::killsteps::kStage8Cycle);
+}
+
+TEST_CASE("recovery.kill_stage9: twenty kills during form fills recover every acknowledged value and never run a script",
+          "[recovery][kill][S9-A-30]")
+{
+    // `rawpage_killprobe stage9`: `Stage9Steps.h`'s cycle over `forms/invoice.pdf` -- one field, five at once, a field with
+    // a display text -- graded as A-110's is: the replayed MODEL by `modelHash` (every value and display text) and the FILE
+    // a save would write by the composed update's BYTES, each against the same steps run here on a pristine copy. And
+    // NO SCRIPT RUNS during a replay: `FieldScript::runsStarted()` in this process is where it was before the replay.
+    // WHAT IT DOES NOT COVER (convention 19): there is no script host before Stage 9 T7 and no cascade before T8, so the
+    // counter holding still is, at T5, true by construction -- its plant (a replay that runs a script) is what shows it
+    // can turn red; the invoice's tax script reading the clock is T8's to replay against.
+    const quint32 seed = QRandomGenerator::global()->generate();
+    QRandomGenerator random(seed);
+    std::cout << "kill_stage9: seed " << seed << std::endl;
+    const QString fixture = QString::fromLatin1(tests::killsteps::kStage9Fixture);
+
+    std::map<std::string, int> landed;
+    std::map<int, int> lastKind;
+    int mostSteps = 0;
+    for (int run = 1; run <= kRuns; ++run) {
+        INFO("run " << run << " of " << kRuns << ", seed " << seed);
+        QTemporaryDir dir;
+        REQUIRE(dir.isValid());
+        const QString document = dir.filePath(QStringLiteral("doc.pdf"));
+        REQUIRE(QFile::copy(QString::fromStdString(RAWPAGE_CORPUS_DIR "/") + fixture, document));
+        const QString root = dir.filePath(QStringLiteral("recovery"));
+        const std::string original = shaOf(document);
+
+        auto probe = startProbe({QStringLiteral("stage9"), document, root, QString::number(kDwellMs)});
+        const QByteArray anchor = run % kAnchoredEvery == 0
+                                      ? QByteArray("flushing ") + QByteArray::number(tests::killsteps::kStage9Cycle)
+                                      : QByteArray();
+        const QList<QByteArray> lines = killProbe(*probe, 20000 + static_cast<qint64>(random.bounded(380000)), anchor);
+        REQUIRE_FALSE(lines.isEmpty());
+        int acknowledged = 0;
+        for (const QByteArray& line : lines)
+            acknowledged = std::max(acknowledged, numberAfter(line, "ack"));
+        const QByteArray last = lines.last();
+        const std::string where = last.startsWith("writing") ? "between apply and the flush"
+                                  : last.startsWith("flushing") ? "inside the flush"
+                                  : last.startsWith("apply") ? "inside apply"
+                                                             : "between commands";
+        ++landed[where];
+        CHECK(shaOf(document) == original);   // a fill never writes the file
+
+        const auto candidates = core::RecoveryJournal::discover(root);
+        REQUIRE(candidates.size() == 1);
+        CHECK(candidates.front().sourceMatches);
+
+        tests::CosBackend backend;
+        auto handle = backend.open(document, nullptr);
+        REQUIRE(handle);
+        core::Document fresh;
+        REQUIRE(fresh.hydrate(backend, handle.value()));
+        core::CommandJournal journal(std::move(fresh), backend.mutationSink(handle.value()));
+        const std::uint64_t scriptsBefore = core::forms::FieldScript::runsStarted();
+        auto report = core::RecoveryJournal::replay(candidates.front().directory, journal);
+        REQUIRE(report);
+        CHECK(core::forms::FieldScript::runsStarted() == scriptsBefore);   // A-30: values replayed, never scripts
+        const int steps = report.value().stepsApplied;
+        INFO("killed " << where << " after ack " << acknowledged << "; replayed " << steps);
+        CHECK_FALSE(report.value().stoppedAtStep.has_value());
+        CHECK(steps >= acknowledged);
+        CHECK(steps <= acknowledged + 1);
+        mostSteps = std::max(mostSteps, steps);
+        if (steps > 0) ++lastKind[(steps - 1) % tests::killsteps::kStage9Cycle];
+
+        const QString copy = dir.filePath(QStringLiteral("expected.pdf"));
+        REQUIRE(QFile::copy(QString::fromStdString(RAWPAGE_CORPUS_DIR "/") + fixture, copy));
+        tests::CosBackend expectedBackend;
+        auto expectedHandle = expectedBackend.open(copy, nullptr);
+        REQUIRE(expectedHandle);
+        core::Document pristine;
+        REQUIRE(pristine.hydrate(expectedBackend, expectedHandle.value()));
+        core::CommandJournal expected(std::move(pristine), expectedBackend.mutationSink(expectedHandle.value()));
+        for (int k = 1; k <= steps; ++k) {
+            auto step = tests::killsteps::stage9Step(k, expected.document());
+            REQUIRE(step);
+            REQUIRE(expected.run(std::move(step)));
+        }
+        CHECK(journal.document().modelHash().toHex().toStdString() == expected.document().modelHash().toHex().toStdString());
+
+        auto replayed = pdf::ops::RevisionWriter::compose(*backend.sinkFor(handle.value()), false);
+        auto planned = pdf::ops::RevisionWriter::compose(*expectedBackend.sinkFor(expectedHandle.value()), false);
+        REQUIRE(replayed);
+        REQUIRE(planned);
+        CHECK(QCryptographicHash::hash(replayed.value().bytes, QCryptographicHash::Sha256).toHex().toStdString()
+              == QCryptographicHash::hash(planned.value().bytes, QCryptographicHash::Sha256).toHex().toStdString());
+    }
+
+    std::cout << "kill_stage9: where the " << kRuns << " kills landed --";
+    for (const auto& [where, count] : landed)
+        std::cout << " " << where << ": " << count << ";";
+    std::cout << " last step replayed one field " << lastKind[0] << ", five fields " << lastKind[1] << ", a display text "
+              << lastKind[2] << " time(s); most steps replayed: " << mostSteps << std::endl;
+    CHECK(landed["inside the flush"] >= 1);
+    CHECK(landed["between apply and the flush"] >= 1);
+    CHECK(mostSteps >= tests::killsteps::kStage9Cycle);
 }

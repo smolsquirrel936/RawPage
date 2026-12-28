@@ -190,6 +190,8 @@ add_executable(rawpage_render_tests
                                   #   shipped backend, against the generator's labels and the engine, widget by widget
     tst_fieldappearance.cpp      # Stage 9 T4 -- Stage 9 guide A-18 ... A-27 (D9-6, D9-7): every field's appearance
                                   #   RawPage builds, written, flattened and read back by the engine; /NeedAppearances measured
+    tst_formwrite.cpp            # Stage 9 T5 -- Stage 9 guide A-28's engine half, A-35's writing half (D9-1, D9-4): values set
+                                  #   through SetFieldValuesCommand, saved and read back by PDFium through the shipped backend
     tst_saveengine.cpp           # Stage 3 T8 -- guide cases A-54's real half, A-57's writing half, A-58:
                                   #   the shipped backend, the real WinDurableFiles, PDFium re-reading
                                   #   the saved file and drawing it as the unsaved delta drew it
@@ -222,6 +224,8 @@ target_compile_definitions(rawpage_render_tests PRIVATE
     # Stage 7 T6 (S7 guide A-126): the same four files after a page command and a SAVE AS with nobody to ask -- which
     # keeps their signatures (D7-25, convention 16) -- for OpenSSL.
     RAWPAGE_A4_SAVEAS_DIR="${CMAKE_BINARY_DIR}/a4-product-saveas"
+    # Stage 9 T5 (S9 guide A-35): signed/approval-form.pdf with its text field filled and saved, for OpenSSL.
+    RAWPAGE_A4_FORM_DIR="${CMAKE_BINARY_DIR}/a4-product-form"
     # Stage 8 T12 (guide A-70): the pictures the product exports, and the pages drawn whole beside them, for Pillow to read
     # back (`render.export.readback`). The BUILD tree: measurements, regenerated every run.
     RAWPAGE_EXPORT_READBACK_DIR="${CMAKE_BINARY_DIR}/export-readback"
@@ -317,8 +321,19 @@ set_tests_properties(render.a4_product.saveas.openssl PROPERTIES
 # All alone under ctest -j: each re-runs a Catch2 case that ctest also runs as a test of its own, and
 # the two write the same files in one directory -- one could delete or rewrite a file while OpenSSL
 # reads the other's (cmake/RawPageSerialTests.cmake).
+# --- Stage 9 T5 (S9 guide A-35): the same runner over a FIELD VALUE filled and saved into the signed file with a field.
+add_test(NAME render.a4_product.form.openssl
+    COMMAND ${CMAKE_COMMAND}
+            "-DTEST_BINARY=$<TARGET_FILE:rawpage_render_tests>"
+            "-DPRODUCT_DIR=${CMAKE_BINARY_DIR}/a4-product-form"
+            "-DCHECKS_DIR=${CMAKE_SOURCE_DIR}/tests/gates"
+            "-DCASE=A4 product saves a field value into the signed form"
+            "-DNAMES=approval-form.pdf"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/RunA4Product.cmake")
+set_tests_properties(render.a4_product.form.openssl PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 set_tests_properties(render.a4_product.openssl render.a4_product.annotation.openssl render.a4_product.pages.openssl
-                     render.a4_product.saveas.openssl
+                     render.a4_product.saveas.openssl render.a4_product.form.openssl
                      PROPERTIES RUN_SERIAL TRUE)
 
 # --- A-70 (Stage 8 T12): the product's pictures read back by Pillow ---------------------------------------------------

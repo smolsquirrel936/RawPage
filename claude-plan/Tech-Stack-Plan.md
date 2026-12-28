@@ -963,6 +963,41 @@ edited row's tile cost more than the 100 ms between strokes it never finished. *
 not an encoder or a printer -- that reading is T13's and T20's (the guide's A-103); whether reading beside an export feels immediate is M-08's -- **judged so by the user, 2026-12-14** (scrolling, zooming
 and searching `pages-900.pdf` while all of `text-900.pdf` exported to PNG at 600 dpi; the guide's M-08).
 
+**A2 AT STAGE 9 — STAGE 9's WORKLOAD: a form filled four commits a second while the other pane is read (D9-40). Read ON THE BENCH
+2026-12-28, Stage 9 task T5, `rawpage_bench_pipeline --stage9`. No verdict yet**: the bench half of `Stage9-Forms-Testing-Guide.md` §3.1,
+whose product half is T12's (the guide's A-84) and whose verdict is the user's. The scale was fixed before the run.
+
+The workload (the guide's §3.1): ONE backend -- one engine, one render thread -- with `forms/fields-200.pdf` filled, one
+`SetFieldValuesCommand` every 250 ms in tab order for 50 s (200 commits, every field once: a text, a check box toggled, a radio
+button moved on, a combo's next choice), each composed, verified and reloaded as the product's journal does (D6-2), the
+committed field's tile asked for after each; while `ordinary/pages-900.pdf` -- the other pane -- scrolls a 1920×1080 viewport at
+**288 dpi** every 400 ms (D4-16). Its control, the scroll alone for 10 s, is read first. Two runs, alone, to a file:
+
+| | Run 1 | Run 2 | Bound |
+|---|---|---|---|
+| CONTROL: the other pane's viewport, scroll alone, p95 / max (ms) | 8.22 / 8.95 | 8.38 / 13.04 | -- |
+| **(a) the other pane's viewport while the form is filled**, p95 / max | **8.12 / 13.18** | **7.86 / 12.76** | p95 < 16.667, max ≤ 100 |
+| **(b) a keystroke's script round trip**, p95 / max | **0.154 / 0.851** | **0.142 / 1.127** | p95 ≤ 16.667 |
+| **(c) a 200-field cascade**, p95 / max (20 cascades) | **1.46 / 1.88** | **1.09 / 1.98** | p95 ≤ 100 |
+| (d) commit-to-pixels, p50 / p95 / max | 5.00 / 7.35 / 10.52 | 4.97 / 7.32 / 10.24 | read, not graded (`DW-4`) |
+| `journal.run` per commit, p50 / p95 / max | 3.16 / 4.90 / 5.50 | 3.16 / 4.78 / 7.38 | -- |
+| of which the compose, p95 / max | 3.72 / 4.34 | 3.81 / 5.97 | -- |
+| the reload, p95 | 0.89 | 0.92 | -- |
+| calc-200's 200 answers committed as ONE command, `journal.run` | 38.9 | 30.7 | -- |
+
+**Every graded figure inside its bound of `go`, in both runs**; the filled column's viewport reads the same as its control. 200 commits,
+none refused, every committed field's tile delivered showing a change (rule 7: none came back unchanged); the last unsaved update held
+482 objects -- 200 fields' dictionaries, their appearances and the update's own. **A field's appearance is built once per value**: the
+compose after each commit re-composes every unsaved field (D6-2), and of 20,100 builds asked for, 200 were made and 19,900 replayed
+(`MutationSinkImpl::fieldAppearances`) -- the reason (d) does not grow with the form.
+
+**What this does NOT claim.** **(b) and (c) are STAND-INS** until Stage 9 T7 (the script host, `core/forms/HostSurface.def`) and T8 (the
+cascade): (b) is a script deciding what `AFNumber_Keystroke` decides, written as JavaScript, posted from the bench's thread to one
+`core::forms::FieldScript` on one `core::WorkerThread` and its answer taken back; (c) runs `calc-200.pdf`'s own 200 calculate scripts in
+`/CO` order over a few lines of JavaScript standing in for `AFSimple_Calculate` and `event`. Neither crosses a host object, so the host's
+cost is T7's and T8's to read. One rig; our own generated corpus (D2-11); the bench's request pattern, not the shipped overlay's -- that
+reading is T12's (the guide's A-84), through the product.
+
 **A6, measured on the build machine (2026-08-18), Stage 0 task T12.** A prebuilt PDFium DLL
 links from `g++` and works. Pinned: **PDFium 153.0.8009.0**, `pdfium-win-x64.tgz` from release
 `chromium/8009`, SHA-256 `c78a8cd51b48ab…`, acquired by `scripts/fetch-pdfium.ps1`.

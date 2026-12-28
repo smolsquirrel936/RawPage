@@ -101,6 +101,8 @@ add_library(rawpage_core STATIC
     cmd/commands/MetadataCommands.cpp
     cmd/commands/FlattenCommands.h         # Stage 8 T6 (D8-11): FlattenContentCommand
     cmd/commands/FlattenCommands.cpp
+    cmd/commands/FormCommands.h            # Stage 9 T5 (D9-1, D9-4): SetFieldValuesCommand
+    cmd/commands/FormCommands.cpp
 
     # Stage 3 T9 (D3-11): what the journal tells a durable recorder, and the recorder -- the recovery
     # directory, one flushed line per operation, discovery and replay by undo step.

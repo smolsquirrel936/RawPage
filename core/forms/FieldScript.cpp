@@ -22,6 +22,7 @@
 #include <QByteArray>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -273,13 +274,20 @@ FieldScript::~FieldScript() = default;
 
 bool FieldScript::isValid() const { return d->runtime != nullptr; }
 
+namespace {
+std::atomic<std::uint64_t> runsStartedCount{0};
+}
+
+std::uint64_t FieldScript::runsStarted() noexcept { return runsStartedCount.load(std::memory_order_relaxed); }
+
 ScriptResult FieldScript::run(const QString& source, const QString& name)
 {
-    return d->run(source, name, std::chrono::steady_clock::time_point::max());
+    return run(source, name, std::chrono::steady_clock::time_point::max());
 }
 
 ScriptResult FieldScript::run(const QString& source, const QString& name, std::chrono::steady_clock::time_point cascadeDeadline)
 {
+    runsStartedCount.fetch_add(1, std::memory_order_relaxed);
     return d->run(source, name, cascadeDeadline);
 }
 

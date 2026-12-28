@@ -459,18 +459,6 @@ cos::CosRef zapfObject(AppearanceObjects& objects)
     }));
 }
 
-QString onStateOf(const core::FormField& field, int index)
-{
-    const core::FieldWidget& widget = field.widgets[static_cast<std::size_t>(index)];
-    for (const QString& state : widget.states) {
-        if (state != QLatin1String("Off")) return state;
-    }
-    if (!widget.state.isEmpty() && widget.state != QLatin1String("Off")) return widget.state;
-    if (index < static_cast<int>(field.options.size()) && !field.options[static_cast<std::size_t>(index)].exportValue.isEmpty())
-        return field.options[static_cast<std::size_t>(index)].exportValue;
-    return field.type == core::FieldType::CheckBox ? QStringLiteral("Yes") : QString::number(index);
-}
-
 core::Result<FieldAppearances> buttonStates(const core::FormField& field, int index, const Frame& f, const Style& style,
                                             AppearanceObjects& objects)
 {
@@ -487,7 +475,7 @@ core::Result<FieldAppearances> buttonStates(const core::FormField& field, int in
     const cos::CosRef zapf = zapfObject(objects);
     FieldAppearances out;
     out.size = size;
-    const QString on = onStateOf(field, index);
+    const QString on = field.onState(index);   // core/doc/FormField: one rule for the model and the appearance
     out.state = field.value.first() == on && !on.isEmpty() ? on : QStringLiteral("Off");
     out.da = daOf(QStringLiteral("ZaDb"), style.size, style.colour);
     out.resourceFonts.push_back({"ZaDb", CosObject::makeReference(zapf.number, zapf.generation)});
@@ -726,19 +714,7 @@ bool FieldAppearanceBuilder::draws(core::FieldType type) noexcept
 
 QString FieldAppearanceBuilder::displayText(const core::FormField& field)
 {
-    switch (field.type) {
-    case core::FieldType::Text:
-        return field.isPassword() ? QString() : field.value.items.join(QLatin1Char('\r'));
-    case core::FieldType::ComboBox: {
-        const QString value = field.value.first();
-        for (const core::FieldOption& option : field.options) {
-            if (option.exportValue == value) return option.display;
-        }
-        return value;
-    }
-    default:
-        return QString();
-    }
+    return field.displayText();   // T5: the rule is core/doc/FormField's, so a command records what is drawn
 }
 
 core::Result<FieldAppearances> FieldAppearanceBuilder::build(const core::FormField& field, int widget, const QString& display,

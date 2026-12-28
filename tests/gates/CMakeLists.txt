@@ -644,11 +644,11 @@ set(ML $<TARGET_FILE:mutation-lint>)
 set(ML_FIX "${FIXTURES}/mutation-lint")
 
 # A-11, the real tree: every command, named -- and so the roster D6-1 closes is pinned here, not
-# remembered. Forty-five since Stage 8 T6 (`FlattenContentCommand`). Forty-four since Stage 8 T5 (`EditMetadataCommand`). Forty-three since Stage 7 T18 (the tag tree's three). Forty since Stage 7 T17 (the layers' four, `StructureCommands`). Seventeen since Stage 7 T5 (`InsertPagesCommand`, `ReplacePagesCommand`), fifteen since Stage 7 T2's three page`n# commands; twelve since Stage 6 T13 -- `Stage6-Annotations-Plan.md` §4's end, the twelfth
+# remembered. Forty-six since Stage 9 T5 (`SetFieldValuesCommand`). Forty-five since Stage 8 T6 (`FlattenContentCommand`). Forty-four since Stage 8 T5 (`EditMetadataCommand`). Forty-three since Stage 7 T18 (the tag tree's three). Forty since Stage 7 T17 (the layers' four, `StructureCommands`). Seventeen since Stage 7 T5 (`InsertPagesCommand`, `ReplacePagesCommand`), fifteen since Stage 7 T2's three page`n# commands; twelve since Stage 6 T13 -- `Stage6-Annotations-Plan.md` §4's end, the twelfth
 # `ImportAnnotationsCommand` -- eleven since T11 (the destinations' three join the file-level list at Stage 7 T12), nine since T9, seven since T5, three since T3, one until then.
 rawpage_add_gate_test(NAME gates.mutation_lint.clean_tree
     COMMAND ${ML} --root ${CMAKE_SOURCE_DIR}
-    EXPECT_EXIT 0 EXPECT_MATCH "clean -- 45 command\\(s\\): AddAnnotationCommand DeleteAnnotationCommand EditAnnotationCommand MoveAnnotationCommand SetAnnotationAppearanceCommand LockAnnotationCommand ReplyToAnnotationCommand SetAnnotationStatusCommand ImportAnnotationsCommand AddAttachmentCommand DeleteAttachmentCommand CreateBookmarkCommand EditBookmarkCommand DeleteBookmarkCommand ReparentBookmarkCommand SetBookmarkTargetCommand GenerateBookmarksCommand ApplyHeaderFooterCommand ApplyBatesCommand RemoveHeaderFooterCommand RemoveBatesCommand ApplyWatermarkCommand RemoveWatermarkCommand CreateDestinationCommand RenameDestinationCommand DeleteDestinationCommand FlattenContentCommand EditMetadataCommand RotatePageCommand MovePagesCommand DeletePagesCommand DuplicatePagesCommand InsertPagesCommand ReplacePagesCommand CropPagesCommand ResizePagesCommand RenumberPagesCommand SetEmbeddedThumbnailsCommand CreateLayerCommand DeleteLayerCommand MergeLayersCommand SetLayerPropertiesCommand RetagElementCommand MoveStructureElementCommand SetStructureLanguageCommand;")
+    EXPECT_EXIT 0 EXPECT_MATCH "clean -- 46 command\\(s\\): AddAnnotationCommand DeleteAnnotationCommand EditAnnotationCommand MoveAnnotationCommand SetAnnotationAppearanceCommand LockAnnotationCommand ReplyToAnnotationCommand SetAnnotationStatusCommand ImportAnnotationsCommand AddAttachmentCommand DeleteAttachmentCommand CreateBookmarkCommand EditBookmarkCommand DeleteBookmarkCommand ReparentBookmarkCommand SetBookmarkTargetCommand GenerateBookmarksCommand ApplyHeaderFooterCommand ApplyBatesCommand RemoveHeaderFooterCommand RemoveBatesCommand ApplyWatermarkCommand RemoveWatermarkCommand CreateDestinationCommand RenameDestinationCommand DeleteDestinationCommand FlattenContentCommand SetFieldValuesCommand EditMetadataCommand RotatePageCommand MovePagesCommand DeletePagesCommand DuplicatePagesCommand InsertPagesCommand ReplacePagesCommand CropPagesCommand ResizePagesCommand RenumberPagesCommand SetEmbeddedThumbnailsCommand CreateLayerCommand DeleteLayerCommand MergeLayersCommand SetLayerPropertiesCommand RetagElementCommand MoveStructureElementCommand SetStructureLanguageCommand;")
 
 # A-11, THE CONTROL: three spellings of "derives from Command" (plain, qualified across two lines,
 # second of two bases), each complete -- and a CommandHistory base and an `enum class X : int`,
@@ -1191,7 +1191,8 @@ if(Python3_Interpreter_FOUND)
         "${CMAKE_SOURCE_DIR}/corpus/signed/approval.pdf"
         "${CMAKE_SOURCE_DIR}/corpus/signed/approval-xrefstream.pdf"
         "${CMAKE_SOURCE_DIR}/corpus/signed/certified-nochanges.pdf"
-        "${CMAKE_SOURCE_DIR}/corpus/signed/approval-then-update.pdf")
+        "${CMAKE_SOURCE_DIR}/corpus/signed/approval-then-update.pdf"
+        "${CMAKE_SOURCE_DIR}/corpus/signed/approval-form.pdf")   # Stage 9 T5 (S9 guide A-35)
     string(REPLACE ";" "@@" signed_files_joined "${SIGNED_FILES}")
 
     # A-15. Every generated signature verifies -- after its two flipped copies have been rejected.
@@ -1199,7 +1200,7 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${CMAKE_COMMAND} -DPYTHON=${Python3_EXECUTABLE} -DSCRIPT=${CHECK_SIGNATURES}
                 "-DFILES=${signed_files_joined}" -P ${CMAKE_CURRENT_SOURCE_DIR}/CheckSignatures.cmake
         EXPECT_EXIT 0
-        EXPECT_MATCH "validator: .*OpenSSL 3\\..*signature check ok: 8 of 8 controls rejected, 4 of 4 signatures verify")
+        EXPECT_MATCH "validator: .*OpenSSL 3\\..*signature check ok: 10 of 10 controls rejected, 5 of 5 signatures verify")
 
     rawpage_add_gate_test(NAME gates.corpus.signed_accepting_validator_stops
         COMMAND ${Python3_EXECUTABLE} ${CHECK_SIGNATURES} --openssl ${CMAKE_COMMAND}
@@ -1209,7 +1210,7 @@ if(Python3_Interpreter_FOUND)
     rawpage_add_gate_test(NAME gates.corpus.signed_rejecting_validator_fails
         COMMAND ${Python3_EXECUTABLE} ${CHECK_SIGNATURES} --openssl ${CMAKE_COMMAND}
                 --openssl-prefix=-E --openssl-prefix=false ${SIGNED_FILES}
-        EXPECT_EXIT 1 EXPECT_MATCH "all 8 flipped copies rejected.*4 of 4 signatures do NOT verify")
+        EXPECT_EXIT 1 EXPECT_MATCH "all 10 flipped copies rejected.*5 of 5 signatures do NOT verify")
 
     # A-16. The shapes corpus/PROVENANCE.md claims -- one signature each, the right cross-reference
     # kind, /DocMDP /P 1 only on the certified file, the signed range ending at the FIRST %%EOF of
@@ -1217,7 +1218,7 @@ if(Python3_Interpreter_FOUND)
     # The self-test drives each of those seven detections with damage that must trigger it.
     rawpage_add_gate_test(NAME gates.corpus.signed_shapes
         COMMAND ${Python3_EXECUTABLE} ${CHECK_SIGNATURES} --shapes ${SIGNED_FILES}
-        EXPECT_EXIT 0 EXPECT_MATCH "shape check ok: 4 files")
+        EXPECT_EXIT 0 EXPECT_MATCH "shape check ok: 5 files")
     rawpage_add_gate_test(NAME gates.corpus.signed_shapes_self_test
         COMMAND ${Python3_EXECUTABLE} ${CHECK_SIGNATURES}
                 --shapes-self-test ${CMAKE_SOURCE_DIR}/corpus/signed

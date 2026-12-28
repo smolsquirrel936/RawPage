@@ -291,7 +291,7 @@ TEST_CASE("fullwriter every editable corpus file Saved As after a move and a hig
     for (const std::string& f : failures) UNSCOPED_INFO(f);
     CHECK(failures.empty());
     CHECK(files > 100);
-    CHECK(signedKept == 4);
+    CHECK(signedKept == 5);   // corpus/signed/'s files; the fifth, approval-form.pdf, since Stage 9 T5 (S9 guide A-35)
 }
 
 // ==========================================================================================
@@ -647,15 +647,18 @@ TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the by
     // NEWER THAN THE BASELINE (convention 19): Stage 8 T10's 43 `export/conform/bad-<rule>.pdf` files, and guide I-57's
     // `export/paper.pdf`, did not exist when `37f67bc`'s code wrote the baseline, so nothing here says what Stage 7's writer
     // made of them; they are named, counted and NOT compared. Stage 9 T1's twenty-five `forms/` fixtures likewise, counted
-    // apart so a file added beside them is still a difference. Any other row with no baseline is a difference.
+    // apart so a file added beside them is still a difference; Stage 9 T5's `signed/approval-form.pdf` (S9 guide A-35) the
+    // same, counted on its own. Any other row with no baseline is a difference.
     std::size_t newer = 0;
     std::size_t newerForms = 0;
+    std::size_t newerSignedForm = 0;
     for (const tests::saveas_baseline::Row& row : tests::saveas_baseline::compute()) {
         const std::string key = row.kind + ' ' + row.file;
         const auto found = before.find(key);
         if (found == before.end()) {
             if (row.file.rfind("export/conform/bad-", 0) == 0 || row.file == "export/paper.pdf") ++newer;
             else if (row.file.rfind("forms/", 0) == 0) ++newerForms;
+            else if (row.file == "signed/approval-form.pdf") ++newerSignedForm;
             else differences.push_back(key + ": no baseline row");
             continue;
         }
@@ -688,6 +691,7 @@ TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the by
     CHECK(newer == 2 * 55);   // a rewrite and a Save As of each newer file (43 at T10, 45 at T11, 50 since guide I-26, 51 since
                               // I-47, 52 since I-57's `paper.pdf`, 55 since Stage 9 guide I-02's three bad files)
     CHECK(newerForms == 2 * 25);   // Stage 9 T1's form fixtures (Stage9-Forms-Plan.md §5.2), a rewrite and a Save As each
+    CHECK(newerSignedForm == 2);   // Stage 9 T5's signed form, a rewrite and a Save As
     CHECK(hashes > 290);
     CHECK(recovered.size() == 20);   // I-17's ten files (`[S8-I-17]` counts them), each a rewrite and a Save As
 

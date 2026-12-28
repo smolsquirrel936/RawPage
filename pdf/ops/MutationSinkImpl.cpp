@@ -3,6 +3,7 @@
 #include "pdf/ops/MutationSinkImpl.h"
 
 #include "pdf/ops/FlattenOps.h"
+#include "pdf/ops/FormReader.h"
 
 #include "pdf/ops/LayerOps.h"
 #include "pdf/ops/OutlineOps.h"
@@ -456,6 +457,7 @@ void MutationSinkImpl::forgetComposedForTesting()
         graph.unit = UnitObjects{};
         graph.mapping.clear();
     }
+    fieldBuilds_.clear();   // S9 T5: every field's appearance built again
 }
 
 MutationSinkImpl::MutationSinkImpl(std::string_view bytes, cos::XrefTable table, PageWalk walk)
@@ -605,6 +607,8 @@ core::Result<cos::ObjectDelta> MutationSinkImpl::delta()
         return files.error();
     // S8 T6 (D8-11): the form without the fields whose widgets a flatten in force baked.
     if (core::Status fields = composeFlattenedFields(pageDictionaries); !fields) return fields.error();
+    // S9 T5 (D9-4, D9-7): the fields' values AFTER the flattened fields -- from what that step left in a dictionary both touch.
+    if (core::Status values = composeFieldValues(delta, pageDictionaries); !values) return values.error();
     composeMerges(delta, pageDictionaries);   // S8 guide I-02: last, so no step above writes a merged group back
 
     std::set<long long> reserved;   // S7 T2: a new page is DEFINED at the number its compose reserved
@@ -1940,6 +1944,7 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     if (core::Status destinations = reconcileDestinations(table.value()); !destinations) return destinations;   // S7 T12
     if (core::Status layers = reconcileLayers(table.value()); !layers) return layers;   // S7 T17
     if (core::Status tags = reconcileStructure(table.value()); !tags) return tags;      // S7 T18
+    if (core::Status values = reconcileFields(table.value()); !values) return values;    // S9 T5
 
     auto unmerged = withoutMerges();   // S8 guide I-04: from the file before and the state this save composed, both still here
     if (!unmerged) return unmerged.error();
@@ -2132,6 +2137,16 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
     else structureBaseline_.reset();
     // S8 T5: the save wrote the metadata the model held, and dated it -- the disk is it now.
     metadata_.reset();
+    // S9 T5: and the fields' values -- each display written is the file's now, a field put back to the file's own is the
+    // file's own again; the builds go with the book that numbered their objects.
+    for (const auto& [id, field] : fieldValues_) {
+        if (field.display) diskDisplay_.insert_or_assign(id, *field.display);
+        else diskDisplay_.erase(id);
+    }
+    fieldValues_.clear();
+    diskForms_.reset();
+    fieldBuilds_.clear();
+    composedFields_.clear();
     diskMetadata_.reset();
     modified_.reset();
     composedMetadata_ = MetadataOps::Expected{};
@@ -6028,6 +6043,223 @@ core::Status MutationSinkImpl::reconcileFlattenedFields(cos::XrefTable& written)
             if (kid.isReference()) pending.push_back(kid.reference().number);
     }
     return core::Status{};
+}
+
+
+// ==========================================================================================
+// Form fields' values (Stage 9 T5, D9-1, D9-3, D9-4, D9-5, D9-7) -- see the header
+// ==========================================================================================
+
+const core::FormModel::Reading& MutationSinkImpl::diskForms()
+{
+    if (!diskForms_) diskForms_ = FormReader::read(table_, diskWalk_);
+    return *diskForms_;
+}
+
+core::Status MutationSinkImpl::setFieldValues(const std::vector<core::FormField>& fields)
+{
+    const auto refused = [](const char* key, const QString& context) {
+        return core::Error{core::ErrorCode::InvalidArgument, QLatin1String(key), context};
+    };
+    const core::FormModel::Reading& disk = diskForms();
+    std::vector<const core::FormField*> onDisk;
+    // EVERYTHING VALIDATED FIRST, so a refusal changes nothing.
+    for (const core::FormField& field : fields) {
+        if (field.id.kind != core::FieldId::Kind::Object) return refused("error.form.fieldNotWritable", field.name);
+        if (field.isPassword()) return refused("error.form.passwordNotStored", field.name);   // D9-5
+        const auto found = std::find_if(disk.fields.begin(), disk.fields.end(),
+                                        [&field](const core::FormField& read) { return read.id == field.id; });
+        if (found == disk.fields.end()) return refused("error.form.noField", field.name);
+        for (const core::FieldWidget& widget : field.widgets) {
+            if (widget.object < 0) return refused("error.form.fieldNotWritable", field.name);
+        }
+        // A change it cannot draw is refused when it is asked for, not at the compose: a dry build into scratch objects.
+        if (field.display) {
+            CollectedAppearanceObjects scratch;
+            for (int w = 0; w < static_cast<int>(field.widgets.size()); ++w) {
+                auto built = FieldAppearanceBuilder::build(field, w, *field.display, scratch);
+                if (!built) return built.error();
+            }
+        }
+        onDisk.push_back(&*found);
+    }
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const core::FormField& field = fields[i];
+        // Each dictionary as the file has it before RawPage first writes it -- what a field back to its own is written as.
+        const auto keep = [this](long long number) {
+            if (fieldOriginals_.count(number) != 0) return;
+            auto fetched = table_.fetch(number);
+            if (fetched && fetched.value().object.isDictionary()) fieldOriginals_.emplace(number, withoutSpans(fetched.value().object));
+        };
+        keep(field.id.object);
+        for (const core::FieldWidget& widget : field.widgets) keep(widget.object);
+        const auto shown = diskDisplay_.find(field.id);
+        const std::optional<QString> written = shown != diskDisplay_.end() ? std::optional<QString>(shown->second) : std::nullopt;
+        if (field.value == onDisk[i]->value && field.display == written) fieldValues_.erase(field.id);
+        else fieldValues_.insert_or_assign(field.id, field);
+    }
+    return core::Status{};
+}
+
+core::Result<const std::vector<FieldAppearances>*> MutationSinkImpl::fieldAppearances(const core::FormField& field,
+                                                                                    AppearanceObjects& objects)
+{
+    using Call = FieldObjectCall;
+    FieldBuild& held = fieldBuilds_[field.id];
+    if (!held.built.empty() && held.field == field) {
+        // The same field, the same value: each request again, and each must be answered as it was.
+        bool same = true;
+        for (const Call& call : held.calls) {
+            cos::CosRef got;
+            switch (call.kind) {
+            case Call::Kind::Shared: got = objects.shared(call.key, call.object); break;
+            case Call::Kind::Stream: got = objects.sharedStream(call.key, call.object, call.data); break;
+            case Call::Kind::Reserved: got = objects.reserved(call.key); break;
+            }
+            if (!(got == call.answered)) {
+                same = false;
+                break;
+            }
+        }
+        if (same) {
+            ++fieldBuildsReused_;
+            return &held.built;
+        }
+    }
+    // Built anew, every request it makes of the compose's objects recorded with its answer.
+    class Recording final : public AppearanceObjects {
+    public:
+        Recording(AppearanceObjects& inner, std::vector<Call>& calls) : inner_(inner), calls_(calls) {}
+        cos::CosRef shared(const std::string& key, cos::CosObject object) override
+        {
+            const cos::CosRef at = inner_.shared(key, object);
+            calls_.push_back(Call{Call::Kind::Shared, key, std::move(object), std::string(), at});
+            return at;
+        }
+        cos::CosRef sharedStream(const std::string& key, cos::CosObject dictionary, std::string data) override
+        {
+            const cos::CosRef at = inner_.sharedStream(key, dictionary, data);
+            calls_.push_back(Call{Call::Kind::Stream, key, std::move(dictionary), std::move(data), at});
+            return at;
+        }
+        cos::CosRef reserved(const std::string& key) override
+        {
+            const cos::CosRef at = inner_.reserved(key);
+            calls_.push_back(Call{Call::Kind::Reserved, key, cos::CosObject::makeNull(), std::string(), at});
+            return at;
+        }
+
+    private:
+        AppearanceObjects& inner_;
+        std::vector<Call>& calls_;
+    };
+    FieldBuild fresh;
+    fresh.field = field;
+    Recording recording(objects, fresh.calls);
+    const QString display = field.display.value_or(field.displayText());
+    for (int w = 0; w < static_cast<int>(field.widgets.size()); ++w) {
+        auto built = FieldAppearanceBuilder::build(field, w, display, recording);
+        if (!built) {
+            fieldBuilds_.erase(field.id);
+            return built.error();
+        }
+        fresh.built.push_back(std::move(built).value());
+    }
+    ++fieldBuildsMade_;
+    held = std::move(fresh);
+    return &held.built;
+}
+
+core::Status MutationSinkImpl::composeFieldValues(cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending)
+{
+    composedFields_.clear();
+    if (fieldValues_.empty()) return core::Status{};
+    DeltaObjects shared(*this, delta);
+    std::map<long long, cos::CosObject> written;   // this step's dictionaries
+    const FormFieldOps::Lookup current = [&](long long number) -> std::optional<cos::CosObject> {
+        if (const auto at = written.find(number); at != written.end()) return at->second;
+        if (const auto held = pending.find(number); held != pending.end()) return held->second;
+        auto fetched = table_.fetch(number);
+        if (!fetched || !fetched.value().object.isDictionary()) return std::nullopt;
+        return withoutSpans(fetched.value().object);
+    };
+    const auto gone = [](long long number) { return sinkError(core::ErrorCode::Corrupted, "error.form.fieldGone", number); };
+    std::vector<cos::CosObject::Entry> fonts;
+    for (const auto& [id, field] : fieldValues_) {
+        const long long number = id.object;
+        FormFieldOps::Expected expected;
+        expected.field = number;
+        if (!field.display) {
+            // THE FILE'S OWN (D9-4): each key a value owns, as the dictionary had it before RawPage first wrote it.
+            std::set<long long> objects{number};
+            for (const core::FieldWidget& widget : field.widgets) objects.insert(widget.object);
+            for (const long long n : objects) {
+                const std::optional<cos::CosObject> now = current(n);
+                const auto was = fieldOriginals_.find(n);
+                if (!now || was == fieldOriginals_.end()) return gone(n);
+                std::vector<std::string> keys;
+                if (n == number) keys = FormFieldOps::fieldKeys();
+                const bool widget = std::any_of(field.widgets.begin(), field.widgets.end(),
+                                                [n](const core::FieldWidget& w) { return w.object == n; });
+                if (widget) {
+                    for (const std::string& key : FormFieldOps::widgetKeys())
+                        if (std::find(keys.begin(), keys.end(), key) == keys.end()) keys.push_back(key);
+                }
+                written.insert_or_assign(n, FormFieldOps::restored(*now, was->second, keys));
+            }
+            if (const cos::CosObject* value = fieldOriginals_.at(number).find("V")) expected.value = *value;
+            for (const core::FieldWidget& widget : field.widgets) {
+                const cos::CosObject* state = fieldOriginals_.at(widget.object).find("AS");
+                expected.states.emplace_back(widget.object, state != nullptr ? std::optional<cos::CosObject>(*state) : std::nullopt);
+            }
+            composedFields_.push_back(std::move(expected));
+            continue;
+        }
+        // RAWPAGE'S OWN (D9-7): each widget's appearance, then the field's value.
+        auto built = fieldAppearances(field, shared);
+        if (!built) return built.error();
+        const std::vector<FieldAppearances>& appearances = *built.value();
+        const QString da = appearances.empty() ? QString() : appearances.front().da;
+        for (std::size_t i = 0; i < field.widgets.size() && i < appearances.size(); ++i) {
+            const long long at = field.widgets[i].object;
+            std::optional<cos::CosObject> now = current(at);
+            if (!now) return gone(at);
+            cos::CosObject dictionary = std::move(*now);
+            // A widget of its own keeps no `/DA` of its own: the field's is the one written.
+            if (at != number && dictionary.has("DA") && !da.isEmpty())
+                dictionary = AnnotationOps::withEntry(dictionary, "DA", cos::CosObject::makeString(da.toStdString()));
+            written.insert_or_assign(at, FieldAppearanceBuilder::applied(dictionary, appearances[i], shared, "fieldw:" + std::to_string(at)));
+            for (const cos::CosObject::Entry& font : appearances[i].resourceFonts) {
+                if (std::none_of(fonts.begin(), fonts.end(), [&font](const cos::CosObject::Entry& e) { return e.key == font.key; }))
+                    fonts.push_back(font);
+            }
+            expected.states.emplace_back(at, appearances[i].state.isEmpty()
+                                                 ? std::nullopt
+                                                 : std::optional<cos::CosObject>(cos::CosObject::makeName(appearances[i].state.toStdString())));
+        }
+        const std::optional<cos::CosObject> now = current(number);
+        if (!now) return gone(number);
+        auto valued = FormFieldOps::valued(*now, field, da);
+        if (!valued) return valued.error();
+        written.insert_or_assign(number, std::move(valued).value());
+        expected.value = FormFieldOps::valueObject(field.value);
+        composedFields_.push_back(std::move(expected));
+    }
+    // `/AcroForm /DR /Font`: every resource a written `/DA` names.
+    auto resources = FormFieldOps::withResourceFonts(table_.trailer().get("Root"), current, fonts);
+    if (!resources) return resources.error();
+    for (auto& [number, dictionary] : resources.value()) written.insert_or_assign(number, std::move(dictionary));
+    for (auto& [number, dictionary] : written) {
+        // An object another step wrote straight into the delta cannot be written twice (an annotation edit of a widget).
+        if (delta.touches(number)) return sinkError(core::ErrorCode::Corrupted, "error.form.writtenTwice", number);
+        pending.insert_or_assign(number, std::move(dictionary));
+    }
+    return core::Status{};
+}
+
+core::Status MutationSinkImpl::reconcileFields(cos::XrefTable& written) const
+{
+    return FormFieldOps::reconcile(written, composedFields_);
 }
 
 } // namespace rawpage::pdf::ops

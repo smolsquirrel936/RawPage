@@ -371,6 +371,18 @@ public:
     core::Metadata metadataSet;
     int metadataCommands = 0;
     bool refuseMetadata = false;
+    // Stage 9 T5: the fields as last handed, and how many times; `refuseFields` refuses as a sink would.
+    core::Status setFieldValues(const std::vector<core::FormField>& fields) override
+    {
+        ++calls;
+        ++fieldCommands;
+        if (refuseFields) return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.form.notWritten"), QString()};
+        fieldsSet = fields;
+        return {};
+    }
+    std::vector<core::FormField> fieldsSet;
+    int fieldCommands = 0;
+    bool refuseFields = false;
     bool refuseLayers = false;
     std::map<int, core::PageBoxes> pageBoxes;
     std::map<QString, std::vector<std::pair<int, std::optional<core::PageBoxes>>>> boxStash;

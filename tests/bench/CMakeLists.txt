@@ -208,6 +208,16 @@ set_tests_properties(bench.render.a2_stage8c PROPERTIES
         "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
 )
 
+# Stage 9 T5 (D9-40, Stage9-Forms-Testing-Guide.md A-33). `--stage9`: the other pane while fields-200.pdf is filled four
+# commits a second, a keystroke's and a cascade's script round trip, commit-to-pixels. The graded run is 50 s, by hand,
+# alone, to a file; CTest runs it SHORT for the reason `a2_stage6`'s line gives.
+add_test(NAME bench.render.a2_stage9 COMMAND rawpage_bench_pipeline --stage9 --seconds 4)
+set_tests_properties(bench.render.a2_stage9 PROPERTIES
+    TIMEOUT 600
+    ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${RAWPAGE_MINGW_ROOT}/bin;PATH=path_list_prepend:${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+)
+
 # rawpage_bench_openclose -- Stage 2 issue I-35's reproducer: private bytes and handles per round of
 # ten documents opened, rendered and closed with no window. NOT registered with CTest: it reports a
 # trend over dozens of rounds, and no threshold for that trend has been decided. It links the

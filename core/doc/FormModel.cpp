@@ -326,6 +326,8 @@ QByteArray FormModel::digest() const
         }
         addActions(buffer, field.actions);
         addList(buffer, field.inherited);
+        addInt(buffer, field.display ? 1 : 0);   // T5: what RawPage drew, or the file's own appearance
+        if (field.display) addText(buffer, *field.display);
     }
     addInt(buffer, static_cast<qint64>(calculationOrder_.size()));
     for (const FieldId& id : calculationOrder_) addId(buffer, id);

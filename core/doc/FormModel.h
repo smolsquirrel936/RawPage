@@ -144,8 +144,8 @@ public:
     bool truncated() const noexcept;
 
     // A FIELD TO CHANGE -- for a command's `apply()` and `revert()`, which the journal hands a mutable `Document`
-    // (D3-10). Until Stage 9 T5's commands exist its only callers are tests reaching a value or a name through it, and
-    // each says so where it does (convention 19). Null for an id the model does not hold.
+    // (D3-10): `SetFieldValuesCommand` since Stage 9 T5, and tests reaching a name through it, each saying so where it
+    // does (convention 19). Null for an id the model does not hold.
     FormField* mutableField(const FieldId& id);
 
     // A SHA-256 of every modelled fact and of whether the form may be changed, for `Document::modelHash`.

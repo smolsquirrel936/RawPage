@@ -255,7 +255,7 @@ before running one:
 .\build\x64-release\bin\rawpage_bench_render.exe     # A2's PROBE figure (S2 T3), raw PDFium below the facade.
                                                       #   `8 --unsafe-parallel` reproduces Stage 2 I-05 -- EXPECTED to crash
 .\build\x64-release\bin\rawpage_bench_pipeline.exe   # A2's PRODUCT figure (S2 T18), through the shipped scheduler and
-                                                      #   cache; `--stage4` … `--stage8` are each stage's A2 workload,
+                                                      #   cache; `--stage4` … `--stage8` and `--stage9` are each stage's A2 workload,
                                                       #   `--seconds N` a short run. READ IT WITH THE PROBE, NEVER INSTEAD OF IT
 .\build\x64-release\bin\rawpage_bench_surface.exe    # A2 through the SHIPPED PANES (S4 T14, D4-16) -- NOT a flag on
                                                       #   bench_pipeline, on purpose (D2-1); `--stage4` … `--stage8`

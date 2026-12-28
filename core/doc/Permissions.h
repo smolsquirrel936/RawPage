@@ -76,7 +76,8 @@ class PageTree;
 // Stage 6 T11: `Attach` -- a file attached to, or removed from, the document as a whole (D6-17). Not `Annotate`:
 // ISO 32000-1 Table 22 grants annotation and document assembly separately, and Stage 10 answers each by its bit.
 // EditOutline: Stage 7 T11; EditLayers: T17; EditTags: T18 -- the structure tree and the document's language (D7-48).
-enum class Operation { EditPages, Annotate, Attach, EditOutline, EditLayers, EditTags, EditMetadata };   // S8 T5: the last
+// FillForm: Stage 9 T5 -- a field's value set (D9-1); ISO 32000-1 Table 22 grants it by its own bit (9), Stage 10's to answer.
+enum class Operation { EditPages, Annotate, Attach, EditOutline, EditLayers, EditTags, EditMetadata, FillForm };   // S9 T5: the last
 
 // D8-25: the three permission bits a reader honours. Default: everything allowed, as for a document not encrypted.
 struct DocumentRights {

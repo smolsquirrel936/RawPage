@@ -230,6 +230,7 @@ def shape_problems(name, data):
         "approval-xrefstream.pdf":  {"kind": "stream",  "revisions": 1, "certified": False},
         "certified-nochanges.pdf":  {"kind": "classic", "revisions": 1, "certified": True},
         "approval-then-update.pdf": {"kind": "classic", "revisions": 2, "certified": False},
+        "approval-form.pdf":        {"kind": "classic", "revisions": 1, "certified": False},   # Stage 9 T5
     }.get(name)
     if expected is None:
         return ["%s: not a corpus/signed/ file this check knows" % name]

@@ -20,6 +20,7 @@
 #include "core/cmd/commands/DecorationCommands.h"
 #include "core/cmd/commands/DestinationCommands.h"
 #include "core/cmd/commands/FlattenCommands.h"
+#include "core/cmd/commands/FormCommands.h"
 #include "core/cmd/commands/MetadataCommands.h"
 #include "core/cmd/commands/StructureCommands.h"
 #include "core/doc/Stamps.h"
@@ -658,6 +659,34 @@ const std::map<std::string, std::function<std::vector<std::unique_ptr<Command>>(
              out.push_back(std::make_unique<core::EditMetadataCommand>(packet));
              return out;
          }},
+        // Stage 9 T5 (D9-1, D9-4): one text field with a display given, three of every value form at once, and a line that
+        // carries what each field held before -- the file's own appearance (no display) and RawPage's.
+        {"form.setValues",
+         [] {
+             std::vector<std::unique_ptr<Command>> out;
+             core::FieldValueChange text;
+             text.id = core::FieldId::ofObject(12);
+             text.value = core::FieldValue{core::ValueForm::Text, {QStringLiteral("1,250 — Ünïcode ✓ 中文")}};
+             text.display = QStringLiteral("$1,250.00");
+             out.push_back(std::make_unique<core::SetFieldValuesCommand>(std::vector<core::FieldValueChange>{text}));
+             core::FieldValueChange box;
+             box.id = core::FieldId::ofObject(14);
+             box.value = core::FieldValue{core::ValueForm::Name, {QStringLiteral("Yes")}};
+             core::FieldValueChange list;
+             list.id = core::FieldId::ofObject(15);
+             list.value = core::FieldValue{core::ValueForm::List, {QStringLiteral("a"), QStringLiteral("c")}};
+             core::FieldValueChange cleared;
+             cleared.id = core::FieldId::ofObject(16);
+             cleared.value = core::FieldValue{core::ValueForm::Text, {QString()}};
+             out.push_back(std::make_unique<core::SetFieldValuesCommand>(std::vector<core::FieldValueChange>{box, list, cleared}));
+             core::FieldValueChange recorded = text;
+             recorded.before = core::FieldValueChange::Before{core::FieldValue{core::ValueForm::Absent, {}}, std::nullopt};
+             core::FieldValueChange again = box;
+             again.before = core::FieldValueChange::Before{core::FieldValue{core::ValueForm::Name, {QStringLiteral("Off")}},
+                                                           QString()};
+             out.push_back(std::make_unique<core::SetFieldValuesCommand>(std::vector<core::FieldValueChange>{recorded, again}));
+             return out;
+         }},
         // Stage 6 T13 (D6-20): an import that only adds -- an exchange's names, an Acrobat-shaped one among them --
         // one that only replaces, and one that does both.
         {"annot.import",
@@ -705,7 +734,7 @@ bool catalogHas(const char* file, QLatin1String key)
 // A-42 -- the registry round-trips what it registered and refuses what it did not
 // ==========================================================================================
 
-TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][serialize][serialize:RotatePageCommand][serialize:AddAnnotationCommand][serialize:DeleteAnnotationCommand][serialize:EditAnnotationCommand][serialize:MoveAnnotationCommand][serialize:SetAnnotationAppearanceCommand][serialize:LockAnnotationCommand][serialize:ReplyToAnnotationCommand][serialize:SetAnnotationStatusCommand][serialize:AddAttachmentCommand][serialize:DeleteAttachmentCommand][serialize:ImportAnnotationsCommand][serialize:MovePagesCommand][serialize:DeletePagesCommand][serialize:DuplicatePagesCommand][serialize:InsertPagesCommand][serialize:ReplacePagesCommand][serialize:CropPagesCommand][serialize:ResizePagesCommand][serialize:RenumberPagesCommand][serialize:SetEmbeddedThumbnailsCommand][serialize:CreateBookmarkCommand][serialize:EditBookmarkCommand][serialize:DeleteBookmarkCommand][serialize:ReparentBookmarkCommand][serialize:SetBookmarkTargetCommand][serialize:GenerateBookmarksCommand][serialize:CreateDestinationCommand][serialize:RenameDestinationCommand][serialize:DeleteDestinationCommand][serialize:ApplyHeaderFooterCommand][serialize:RemoveHeaderFooterCommand][serialize:ApplyBatesCommand][serialize:RemoveBatesCommand][serialize:ApplyWatermarkCommand][serialize:RemoveWatermarkCommand][serialize:EditMetadataCommand][serialize:FlattenContentCommand]")
+TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][serialize][serialize:RotatePageCommand][serialize:AddAnnotationCommand][serialize:DeleteAnnotationCommand][serialize:EditAnnotationCommand][serialize:MoveAnnotationCommand][serialize:SetAnnotationAppearanceCommand][serialize:LockAnnotationCommand][serialize:ReplyToAnnotationCommand][serialize:SetAnnotationStatusCommand][serialize:AddAttachmentCommand][serialize:DeleteAttachmentCommand][serialize:ImportAnnotationsCommand][serialize:MovePagesCommand][serialize:DeletePagesCommand][serialize:DuplicatePagesCommand][serialize:InsertPagesCommand][serialize:ReplacePagesCommand][serialize:CropPagesCommand][serialize:ResizePagesCommand][serialize:RenumberPagesCommand][serialize:SetEmbeddedThumbnailsCommand][serialize:CreateBookmarkCommand][serialize:EditBookmarkCommand][serialize:DeleteBookmarkCommand][serialize:ReparentBookmarkCommand][serialize:SetBookmarkTargetCommand][serialize:GenerateBookmarksCommand][serialize:CreateDestinationCommand][serialize:RenameDestinationCommand][serialize:DeleteDestinationCommand][serialize:ApplyHeaderFooterCommand][serialize:RemoveHeaderFooterCommand][serialize:ApplyBatesCommand][serialize:RemoveBatesCommand][serialize:ApplyWatermarkCommand][serialize:RemoveWatermarkCommand][serialize:EditMetadataCommand][serialize:FlattenContentCommand][serialize:SetFieldValuesCommand]")
 {
     const auto typeIds = CommandRegistry::typeIds();
     REQUIRE_FALSE(typeIds.empty());
@@ -751,7 +780,8 @@ TEST_CASE("every Commands.def row round-trips through CommandRegistry", "[cmd][s
     CHECK(roundTrips == 16 + 3 + 4 + 2 + 2 + 2 + 2 + 2 + 2 + 3 + 2 + 2 + 3 + 3 + 2 + 2 + 2 + 1 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 12 + 2
                             + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 1 + 3 + 2 + 2 + 2 + 1 + 1 + 2 + 2 + 3
                             + 3     // Stage 8 T5: metadata.edit's three
-                            + 2);   // Stage 8 T6: content.flatten's two
+                            + 2     // Stage 8 T6: content.flatten's two
+                            + 3);   // Stage 9 T5: form.setValues' three
 }
 
 // Stage 6 T13 (D6-20): an import is a journal line carrying two sets -- what it adds must be what an add accepts,

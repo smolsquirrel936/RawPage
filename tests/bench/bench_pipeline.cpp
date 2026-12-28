@@ -74,6 +74,10 @@
 // appearance rebuilt after one keystroke, 200 times per script, against `Stage8c-Scripts-Testing-Guide.md` §3.1 -- see
 // the phase's own header, below phase 9.
 //
+// **PHASE 11, `--stage9`** (Stage 9 T5, D9-40) is A2 AT STAGE 9: the other pane's viewport while a 200-field form is filled
+// at four commits a second, a keystroke script's round trip and a 200-field cascade on a script thread, and
+// commit-to-pixels, against `Stage9-Forms-Testing-Guide.md` §3.1 -- see the phase's own header, below phase 10.
+//
 // **O7** -- is the render cache's disk tier shared between documents or per-document? D2-14 says
 // that is answered by MEASUREMENT over the corpus rather than by preference, and `CacheStats` plus
 // `crossDocumentEvictions()` exist in `RenderCache` for it (T11) rather than being bolted on here.
@@ -133,10 +137,14 @@
 #include "core/cmd/CommandJournal.h"
 #include "core/cmd/commands/AnnotationCommands.h"
 #include "core/cmd/commands/DecorationCommands.h"
+#include "core/cmd/commands/FormCommands.h"
 #include "core/cmd/commands/PageCommands.h"
 #include "core/doc/Annotation.h"
 #include "core/doc/Document.h"
+#include "core/WorkerThread.h"
 #include "core/doc/DrawnShapes.h"
+#include "core/doc/FormModel.h"
+#include "core/forms/FieldScript.h"
 #include "core/doc/HeaderFooter.h"
 #include "core/doc/PageMap.h"
 #include "core/doc/PageTree.h"
@@ -158,6 +166,7 @@
 #include "pdf/BackendFactory.h"
 #include "pdf/DocumentBackendImpl.h"
 #include "pdf/ops/AppearanceStreamBuilder.h"
+#include "pdf/ops/MutationSinkImpl.h"
 #include "pdf/render/FontResolverBridge.h"
 #include "pdf/render/PdfiumInit.h"
 #include "platform/win/WinDurableFiles.h"
@@ -176,6 +185,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <deque>
 #include <functional>
 #include <cstdio>
@@ -2855,6 +2865,514 @@ int runStage8cWorkload(core::IDocumentBackend& backend)
 
 } // namespace
 
+// =============================================================================================
+// PHASE 11 -- A2 AT STAGE 9 (Stage 9 T5, D9-40), `--stage9`
+// =============================================================================================
+//
+// A form's commit is a command like any other -- composed, verified, the engine reloaded (D6-2) -- but it comes four times a
+// second while a person tabs through, and each will carry a script's answer. This phase measures it against the scale
+// `Stage9-Forms-Testing-Guide.md` §3.1 fixed before it ran.
+//
+// THE WORKLOAD, on ONE backend -- one engine, one render thread, as the product has: `forms/fields-200.pdf` filled, a
+// value committed every 250 ms in tab order (each field once: a text "Value k", a check box toggled, a radio button
+// moved on, a combo's next choice), each commit ONE `SetFieldValuesCommand`; and `ordinary/pages-900.pdf` -- the other
+// pane -- scrolled every 400 ms (D4-16), a 1920x1080 viewport at A2's configuration on a page not seen before. 50 s.
+// After each commit the tile showing the committed field is asked for at the new revision, as the form's pane asks.
+//
+//   (a) THE OTHER PANE'S VIEWPORT -- enqueue to delivery, D2-1's quantity; the CONTROL column (the scroll alone) first.
+//   (b) A KEYSTROKE'S SCRIPT ROUND TRIP -- posted from this (the UI) thread every 100 ms to one `core::forms::FieldScript`
+//       owned by a `core::WorkerThread` (D9-13's shape), its answer taken back here. A STAND-IN until T7's host: the
+//       script is what `AFNumber_Keystroke` decides, written as JavaScript, because the AF library is T7's.
+//   (c) A CASCADE'S TIME -- over `forms/calc-200.pdf`, its 200 fields' own calculate scripts run on the script thread in
+//       `/CO` order, the posting to the last answer taken back. A STAND-IN until T8: `AFSimple_Calculate` is a few lines
+//       of JavaScript over a table of values, and `event` an object -- T8's cascade is the host's. Then those 200
+//       answers committed as ONE command, its `journal.run` timed (reported).
+//   (d) COMMIT-TO-PIXELS -- `journal.run` returning to the committed field's tile delivered at that revision, its pixels
+//       NOT those it had before the commit (rule 7: a tile that does not show the change is counted WRONG, not timed).
+//       Read, not graded (`DW-4`).
+// `journal.run` (compose inside it), the reload, and the field appearances the compose built anew or took again are
+// reported beside them.
+
+int g_stage9Seconds = 50;
+constexpr int kStage9CommitMs = 250;
+constexpr int kStage9ScrollMs = 400;
+constexpr int kStage9KeystrokeMs = 100;
+constexpr int kStage9AloneSeconds = 10;
+constexpr int kStage9Cascades = 20;
+constexpr double kStage9MaxMs = 100.0;    // the guide's §3.1: (a)'s maximum, (c)'s p95
+
+// D9-13's script thread, in miniature: one runtime, one thread, a queue in and a queue out.
+class ScriptThread {
+public:
+    struct Job {
+        std::vector<QString> sources;   // run one after another, as one event or one cascade
+        Clock::time_point posted;
+    };
+    struct Answer {
+        Clock::time_point posted;
+        Clock::time_point answered;
+        int failures = 0;
+        QString last;
+    };
+
+    explicit ScriptThread(const QString& prelude)
+    {
+        worker_ = core::WorkerThread([this, prelude] {
+            core::forms::FieldScript script;
+            if (!prelude.isEmpty()) script.run(prelude, QStringLiteral("prelude"));
+            for (;;) {
+                Job job;
+                {
+                    std::unique_lock<std::mutex> lock(mutex_);
+                    wake_.wait(lock, [this] { return stopping_ || !jobs_.empty(); });
+                    if (jobs_.empty()) return;
+                    job = std::move(jobs_.front());
+                    jobs_.pop_front();
+                }
+                Answer answer;
+                answer.posted = job.posted;
+                for (const QString& source : job.sources) {
+                    const core::forms::ScriptResult result = script.run(source, QStringLiteral("bench"));
+                    if (result.end != core::forms::ScriptEnd::Completed) ++answer.failures;
+                    answer.last = result.value;
+                }
+                answer.answered = Clock::now();
+                const std::lock_guard<std::mutex> lock(mutex_);
+                answers_.push_back(std::move(answer));
+            }
+        });
+    }
+    ~ScriptThread()
+    {
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            stopping_ = true;
+        }
+        wake_.notify_all();
+        worker_.join();
+    }
+    ScriptThread(const ScriptThread&) = delete;
+    ScriptThread& operator=(const ScriptThread&) = delete;
+    void post(std::vector<QString> sources)
+    {
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            jobs_.push_back(Job{std::move(sources), Clock::now()});
+        }
+        wake_.notify_one();
+    }
+    // The answers come back to the caller's thread, as the UI applies them.
+    std::vector<Answer> take()
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        std::vector<Answer> out(std::make_move_iterator(answers_.begin()), std::make_move_iterator(answers_.end()));
+        answers_.clear();
+        return out;
+    }
+
+private:
+    std::mutex mutex_;
+    std::condition_variable wake_;
+    std::deque<Job> jobs_;
+    std::deque<Answer> answers_;
+    bool stopping_ = false;
+    core::WorkerThread worker_;
+};
+
+// What AFNumber_Keystroke decides for a typed character, as JavaScript (the stand-in, (b)).
+const QString kStage9Keystroke = QStringLiteral(
+    "(function(){ var value = '1234'; var change = '5'; var proposed = value + change;"
+    " return /^[+-]?[0-9]*[.,]?[0-9]*$/.test(proposed) ? 'accept' : 'refuse'; })()");
+
+// The stand-in's `AFSimple_Calculate` and `event`, over a table of values (c).
+const QString kStage9CascadePrelude = QStringLiteral(
+    "var V = {}; var event = {};"
+    "function AFSimple_Calculate(op, names) { var r = op === 'PRD' ? 1 : 0; for (var i = 0; i < names.length; ++i) {"
+    " var n = Number(V[names[i]]) || 0; if (op === 'SUM' || op === 'AVG') r += n; else if (op === 'PRD') r *= n;"
+    " else if (op === 'MIN') r = i === 0 ? n : Math.min(r, n); else if (op === 'MAX') r = i === 0 ? n : Math.max(r, n); }"
+    " if (op === 'AVG' && names.length) r /= names.length; event.value = r; }");
+
+// The next value of `field` in a fill: what a person's commit would change it to.
+std::optional<core::FieldValue> stage9Next(const core::FormField& field, int k)
+{
+    switch (field.type) {
+    case core::FieldType::Text: {
+        if (field.isPassword()) return std::nullopt;
+        QString text = QStringLiteral("Value %1").arg(k);
+        if (field.maxLen && *field.maxLen > 0) text = text.left(*field.maxLen);
+        return core::FieldValue{core::ValueForm::Text, {text}};
+    }
+    case core::FieldType::CheckBox: {
+        const QString on = field.onState(0);
+        return core::FieldValue{core::ValueForm::Name, {field.value.first() == on ? QStringLiteral("Off") : on}};
+    }
+    case core::FieldType::RadioButton:
+        for (int w = 0; w < static_cast<int>(field.widgets.size()); ++w)
+            if (field.onState(w) != field.value.first()) return core::FieldValue{core::ValueForm::Name, {field.onState(w)}};
+        return std::nullopt;
+    case core::FieldType::ComboBox:
+    case core::FieldType::ListBox:
+        for (const core::FieldOption& option : field.options)
+            if (!field.value.items.contains(option.exportValue)) return core::FieldValue{core::ValueForm::Text, {option.exportValue}};
+        return std::nullopt;
+    default:
+        return std::nullopt;
+    }
+}
+
+const core::FormField* stage9Field(const core::FormModel& forms, const core::FieldId& id)
+{
+    const auto& fields = forms.fields();
+    const auto found = std::find_if(fields.begin(), fields.end(), [&id](const core::FormField& f) { return f.id == id; });
+    return found == fields.end() ? nullptr : &*found;
+}
+
+struct Stage9Outcome {
+    std::vector<double> viewport;
+    std::vector<double> keystroke;
+    std::vector<double> commitToPixels;
+    std::vector<double> runMs, composeMs, reloadMs;
+    long long commits = 0, refused = 0, unseen = 0, wrong = 0, scriptFailures = 0;
+    long long buildsMade = 0, buildsReused = 0;
+    std::size_t lastObjectsWritten = 0;
+    int scrolls = 0;
+    double wallMs = 0.0;
+};
+
+Stage9Outcome runStage9Column(const Resolution& view, bool filling, int seconds)
+{
+    Stage9Outcome outcome;
+    pdf::DocumentBackendImpl backend;
+    platform::win::WinFontResolver resolver;
+    if (!pdf::render::FontResolverBridge::install(resolver)) return outcome;
+    core::text::FaceLibrary faces(backend.fontSource());
+    core::setTypedTextFaces(&faces);
+    const QDir corpus(QStringLiteral(RAWPAGE_CORPUS_DIR));
+    const auto reading = backend.open(corpus.filePath(QStringLiteral("ordinary/pages-900.pdf")), core::PasswordCallback{});
+    const auto form = backend.open(corpus.filePath(QStringLiteral("forms/fields-200.pdf")), core::PasswordCallback{});
+    core::Document document;
+    if (!reading || !form || !document.hydrate(backend, form.value())) {
+        core::setTypedTextFaces(nullptr);
+        pdf::render::FontResolverBridge::uninstall();
+        return outcome;
+    }
+    const core::DocumentHandle other = reading.value();
+    const core::DocumentHandle handle = form.value();
+    core::CommandJournal journal(std::move(document), backend.mutationSink(handle));
+    journal.setShowHandler([&](const core::Scope&) { return backend.showEdits(handle, {}); },
+                           [&] { return backend.settleEdits(handle); });
+    auto* sink = dynamic_cast<pdf::ops::MutationSinkImpl*>(backend.mutationSink(handle));
+
+    ServiceLog log;
+    {
+        core::render::RenderCache cache;
+        core::render::RenderScheduler scheduler(
+            [&]() -> std::unique_ptr<core::IPageRasterizer> { return std::make_unique<TimingRasterizer>(backend, log); }, &cache);
+        journal.subscribeMutated([&](const core::Scope& scope) {
+            scheduler.documentChanged(handle, scope, journal.revision(), backend.pages(handle));
+        });
+        const TileGrid grid;
+
+        // The tile showing `field`'s first widget, at A2's configuration.
+        const auto tileOf = [&](const core::FormField& field) -> std::optional<RenderRequest> {
+            if (field.widgets.empty() || field.widgets.front().page < 0) return std::nullopt;
+            const core::FieldWidget& widget = field.widgets.front();
+            const core::Page* info = backend.pages(handle)->at(widget.page);
+            if (info == nullptr) return std::nullopt;
+            const double scale = view.rasterScale();
+            const int x = static_cast<int>((widget.rect.left() - info->cropBox().left()) * scale) + 1;
+            const int y = static_cast<int>((info->cropBox().top() - widget.rect.top()) * scale) + 1;
+            for (const TileRect& tile : grid.tilesFor(*info, view, TileGrid::pageBounds(*info, view)).visible) {
+                if (x >= tile.x && x < tile.x + tile.width && y >= tile.y && y < tile.y + tile.height) {
+                    RenderRequest request = requestFor(handle, widget.page, tile, view.dpi);
+                    request.revision = journal.revision();
+                    return request;
+                }
+            }
+            return std::nullopt;
+        };
+
+        std::map<std::string, Clock::time_point> awaiting;     // the other pane's viewport tiles
+        std::map<std::string, QByteArray> lastPixels;          // the form's tiles, by key, as last delivered
+        struct PendingCommit {
+            core::Revision revision;
+            Clock::time_point returned;
+            std::string tile;          // the tile's key without its revision
+            QByteArray before;         // its pixels before the commit
+        };
+        std::vector<PendingCommit> pending;
+        const auto tileKeyOf = [](const RenderRequest& request) {
+            RenderRequest unrevised = request;
+            unrevised.revision = core::Revision{};
+            return scaledTileKey(unrevised);
+        };
+        const core::render::RenderScheduler::SubscriptionToken token = scheduler.subscribeReady(
+            [&](const RenderRequest& request, const core::RasterImage& image) {
+                if (request.document == other) {
+                    if (const auto at = awaiting.find(scaledTileKey(request)); at != awaiting.end()) {
+                        outcome.viewport.push_back(latencySince(at->second));
+                        awaiting.erase(at);
+                    }
+                    return;
+                }
+                const std::string key = tileKeyOf(request);
+                for (auto at = pending.begin(); at != pending.end();) {
+                    if (at->tile == key && request.revision.value() >= at->revision.value()) {
+                        if (image.pixels == at->before) {
+                            ++outcome.wrong;
+                        } else {
+                            outcome.commitToPixels.push_back(millisSince(at->returned));
+                        }
+                        at = pending.erase(at);
+                    } else {
+                        ++at;
+                    }
+                }
+                lastPixels[key] = image.pixels;
+            });
+
+        // THE FIELDS IN TAB ORDER -- page by page, each page's /Annots order (fields-200's pages have no /Tabs) -- and
+        // every tile one shows, drawn once before the clock so each commit's "before" is known.
+        std::vector<core::FieldId> order;
+        if (filling) {
+            std::vector<std::pair<std::pair<int, int>, core::FieldId>> placed;
+            for (const core::FormField& field : journal.document().forms().fields())
+                if (!field.widgets.empty() && stage9Next(field, 0))
+                    placed.push_back({{field.widgets.front().page, field.widgets.front().position}, field.id});
+            std::sort(placed.begin(), placed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            for (const auto& [where, id] : placed) order.push_back(id);
+            for (const core::FormField& field : journal.document().forms().fields())
+                if (auto request = tileOf(field)) scheduler.enqueue(*request, RenderPriority::Visible);
+            for (int i = 0; i < 4000 && (scheduler.pendingCount() > 0 || scheduler.runningCount() > 0); ++i) {
+                scheduler.waitForIdle(5);
+                scheduler.deliverReady();
+            }
+            scheduler.deliverReady();
+        }
+
+        ScriptThread scripts{QString()};
+        const Clock::time_point start = Clock::now();
+        Clock::time_point nextCommit = start;
+        Clock::time_point nextScroll = start + std::chrono::milliseconds(kStage9ScrollMs / 2);
+        Clock::time_point nextKeystroke = start + std::chrono::milliseconds(kStage9KeystrokeMs / 3);
+        const auto end = start + std::chrono::seconds(seconds);
+        const int count = backend.pages(other)->count();
+        int scroll = 0;
+        std::size_t next = 0;
+        long long reloadsSeen = 0;
+        while (Clock::now() < end) {
+            if (Clock::now() >= nextScroll) {
+                const int page = (scroll * 7 + 1) % count;
+                const core::Page* info = backend.pages(other)->at(page);
+                if (info != nullptr) {
+                    const TileRect bounds = TileGrid::pageBounds(*info, view);
+                    TileRect viewport = bounds;
+                    viewport.width = std::min(bounds.width, kViewportWidth);
+                    viewport.height = std::min(bounds.height, kViewportHeight);
+                    for (const TileRect& tile : grid.tilesFor(*info, view, viewport).visible) {
+                        const RenderRequest request = requestFor(other, page, tile, view.dpi);
+                        awaiting[scaledTileKey(request)] = Clock::now();
+                        scheduler.enqueue(request, RenderPriority::Visible);
+                    }
+                }
+                ++scroll;
+                nextScroll += std::chrono::milliseconds(kStage9ScrollMs);
+            }
+            if (filling && Clock::now() >= nextKeystroke) {
+                scripts.post({kStage9Keystroke});
+                nextKeystroke += std::chrono::milliseconds(kStage9KeystrokeMs);
+            }
+            if (filling && Clock::now() >= nextCommit && next < order.size()) {
+                if (const auto record = backend.reloadRecord(handle); record && record->reloads > reloadsSeen) {
+                    reloadsSeen = record->reloads;
+                    outcome.reloadMs.push_back(std::chrono::duration<double, std::milli>(record->lastLoad).count());
+                }
+                const core::FormField* field = stage9Field(journal.document().forms(), order[next]);
+                const std::optional<core::FieldValue> value =
+                    field != nullptr ? stage9Next(*field, static_cast<int>(next) + 1) : std::nullopt;
+                std::optional<RenderRequest> tile = field != nullptr ? tileOf(*field) : std::nullopt;
+                ++next;
+                if (value && tile) {
+                    core::FieldValueChange change;
+                    change.id = field->id;
+                    change.value = *value;
+                    const std::string key = tileKeyOf(*tile);
+                    const QByteArray before = lastPixels[key];
+                    const Clock::time_point began = Clock::now();
+                    const core::Status ran =
+                        journal.run(std::make_unique<core::SetFieldValuesCommand>(std::vector<core::FieldValueChange>{change}));
+                    const Clock::time_point returned = Clock::now();
+                    ++outcome.commits;
+                    outcome.runMs.push_back(std::chrono::duration<double, std::milli>(returned - began).count());
+                    if (!ran) {
+                        ++outcome.refused;
+                    } else {
+                        if (const auto record = backend.reloadRecord(handle)) {
+                            outcome.composeMs.push_back(std::chrono::duration<double, std::milli>(record->lastCompose).count());
+                            outcome.lastObjectsWritten = record->lastObjectsWritten;
+                        }
+                        tile->revision = journal.revision();
+                        pending.push_back(PendingCommit{journal.revision(), returned, key, before});
+                        scheduler.enqueue(*tile, RenderPriority::Visible);
+                    }
+                }
+                nextCommit += std::chrono::milliseconds(kStage9CommitMs);
+            }
+            for (const ScriptThread::Answer& answer : scripts.take()) {
+                outcome.keystroke.push_back(millisSince(answer.posted));
+                outcome.scriptFailures += answer.failures;
+            }
+            scheduler.deliverReady();
+            std::this_thread::yield();
+        }
+        for (int i = 0; i < 2000 && (scheduler.pendingCount() > 0 || scheduler.runningCount() > 0); ++i) {
+            scheduler.deliverReady();
+            scheduler.waitForIdle(5);
+        }
+        scheduler.deliverReady();
+        outcome.wallMs = millisSince(start);
+        outcome.scrolls = scroll;
+        outcome.unseen = static_cast<long long>(pending.size()) + static_cast<long long>(awaiting.size());
+        if (sink != nullptr) {
+            outcome.buildsMade = sink->fieldBuildsMade();
+            outcome.buildsReused = sink->fieldBuildsReused();
+        }
+        scheduler.unsubscribeReady(token);
+        scheduler.cancelDocument(handle);
+        scheduler.cancelDocument(other);
+        scheduler.waitForIdle(30000);
+    }
+    backend.close(handle);
+    backend.close(other);
+    core::setTypedTextFaces(nullptr);
+    pdf::render::FontResolverBridge::uninstall();
+    return outcome;
+}
+
+// (c): calc-200's cascade on the script thread, then its 200 answers committed as one command.
+struct Stage9Cascade {
+    std::vector<double> cascadeMs;
+    double commitRunMs = -1.0;
+    int fields = 0;
+    int failures = 0;
+    QString lastAnswer;
+};
+
+Stage9Cascade runStage9Cascade()
+{
+    Stage9Cascade outcome;
+    pdf::DocumentBackendImpl backend;
+    const auto opened = backend.open(QDir(QStringLiteral(RAWPAGE_CORPUS_DIR)).filePath(QStringLiteral("forms/calc-200.pdf")),
+                                     core::PasswordCallback{});
+    core::Document document;
+    if (!opened || !document.hydrate(backend, opened.value())) return outcome;
+    const core::DocumentHandle handle = opened.value();
+    const core::FormModel& forms = document.forms();
+    // The cascade: each field of /CO, its own calculate script, `event.value` written back into the table.
+    std::vector<QString> cascade;
+    std::vector<core::FieldId> calculated;
+    for (const core::FieldId& id : forms.calculationOrder()) {
+        const core::FormField* field = stage9Field(forms, id);
+        if (field == nullptr) continue;
+        const auto action = field->actions.find(QStringLiteral("C"));
+        if (action == field->actions.end() || action->second.script.isEmpty()) continue;
+        cascade.push_back(QStringLiteral("event = { value: V['%1'] }; %2\n; V['%1'] = String(event.value); V['%1']")
+                              .arg(field->name, action->second.script));
+        calculated.push_back(id);
+    }
+    outcome.fields = static_cast<int>(cascade.size());
+    QString seed;
+    for (const core::FormField& field : forms.fields()) seed += QStringLiteral("V['%1'] = '%2';").arg(field.name, field.value.first());
+    {
+        ScriptThread scripts(kStage9CascadePrelude + seed);
+        for (int run = 0; run < kStage9Cascades; ++run) {
+            std::vector<QString> sources{QStringLiteral("V['seed'] = '%1';").arg(run + 2)};
+            sources.insert(sources.end(), cascade.begin(), cascade.end());
+            scripts.post(std::move(sources));
+            std::vector<ScriptThread::Answer> answers;
+            while (answers.empty()) {
+                answers = scripts.take();
+                std::this_thread::yield();
+            }
+            outcome.cascadeMs.push_back(std::chrono::duration<double, std::milli>(answers.front().answered - answers.front().posted).count());
+            outcome.failures += answers.front().failures;
+            outcome.lastAnswer = answers.front().last;
+        }
+    }
+    // The answers as ONE command, as T8 will commit them: every calculated field's value.
+    core::CommandJournal journal(std::move(document), backend.mutationSink(handle));
+    journal.setShowHandler([&](const core::Scope&) { return backend.showEdits(handle, {}); },
+                           [&] { return backend.settleEdits(handle); });
+    std::vector<core::FieldValueChange> changes;
+    int i = 0;
+    for (const core::FieldId& id : calculated) {
+        core::FieldValueChange change;
+        change.id = id;
+        change.value = core::FieldValue{core::ValueForm::Text, {QString::number(kStage9Cascades + 1 + i)}};
+        changes.push_back(change);
+        ++i;
+    }
+    const Clock::time_point began = Clock::now();
+    if (journal.run(std::make_unique<core::SetFieldValuesCommand>(std::move(changes)))) outcome.commitRunMs = millisSince(began);
+    backend.close(handle);
+    return outcome;
+}
+
+int runStage9Workload(const Resolution& a2)
+{
+    const Resolution view = resolutionAt(a2.dpi);
+    std::printf("\n  phase 11 -- STAGE 9's WORKLOAD (D9-40): the other pane while a form is filled; a script's answer\n");
+    std::printf("    viewport      ordinary/pages-900.pdf scrolled every %d ms, at A2's configuration -> %.1f dpi, %.3f px/pt,"
+                " %dx%d, at Visible\n", kStage9ScrollMs, view.dpi, view.rasterScale(), kViewportWidth, kViewportHeight);
+    std::printf("    filling       forms/fields-200.pdf, one SetFieldValuesCommand every %d ms in tab order for %d s, on the"
+                " same backend; the committed field's tile asked for after each\n", kStage9CommitMs, g_stage9Seconds);
+    std::printf("    scripts       one FieldScript on one WorkerThread: a keystroke posted every %d ms (b); calc-200's cascade"
+                " %d times (c) -- STAND-INS until T7's host and T8's cascade\n", kStage9KeystrokeMs, kStage9Cascades);
+
+    const Stage9Outcome alone = runStage9Column(view, false, std::min(kStage9AloneSeconds, g_stage9Seconds));
+    const Stage9Outcome filled = runStage9Column(view, true, g_stage9Seconds);
+    if (alone.viewport.empty() || filled.viewport.empty() || filled.commits == 0) {
+        std::fprintf(stderr, "A2 at Stage 9: no viewport tile or no commit -- no measurement\n");
+        return 1;
+    }
+    report("CONTROL scroll alone VIEWPORT", alone.viewport, alone.wallMs);
+    report("+ filling VIEWPORT (a)", filled.viewport, filled.wallMs);
+    reportDistribution("keystroke (b)", filled.keystroke);
+    reportDistribution("commit->pixels (d)", filled.commitToPixels);
+    reportDistribution("journal.run", filled.runMs);
+    reportDistribution("compose (UI thread)", filled.composeMs);
+    reportDistribution("reload", filled.reloadMs);
+    std::printf("      commits %lld (%lld refused, %lld tiles never seen), %d scrolls; WRONG (unchanged) tiles %lld; script"
+                " failures %lld; field appearances built %lld, taken again %lld; the last update held %zu objects\n",
+                filled.commits, filled.refused, filled.unseen, filled.scrolls, filled.wrong, filled.scriptFailures,
+                filled.buildsMade, filled.buildsReused, filled.lastObjectsWritten);
+
+    const Stage9Cascade cascade = runStage9Cascade();
+    if (cascade.cascadeMs.empty() || cascade.fields == 0) {
+        std::fprintf(stderr, "A2 at Stage 9: calc-200's cascade did not run -- no measurement\n");
+        return 1;
+    }
+    reportDistribution("cascade (c)", cascade.cascadeMs);
+    std::printf("      cascade    %d calculated fields, %d script failures, the last field's answer %s; its %d answers as ONE"
+                " command: journal.run %.3f ms\n", cascade.fields, cascade.failures, cascade.lastAnswer.toUtf8().constData(),
+                cascade.fields, cascade.commitRunMs);
+
+    const double a95 = percentile(filled.viewport, 0.95), aMax = percentile(filled.viewport, 1.00);
+    const double b95 = percentile(filled.keystroke, 0.95), c95 = percentile(cascade.cascadeMs, 0.95);
+    std::printf("\n    AGAINST Stage9-Forms-Testing-Guide.md 3.1 -- (a) p95 inside %.3f ms and max <= %.0f ms; (b) p95 <= %.3f"
+                " ms; (c) p95 <= %.0f ms; (d) read:\n", kFrameBudgetMs, kStage9MaxMs, kFrameBudgetMs, kStage9MaxMs);
+    std::printf("      (a) viewport p95 %7.3f (control %7.3f) %-7s max %7.3f %-7s\n", a95, percentile(alone.viewport, 0.95),
+                a95 < kFrameBudgetMs ? "inside" : "OUTSIDE", aMax, aMax <= kStage9MaxMs ? "inside" : "OUTSIDE");
+    std::printf("      (b) keystroke p95 %7.3f %-7s   (c) cascade p95 %7.3f %-7s   (d) commit->pixels p95 %7.3f max %7.3f"
+                " (not graded)%s\n", b95, b95 <= kFrameBudgetMs ? "inside" : "OUTSIDE", c95, c95 <= kStage9MaxMs ? "inside" : "OUTSIDE",
+                percentile(filled.commitToPixels, 0.95), percentile(filled.commitToPixels, 1.00),
+                filled.wrong > 0 ? "   -- A COMMITTED FIELD'S TILE CAME BACK UNCHANGED" : "");
+    std::printf("\n    Grade on the guide's 3.1 and record it in Tech-Stack-Plan.md 3.3, LABELLED as Stage 9's workload. (b) and"
+                " (c) are stand-ins until T7 and T8. This bench never fails on speed: its exit code is about whether the"
+                " measurement was possible.\n\n");
+    return 0;
+}
+
 int main(int argc, char** argv)
 {
     QCoreApplication application(argc, argv);
@@ -2871,6 +3389,7 @@ int main(int argc, char** argv)
     bool stage7 = false;
     bool stage8 = false;
     bool stage8c = false;
+    bool stage9 = false;
     const QStringList arguments = QCoreApplication::arguments();
     for (int at = 1; at < arguments.size(); ++at) {
         if (arguments.at(at) == QLatin1String("--whole-page")) {
@@ -2901,6 +3420,10 @@ int main(int argc, char** argv)
             stage8c = true;
             continue;
         }
+        if (arguments.at(at) == QLatin1String("--stage9")) {
+            stage9 = true;
+            continue;
+        }
         // Phase 9's own, each of which makes its figures not the graded ones -- the phase's header.
         if (arguments.at(at) == QLatin1String("--export") && at + 1 < arguments.size()) {
             g_stage8Exports << arguments.at(++at);
@@ -2919,7 +3442,7 @@ int main(int argc, char** argv)
         // `--seconds N`: phase 7's edit columns run N seconds instead of the guide's 30 (CTest's short run).
         if (arguments.at(at) == QLatin1String("--seconds") && at + 1 < arguments.size()) {
             const int value = arguments.at(++at).toInt();
-            if (value > 0) g_stage6Seconds = g_stage7Seconds = g_stage8Seconds = value;   // phases 8 and 9 too
+            if (value > 0) g_stage6Seconds = g_stage7Seconds = g_stage8Seconds = g_stage9Seconds = value;   // phases 8, 9 and 11 too
             continue;
         }
         if (arguments.at(at) == QLatin1String("--dead-instrument")) {
@@ -3096,6 +3619,11 @@ int main(int argc, char** argv)
             // Stage 8c T6 (A-25). Phase 0 has run; the rest is phase 10, which opens no document.
             backend->close(document->handle);
             return runStage8cWorkload(*backend);
+        }
+        if (stage9) {
+            // Stage 9 T5 (D9-40). Phase 0 has run; the rest is phase 11, on a backend of its own per column.
+            backend->close(document->handle);
+            return runStage9Workload(a2);
         }
 
         std::printf("\n  phase 1 -- A2's configuration, the probe's subject\n");
