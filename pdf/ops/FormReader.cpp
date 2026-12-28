@@ -5,6 +5,7 @@
 #include "pdf/cos/CosObject.h"
 #include "pdf/cos/filters/Filter.h"
 #include "pdf/ops/EmbeddedFileReader.h"
+#include "pdf/ops/FlattenOps.h"
 
 #include <algorithm>
 #include <array>
@@ -199,7 +200,90 @@ std::optional<double> number(const CosObject& value)
     return out;
 }
 
-core::FieldWidget widgetOf(cos::XrefTable& table, const Resolved& node, const std::map<long long, std::pair<int, int>>& listed)
+// A colour array of 1, 3 or 4 finite numbers; anything else -- an empty array, ISO's transparent, included -- none.
+std::vector<double> colourOf(cos::XrefTable& table, const CosObject* value)
+{
+    std::vector<double> out;
+    std::optional<Resolved> array = resolve(table, value);
+    if (!array || !array->object.isArray()) return out;
+    for (const CosObject& item : array->object.items()) {
+        const std::optional<double> component = number(item);
+        if (!component) return {};
+        out.push_back(*component);
+    }
+    if (out.size() != 1 && out.size() != 3 && out.size() != 4) out.clear();
+    return out;
+}
+
+core::WidgetIcon iconOf(cos::XrefTable& table, const CosObject* value)
+{
+    core::WidgetIcon icon;
+    if (value == nullptr || !value->isReference()) return icon;
+    std::optional<Resolved> form = resolve(table, value);
+    if (!form || !form->object.isStream()) return icon;
+    const std::optional<FlattenOps::FormGeometry> geometry = FlattenOps::geometryOf(form->object);
+    if (!geometry) return icon;
+    icon.object = form->number;
+    icon.bbox = geometry->bbox;
+    icon.matrix = geometry->matrix;
+    return icon;
+}
+
+QString textIn(cos::XrefTable& table, const CosObject* value)
+{
+    std::optional<Resolved> resolved = resolve(table, value);
+    return resolved ? textOf(table, *resolved).value_or(QString()) : QString();
+}
+
+// `/MK`, `/BS` (or `/Border`), `/H`, and the widget's own `/DA` when `separate` -- the widget is a kid of its field.
+core::WidgetLook lookOf(cos::XrefTable& table, const CosObject& d, bool separate)
+{
+    core::WidgetLook look;
+    if (std::optional<Resolved> mk = resolve(table, d.find("MK")); mk && mk->object.isDictionary()) {
+        const CosObject& c = mk->object;
+        if (const std::optional<double> r = number(c.get("R"))) {
+            const long long turn = std::llround(*r);
+            if (std::fabs(*r - static_cast<double>(turn)) < 1e-9 && turn % 90 == 0) look.rotation = static_cast<int>(((turn % 360) + 360) % 360);
+        }
+        look.border = colourOf(table, c.find("BC"));
+        look.background = colourOf(table, c.find("BG"));
+        look.caption = textIn(table, c.find("CA"));
+        look.rolloverCaption = textIn(table, c.find("RC"));
+        look.downCaption = textIn(table, c.find("AC"));
+        look.icon = iconOf(table, c.find("I"));
+        look.rolloverIcon = iconOf(table, c.find("RI"));
+        look.downIcon = iconOf(table, c.find("IX"));
+        if (const CosObject& tp = c.get("TP"); tp.isInteger()) look.layout = static_cast<int>(std::clamp<long long>(tp.integerValue(), 0, 6));
+        if (std::optional<Resolved> fit = resolve(table, c.find("IF")); fit && fit->object.isDictionary()) {
+            if (const CosObject& sw = fit->object.get("SW"); sw.isName()) look.iconScale = nameText(sw);
+            if (const CosObject& s = fit->object.get("S"); s.isName()) look.iconProportional = s.text() != "A";
+            if (std::optional<Resolved> align = resolve(table, fit->object.find("A")); align && align->object.isArray() && align->object.items().size() == 2) {
+                const std::optional<double> x = number(align->object.items()[0]);
+                const std::optional<double> y = number(align->object.items()[1]);
+                if (x && y) look.iconAlign = {std::clamp(*x, 0.0, 1.0), std::clamp(*y, 0.0, 1.0)};
+            }
+        }
+    }
+    if (std::optional<Resolved> bs = resolve(table, d.find("BS")); bs && bs->object.isDictionary()) {
+        if (const std::optional<double> w = number(bs->object.get("W")); w && *w >= 0.0) look.borderWidth = *w;
+        if (const CosObject& s = bs->object.get("S"); s.isName()) look.borderStyle = nameText(s);
+        if (std::optional<Resolved> dash = resolve(table, bs->object.find("D")); dash && dash->object.isArray()) {
+            for (const CosObject& item : dash->object.items()) {
+                if (const std::optional<double> v = number(item); v && *v >= 0.0) look.dash.push_back(*v);
+            }
+        }
+    } else if (std::optional<Resolved> border = resolve(table, d.find("Border")); border && border->object.isArray() && border->object.items().size() >= 3) {
+        if (const std::optional<double> w = number(border->object.items()[2]); w && *w >= 0.0) look.borderWidth = *w;
+    }
+    if (const CosObject& h = d.get("H"); h.isName()) look.highlight = nameText(h);
+    if (separate) {
+        if (std::optional<Resolved> da = resolve(table, d.find("DA")); da && da->object.isString()) look.da = latin(da->object.text());
+    }
+    return look;
+}
+
+core::FieldWidget widgetOf(cos::XrefTable& table, const Resolved& node, const std::map<long long, std::pair<int, int>>& listed,
+                           bool separate)
 {
     core::FieldWidget widget;
     widget.object = node.number;
@@ -229,6 +313,7 @@ core::FieldWidget widgetOf(cos::XrefTable& table, const Resolved& node, const st
     if (const CosObject& flags = d.get("F"); flags.isInteger()) widget.annotationFlags = static_cast<std::uint32_t>(flags.integerValue());
     if (const CosObject& nm = d.get("NM"); nm.isString()) widget.nm = EmbeddedFileReader::decodeTextString(nm.text());
     widget.actions = actionsOf(table, d, false, true);
+    widget.look = lookOf(table, d, separate);
     if (node.number >= 0) {
         if (const auto at = listed.find(node.number); at != listed.end()) {
             widget.page = at->second.first;
@@ -412,6 +497,7 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
                 if (index.isInteger()) field.selected.push_back(static_cast<int>(std::clamp<long long>(index.integerValue(), -1, 1 << 30)));
             }
         }
+        if (const CosObject& top = d.get("TI"); top.isInteger()) field.topIndex = static_cast<int>(std::clamp<long long>(top.integerValue(), 0, 1 << 30));
         for (std::size_t i = 0; i < Inherited::kKeys.size(); ++i) {
             if (inherited.entries[i].value && inherited.entries[i].fromAncestor)
                 field.inherited.append(latin(std::string(Inherited::kKeys[i])));
@@ -420,7 +506,7 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
 
         // THE WIDGETS: the kids whose /Subtype is /Widget, or the node itself when it has no kids.
         if (!kids || !kids->object.isArray() || kids->object.items().empty()) {
-            if (isWidget(d)) field.widgets.push_back(widgetOf(table, *node, listed));
+            if (isWidget(d)) field.widgets.push_back(widgetOf(table, *node, listed, false));
         } else {
             for (const CosObject& kid : kids->object.items()) {
                 const long long kidNumber = kid.isReference() ? kid.reference().number : -1;
@@ -439,7 +525,7 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
                     stopped = true;
                     break;
                 }
-                field.widgets.push_back(widgetOf(table, *widget, listed));
+                field.widgets.push_back(widgetOf(table, *widget, listed, true));
             }
         }
         for (const core::FieldWidget& widget : field.widgets) {

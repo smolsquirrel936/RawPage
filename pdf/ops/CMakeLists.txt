@@ -147,6 +147,11 @@ add_library(rawpage_ops STATIC
     FormReader.h
     FormReader.cpp
 
+    # S9 T4 (D9-7): every appearance RawPage writes for a widget is its own -- text in any script through
+    # TypedTextWriter, ZapfDingbats states, choices, push buttons with their icons.
+    FieldAppearanceBuilder.h
+    FieldAppearanceBuilder.cpp
+
     # S7 T11 (D7-10). The fourth first-party reader: the outline, because editing an item needs its object and its
     # dictionary as written -- held to agree with PDFium's reading -- and what an edited item's dictionary becomes.
     OutlineReader.h

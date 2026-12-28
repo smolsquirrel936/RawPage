@@ -7,9 +7,9 @@
 > **Status:** 🟡 **IN PROGRESS — written 2026-12-27 from the plan's draft, before its §0 is answered and before any Stage 9
 > code.** **The plan's §0 was answered 2026-12-27** (Q1, Q2, Q3, Q5, Q6, Q7 and Q8 as proposed; Q4: no split, one
 > sign-off after T19) and every case was re-read against the answers the same day. **T1 done 2026-12-27, T2
-> 2026-12-28 and T3 2026-12-28: A-01 … A-17 carry a result** (A-03's, A-04's, A-07's and A-16's CI halves read
-> green on CI run 52172984449; A-14's created half T13's, A-15's typed half T6's); no other case does, but **A-123**
-> (I-02's). **I-01** (S3, T1's) fixed at T2, closed by the user 2026-12-28. **I-02** (S1, a false PDF/A claim CI found on the first push over T1's
+> 2026-12-28, T3 2026-12-28 and T4 2026-12-28: A-01 … A-27 carry a result** (A-03's, A-04's, A-07's and A-16's CI
+> halves read green on CI run 52172984449; A-14's created half T13's, A-15's typed half T6's; A-24 measured, not
+> graded; A-27's pypdf and qpdf halves by hand); no other case does, but **A-123** (I-02's). **I-01** (S3, T1's) fixed at T2, closed by the user 2026-12-28. **I-02** (S1, a false PDF/A claim CI found on the first push over T1's
 > corpus) fixed 2026-12-28, green over CI run 52197079468 (`c8e5e6d`, read 2026-12-28), **closed by the user
 > 2026-12-28**.
 >
@@ -272,24 +272,48 @@ Each case: **Steps** · **Expect** · **If it fails**. A case's result is writte
 ### 5.4 Appearances (T4)
 
 **A-18 · Text drawn is the display text** — **Steps** each text field of `every-type.pdf` and `hierarchy.pdf` set to a labelled value, its appearance built, flattened. **Expect** §3.2 (1); left, centre and right quadding by the glyphs' boxes. **Plant**: the builder drops the last character → red. **If it fails** S1.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ `rawpage_render_tests "[A-18]"` (`tests/render/tst_fieldappearance.cpp`): every text field and combo box of `every-type.pdf` and `hierarchy.pdf` set to its label's value (an empty one to *typed <name>*), each widget's appearance built and written as an incremental update, the file flattened through the shipped bake (`FlattenContentCommand`, Save a Copy): **every-type 17 widgets, 16 with text read back; hierarchy 9 of 9** -- the seventeenth is `secret`, a password, which reads back no text (D9-5). PDFium's text of each rectangle equals the display text, spaces counted (shown, not generated), no U+FFFD; left, centre and right quadding by the glyphs' boxes within 1 pt (a comb is A-20's). **Plant** (built and run alone, then reverted): the last character dropped -- red, 25 assertions, *"withoutSpaces(got) == withoutSpaces(e.text)"*.
 
 **A-19 · Multiline breaks where the layout breaks** — **Expect** The appearance's lines equal `layoutTypedText`'s at the field's width; Thai broken between words (Stage 8c). **If it fails** S2.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ Latin: `notes` given a value of 17 words, its lines read from the flattened page by baseline equal `layoutTypedText`'s at the field's inner width and size. Thai (`scripts-any.pdf`'s `thai-multiline`, Stage 8c's breaker): the appearance has one text matrix per laid-out line, each one leading below the last, and the text the flatten adds to the page equals the sample. **Measured on the way**: a cluster written inside `/ActualText` (Thai's, Hebrew's, Arabic's, Devanagari's -- D8c-5) is placed by PDFium's text in the FORM's own space, not the page's (Hebrew and Arabic within 25 pt of the page's origin), so Thai's lines are read from the stream and its text from the page, not from the field's rectangle. **Plant** (built and run alone, then reverted): multiline laid out unwrapped -- red, *"linesIn(...) == linesOf(layout.value())"*.
 
 **A-20 · Comb** — **Expect** `/MaxLen` cells; one grapheme cluster per cell, each glyph's centre inside its cell. **If it fails** S2.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ `comb` (`/MaxLen` 8) with *AB12CD34* and with *AéBç3* (a combining mark and a precomposed letter): one grapheme cluster a cell, each glyph's centre inside its cell, compared in NFC; comb dividers in the border colour. **Plant** (built and run alone, then reverted): a comb drawn as one line -- red, *"cells.size() == clusters.size()"*.
 
 **A-21 · Auto-size** — **Expect** The size is the largest that fits, within 0.5 pt (checked by laying out at +0.5 pt: overflows); a second build at the same geometry does not search (the cache's counter). **If it fails** S3.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ `autosize` (`/DA` size 0): *small* **13.3 pt**, a 61-character value **7.5 pt**, multiline twelve words **7.2 pt** -- each fits at its size and not at +0.5 pt by `layoutTypedText`; the second build of the same value and geometry searches nothing (`autoSizeSearches` moved by one, not two); `/DA` keeps its 0. **Plant** (built and run alone, then reverted): the cache never read -- red, *"autoSizeSearches() == before + 1"*.
 
 **A-22 · Check boxes and radio buttons** — **Expect** Each of the six styles draws its ZapfDingbats glyph in `/On`, nothing in `/Off`; `/AS` follows the value; *in unison* buttons switch together. **If it fails** S2.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ the six styles (check, circle, cross, diamond, square, star: ZapfDingbats 4, l, 8, u, n, H) on and off: states `[Yes, Off]`, `/AS` the value's, `/ZaDb` and the style's code shown in `Yes`, no text in `Off`, `/DA` `/ZaDb`; rendered at 216 dpi, more than 40 inked pixels inside each box on, **0 off**. A radio group (`choice` set to B) `[Off, B, Off]`; `unison` (*in unison*) set to *same* -- both buttons of that state on; a circle-styled radio with a border drawn round (curves, no `re`). **Plant** (built and run alone, then reverted): `/AS` always Off -- red, 16 assertions.
 
 **A-23 · Choice fields** — **Expect** A combo box draws its value; a list box its visible items, the chosen ones on a marked band (pixels inside each chosen row's rectangle). **If it fails** S2.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ combo boxes `country` (*Taiwan*, its `/Opt` display) and `city` (*Reykjavik*, an editable combo's own text) read back from the flattened page; list boxes `fruit` (chosen 1) and `tags` (chosen 0 and 2) rendered at 216 dpi: **more than 200 band-coloured pixels in each chosen row, 0 in each other**, measured in the row's right 40 pt -- the engine draws text with coloured fringes, 2 to 6 of which matched the band's colour in a row's text part on the first run. **Plant** (built and run alone, then reverted): no band behind a chosen row -- red, *"marked > 200"*.
 
 **A-24 · `/NeedAppearances` measured** — **Steps** `needappearances.pdf`: what PDFium draws for each untouched field, against RawPage's appearance for the same value. **Expect** Read and recorded per field type, with figures — **not graded** (D9-6). **If it fails** —.
+**Result (T4, 2026-12-28, `x64-release`) -- measured, not graded:** `needappearances.pdf`, each widget's rectangle at 144 dpi, three readings: the file **as is**; with **RawPage's appearance** built for every field's own value and `/NeedAppearances` **kept true**; the same with it **written false**. *Drawn* is any channel below 224, *dark* all three below 128; *differ* counts pixels unlike the file as is.
+
+| Field | Type | In the file | As is: drawn / dark | Ours, flag kept: drawn / dark, differ | Ours, flag false: drawn / dark, differ |
+|---|---|---|---|---|---|
+| `text-a` | text | no `/AP` | 2547 / 1641 | 2547 / 1641, **0** | 2551 / 1641, 1190 |
+| `text-b` | text | `/AP` | 2551 / 1632 | 2551 / 1632, **0** | 2555 / 1632, 1210 |
+| `multi` | text, multiline | no `/AP` | 2573 / 1726 | 2573 / 1726, **0** | 2577 / 1725, 953 |
+| `check-a` | check box | `/AP` | 354 / 283 | 354 / 283, **0** | 488 / 368, 223 |
+| `check-b` | check box | no `/AP` | 354 / 284 | 354 / 284, **0** | 488 / 368, 223 |
+| `radio`, first | radio, off | `/AP` | 0 / 0 | 0 / 0, 0 | 0 / 0, 0 |
+| `radio`, second | radio, on | `/AP` | 167 / 154 | 167 / 154, **0** | 560 / 494, 462 |
+| `combo` | combo box | no `/AP` | 2923 / 1730 | 2923 / 1730, **0** | 2210 / 1515, 1542 |
+| `list` | list box | `/AP` | 12072 / 10939 | 12072 / 10939, **0** | 12553 / 1964, 10948 |
+
+**What it shows: while `/NeedAppearances` is true, PDFium draws its OWN appearance for EVERY field** -- one with no `/AP`, one with the producer's, and one RawPage has just given its own: not one pixel of RawPage's reaches the screen. Written false, RawPage's are drawn. So in such a form the shipped viewer would show PDFium's generator for a field RawPage changed, as well as for one it did not -- wider than plan §12's risk row (*"for untouched fields"*). **D9-6 kept by the user's choice, 2026-12-28**: the flag is left as found, so such a form shows PDFium's drawing on screen; a flatten, a print and a copy use RawPage's appearances whatever the flag (D9-23).
 
 **A-25 · Any script** — **Steps** a value in each script of Stage 8c's table in a text field. **Expect** Drawn with no `.notdef`, extracted equal; `/DA` names the face's `RP…` resource, which `/AcroForm /DR` holds with no font program; a Latin value names `/Helv`. **If it fails** S1 (a letter wrong) or S2.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ **14 scripts**, each `scripts-any.pdf` field given its label's sample: Latin, Greek, Cyrillic, Armenian, Georgian, Hebrew, Arabic, Devanagari, Thai, Simplified and Traditional Chinese, Japanese, Korean, CJK punctuation. Read back ONE FIELD AT A TIME: the text the flatten adds to the page equals the sample, spaces aside, no U+FFFD, nothing unmapped (A-19's note: `/ActualText` text lies in the form's space, so a rectangle cannot find it). `/DA` names `/Helv` for a Windows-1252 value (*plain Latin, café*) and the family's `RP…` resource otherwise; `/AcroForm /DR` holds each such resource as a Type0 font whose descriptor has no `/FontFile`, `/FontFile2` or `/FontFile3`. **Plant** (built and run alone, then reverted): `/DA` always `/Helv` -- red, 14 assertions, *"embeddedFamilyByResource(da->font).has_value()"*.
 
 **A-26 · Push buttons** — **Expect** Each layout (label only, icon only, icon over label, and the rest) places caption and icon as labelled; *push* behaviour writes `/D`, rollover `/R`. **If it fails** S3.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ `icon-over` (caption *Both*, a form-XObject icon) built at each `/TP` 0 … 6 and rendered: label only, icon only, caption below, above, right of and left of the icon (within 1 pt -- a character's loose box reaches past its line), and caption over the icon; the icon placed by `/MK /IF`. `/H /P` (the fixture's): `/AP` has `N`, `R` and `D`, the down background `/MK /BG` at three quarters (*0.1875 0.3 0.5625 rg*); `/H /I` builds `N` alone. **Plant** (built and run alone, then reverted): the icon never placed -- red, *"icon.empty() == (layout == 0)"*.
 
 **A-27 · Readers agree** — **Steps** every field written by A-18 … A-26, saved. **Expect** §3.2 (3); the conformance checker's `fieldAppearance` and `needAppearances` rules raise nothing for a form RawPage wrote. **If it fails** S2.
+**Result (T4, 2026-12-28, `x64-release`):** ✅ every field of `every-type.pdf` RawPage draws, set to its label's value and saved: the shipped backend reopens it with `FormModel::status()` agreeing (A-11's check), every written value read back, every widget with an appearance, every button's `/AS` a state of its `/N`; `ConformanceChecker` raises neither `fieldAppearance` nor `needAppearances`, nor `fieldAppearance` on `needappearances.pdf` with every field built. **§3.2 (3), by hand on this machine** (`RAWPAGE_FIELD_AP_DUMP` writes the four files and the values written): pypdf 6.16.1 *"every-type-built.pdf: 31 fields, 35 widgets, 30 values compared, 0 problem(s)"*, hierarchy 7 fields 9 widgets, needappearances 8 and 9, scripts-any 15 and 15, **0 problems** -- its controls first: `needappearances.pdf` as generated, 4 widgets with no `/AP /N`, and one value altered, each reported; `check-qpdf.py` with qpdf 11.9.1 *"4 file(s), 0 failed"*, its truncated-stream control rejected. **Plant** (built and run alone, then reverted): `/AS` never written -- red, 13 assertions, *"agreed"* (the engine and the walk disagree).
 
 ### 5.5 The write path and A2's bench (T5)
 

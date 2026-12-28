@@ -15,7 +15,7 @@
 // field's object number when it was read, its place in its parent when it is a direct object (as AnnotationId's
 // `Direct`), and -- when RawPage made it (Stage 9 T13) -- the identifier written as its first widget's `/NM`.
 //
-// WHAT IS NOT HERE: appearances (T4, `pdf/ops/FieldAppearanceBuilder`), XFA (T18, `core/forms/XfaPacket`), the
+// WHAT IS NOT HERE: appearances -- built by `pdf/ops/FieldAppearanceBuilder` (T4) from what `WidgetLook` holds -- XFA (T18, `core/forms/XfaPacket`), the
 // dependency graph (T8). The rich-text value `/RV` and a field's `/Lock` and `/SV` are carried in the file and
 // preserved by D9-3's rule; nothing models them yet.
 //
@@ -30,6 +30,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -121,6 +122,38 @@ struct FieldOption {
     bool operator==(const FieldOption&) const = default;
 };
 
+// A push button's icon (`/MK /I`, `/RI`, `/IX`): the form XObject's object and the geometry it is placed by -- its
+// `/BBox` and `/Matrix` -- read at open so an appearance can be built without the file (T4).
+struct WidgetIcon {
+    long long object = -1;   // -1: none
+    std::array<double, 4> bbox{0.0, 0.0, 0.0, 0.0};
+    std::array<double, 6> matrix{1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+    bool operator==(const WidgetIcon&) const = default;
+    bool isValid() const noexcept { return object >= 0; }
+};
+
+// HOW A WIDGET LOOKS, as its dictionary says (Stage 9 T4, D9-7): what an appearance RawPage builds is drawn from.
+// ISO 32000-1 Table 189 (`/MK`), Table 188 (`/H`), Table 166 (`/BS`) and Table 247 (`/IF`).
+struct WidgetLook {
+    int rotation = 0;                 // /MK /R, a multiple of 90 in 0 ... 270; anything else is 0
+    std::vector<double> border;       // /MK /BC: 1, 3 or 4 components; empty: no border drawn
+    std::vector<double> background;   // /MK /BG: likewise; empty: none filled
+    QString caption;                  // /MK /CA: a push button's normal caption, a check box's or radio's glyph code
+    QString rolloverCaption;          // /MK /RC
+    QString downCaption;              // /MK /AC
+    WidgetIcon icon, rolloverIcon, downIcon;   // /MK /I, /RI, /IX
+    int layout = 0;                   // /MK /TP, 0 ... 6
+    QString iconScale;                // /MK /IF /SW: A (the default), B, S, N; empty when not written
+    bool iconProportional = true;     // /MK /IF /S: P (the default) or A
+    std::array<double, 2> iconAlign{0.5, 0.5};   // /MK /IF /A
+    double borderWidth = 1.0;         // /BS /W, else /Border's third number, else 1
+    QString borderStyle;              // /BS /S: S, D, B, I or U; empty when not written (solid)
+    std::vector<double> dash;         // /BS /D
+    QString highlight;                // /H: N, I, O, P, T; empty when not written (I)
+    QString da;                       // the widget's own /DA when its dictionary is not the field's; else empty
+    bool operator==(const WidgetLook&) const = default;
+};
+
 // One widget of a field: where it is drawn and what it holds of its own.
 struct FieldWidget {
     long long object = -1;     // its object number; -1 when it is a direct object inside its field's /Kids
@@ -134,6 +167,7 @@ struct FieldWidget {
     bool appearance = false;   // carries /AP
     QString nm;                // /NM
     FieldActions actions;      // its own /AA, and /A
+    WidgetLook look;           // T4: what its appearance is drawn from
     bool operator==(const FieldWidget&) const = default;
 };
 
@@ -167,6 +201,7 @@ struct FormField {
     QString mappingName;               // /TM
     std::vector<FieldOption> options;  // /Opt resolved
     std::vector<int> selected;         // /I: a list's chosen indices, as written
+    int topIndex = 0;                  // /TI: a list's first visible option (T4); 0 when absent or not an integer
     std::vector<FieldWidget> widgets;  // in /Kids order; the field itself when it is merged with its one widget
     FieldActions actions;              // the field's own triggers: K, F, V, C of its /AA
     QStringList inherited;             // the keys resolved from an ancestor, of FT, Ff, V, DV, DA, Q, MaxLen, Opt
