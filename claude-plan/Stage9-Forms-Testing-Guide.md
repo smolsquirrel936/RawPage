@@ -8,7 +8,7 @@
 > code.** **The plan's §0 was answered 2026-12-27** (Q1, Q2, Q3, Q5, Q6, Q7 and Q8 as proposed; Q4: no split, one
 > sign-off after T19) and every case was re-read against the answers the same day. **T1 done 2026-12-27, T2
 > 2026-12-28, T3 2026-12-28, T4 2026-12-28, T5 2026-12-28 and T6 2026-12-29: A-01 … A-46 carry a result** (A-03's, A-04's, A-07's and A-16's CI
-> halves read green on CI run 52172984449, and T4's and T5's cases on CI run 52243939407 (`59173ec`); A-16's soak on scheduled run 52283663394; T6's on this machine only, not yet pushed;
+> halves read green on CI run 52172984449, and T4's and T5's cases on CI run 52243939407 (`59173ec`); A-16's soak on scheduled run 52283663394; T6's on CI run 52372269055 (`41da643`);
 > A-14's created half T13's; A-15's typed half read at T6 with three of its plants GREEN, said at the case; A-24 measured, not
 > graded; A-27's and A-28's pypdf and qpdf halves by hand; A-30's script half, A-34's cascade, A-38's push button and
 > A-42's blocked script are later tasks', each said at its case; A-33 read on the bench, its verdict the user's); no other
