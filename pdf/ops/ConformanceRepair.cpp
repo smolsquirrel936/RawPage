@@ -203,6 +203,7 @@ public:
         if (laterPart(target_) && !skipped("optionalContent")) optionalContent();
         if (pdfa && !skipped("actions")) actions();
         if (pdfa && !skipped("annotations")) annotations();
+        if (laterPart(target_) && !skipped("xfa")) xfa();
         if (pdfa && !skipped("attachments")) attachments();
         if (pdfa && !skipped("images")) images();
         if (pdfa && !skipped("charSets")) charSets();
@@ -533,6 +534,74 @@ private:
         return n(0) == n(2) && n(1) == n(3);
     }
 
+    // A field's `/FT`, read up its `/Parent`s, where it is inherited from; empty for none. The checker's reading.
+    std::string fieldType(long long object)
+    {
+        const CosObject* at = e_.current(object);
+        for (int depth = 0; at != nullptr && at->isDictionary() && depth < 32; ++depth) {
+            const CosObject* type = e_.resolve(at->get("FT"));
+            if (type != nullptr && type->isName()) return type->text();
+            at = e_.resolve(at->get("Parent"));
+        }
+        return {};
+    }
+
+    // Stage 9 guide I-02: a widget's `/A` taken out whole -- an admitted action too, since no part lets a field act
+    // (`removed widgetAction <S>`).
+    void widgetAction(long long object)
+    {
+        const CosObject* widget = e_.current(object);
+        if (widget == nullptr || !widget->isDictionary() || !widget->has("A")) return;
+        const CosObject* action = e_.resolve(widget->get("A"));
+        const std::string kind = action != nullptr && action->isDictionary() && action->get("S").isName() ? action->get("S").text() : std::string();
+        e_.set(object, without(*widget, {"A"}));
+        e_.note("conformance.removed", object,
+                kind.empty() ? QStringLiteral("widgetAction") : QStringLiteral("widgetAction %1").arg(text(kind)));
+    }
+
+    // Stage 9 guide I-02: a button whose normal appearance is ONE stream -- a push button, as most writers make one --
+    // given it as a set of one state, named by its `/AS` where that is a name and `/Off` where not, and `/AS` written to
+    // choose it (`changed buttonAppearance <state>`). What a reader draws is the same stream: PDFium, given no `/AS`, draws
+    // the state the field's value names and else `/Off`. A normal appearance that does not resolve is left for the check.
+    void buttonStates(long long object)
+    {
+        if (fieldType(object) != "Btn") return;
+        const CosObject* widget = e_.current(object);
+        const CosObject* appearance = e_.resolve(widget->get("AP"));
+        if (appearance == nullptr || !appearance->isDictionary()) return;
+        const CosObject* normal = appearance->find("N");
+        const CosObject* stream = normal != nullptr ? e_.resolve(*normal) : nullptr;
+        if (stream == nullptr || !stream->isStream()) return;
+        const CosObject* chosen = e_.resolve(widget->get("AS"));
+        const bool named = chosen != nullptr && chosen->isName() && !chosen->text().empty();
+        const std::string state = named ? chosen->text() : std::string("Off");
+        const CosObject entry = *normal;
+        // Every pointer into the widget is read above: an `/AP` written inside it replaces the widget itself.
+        e_.edit(object, "AP", [&entry, &state](const CosObject& value) -> std::optional<CosObject> {
+            return with(value, "N", CosObject::makeDictionary({{state, entry}}));
+        });
+        if (!named) e_.set(object, with(*e_.current(object), "AS", name(state.c_str())));
+        e_.note("conformance.changed", object, QStringLiteral("buttonAppearance %1").arg(text(state)));
+    }
+
+    // Stage 9 guide I-02, parts 2 and 3 (ISO 19005-2 6.4.2): the form's `/XFA` and the catalog's `/NeedsRendering` taken
+    // out (`removed xfa`, `removed needsRendering`). What is left is the AcroForm a reader without XFA shows -- for a
+    // dynamic form, the page its writer put there for such a reader.
+    void xfa()
+    {
+        if (const CosObject* catalog = e_.current(root_); catalog != nullptr && catalog->isDictionary()) {
+            const CosObject* form = e_.resolve(catalog->get("AcroForm"));
+            if (form != nullptr && form->isDictionary() && form->has("XFA")) {
+                e_.edit(root_, "AcroForm", [](const CosObject& value) -> std::optional<CosObject> { return without(value, {"XFA"}); });
+                e_.note("conformance.removed", root_, QStringLiteral("xfa"));
+            }
+        }
+        if (const CosObject* catalog = e_.current(root_); catalog != nullptr && catalog->isDictionary() && catalog->has("NeedsRendering")) {
+            e_.set(root_, without(*catalog, {"NeedsRendering"}));
+            e_.note("conformance.removed", root_, QStringLiteral("needsRendering"));
+        }
+    }
+
     void annotations()
     {
         std::set<long long> widgetsWithout;   // widgets with no normal appearance, for `/NeedAppearances`
@@ -620,12 +689,15 @@ private:
                             e_.note("conformance.removed", object, QStringLiteral("appearance %1").arg(text(key)));
                     }
                 }
+                // A widget's `/A` goes whole, an admitted action too (Stage 9 guide I-02): no part lets a field act.
+                if (subtype == "Widget" && !skipped("widgetAction")) widgetAction(object);
                 // An annotation's actions are the action repair's (its seam takes these too).
                 const bool acting = !skipped("actions");
                 if (acting) sanitize(object, "A");
                 if (subtype == "Widget") {
                     anyWidget = true;
                     if (acting) triggers(object, true, "Widget");
+                    if (!skipped("buttonAppearance")) buttonStates(object);
                     const CosObject* appearance = e_.resolve(e_.current(object)->get("AP"));
                     if (appearance == nullptr || !appearance->isDictionary() || !appearance->has("N")) {
                         // Part 1 wants every widget's appearance, one of no size too (guide I-26: a signature's). It shows

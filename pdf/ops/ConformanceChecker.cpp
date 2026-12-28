@@ -199,14 +199,14 @@ std::vector<std::pair<std::string, std::string_view>> boxes(std::string_view dat
 }
 
 // The targets an action of type `kind` (`named`: a named action's `/N`) breaks: ISO 19005-1 6.6.1, -2 6.5.1.
+// AN ALLOWLIST, as veraPDF 1.30.4 reads both clauses (Stage 9 guide I-02, measured 2026-12-28 on one-action probes of
+// `good-a1b.pdf`): GoTo, GoToR, GoToE, Thread, URI, Named and SubmitForm are admitted in every part, and every other
+// type -- Rendition, SetOCGState, Trans and GoTo3DView in part 1 too, a type nobody defines, an action with no `/S` --
+// is refused in every part. Until then those four were refused in parts 2 and 3 alone, and the rest admitted.
 unsigned forbiddenBy(const std::string& kind, const std::string& named)
 {
-    // Part 1 forbids Hide too, and the deprecated set-state and no-op actions (ISO 19005-1 6.6.1 as corrected; Stage 8
-    // T11 added the three, for the copies its repair takes them out of).
-    static const std::set<std::string> everyPart{"Launch", "Sound", "Movie", "ResetForm", "ImportData", "JavaScript", "Hide", "SetState", "NoOp"};
-    static const std::set<std::string> laterParts{"SetOCGState", "Rendition", "Trans", "GoTo3DView"};
-    if (everyPart.count(kind) != 0) return AALL;
-    if (laterParts.count(kind) != 0) return A2 | A3;
+    static const std::set<std::string> admitted{"GoTo", "GoToR", "GoToE", "Thread", "URI", "Named", "SubmitForm"};
+    if (admitted.count(kind) == 0) return AALL;
     if (kind == "Named" && named != "NextPage" && named != "PrevPage" && named != "FirstPage" && named != "LastPage")
         return AALL;
     return 0;
@@ -270,6 +270,16 @@ private:
     {
         const CosObject* value = resolve(dictionary.get(key));
         return value != nullptr && value->isName() ? value->text() : std::string();
+    }
+    // A field's `/FT`, read up its `/Parent`s, where it is inherited from (ISO 32000-1 12.7.3.1); empty for none.
+    std::string fieldType(const CosObject& field)
+    {
+        const CosObject* at = &field;
+        for (int depth = 0; at != nullptr && at->isDictionary() && depth < 32; ++depth) {
+            if (std::string type = nameIn(*at, "FT"); !type.empty()) return type;
+            at = resolve(at->get("Parent"));
+        }
+        return {};
     }
     // The object a value is, or the holder's where it is written inside it.
     static long long numberOr(const CosObject& value, long long holder) { return value.isReference() ? value.reference().number : holder; }
@@ -661,7 +671,11 @@ void Check::catalog()
     if (const CosObject* form = resolve(catalog->get("AcroForm")); form != nullptr && form->isDictionary()) {
         const CosObject* need = resolve(form->get("NeedAppearances"));
         if (need != nullptr && need->booleanValue()) add(ConformanceRule::NeedAppearances, AALL, numberOr(catalog->get("AcroForm"), root_), {}, -1);
+        // Stage 9 guide I-02: parts 2 and 3 admit no XFA beside the form (ISO 19005-2 6.4.2).
+        if (form->has("XFA")) add(ConformanceRule::Xfa, A2 | A3, numberOr(catalog->get("AcroForm"), root_), QStringLiteral("XFA"), -1);
     }
+    // ... nor a catalog asking a reader to draw the pages from it (the same clause).
+    if (catalog->has("NeedsRendering")) add(ConformanceRule::Xfa, A2 | A3, root_, QStringLiteral("NeedsRendering"), -1);
     if (const CosObject* names = resolve(catalog->get("Names")); names != nullptr && names->isDictionary() && names->has("JavaScript"))
         add(ConformanceRule::ForbiddenAction, AALL, numberOr(catalog->get("Names"), root_), QStringLiteral("JavaScript"), -1);
 
@@ -1006,6 +1020,15 @@ void Check::annotations()
             // Part 1's form rule has no exception for size: a signature's widget of none has an appearance too.
             if (!normal && subtype == "Widget") add(ConformanceRule::FieldAppearance, A1, object, kind, page, box);
             if (subtype == "Widget" && annotation->has("AA")) add(ConformanceRule::AdditionalActions, AALL, object, kind, page, box);
+            // Stage 9 guide I-02: a field's widget performs no action of any kind, an admitted one neither (ISO 19005-1
+            // 6.6.1, -2 6.4.1); and a button's normal appearance is a SET of states, not one stream (-1 6.5.3, -2
+            // 6.3.3), a push button's too -- `/FT` read up the field's `/Parent`s.
+            if (subtype == "Widget" && annotation->has("A")) add(ConformanceRule::WidgetAction, AALL, object, kind, page, box);
+            if (subtype == "Widget" && normal && fieldType(*annotation) == "Btn") {
+                const CosObject* states = resolve(appearance->get("N"));
+                if (states == nullptr || !states->isDictionary() || states->isStream())
+                    add(ConformanceRule::ButtonAppearance, AALL, object, kind, page, box);
+            }
         }
     }
 }

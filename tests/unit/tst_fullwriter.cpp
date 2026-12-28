@@ -685,8 +685,8 @@ TEST_CASE("fullwriter.default every corpus file's rewrite and Save As are the by
     for (const std::string& d : differences) UNSCOPED_INFO(d);
     CHECK(differences.empty());
     CHECK(compared == before.size());
-    CHECK(newer == 2 * 52);   // a rewrite and a Save As of each newer file (43 at T10, 45 at T11, 50 since guide I-26, 51 since
-                              // I-47, 52 since I-57's `paper.pdf`)
+    CHECK(newer == 2 * 55);   // a rewrite and a Save As of each newer file (43 at T10, 45 at T11, 50 since guide I-26, 51 since
+                              // I-47, 52 since I-57's `paper.pdf`, 55 since Stage 9 guide I-02's three bad files)
     CHECK(newerForms == 2 * 25);   // Stage 9 T1's form fixtures (Stage9-Forms-Plan.md §5.2), a rewrite and a Save As each
     CHECK(hashes > 290);
     CHECK(recovered.size() == 20);   // I-17's ten files (`[S8-I-17]` counts them), each a rewrite and a Save As

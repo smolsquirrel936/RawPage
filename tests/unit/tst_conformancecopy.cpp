@@ -355,6 +355,10 @@ TEST_CASE("conformance copy with any one repair planted out claims nothing and l
         {"fieldAppearance", "export/conform/bad-fieldAppearance.pdf", ConformanceTarget::PdfA1b, "fieldAppearance", nullptr},
         // Stage 8 guide I-47.
         {"charSets", "export/conform/bad-fontCharSet.pdf", ConformanceTarget::PdfA1b, "fontCharSet", nullptr},
+        // Stage 9 guide I-02's three.
+        {"widgetAction", "export/conform/bad-widgetAction.pdf", ConformanceTarget::PdfA1b, "widgetAction", nullptr},
+        {"buttonAppearance", "export/conform/bad-buttonAppearance.pdf", ConformanceTarget::PdfA1b, "buttonAppearance", nullptr},
+        {"xfa", "export/conform/bad-xfa.pdf", ConformanceTarget::PdfA2b, "xfa", nullptr},
         {"xmpProperties", "export/conform/good-x4.pdf", ConformanceTarget::PdfA2b, "xmpSchema", nullptr},
         {"", "export/conform/bad-fontNotEmbedded.pdf", ConformanceTarget::PdfA1b, "fontNotEmbedded", "fonts"},
         {"", "export/conform/bad-blendMode.pdf", ConformanceTarget::PdfA1b, "blendMode", "pages"},
@@ -680,8 +684,11 @@ TEST_CASE("conformance part 1 forbids Hide SetState and NoOp and admits what mov
     }
     CHECK(ConformanceChecker::actionAdmitted("Named", "NextPage", ConformanceTarget::PdfA1b));
     CHECK_FALSE(ConformanceChecker::actionAdmitted("Named", "Print", ConformanceTarget::PdfA1b));
-    CHECK(ConformanceChecker::actionAdmitted("SetOCGState", "", ConformanceTarget::PdfA1b));   // part 1 forbids layers whole
+    // Part 1 refuses SetOCGState too: veraPDF 1.30.4 does, measured on a probe (Stage 9 guide I-02, which corrected the
+    // reading this case held until then -- part 1 admitting it because it forbids layers whole).
+    CHECK_FALSE(ConformanceChecker::actionAdmitted("SetOCGState", "", ConformanceTarget::PdfA1b));
     CHECK_FALSE(ConformanceChecker::actionAdmitted("SetOCGState", "", ConformanceTarget::PdfA2b));
+    CHECK(ConformanceChecker::actionAdmitted("GoToE", "", ConformanceTarget::PdfA1b));
     CHECK(ConformanceChecker::annotationAdmitted("Caret", ConformanceTarget::PdfA2b));
     CHECK_FALSE(ConformanceChecker::annotationAdmitted("Caret", ConformanceTarget::PdfA1b));
 }
@@ -1595,4 +1602,174 @@ TEST_CASE("conformance part 1 admits PDF 1.4's annotation types and not Polygon 
     auto two = copyOf(every, ConformanceTarget::PdfA2b);
     REQUIRE(two.hasValue());
     CHECK_FALSE(noted(two.value(), "conformance.removed", QStringLiteral("annotation Poly")));
+}
+
+namespace {
+
+// Stage 9 guide I-02: a one-page document whose one annotation is `annotation` (its object number is 4), and whose
+// catalog adds `catalogExtra` -- read by the checker alone, so what else it breaks does not matter: only the rule asked.
+std::string onePage(const std::string& annotation, const std::string& catalogExtra = {}, const std::vector<std::string>& more = {})
+{
+    tests::TinyPdf pdf;
+    const int catalog = pdf.reserve();
+    const int pages = pdf.reserve();
+    const int page = pdf.reserve();
+    const int annot = pdf.reserve();
+    for (const std::string& body : more) pdf.add(body);
+    pdf.set(catalog, "<< /Type /Catalog /Pages " + std::to_string(pages) + " 0 R " + catalogExtra + " >>");
+    pdf.set(pages, "<< /Type /Pages /Kids [ " + std::to_string(page) + " 0 R ] /Count 1 >>");
+    pdf.set(page, "<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 200 200 ] /Resources << >> /Annots [ " + std::to_string(annot) + " 0 R ] >>");
+    pdf.set(annot, annotation);
+    return pdf.bytes(catalog);
+}
+
+// Each context the checker gives `rule` for `target` in `bytes`.
+std::set<std::string> contextsOf(const std::string& bytes, ConformanceTarget target, const char* rule)
+{
+    std::set<std::string> out;
+    auto checked = ConformanceChecker::check(bytes);
+    REQUIRE(checked.hasValue());
+    for (const core::ConformanceViolation& v : checked.value().of(target)->violations)
+        if (v.rule == QLatin1String(rule)) out.insert(v.context.toStdString());
+    return out;
+}
+
+// The copy's first page's first widget, read back.
+pdf::cos::CosObject firstWidget(pdf::cos::XrefTable& table)
+{
+    const auto fetch = [&table](const pdf::cos::CosObject& value) {
+        return value.isReference() ? table.fetch(value.reference().number).value().object : value;
+    };
+    const pdf::cos::CosObject root = fetch(table.trailer().get("Root"));
+    const pdf::cos::CosObject pages = fetch(root.get("Pages"));
+    const pdf::cos::CosObject kids = fetch(pages.get("Kids"));
+    const pdf::cos::CosObject page = fetch(kids.items()[0]);
+    const pdf::cos::CosObject annots = fetch(page.get("Annots"));
+    for (const pdf::cos::CosObject& item : annots.items()) {
+        const pdf::cos::CosObject annotation = fetch(item);
+        if (annotation.get("Subtype").isName() && annotation.get("Subtype").text() == "Widget") return annotation;
+    }
+    return pdf::cos::CosObject{};
+}
+
+} // namespace
+
+TEST_CASE("conformance a form's copy acts nowhere gives each button its states and carries no XFA", "[conformancecopy][S9-I-02][A-123]")
+{
+    // THE FILES CI FOUND (run 52172984449, Stage 8 guide A-65): every one claimed again, and its own file conforms --
+    // veraPDF's verdict on them is the CI step's and this machine's local run, not this case's.
+    for (const char* fixture : {"forms/actions.pdf", "forms/scripts-hostile.pdf", "forms/xfa-dynamic.pdf"}) {
+        for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b}) {
+            INFO(fixture << " to " << levelName(target));
+            auto copy = copyOf(read(fixture), target);
+            REQUIRE(copy.hasValue());
+            CHECK(copy.value().report.claimed);
+            auto again = ConformanceChecker::check(copy.value().bytes);
+            REQUIRE(again.hasValue());
+            CHECK(again.value().of(target)->conforms());
+        }
+    }
+
+    // A WIDGET'S ACTION goes whole -- a URI, which a link keeps.
+    {
+        auto copy = copyOf(read("export/conform/bad-widgetAction.pdf"), ConformanceTarget::PdfA1b);
+        REQUIRE(copy.hasValue());
+        CHECK(copy.value().report.claimed);
+        CHECK(noted(copy.value(), "conformance.removed", QStringLiteral("widgetAction URI")));
+        auto opened = pdf::cos::openWithRepair(copy.value().bytes);
+        REQUIRE(opened.hasValue());
+        const pdf::cos::CosObject widget = firstWidget(opened.value().table);
+        REQUIRE(widget.isDictionary());
+        CHECK_FALSE(widget.has("A"));
+        CHECK(copy.value().bytes.find("/URI (https://example.org/)") != std::string::npos);   // the page's link keeps its own
+    }
+
+    // A BUTTON'S ONE STREAM becomes a state of one, `/Off` where no `/AS` names it, and `/AS` chooses it: the same stream.
+    {
+        const std::string bytes = read("export/conform/bad-buttonAppearance.pdf");
+        auto openedBefore = pdf::cos::openWithRepair(bytes);
+        REQUIRE(openedBefore.hasValue());
+        pdf::cos::XrefTable* before = &openedBefore.value().table;
+        const pdf::cos::CosObject source = firstWidget(*before);
+        const pdf::cos::CosObject sourceAp = source.get("AP").isReference()
+                                                 ? before->fetch(source.get("AP").reference().number).value().object : source.get("AP");
+        REQUIRE(sourceAp.get("N").isReference());
+        auto sourceStream = before->fetch(sourceAp.get("N").reference().number);
+        REQUIRE(sourceStream.hasValue());
+        auto drawn = pdf::cos::decodeStream(sourceStream.value().object, before->sourceOf(sourceAp.get("N").reference().number));
+        REQUIRE(drawn.hasValue());
+
+        auto copy = copyOf(bytes, ConformanceTarget::PdfA1b);
+        REQUIRE(copy.hasValue());
+        CHECK(copy.value().report.claimed);
+        CHECK(noted(copy.value(), "conformance.changed", QStringLiteral("buttonAppearance Off")));
+        auto opened = pdf::cos::openWithRepair(copy.value().bytes);
+        REQUIRE(opened.hasValue());
+        pdf::cos::XrefTable* table = &opened.value().table;
+        const pdf::cos::CosObject widget = firstWidget(*table);
+        REQUIRE(widget.isDictionary());
+        CHECK(widget.get("AS").isName());
+        CHECK(widget.get("AS").text() == "Off");
+        const pdf::cos::CosObject ap = widget.get("AP").isReference() ? table->fetch(widget.get("AP").reference().number).value().object : widget.get("AP");
+        const pdf::cos::CosObject states = ap.get("N").isReference() ? table->fetch(ap.get("N").reference().number).value().object : ap.get("N");
+        REQUIRE(states.type() == pdf::cos::CosType::Dictionary);
+        REQUIRE(states.entries().size() == 1);
+        REQUIRE(states.get("Off").isReference());
+        auto stream = table->fetch(states.get("Off").reference().number);
+        REQUIRE(stream.hasValue());
+        REQUIRE(stream.value().object.isStream());
+        auto copied = pdf::cos::decodeStream(stream.value().object, table->sourceOf(states.get("Off").reference().number));
+        REQUIRE(copied.hasValue());
+        CHECK(copied.value() == drawn.value());
+    }
+
+    // THE CHECKER'S READINGS, each on a document built here. A button's type read up its `/Parent`; a state set passes.
+    const std::string form = "/T (b) /Rect [ 10 10 60 30 ] /F 4";
+    const std::vector<std::string> appearance{"<< /Type /XObject /Subtype /Form /BBox [ 0 0 50 20 ] /Length 0 >>\nstream\n\nendstream"};
+    const std::vector<std::string> parent{appearance[0], "<< /FT /Btn /Ff 65536 /T (group) >>"};
+    CHECK(contextsOf(onePage("<< /Type /Annot /Subtype /Widget /FT /Btn " + form + " /AP << /N 5 0 R >> >>", {}, appearance),
+                     ConformanceTarget::PdfA1b, "buttonAppearance").size() == 1);
+    CHECK(contextsOf(onePage("<< /Type /Annot /Subtype /Widget /Parent 6 0 R " + form + " /AP << /N 5 0 R >> >>", {}, parent),
+                     ConformanceTarget::PdfA2b, "buttonAppearance").size() == 1);
+    CHECK(contextsOf(onePage("<< /Type /Annot /Subtype /Widget /FT /Btn " + form + " /AS /Off /AP << /N << /Off 5 0 R >> >> >>", {}, appearance),
+                     ConformanceTarget::PdfA1b, "buttonAppearance").empty());   // the control: a set of states
+    CHECK(contextsOf(onePage("<< /Type /Annot /Subtype /Widget /FT /Tx " + form + " /AP << /N 5 0 R >> >>", {}, appearance),
+                     ConformanceTarget::PdfA1b, "buttonAppearance").empty());   // ... and a text field's one stream
+    // A widget's `/A`, of a type a link may have; a link's is not this rule.
+    CHECK(contextsOf(onePage("<< /Type /Annot /Subtype /Widget /FT /Tx " + form + " /A << /S /GoTo /D [ 3 0 R /Fit ] >> >>"),
+                     ConformanceTarget::PdfA3b, "widgetAction").size() == 1);
+    CHECK(contextsOf(onePage("<< /Type /Annot /Subtype /Link /Rect [ 10 10 60 30 ] /F 4 /A << /S /GoTo /D [ 3 0 R /Fit ] >> >>"),
+                     ConformanceTarget::PdfA1b, "widgetAction").empty());
+    // XFA and `/NeedsRendering`, each alone, in parts 2 and 3 -- and not part 1's.
+    const std::string link = "<< /Type /Annot /Subtype /Link /Rect [ 10 10 60 30 ] /F 4 >>";
+    const std::string xfa = onePage(link, "/AcroForm << /Fields [ ] /XFA 5 0 R >>", {"<< /Length 0 >>\nstream\n\nendstream"});
+    const std::string needs = onePage(link, "/NeedsRendering true");
+    CHECK(contextsOf(xfa, ConformanceTarget::PdfA2b, "xfa") == std::set<std::string>{"XFA"});
+    CHECK(contextsOf(needs, ConformanceTarget::PdfA3b, "xfa") == std::set<std::string>{"NeedsRendering"});
+    CHECK(contextsOf(xfa, ConformanceTarget::PdfA1b, "xfa").empty());
+    CHECK(contextsOf(needs, ConformanceTarget::PdfA1b, "xfa").empty());
+    // ... and the repair takes `/NeedsRendering` out where the check asks: the corpus's dynamic form, at 2b.
+    {
+        auto copy = copyOf(read("forms/xfa-dynamic.pdf"), ConformanceTarget::PdfA2b);
+        REQUIRE(copy.hasValue());
+        CHECK(noted(copy.value(), "conformance.removed", QStringLiteral("xfa")));
+        CHECK(noted(copy.value(), "conformance.removed", QStringLiteral("needsRendering")));
+    }
+
+    // ACTIONS AS VERAPDF READS THEM (measured 2026-12-28 on probes of good-a1b.pdf): Rendition, SetOCGState, Trans and
+    // GoTo3DView refused in part 1 too, an undefined type and one with no `/S` in every part; GoToE admitted in every part.
+    const auto linkWith = [](const std::string& action) {
+        return onePage("<< /Type /Annot /Subtype /Link /Rect [ 10 10 60 30 ] /F 4 /A << " + action + " >> >>");
+    };
+    for (const char* refused : {"/S /Rendition /OP 0", "/S /SetOCGState /State [ ]", "/S /Trans", "/S /GoTo3DView /V /F",
+                                "/S /RichMediaExecute", "/URI (https://example.org/)"}) {
+        INFO(refused);
+        for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b})
+            CHECK(contextsOf(linkWith(refused), target, "forbiddenAction").size() == 1);
+    }
+    for (const char* admitted : {"/S /GoToE /D [ 0 /Fit ]", "/S /URI /URI (https://example.org/)", "/S /Named /N /NextPage"}) {
+        INFO(admitted);
+        for (const ConformanceTarget target : {ConformanceTarget::PdfA1b, ConformanceTarget::PdfA2b, ConformanceTarget::PdfA3b})
+            CHECK(contextsOf(linkWith(admitted), target, "forbiddenAction").empty());
+    }
 }

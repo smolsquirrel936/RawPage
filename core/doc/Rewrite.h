@@ -237,9 +237,11 @@ struct RewriteEngine {
 //   * `conformance.removed`        -- taken out; `context` "<what> <detail>": `annotation <Subtype>`, `action <S>`,
 //                                     `additionalActions <holder>`, `javaScript`, `attachment`, `appearance <key>`,
 //                                     `alternates`, `hidden <Subtype>` (an annotation nobody sees, which part 1 forbids
-//                                     to be hidden: removed, so the page shows what it showed)
+//                                     to be hidden: removed, so the page shows what it showed), `widgetAction <S>`,
+//                                     `xfa`, `needsRendering` (Stage 9 guide I-02)
 //   * `conformance.changed`        -- made legal in place; `context` "<what> <detail>": `flags <before> <after>`,
-//                                     `interpolate`, `needAppearances`, `relationship`, `date <Info key>`
+//                                     `interpolate`, `needAppearances`, `relationship`, `date <Info key>`,
+//                                     `buttonAppearance <state>` (Stage 9 guide I-02)
 //   * `conformance.added`          -- written new; `context`: `intent sRGB`, `intent shared`, `metadata`,
 //                                     `trapped False`, `trimBox`
 //   * `conformance.pageFlattened`  -- a page drawn as a picture with its text kept invisible (D8-12); `object` the

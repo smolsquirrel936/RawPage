@@ -22,7 +22,8 @@ from xml.etree import ElementTree
 
 import fixturecheck as fc
 
-LABELS = 79   # 27 from Stage 8 T1, 43 conformance bad files from T10, 2 more from T11 (jpx, xmpSchema), 5 from guide I-26, 1 from I-47, 1 from I-57
+LABELS = 82   # 27 from Stage 8 T1, 43 conformance bad files from T10, 2 more from T11 (jpx, xmpSchema), 5 from guide I-26, 1 from I-47, 1 from I-57,
+              # 3 from Stage 9 guide I-02 (widgetAction, buttonAppearance, xfa)
 
 # ISO 32000-1 Table A.1, every content-stream operator.
 OPERATORS = """b B b* B* BDC BI BMC BT BX c cm CS cs d d0 d1 Do DP EI EMC ET EX f F f* G g gs h i ID j J K k l m M

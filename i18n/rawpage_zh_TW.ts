@@ -10108,6 +10108,18 @@
         <translation>表單要求閱讀器自行產生外觀</translation>
     </message>
     <message>
+        <source>conformance.rule.widgetAction</source>
+        <translation>表單欄位會執行動作（/A）</translation>
+    </message>
+    <message>
+        <source>conformance.rule.buttonAppearance</source>
+        <translation>按鈕的外觀不是一組狀態</translation>
+    </message>
+    <message>
+        <source>conformance.rule.xfa</source>
+        <translation>表單含有 XFA</translation>
+    </message>
+    <message>
         <source>conformance.rule.metadataMissing</source>
         <translation>文件沒有 XMP 中繼資料</translation>
     </message>

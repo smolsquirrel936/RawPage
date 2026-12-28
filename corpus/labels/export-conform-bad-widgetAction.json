@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-widgetAction.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-1b",
+ "rule": "widgetAction",
+ "object": 8,
+ "page": 0,
+ "fault": "A text field's widget opens a web address when used -- an action every part admits elsewhere (Stage 9 guide I-02).",
+ "base": "export/conform/good-a1b.pdf",
+ "present": "/V (example.org) /A <<",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}

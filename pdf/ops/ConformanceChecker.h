@@ -16,7 +16,8 @@
 //     PDF opened and its `pdfaid:part` read: 1 or 2), its relationship and names in part 3, and there that some `/AF`
 //     array lists it (guide I-26); an image's JPEG 2000 data in parts 2 and 3, its JP2 header (`jpxFault`).
 //   * **The catalog**: `/OCProperties` -- in parts 2 and 3 each configuration's `/Name`, `/AS` and `/Order` (guide
-//     I-26) -- `/AA`, `/AcroForm /NeedAppearances`, `/OutputIntents` -- the PDF/A intent's
+//     I-26) -- `/AA`, `/AcroForm /NeedAppearances`, in parts 2 and 3 `/AcroForm /XFA` and `/NeedsRendering` (Stage 9
+//     guide I-02), `/OutputIntents` -- the PDF/A intent's
 //     profile and its `/N`, that every intent with a profile names the SAME profile, the PDF/X intent's identifier and
 //     its profile where no registry names the condition; `/Names /JavaScript`.
 //   * **The walk**: each page's colour spaces painted with (an Indexed, Separation or DeviceN one by its base too, a
@@ -33,10 +34,13 @@
 //   * **Annotations**, each page's `/Annots`: the subtype against each part's list; `/F` (printed, and not hidden,
 //     invisible or no-view, part 2 and 3 adding toggle-no-view); `/CA` in part 1; an appearance dictionary with any
 //     key but `/N`; in parts 2 and 3 an annotation with no normal appearance, but a pop-up, a link or one of no size;
-//     in part 1 a widget with none, of any size (guide I-26).
+//     in part 1 a widget with none, of any size (guide I-26). Since Stage 9 guide I-02, in every part: a widget with
+//     an `/A` of any type, and a button's widget -- `/FT /Btn` up its `/Parent`s -- whose normal appearance is one
+//     stream rather than a set of states.
 //   * **Actions** wherever one is: the catalog's open action and `/AA`, each page's `/AA`, each annotation's `/A` and
-//     `/AA`, the outline's, the form fields', each one's `/Next` -- by type: what each part forbids, and a named action
-//     beyond the four page moves. `/AA` itself on the catalog, a widget or a field (part 1), and a page (parts 2, 3).
+//     `/AA`, the outline's, the form fields', each one's `/Next` -- by type, as veraPDF reads it (Stage 9 guide I-02):
+//     anything but GoTo, GoToR, GoToE, Thread, URI, SubmitForm and a named action of the four page moves, in every
+//     part. `/AA` itself on the catalog, a widget or a field (part 1), and a page (parts 2, 3).
 //   * **Metadata**, through `MetadataOps::read` and `core/doc/XmpPacket`: the catalog's packet; its `pdfaid:part` and
 //     `pdfaid:conformance` (A or B in part 1; A, B or U in 2 and 3) -- **without a packet the identification is not
 //     ALSO reported: `metadataMissing` says it** -- and in part 1 every Info entry against its XMP counterpart, dates as

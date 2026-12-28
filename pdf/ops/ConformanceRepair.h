@@ -50,7 +50,12 @@
 //     then breaks `deviceColourMismatch`, which nothing here rewrites (Stage 10's).
 //   * ACTIONS (PDF/A): every action a part forbids taken out of its chain -- the open action, a link's `/A` (the link
 //     stays), an outline item's, a trigger's -- and the `/JavaScript` name tree; `/AA` taken off the catalog, the
-//     widgets and the fields (every part), and the pages (parts 2 and 3).
+//     widgets and the fields (every part), and the pages (parts 2 and 3). What a part forbids is veraPDF's reading
+//     since Stage 9 guide I-02: every type but GoTo, GoToR, GoToE, Thread, URI, SubmitForm and the four page moves.
+//   * FORMS (PDF/A; Stage 9 guide I-02): a widget's `/A` taken out whole, an admitted action too (`widgetAction <S>`); a
+//     button whose normal appearance is one stream given it as a set of one state, named by its `/AS` or `/Off`, with
+//     `/AS` choosing it (`buttonAppearance <state>`) -- the same stream drawn; in parts 2 and 3 the form's `/XFA` and
+//     the catalog's `/NeedsRendering` taken out (`xfa`, `needsRendering`).
 //   * ANNOTATIONS (PDF/A): a subtype the part does not admit is removed with its pop-up (`annotation`). The flags: an
 //     annotation that is shown NOWHERE -- hidden, or not printed and not viewed -- is removed (`hidden`), so the page
 //     shows what it showed; any other gets Print and loses Hidden, Invisible and NoView (ToggleNoView too in parts 2
@@ -119,7 +124,8 @@ public:
 
     // THE TEST SEAM (guide A-66): a repair named here is not made -- `metadata`, `intent`, `actions`, `annotations`,
     // `attachments`, `images`, `pageGroup`, `trapped`, `trimBox`, `xmpIdentifiers`, and guide I-26's `pageTree`,
-    // `pageResources`, `optionalContent`, `fieldAppearance`, `xmpProperties`, guide I-44's `pdfUa`, I-45's `xmpValues`, I-46's `emptyInfo` and I-47's `charSets`. Process-wide, empty in the product; every
+    // `pageResources`, `optionalContent`, `fieldAppearance`, `xmpProperties`, guide I-44's `pdfUa`, I-45's `xmpValues`, I-46's `emptyInfo` and I-47's `charSets`,
+    // and Stage 9 guide I-02's `widgetAction`, `buttonAppearance` and `xfa`. Process-wide, empty in the product; every
     // case that sets it clears it.
     static void setSkippedForTesting(std::vector<std::string> repairs);
 };

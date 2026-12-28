@@ -10108,6 +10108,18 @@
         <translation>The form asks readers to build its appearances</translation>
     </message>
     <message>
+        <source>conformance.rule.widgetAction</source>
+        <translation>A form field runs an action (/A)</translation>
+    </message>
+    <message>
+        <source>conformance.rule.buttonAppearance</source>
+        <translation>A button's appearance is not a set of states</translation>
+    </message>
+    <message>
+        <source>conformance.rule.xfa</source>
+        <translation>The form carries XFA</translation>
+    </message>
+    <message>
         <source>conformance.rule.metadataMissing</source>
         <translation>The document has no XMP metadata</translation>
     </message>

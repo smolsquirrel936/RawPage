@@ -2122,6 +2122,51 @@ def bad_need_appearances(name):
     return data, doc.root, -1, "/NeedAppearances true", None
 
 
+def form_widget(record, pairs, appearance):
+    """`printed_square`'s pair and one printed widget, `pairs` its own entries, `appearance` its normal one's content;
+    the widget is the form's one field (Stage 9 guide I-02)."""
+    def annots(doc, page):
+        ap = doc.form((0, 0, 120, 24), appearance)
+        record["widget"] = doc.pdf.add(pb.dictionary([
+            (b"/Type", b"/Annot"), (b"/Subtype", b"/Widget"), (b"/Rect", pb.rect(48, 640, 168, 664)), (b"/F", b"4"),
+            (b"/P", pb.ref(page))] + list(pairs) + [(b"/AP", pb.dictionary([(b"/N", pb.ref(ap))]))]))
+        return printed_square(doc, page) + [record["widget"]]
+    return annots, lambda doc: [(b"/AcroForm", pb.dictionary([(b"/Fields", pb.array([pb.ref(record["widget"])]))]))]
+
+
+@bad("widgetAction", "PDF/A-1b", "A text field's widget opens a web address when used -- an action every part admits "
+                                 "elsewhere (Stage 9 guide I-02).")
+def bad_widget_action(name):
+    record = {}
+    annots, form = form_widget(record, [(b"/FT", b"/Tx"), (b"/T", b"(site)"), (b"/V", b"(example.org)"),
+                                        (b"/A", b"<< /S /URI /URI (https://example.org/) >>")],
+                               b"0.5 g 0.5 0.5 119 23 re S\n")
+    data, _ = a1(name, annots=annots, catalog_extra=form)
+    return data, record["widget"], 0, "/V (example.org) /A <<", None
+
+
+@bad("buttonAppearance", "PDF/A-1b", "A push button's normal appearance is one stream, not a set of states "
+                                     "(Stage 9 guide I-02).")
+def bad_button_appearance(name):
+    record = {}
+    annots, form = form_widget(record, [(b"/FT", b"/Btn"), (b"/Ff", b"65536"), (b"/T", b"(go)")],
+                               b"0.8 g 0 0 120 24 re f 0.3 g 1 1 118 22 re S\n")
+    data, _ = a1(name, annots=annots, catalog_extra=form)
+    return data, record["widget"], 0, "/Ff 65536", None
+
+
+@bad("xfa", "PDF/A-2b", "The interactive form carries an XFA stream beside its fields (Stage 9 guide I-02).")
+def bad_xfa(name):
+    record = {}
+
+    def form(doc):
+        record["xfa"] = doc.pdf.add_stream([], b'<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template '
+                                                b'xmlns="http://www.xfa.org/schema/xfa-template/3.3/"/></xdp:xdp>\n')
+        return [(b"/AcroForm", pb.dictionary([(b"/Fields", b"[ ]"), (b"/XFA", pb.ref(record["xfa"]))]))]
+    data, doc = a2(name, catalog_extra=form)
+    return data, doc.root, -1, "/XFA ", None
+
+
 @bad("metadataMissing", "PDF/A-1b", "The catalog has no /Metadata: no packet at all.")
 def bad_metadata_missing(name):
     data, doc = a1(name, packet_of=lambda fields: b"")

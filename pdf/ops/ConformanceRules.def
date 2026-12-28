@@ -112,6 +112,13 @@ RAWPAGE_CONFORMANCE_RULE(FieldAppearance,       "fieldAppearance",       A1,    
 RAWPAGE_CONFORMANCE_RULE(ForbiddenAction,       "forbiddenAction",       AALL,      "6.6.1",  "6.5.1",      "conformance.rule.forbiddenAction")
 RAWPAGE_CONFORMANCE_RULE(AdditionalActions,     "additionalActions",     AALL,      "6.6.2",  "6.5.2",      "conformance.rule.additionalActions")
 RAWPAGE_CONFORMANCE_RULE(NeedAppearances,       "needAppearances",       AALL,      "6.9",    "6.4.1",      "conformance.rule.needAppearances")
+// Stage 9 guide I-02, three rules veraPDF 1.30.4 read in the forms corpus's copies (CI run 52172984449) and this checker
+// did not: a widget with an `/A`, of any type (part 1's clause as veraPDF numbers it); a button whose normal appearance
+// is one stream, not a set of states -- a push button's too; and XFA -- `/AcroForm /XFA` or the catalog's
+// `/NeedsRendering` -- in parts 2 and 3.
+RAWPAGE_CONFORMANCE_RULE(WidgetAction,          "widgetAction",          AALL,      "6.6.1",  "6.4.1",      "conformance.rule.widgetAction")
+RAWPAGE_CONFORMANCE_RULE(ButtonAppearance,      "buttonAppearance",      AALL,      "6.5.3",  "6.3.3",      "conformance.rule.buttonAppearance")
+RAWPAGE_CONFORMANCE_RULE(Xfa,                   "xfa",                   A2|A3,     "",       "6.4.2",      "conformance.rule.xfa")
 
 // ---- Metadata and identification ---------------------------------------------------------------------------------------
 RAWPAGE_CONFORMANCE_RULE(MetadataMissing,       "metadataMissing",       AALL|X4,   "6.7.2",  "6.6.2.1",    "conformance.rule.metadataMissing")

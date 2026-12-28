@@ -1,0 +1,13 @@
+{
+ "file": "export/conform/bad-xfa.pdf",
+ "generator": "corpus/make-export.py",
+ "target": "PDF/A-2b",
+ "rule": "xfa",
+ "object": 16,
+ "page": -1,
+ "fault": "The interactive form carries an XFA stream beside its fields (Stage 9 guide I-02).",
+ "base": "export/conform/good-a2b.pdf",
+ "present": "/XFA ",
+ "absent": null,
+ "judge": "our checker; veraPDF in CI"
+}
