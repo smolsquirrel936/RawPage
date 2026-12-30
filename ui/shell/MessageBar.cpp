@@ -41,6 +41,7 @@ const char* MessageBar::kindName(Kind kind) noexcept
     case Kind::CopyWritten: return "CopyWritten";
     case Kind::CopyFailed: return "CopyFailed";
     case Kind::ScriptBlocked: return "ScriptBlocked";
+    case Kind::FormCalculation: return "FormCalculation";
     }
     return "Unknown";
 }

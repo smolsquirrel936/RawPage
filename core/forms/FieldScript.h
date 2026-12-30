@@ -105,14 +105,22 @@ struct ScriptField {
     // D9-14's settable members other than `value` that a script set, as text -- `hidden` "true", `textColor`
     // "RGB 1 0 0" -- read back by the next script of the same run.
     std::map<QString, QString> properties;
+    // T8 (D9-17): the field's own JavaScript triggers, by `/AA` key -- `K`, `F`, `V`, `C` -- what a commit runs. An
+    // action of another type (`/S` not `JavaScript`) is not here: what it does is T9's.
+    std::map<QString, QString> scripts;
 
     static ScriptField of(const FormField& field);
+    // `trigger`'s script, or nullptr when the field has none.
+    const QString* script(const QString& trigger) const;
 };
 
 struct ScriptForm {
     QString document;   // its name in a report: the file's name
     int pageCount = 0;
     std::vector<ScriptField> fields;
+    // T8 (D9-18): `/CO`, into `fields`, each field once, in the order written -- what a cascade runs (each that has a
+    // calculate script).
+    std::vector<std::size_t> calculationOrder;
 
     static ScriptForm of(const FormModel& model, const QString& document);
     std::optional<std::size_t> find(const QString& name) const;

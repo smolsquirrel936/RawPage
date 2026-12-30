@@ -24,6 +24,7 @@
 #include <QRegularExpression>
 #include <QStringListModel>
 #include <QTimer>
+#include <QValidator>
 
 #include <algorithm>
 #include <cmath>
@@ -109,6 +110,7 @@ void FormOverlay::setForms(const core::FormModel* forms, core::Revision revision
     host_ = nullptr;
     passwords_.clear();
     waiting_.clear();
+    pending_.clear();
     snapshot();
     emit focusChanged();
     emit changed();
@@ -256,6 +258,7 @@ QString FormOverlay::editorText() const
     const FormField* field = focusedField();
     if (field == nullptr) return QString();
     if (field->isPassword()) return passwordText(field->id);
+    if (const auto pending = pending_.find(field->id); pending != pending_.end()) return pending->second;
     if (field->type == FieldType::ComboBox) return field->displayText();
     QString text = field->value.first();
     // A multiline value written with the PDF's line ends is edited with Qt's.
@@ -288,6 +291,33 @@ core::Status FormOverlay::run(std::size_t index, core::FieldValue value)
     return status;
 }
 
+std::optional<core::Status> FormOverlay::offer(std::size_t index, const core::FieldValue& value, const QString& shown)
+{
+    if (!committer_) return std::nullopt;
+    const core::FieldId id = forms_->fields()[index].id;
+    // PENDING FIRST: a window that answers at once -- no script thread -- settles it inside the call.
+    pending_[id] = shown;
+    if (!committer_(index, value, shown)) {
+        pending_.erase(id);
+        return std::nullopt;
+    }
+    emit changed();
+    return core::Status{};
+}
+
+void FormOverlay::settle(const core::FieldId& id)
+{
+    if (pending_.erase(id) == 0) return;
+    emit valueSettled(id);
+    emit changed();
+}
+
+FormOverlay::KeystrokeVerdict FormOverlay::keystroke(const Keystroke& keystroke, Later later)
+{
+    if (!keystroker_ || !focused_) return KeystrokeVerdict{true, keystroke.change};
+    return keystroker_(focused_->field, keystroke, std::move(later));
+}
+
 core::Status FormOverlay::commitText(const QString& text)
 {
     const FormField* field = focusedField();
@@ -302,7 +332,8 @@ core::Status FormOverlay::commitText(const QString& text)
     const core::FieldValue value = core::typedValue(*field, text);
     if (value == field->value) return core::Status{};
     const FormField before = *field;
-    const core::Status status = run(focused_->field, value);
+    const std::optional<core::Status> offered = offer(focused_->field, value, text);
+    const core::Status status = offered ? *offered : run(focused_->field, value);
     if (status) emit committedText(before, text);
     return status;
 }
@@ -314,6 +345,8 @@ core::Status FormOverlay::commitChoices(std::vector<int> indices)
         return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.form.fieldNotFillable"), QString()};
     const core::FieldValue value = core::chosenValue(*field, std::move(indices));
     if (value == field->value) return core::Status{};
+    if (const std::optional<core::Status> offered = offer(focused_->field, value, value.items.join(QLatin1Char('\n'))))
+        return *offered;
     return run(focused_->field, value);
 }
 
@@ -331,6 +364,7 @@ core::Status FormOverlay::toggle(const WidgetRef& ref)
         return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.form.fieldNotFillable"), field.name};
     const core::FieldValue value = core::toggledValue(field, static_cast<int>(ref.widget));
     if (value == field.value) return core::Status{};
+    if (const std::optional<core::Status> offered = offer(ref.field, value, value.first())) return *offered;
     return run(ref.field, value);
 }
 
@@ -342,7 +376,9 @@ core::Status FormOverlay::commitScriptValues(std::vector<core::FieldValueChange>
     std::vector<core::FieldValueChange> kept;
     for (core::FieldValueChange& change : changes) {
         const std::optional<std::size_t> index = forms_->find(change.id);
-        if (!index || forms_->fields()[*index].value == change.value) continue;
+        if (!index) continue;
+        const FormField& field = forms_->fields()[*index];
+        if (field.value == change.value && (!change.display || field.display == change.display)) continue;
         kept.push_back(std::move(change));
     }
     if (kept.empty()) return core::Status{};
@@ -445,7 +481,10 @@ void FormOverlay::paint(QPainter& painter, const Viewport& view, const PageShows
             if (hiddenWidget(widget)) continue;
             if (editorShown && focused_ && *focused_ == ref) continue;   // the editor draws its own value
             const auto waiting = waiting_.find(field.id);
-            const bool waits = waiting != waiting_.end() && !(shows && shows(slot.pageIndex, waiting->second));
+            const auto pending = pending_.find(field.id);
+            // S9 T8: a value committed to the window and not yet answered is drawn as a waiting one is -- as typed.
+            const bool pends = pending != pending_.end() && field.type != FieldType::CheckBox && field.type != FieldType::RadioButton;
+            const bool waits = pends || (waiting != waiting_.end() && !(shows && shows(slot.pageIndex, waiting->second)));
             const bool password = field.isPassword() && !passwordText(field.id).isEmpty();
             if (!waits && !password) continue;
             const std::optional<QRectF> rect = widgetRect(view, ref);
@@ -475,7 +514,7 @@ void FormOverlay::paint(QPainter& painter, const Viewport& view, const PageShows
                 lastDrawn_.push_back(Drawn{field.id, static_cast<int>(ref.widget), on ? widget.state : QStringLiteral("Off")});
                 continue;
             }
-            const QString text = password ? bullets(passwordText(field.id)) : valueText(field);
+            const QString text = password ? bullets(passwordText(field.id)) : pends ? pending->second : valueText(field);
             // The field's size, scaled as the page is: `/DA`'s, else (auto) seven tenths of the widget's height.
             const double heightPt = std::max(1.0, widget.rect.size.height);
             const double scale = rect->height() / heightPt;
@@ -750,6 +789,71 @@ QStringList FormFieldEditor::completions() const
     QStringList out;
     if (const auto* model = qobject_cast<const QStringListModel*>(completer->model())) out = model->stringList();
     return out;
+}
+
+namespace {
+
+// S9 T8: a keystroke offered to the window BEFORE the line takes it. Qt hands a validator the whole text the edit would
+// make; what both texts share at each end is kept, so the rest is Acrobat's `event.change` and the part of the old
+// text it replaced is `selStart` … `selEnd`. A typed character, a deletion, a paste and an undo inside the line are
+// each one keystroke. `setText` -- a reset, an undo of the document -- is never validated, so it is never filtered.
+// THE TEXT BEFORE IS KEPT HERE (`last_`, followed through `textChanged`), never read from the line: Qt has already
+// put the edit into the line when it asks its validator, so `text()` there is the text AFTER -- every keystroke read
+// as no change at all (found by A-61's own case at T8).
+class KeystrokeValidator final : public QValidator {
+public:
+    KeystrokeValidator(QLineEdit* line, const FormFieldEditor::Filter* filter)
+        : QValidator(line), line_(line), filter_(filter), last_(line->text())
+    {
+        connect(line, &QLineEdit::textChanged, this, [this](const QString& text) { last_ = text; });
+    }
+
+    State validate(QString& input, int& pos) const override
+    {
+        if (line_ == nullptr || filter_ == nullptr || !*filter_) return Acceptable;
+        const QString before = last_;
+        if (input == before) return Acceptable;
+        const qsizetype most = std::min(before.size(), input.size());
+        qsizetype prefix = 0;
+        while (prefix < most && before[prefix] == input[prefix]) ++prefix;
+        qsizetype suffix = 0;
+        while (suffix < most - prefix && before[before.size() - 1 - suffix] == input[input.size() - 1 - suffix]) ++suffix;
+        FormOverlay::Keystroke keystroke;
+        keystroke.value = before;
+        keystroke.change = input.mid(prefix, input.size() - prefix - suffix);
+        keystroke.selStart = static_cast<int>(prefix);
+        keystroke.selEnd = static_cast<int>(before.size() - suffix);
+        // What the line will hold if this keystroke is taken: a late refusal puts the text back only if it still does.
+        auto made = std::make_shared<QString>(input);
+        QPointer<QLineEdit> line(line_);
+        FormOverlay::Later later = [line, made](const QString& text) {
+            if (line && line->text() == *made) line->setText(text);
+        };
+        const FormOverlay::KeystrokeVerdict verdict = (*filter_)(keystroke, std::move(later));
+        if (!verdict.accepted) return Invalid;
+        if (verdict.change != keystroke.change) {
+            input = before.left(keystroke.selStart) + verdict.change + before.mid(keystroke.selEnd);
+            pos = keystroke.selStart + static_cast<int>(verdict.change.size());
+            *made = input;
+        }
+        return Acceptable;
+    }
+
+private:
+    QLineEdit* line_;
+    const FormFieldEditor::Filter* filter_;
+    QString last_;   // what the line held before the edit being validated
+};
+
+} // namespace
+
+void FormFieldEditor::setKeystrokeFilter(Filter filter)
+{
+    filter_ = std::move(filter);
+    QLineEdit* line = nullptr;
+    if (kind_ == Kind::Line && !password_) line = static_cast<QLineEdit*>(editor_);
+    else if (kind_ == Kind::Combo) line = static_cast<QComboBox*>(editor_)->lineEdit();   // null unless editable
+    if (line != nullptr) line->setValidator(new KeystrokeValidator(line, &filter_));
 }
 
 bool FormFieldEditor::popupOpen() const

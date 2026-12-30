@@ -153,6 +153,9 @@ add_executable(rawpage_composition_tests
     # Stage 9 T7 -- guide A-50 and A-51's open: scripts-hostile.pdf through the composition root's script thread, each
     # button clicked on the page, each refusal and stop on the bar and in the log, Run Scripts Again, the loop turning.
     tst_formscriptsproduct.cpp
+    # Stage 9 T8 -- guide A-56 and A-58's product halves: invoice.pdf filled on the page, its cascade one command one
+    # undo takes back; invoice-cycle.pdf's cycle named on the bar.
+    tst_formcalcproduct.cpp
     ${CMAKE_SOURCE_DIR}/tests/bench/HeapCensus.cpp
 
     ${CMAKE_SOURCE_DIR}/app/Application.cpp

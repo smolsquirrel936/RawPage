@@ -41,8 +41,17 @@
 // the same code. The editor DECLINES those keys in Qt's `ShortcutOverride` handshake, so `ShortcutBinder` resolves them
 // rather than the line edit swallowing `Enter` -- and CLAIMS the keys a combo's open list or a completer's pop-up needs.
 //
-// NOT HERE: formats, keystroke filters, validation and the calculation cascade (T7, T8) -- a commit writes the value as
-// typed; a push button's actions (T9); Design mode (T13).
+// ===========================================================================================
+// SCRIPTS (T8, D9-17): A COMMIT THE WINDOW TAKES, AND KEYSTROKES IT FILTERS
+// ===========================================================================================
+// A field whose commit runs scripts -- its own keystroke, validate or format, or any calculation of the form -- is
+// committed THROUGH THE WINDOW (`setCommitter`): the overlay holds the typed value as PENDING and draws it over the
+// widget, exactly as it draws a committed value the page does not show yet, until the script thread answers and the
+// window either makes ONE `SetFieldValuesCommand` of everything the commit changed or says why nothing did
+// (`settle`). A keystroke is offered to the window as it is typed (`setKeystroker`): refused, it never reaches the
+// editor; a script that answers later may still take it back (`KeystrokeVerdict`, `later`).
+//
+// NOT HERE: a push button's other actions (T9); Design mode (T13).
 
 #ifndef RAWPAGE_UI_VIEWER_FORMOVERLAY_H
 #define RAWPAGE_UI_VIEWER_FORMOVERLAY_H
@@ -88,6 +97,24 @@ public:
     using PageShows = std::function<bool(int page, core::Revision revision)>;
     // The values offered as a person types into `field` (D9-11): nothing unless auto-complete is on.
     using Suggestions = std::function<QStringList(const core::FormField& field)>;
+    // S9 T8: a commit of `value` (typed as `text`) into field `index` that runs scripts -- taken by the window, which
+    // answers through `commitScriptValues` and `settle`. False: no script is concerned, and the overlay commits itself.
+    using Committer = std::function<bool(std::size_t index, const core::FieldValue& value, const QString& text)>;
+    // One keystroke into a text field, as Acrobat's event gives it: the text before, what was typed, what it replaced.
+    struct Keystroke {
+        QString value;
+        QString change;
+        int selStart = 0;
+        int selEnd = 0;
+    };
+    struct KeystrokeVerdict {
+        bool accepted = true;
+        QString change;   // what goes in: a keystroke script may rewrite what was typed
+    };
+    // S9 T8: the window's answer to a keystroke into field `index`, now. `later` -- called at most once, on this
+    // thread -- gives the text the editor should hold when a script answering after the fact refused or rewrote it.
+    using Later = std::function<void(const QString& text)>;
+    using Keystroker = std::function<KeystrokeVerdict(std::size_t index, const Keystroke& keystroke, Later later)>;
 
     // The `forms/` display keys, resolved (`DocumentWindow::applyFormSettings`). The defaults restate the table's for a
     // caller with no settings store, as `ViewSettings` does; the window always overwrites them.
@@ -111,6 +138,10 @@ public:
     void setRunner(Runner runner) { runner_ = std::move(runner); }
     void setStructure(core::FormModel::StructureOrder structure) { structure_ = std::move(structure); }
     void setSuggestions(Suggestions suggestions) { suggestions_ = std::move(suggestions); }
+    void setCommitter(Committer committer) { committer_ = std::move(committer); }
+    void setKeystroker(Keystroker keystroker) { keystroker_ = std::move(keystroker); }
+    // What the window says of a keystroke into the focused field -- accepted when no keystroker is set.
+    KeystrokeVerdict keystroke(const Keystroke& keystroke, Later later);
     QStringList suggestionsFor(const core::FormField& field) const;
 
     void setDisplay(const Display& display);
@@ -153,8 +184,14 @@ public:
     core::Status commitChoices(std::vector<int> indices);
     core::Status toggle(const core::WidgetRef& ref);
     // S9 T7 (D9-4, D9-14): a SCRIPT's values -- every field it changed -- as ONE command; a field no longer in the model
-    // is left out. Nothing to change makes no command and succeeds.
+    // is left out, and so is one whose value and text are already what it holds. Nothing to change makes no command
+    // and succeeds. Since T8 each carries the text its format script gave (`display`).
     core::Status commitScriptValues(std::vector<core::FieldValueChange> changes);
+    // S9 T8: the commit of `id` the window took is answered -- committed or refused: the overlay stops drawing its
+    // pending value (`valueSettled`).
+    void settle(const core::FieldId& id);
+    bool isPending(const core::FieldId& id) const { return pending_.count(id) != 0; }
+    std::size_t pendingCount() const noexcept { return pending_.size(); }
     // What the focused field holds for its editor: a password's session text, else its own text of its value.
     QString editorText() const;
     QString passwordText(const core::FieldId& id) const;
@@ -197,12 +234,16 @@ signals:
     void refused(const core::Error& why);
     void richTextDropped(const QString& fieldName);   // D9-12: a rich-text field filled as plain text
     void committedText(const core::FormField& field, const QString& text);   // D9-11: what auto-complete may record
+    // S9 T8: a commit the window took was answered: an editor still on the field opens on what it now holds.
+    void valueSettled(const core::FieldId& id);
     // S9 T7: a push button was pressed -- a click or `Space` on it. What it runs (its Mouse Up and activation scripts) is
     // the window's: the overlay neither holds nor runs a script.
     void buttonPressed(const core::WidgetRef& ref);
 
 private:
     core::Status run(std::size_t field, core::FieldValue value);
+    // The commit through the window when it takes it (`committer_`); nullopt when the overlay commits itself.
+    std::optional<core::Status> offer(std::size_t field, const core::FieldValue& value, const QString& shown);
     QString shownKey(const core::FormField& field) const;
     void snapshot();
 
@@ -210,6 +251,8 @@ private:
     Runner runner_;
     core::FormModel::StructureOrder structure_;
     Suggestions suggestions_;
+    Committer committer_;
+    Keystroker keystroker_;
     Display display_;
     std::optional<core::WidgetRef> focused_;
     const void* host_ = nullptr;
@@ -217,6 +260,7 @@ private:
     std::map<core::FieldId, QString> passwords_;   // D9-5: this session's, never written
     std::map<core::FieldId, QString> shown_;       // each field's value and text at `revision_`
     std::map<core::FieldId, core::Revision> waiting_;   // D9-8: drawn until each pane shows its page at the revision
+    std::map<core::FieldId, QString> pending_;          // S9 T8: committed to the window, its scripts not yet answered
     mutable std::vector<Drawn> lastDrawn_;
     mutable int lastHighlighted_ = 0;
     mutable int lastRequired_ = 0;
@@ -266,6 +310,12 @@ public:
     // Whether a pop-up of the editor's own -- a combo's list, a completer's -- is open, and owns the keys.
     bool popupOpen() const;
 
+    // S9 T8: every keystroke into a line (or an editable combo's line) offered to `filter` before it is taken --
+    // refused, the text stays as it was. Not for a password (D9-5: what is typed there reaches nothing) nor several
+    // lines, whose keystrokes are checked at the commit only (`event.willCommit`).
+    using Filter = std::function<FormOverlay::KeystrokeVerdict(const FormOverlay::Keystroke&, FormOverlay::Later)>;
+    void setKeystrokeFilter(Filter filter);
+
 signals:
     // A choice made where the field asks to commit on every change (`/Ff CommitOnSelChange`).
     void selectionCommitted();
@@ -288,6 +338,7 @@ private:
     QWidget* editor_ = nullptr;
     QString initialText_;
     std::vector<int> initialChoices_;
+    Filter filter_;
 };
 
 } // namespace rawpage::ui

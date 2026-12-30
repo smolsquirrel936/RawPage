@@ -2885,10 +2885,11 @@ int runStage8cWorkload(core::IDocumentBackend& backend)
 //       thread (`core::forms::ScriptThread`, `DocumentScripts`, D9-13), its answer taken back here. SINCE T7 THE REAL
 //       HOST: the field's own `AFNumber_Keystroke(2, 0, 0, 0, "", true);` through `core/forms/HostSurface.def` and the
 //       AF library, over a snapshot of the filled form taken on this thread for each keystroke, as the overlay takes it.
-//   (c) A CASCADE'S TIME -- over `forms/calc-200.pdf`, its 200 fields' own calculate scripts run on the script thread in
-//       `/CO` order, the posting to the last answer taken back. A STAND-IN until T8: `AFSimple_Calculate` is a few lines
-//       of JavaScript over a table of values, and `event` an object -- T8's cascade is the host's. Then those 200
-//       answers committed as ONE command, its `journal.run` timed (reported).
+//   (c) A CASCADE'S TIME -- over `forms/calc-200.pdf`, its `seed` committed and its 200 fields' own calculate scripts run
+//       in `/CO` order. SINCE T8 THE PRODUCT'S COMMIT (D9-17): `DocumentScripts::commit`, `runCommit` through the host
+//       and the AF library -- keystroke, validate, the cascade, every changed field's format -- from the snapshot taken
+//       on this thread to the answer taken back here. Each answer then committed as ONE command, its `journal.run`
+//       timed (reported), so the next snapshot holds it.
 //   (d) COMMIT-TO-PIXELS -- `journal.run` returning to the committed field's tile delivered at that revision, its pixels
 //       NOT those it had before the commit (rule 7: a tile that does not show the change is counted WRONG, not timed).
 //       Read, not graded (`DW-4`).
@@ -2903,85 +2904,6 @@ constexpr int kStage9AloneSeconds = 10;
 constexpr int kStage9Cascades = 20;
 constexpr double kStage9MaxMs = 100.0;    // the guide's §3.1: (a)'s maximum, (c)'s p95
 
-// (c)'s script thread, in miniature: one runtime, one thread, a queue in and a queue out -- a stand-in for T8's cascade,
-// named apart from the product's own `core::forms::ScriptThread`, which (b) uses since T7.
-class MiniScriptThread {
-public:
-    struct Job {
-        std::vector<QString> sources;   // run one after another, as one event or one cascade
-        Clock::time_point posted;
-    };
-    struct Answer {
-        Clock::time_point posted;
-        Clock::time_point answered;
-        int failures = 0;
-        QString last;
-    };
-
-    explicit MiniScriptThread(const QString& prelude)
-    {
-        worker_ = core::WorkerThread([this, prelude] {
-            core::forms::FieldScript script;
-            if (!prelude.isEmpty()) script.run(prelude, QStringLiteral("prelude"));
-            for (;;) {
-                Job job;
-                {
-                    std::unique_lock<std::mutex> lock(mutex_);
-                    wake_.wait(lock, [this] { return stopping_ || !jobs_.empty(); });
-                    if (jobs_.empty()) return;
-                    job = std::move(jobs_.front());
-                    jobs_.pop_front();
-                }
-                Answer answer;
-                answer.posted = job.posted;
-                for (const QString& source : job.sources) {
-                    const core::forms::ScriptResult result = script.run(source, QStringLiteral("bench"));
-                    if (result.end != core::forms::ScriptEnd::Completed) ++answer.failures;
-                    answer.last = result.value;
-                }
-                answer.answered = Clock::now();
-                const std::lock_guard<std::mutex> lock(mutex_);
-                answers_.push_back(std::move(answer));
-            }
-        });
-    }
-    ~MiniScriptThread()
-    {
-        {
-            const std::lock_guard<std::mutex> lock(mutex_);
-            stopping_ = true;
-        }
-        wake_.notify_all();
-        worker_.join();
-    }
-    MiniScriptThread(const MiniScriptThread&) = delete;
-    MiniScriptThread& operator=(const MiniScriptThread&) = delete;
-    void post(std::vector<QString> sources)
-    {
-        {
-            const std::lock_guard<std::mutex> lock(mutex_);
-            jobs_.push_back(Job{std::move(sources), Clock::now()});
-        }
-        wake_.notify_one();
-    }
-    // The answers come back to the caller's thread, as the UI applies them.
-    std::vector<Answer> take()
-    {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        std::vector<Answer> out(std::make_move_iterator(answers_.begin()), std::make_move_iterator(answers_.end()));
-        answers_.clear();
-        return out;
-    }
-
-private:
-    std::mutex mutex_;
-    std::condition_variable wake_;
-    std::deque<Job> jobs_;
-    std::deque<Answer> answers_;
-    bool stopping_ = false;
-    core::WorkerThread worker_;
-};
-
 // (b)'s keystroke: the AF call a number field carries, typed into "1234" -- through the host since T7.
 const QString kStage9Keystroke = QStringLiteral("AFNumber_Keystroke(2, 0, 0, 0, \"\", true);");
 
@@ -2991,14 +2913,6 @@ struct KeystrokeAnswers {
     std::vector<std::pair<Clock::time_point, Clock::time_point>> answered;   // posted, answered
     int failures = 0;
 };
-
-// The stand-in's `AFSimple_Calculate` and `event`, over a table of values (c).
-const QString kStage9CascadePrelude = QStringLiteral(
-    "var V = {}; var event = {};"
-    "function AFSimple_Calculate(op, names) { var r = op === 'PRD' ? 1 : 0; for (var i = 0; i < names.length; ++i) {"
-    " var n = Number(V[names[i]]) || 0; if (op === 'SUM' || op === 'AVG') r += n; else if (op === 'PRD') r *= n;"
-    " else if (op === 'MIN') r = i === 0 ? n : Math.min(r, n); else if (op === 'MAX') r = i === 0 ? n : Math.max(r, n); }"
-    " if (op === 'AVG' && names.length) r /= names.length; event.value = r; }");
 
 // The next value of `field` in a fill: what a person's commit would change it to.
 std::optional<core::FieldValue> stage9Next(const core::FormField& field, int k)
@@ -3278,12 +3192,14 @@ Stage9Outcome runStage9Column(const Resolution& view, bool filling, int seconds)
     return outcome;
 }
 
-// (c): calc-200's cascade on the script thread, then its 200 answers committed as one command.
+// (c): calc-200's seed committed through the product's script thread, each answer then committed as one command.
 struct Stage9Cascade {
     std::vector<double> cascadeMs;
-    double commitRunMs = -1.0;
-    int fields = 0;
-    int failures = 0;
+    std::vector<double> commitRunMs;
+    int fields = 0;           // calculated in each cascade
+    int values = 0;           // in each answer's one command
+    int failures = 0;         // steps that did not complete, refusals and cut cascades
+    int wrong = 0;            // cascades whose last field is not 200 x the seed
     QString lastAnswer;
 };
 
@@ -3296,53 +3212,65 @@ Stage9Cascade runStage9Cascade()
     core::Document document;
     if (!opened || !document.hydrate(backend, opened.value())) return outcome;
     const core::DocumentHandle handle = opened.value();
-    const core::FormModel& forms = document.forms();
-    // The cascade: each field of /CO, its own calculate script, `event.value` written back into the table.
-    std::vector<QString> cascade;
-    std::vector<core::FieldId> calculated;
-    for (const core::FieldId& id : forms.calculationOrder()) {
-        const core::FormField* field = stage9Field(forms, id);
-        if (field == nullptr) continue;
-        const auto action = field->actions.find(QStringLiteral("C"));
-        if (action == field->actions.end() || action->second.script.isEmpty()) continue;
-        cascade.push_back(QStringLiteral("event = { value: V['%1'] }; %2\n; V['%1'] = String(event.value); V['%1']")
-                              .arg(field->name, action->second.script));
-        calculated.push_back(id);
-    }
-    outcome.fields = static_cast<int>(cascade.size());
-    QString seed;
-    for (const core::FormField& field : forms.fields()) seed += QStringLiteral("V['%1'] = '%2';").arg(field.name, field.value.first());
-    {
-        MiniScriptThread scripts(kStage9CascadePrelude + seed);
-        for (int run = 0; run < kStage9Cascades; ++run) {
-            std::vector<QString> sources{QStringLiteral("V['seed'] = '%1';").arg(run + 2)};
-            sources.insert(sources.end(), cascade.begin(), cascade.end());
-            scripts.post(std::move(sources));
-            std::vector<MiniScriptThread::Answer> answers;
-            while (answers.empty()) {
-                answers = scripts.take();
-                std::this_thread::yield();
-            }
-            outcome.cascadeMs.push_back(std::chrono::duration<double, std::milli>(answers.front().answered - answers.front().posted).count());
-            outcome.failures += answers.front().failures;
-            outcome.lastAnswer = answers.front().last;
-        }
-    }
-    // The answers as ONE command, as T8 will commit them: every calculated field's value.
+    std::optional<std::size_t> seed;
+    for (std::size_t i = 0; i < document.forms().fields().size(); ++i)
+        if (document.forms().fields()[i].name == QStringLiteral("seed")) seed = i;
+    if (!seed) return outcome;
     core::CommandJournal journal(std::move(document), backend.mutationSink(handle));
     journal.setShowHandler([&](const core::Scope&) { return backend.showEdits(handle, {}); },
                            [&] { return backend.settleEdits(handle); });
-    std::vector<core::FieldValueChange> changes;
-    int i = 0;
-    for (const core::FieldId& id : calculated) {
-        core::FieldValueChange change;
-        change.id = id;
-        change.value = core::FieldValue{core::ValueForm::Text, {QString::number(kStage9Cascades + 1 + i)}};
-        changes.push_back(change);
-        ++i;
+    {
+        core::forms::ScriptThread thread;
+        core::forms::DocumentScripts scripts(thread, QStringLiteral("calc-200.pdf"));
+        for (int run = 0; run < kStage9Cascades; ++run) {
+            const int value = run + 2;
+            // The snapshot is taken HERE, on the UI thread, as the window takes it for each commit -- part of (c).
+            const Clock::time_point posted = Clock::now();
+            auto form = std::make_shared<const core::forms::ScriptForm>(
+                core::forms::ScriptForm::of(journal.document().forms(), QStringLiteral("calc-200.pdf")));
+            core::forms::CommitRequest request;
+            request.field = *seed;
+            request.value = core::FieldValue{core::ValueForm::Text, {QString::number(value)}};
+            request.text = QString::number(value);
+            std::mutex mutex;
+            std::optional<core::forms::CommitAnswer> answer;
+            scripts.commit(std::move(form), std::move(request), [&](const core::forms::CommitAnswer& a) {
+                const std::lock_guard<std::mutex> lock(mutex);
+                answer = a;
+            });
+            for (;;) {
+                {
+                    const std::lock_guard<std::mutex> lock(mutex);
+                    if (answer) break;
+                }
+                std::this_thread::yield();
+            }
+            outcome.cascadeMs.push_back(millisSince(posted));
+            int calculated = 0;
+            for (const core::forms::CommitStep& step : answer->steps) {
+                if (step.trigger == QStringLiteral("C")) ++calculated;
+                if (step.answer.result.end != core::forms::ScriptEnd::Completed) ++outcome.failures;
+            }
+            if (answer->refused || answer->cut) ++outcome.failures;
+            outcome.fields = calculated;
+            outcome.values = static_cast<int>(answer->values.size());
+            if (answer->values.empty()) continue;
+            outcome.lastAnswer = answer->values.back().value.first();
+            if (outcome.lastAnswer != QString::number(200 * value)) ++outcome.wrong;
+            // The answer as ONE command, as the window commits it: every changed value and its formatted text.
+            std::vector<core::FieldValueChange> changes;
+            for (const core::forms::CommitValue& v : answer->values) {
+                core::FieldValueChange change;
+                change.id = v.id;
+                change.value = v.value;
+                change.display = v.display;
+                changes.push_back(std::move(change));
+            }
+            const Clock::time_point began = Clock::now();
+            if (journal.run(std::make_unique<core::SetFieldValuesCommand>(std::move(changes)))) outcome.commitRunMs.push_back(millisSince(began));
+        }
+        thread.drain();
     }
-    const Clock::time_point began = Clock::now();
-    if (journal.run(std::make_unique<core::SetFieldValuesCommand>(std::move(changes)))) outcome.commitRunMs = millisSince(began);
     backend.close(handle);
     return outcome;
 }
@@ -3356,7 +3284,7 @@ int runStage9Workload(const Resolution& a2)
     std::printf("    filling       forms/fields-200.pdf, one SetFieldValuesCommand every %d ms in tab order for %d s, on the"
                 " same backend; the committed field's tile asked for after each\n", kStage9CommitMs, g_stage9Seconds);
     std::printf("    scripts       the product's script thread: AFNumber_Keystroke through the host every %d ms (b, T7's);"
-                " calc-200's cascade %d times on a miniature thread (c) -- a STAND-IN until T8's cascade\n", kStage9KeystrokeMs,
+                " calc-200's seed committed %d times through the product's commit (c, T8's)\n", kStage9KeystrokeMs,
                 kStage9Cascades);
 
     const Stage9Outcome alone = runStage9Column(view, false, std::min(kStage9AloneSeconds, g_stage9Seconds));
@@ -3383,9 +3311,10 @@ int runStage9Workload(const Resolution& a2)
         return 1;
     }
     reportDistribution("cascade (c)", cascade.cascadeMs);
-    std::printf("      cascade    %d calculated fields, %d script failures, the last field's answer %s; its %d answers as ONE"
-                " command: journal.run %.3f ms\n", cascade.fields, cascade.failures, cascade.lastAnswer.toUtf8().constData(),
-                cascade.fields, cascade.commitRunMs);
+    reportDistribution("cascade's journal.run", cascade.commitRunMs);
+    std::printf("      cascade    %d calculated fields, %d values in each ONE command, %d failures, %d WRONG; the last field's"
+                " answer %s\n", cascade.fields, cascade.values, cascade.failures, cascade.wrong,
+                cascade.lastAnswer.toUtf8().constData());
 
     const double a95 = percentile(filled.viewport, 0.95), aMax = percentile(filled.viewport, 1.00);
     const double b95 = percentile(filled.keystroke, 0.95), c95 = percentile(cascade.cascadeMs, 0.95);
@@ -3398,7 +3327,7 @@ int runStage9Workload(const Resolution& a2)
                 percentile(filled.commitToPixels, 0.95), percentile(filled.commitToPixels, 1.00),
                 filled.wrong > 0 ? "   -- A COMMITTED FIELD'S TILE CAME BACK UNCHANGED" : "");
     std::printf("\n    Grade on the guide's 3.1 and record it in Tech-Stack-Plan.md 3.3, LABELLED as Stage 9's workload. (b) runs"
-                " through the product's script host since T7; (c) is a stand-in until T8's cascade. This bench never fails on speed: its exit code is about whether the"
+                " through the product's script host since T7, (c) through the product's commit since T8. This bench never fails on speed: its exit code is about whether the"
                 " measurement was possible.\n\n");
     return 0;
 }

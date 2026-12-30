@@ -296,6 +296,7 @@ add_executable(rawpage_tests
     tst_textshaper.cpp            # Stage 8c T3 -- Stage 8c guide A-09 ... A-12 (D8c-4): order, runs, shapes, lines
     tst_fieldscript.cpp           # Stage 9 T2  -- Stage 9 guide A-08, A-09 (Q1, D9-13): the budgets and the walls
     tst_acroform.cpp              # Stage 9 T7  -- Stage 9 guide A-47 rows 1-17, A-48 (D9-15): the AF library, native
+    tst_calc.cpp                  # Stage 9 T8  -- Stage 9 guide A-56 ... A-60, A-62 (D9-17, D9-18): the commit and the cascade
     tst_formfield.cpp             # Stage 9 T3  -- Stage 9 guide A-12, A-14 (D9-2): a field's kind, identity and comparable value
     tst_formmodel.cpp             # Stage 9 T3  -- Stage 9 guide A-12's doubles, A-13's bounds (D9-2): assess, and FormReader
     tst_formpipeline.cpp          # Stage 9 T3  -- Stage 9 guide A-16: fuzz_form_pipeline's body replayed, and its controls

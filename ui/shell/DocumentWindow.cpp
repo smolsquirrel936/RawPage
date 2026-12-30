@@ -423,6 +423,12 @@ void DocumentWindow::build(const Recovery* recovery)
         // And a frozen pane's own two connections (I-19), which no binding owns.
         disconnect(&view->guides(), nullptr, this, nullptr);
         disconnect(view, nullptr, this, nullptr);
+
+        // Stage 9 guide I-05: and the window's form, which this window owns and deletes. A retired pane is
+        // unparented and deleted LATER, so it can outlive the overlay; keeping the pointer, its destructor
+        // disconnected from freed memory once the window went first -- the teardown below lets go only of
+        // the panes still in the split.
+        view->setFormOverlay(nullptr);
     });
     connect(split_, &SplitViewContainer::activeViewChanged, this, [this](PageView* view) {
         bindActiveView(view);
@@ -585,6 +591,8 @@ void DocumentWindow::build(const Recovery* recovery)
             });
             // S9 T7 (D9-13 … D9-16): the document's scripts, and its document-level scripts run now, before any field event.
             startScripts();
+            // S9 T8 (D9-17, D9-18): commits and keystrokes through the scripts, and the calculations judged.
+            startCalculations();
             // A THREAD'S POP-UP ANSWERS FROM ITS FOOT (S6 guide I-29): its button says what `comment.reply` says.
             annotations_->setReplyLabel(catalog::translateAction(core::ActionId::CommentReply));
             // S6 guide I-34: and a comment only its replies wrote in says so at its head.

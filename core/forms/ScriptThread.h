@@ -19,6 +19,7 @@
 #ifndef RAWPAGE_CORE_FORMS_SCRIPTTHREAD_H
 #define RAWPAGE_CORE_FORMS_SCRIPTTHREAD_H
 
+#include "core/forms/Calculation.h"
 #include "core/forms/FieldScript.h"
 
 #include <QString>
@@ -62,6 +63,12 @@ public:
     // Runs `source` for `event` over `form`. With scripts off (`setEnabled(false)`), a declaration is answered natively
     // and anything else is answered `notRun` (D9-15).
     void dispatch(std::shared_ptr<const ScriptForm> form, ScriptEvent event, QString source, QString name, Done done);
+
+    // S9 T8 (D9-17): one commit -- keystroke with willCommit, validate, the cascade in /CO order, format -- over `form`,
+    // as ONE event on the script thread, so no other event of this document runs between its steps. `done` is called on
+    // the script thread with what changed, or why nothing did.
+    using Committed = std::function<void(const CommitAnswer&)>;
+    void commit(std::shared_ptr<const ScriptForm> form, CommitRequest request, Committed done);
 
     // `app.alert`'s question, shown by the UI, which calls `answer` -- from any thread, once -- with the button
     // pressed (1 OK, 2 Cancel, 3 No, 4 Yes). Set before the first dispatch; may be empty.

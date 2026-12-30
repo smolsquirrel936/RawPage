@@ -93,7 +93,15 @@ ScriptField ScriptField::of(const FormField& field)
     }
     if (field.type == FieldType::CheckBox || field.type == FieldType::RadioButton)
         for (int i = 0; i < static_cast<int>(field.widgets.size()); ++i) f.states.push_back(field.onState(i));
+    for (const auto& [trigger, action] : field.actions)
+        if (action.type == QLatin1String("JavaScript")) f.scripts[trigger] = action.script;
     return f;
+}
+
+const QString* ScriptField::script(const QString& trigger) const
+{
+    const auto it = scripts.find(trigger);
+    return it == scripts.end() ? nullptr : &it->second;
 }
 
 ScriptForm ScriptForm::of(const FormModel& model, const QString& document)
@@ -103,6 +111,13 @@ ScriptForm ScriptForm::of(const FormModel& model, const QString& document)
     form.pageCount = model.pageCount();
     form.fields.reserve(model.fields().size());
     for (const FormField& field : model.fields()) form.fields.push_back(ScriptField::of(field));
+    std::vector<bool> listed(form.fields.size(), false);
+    for (const FieldId& id : model.calculationOrder()) {
+        const std::optional<std::size_t> index = model.find(id);
+        if (!index || listed[*index]) continue;   // a field /CO names twice runs once (D9-18)
+        listed[*index] = true;
+        form.calculationOrder.push_back(*index);
+    }
     return form;
 }
 

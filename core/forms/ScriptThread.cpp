@@ -177,22 +177,32 @@ void DocumentScripts::dispatch(std::shared_ptr<const ScriptForm> form, ScriptEve
         ScriptAnswer answer;
         if (!state->enabled.load()) {
             // D9-15: with scripts off, a declaration is still honoured; anything else is not run, and said.
-            if (std::optional<ScriptAnswer> native = FieldScript::native(*form, event, source)) {
-                answer = std::move(*native);
-            } else {
-                answer.value = event.value;
-                answer.change = event.change;
-                answer.selStart = event.selStart;
-                answer.selEnd = event.selEnd;
-                answer.notRun = true;
-                answer.result.message = QStringLiteral("scripts are off");
-                RAWPAGE_LOG_INFO(LogSubsystem::Script) << "scripts are off: not run" << name << "in" << state->document;
-            }
+            answer = nativeRunner()(*form, event, source, name, std::chrono::steady_clock::time_point::max());
         } else {
             FieldScript& script = state->runtime(state);
             answer = script.dispatch(*form, event, source, name);
             state->stopped.store(script.stopped());
         }
+        if (done && state->alive.load()) done(answer);
+    });
+}
+
+void DocumentScripts::commit(std::shared_ptr<const ScriptForm> form, CommitRequest request, Committed done)
+{
+    thread_.post([state = state_, form = std::move(form), request = std::move(request), done = std::move(done)] {
+        if (!state->alive.load()) return;
+        ScriptRunner runner;
+        if (!state->enabled.load()) {
+            runner = nativeRunner();
+        } else {
+            FieldScript& script = state->runtime(state);
+            runner = [&script](const ScriptForm& f, const ScriptEvent& e, const QString& source, const QString& name,
+                               std::chrono::steady_clock::time_point deadline) {
+                return script.dispatch(f, e, source, name, deadline);
+            };
+        }
+        const CommitAnswer answer = runCommit(*form, request, runner, state->budget.cascade, state->document);
+        if (state->script) state->stopped.store(state->script->stopped());
         if (done && state->alive.load()) done(answer);
     });
 }

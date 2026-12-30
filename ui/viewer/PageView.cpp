@@ -2031,6 +2031,11 @@ void PageView::syncFormEditor()
     if (editor == nullptr) return;   // a check box, a radio button, a push button: the page keeps the keyboard
     formEditor_ = editor;
     formEditorFor_ = *forms_->focused();
+    // S9 T8 (D9-17): each keystroke offered to the field's keystroke script before the editor takes it.
+    editor->setKeystrokeFilter([this](const FormOverlay::Keystroke& keystroke, FormOverlay::Later later) {
+        return forms_ != nullptr ? forms_->keystroke(keystroke, std::move(later))
+                                 : FormOverlay::KeystrokeVerdict{true, keystroke.change};
+    });
     connect(editor, &FormFieldEditor::selectionCommitted, this, [this] { (void)formCommit(); });
     connect(editor, &FormFieldEditor::tabbed, this, [this](bool forward) { (void)formAdvance(forward); });
     connect(editor, &FormFieldEditor::left, this, [this] {

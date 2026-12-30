@@ -94,6 +94,10 @@ public:
         // the document's scripts are off, and the bar offers *Run Scripts Again*), or NOT RUN (scripts off). A condition
         // of the document, kept by `DocumentWindow` and shown again on a tab switch. Appended, for `CopyFailed`'s reason.
         ScriptBlocked,
+        // Stage 9 T8 (D9-18) -- what the form's calculations do wrong, found at open: a cycle, a name the form lacks, a
+        // calculation `/CO` never runs, and with `forms/warnCalcOrder` a field run before one it reads. A condition of
+        // the document, kept by `DocumentWindow`. Appended, for `CopyFailed`'s reason.
+        FormCalculation,
     };
 
     static const char* kindName(Kind kind) noexcept;

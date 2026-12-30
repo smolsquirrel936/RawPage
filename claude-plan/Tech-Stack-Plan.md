@@ -964,7 +964,7 @@ not an encoder or a printer -- that reading is T13's and T20's (the guide's A-10
 and searching `pages-900.pdf` while all of `text-900.pdf` exported to PNG at 600 dpi; the guide's M-08).
 
 **A2 AT STAGE 9 — STAGE 9's WORKLOAD: a form filled four commits a second while the other pane is read (D9-40). Read ON THE BENCH
-2026-12-28, Stage 9 task T5, `rawpage_bench_pipeline --stage9`; its (b) again through the host at T7, 2026-12-30. No verdict yet**: the bench half of `Stage9-Forms-Testing-Guide.md` §3.1,
+2026-12-28, Stage 9 task T5, `rawpage_bench_pipeline --stage9`; its (b) again through the host at T7, and its (c) through the product's commit at T8, both 2026-12-30. No verdict yet**: the bench half of `Stage9-Forms-Testing-Guide.md` §3.1,
 whose product half is T12's (the guide's A-84) and whose verdict is the user's. The scale was fixed before the run.
 
 The workload (the guide's §3.1): ONE backend -- one engine, one render thread -- with `forms/fields-200.pdf` filled, one
@@ -1007,9 +1007,30 @@ objects, the AF bridge and the snapshot all inside the figure -- and its answer 
 **Every graded figure inside its bound of `go` again**; (b) through the host costs about twice T5's stand-in (p95 0.29–0.32 against
 0.14–0.15 ms) and is still 53× inside a frame. 200 commits, none refused, no tile unchanged, no script failure.
 
-**What this does NOT claim.** **(c) is still a STAND-IN** until Stage 9 T8 (the cascade): it runs `calc-200.pdf`'s own 200 calculate
-scripts in `/CO` order over a few lines of JavaScript standing in for `AFSimple_Calculate` and `event`, on the bench's miniature thread,
-and crosses no host object. (b) is one keystroke's script, not T8's live filtering through the overlay. One rig; our own generated corpus (D2-11); the bench's request pattern, not the shipped overlay's -- that
+**(c) RE-READ AT STAGE 9 T8 (2026-12-30), through the product's commit** -- two runs, alone, to a file, the control live on its first
+attempt (12 tiles at 2.01 ms): `calc-200.pdf`'s `seed` committed 20 times through the PRODUCT's `DocumentScripts::commit` --
+`core/forms/Calculation`'s `runCommit` with the host and the AF library: the keystroke and validation, the cascade of 200 calculate
+scripts in `/CO` order, then the format of every changed field -- from the `ScriptForm` snapshot taken on the bench's UI thread to the
+answer taken back there; each answer then committed as ONE `SetFieldValuesCommand` (201 values with their display text), so the next
+snapshot holds it. The bench's miniature thread and its stand-in JavaScript are gone.
+
+| | Run 1 | Run 2 | Bound |
+|---|---|---|---|
+| CONTROL: scroll alone, p95 / max (ms) | 10.03 / 11.33 | 9.92 / 11.82 | -- |
+| **(a) the other pane while the form is filled**, p95 / max | **9.92 / 16.64** | **9.98 / 16.86** | p95 < 16.667, max ≤ 100 |
+| **(b) a keystroke through the host**, p50 / p95 / max | 0.228 / **0.280** / 0.711 | 0.227 / **0.291** / 0.677 | p95 ≤ 16.667 |
+| **(c) a 200-field commit through the product**, p50 / p95 / max (20 commits) | 4.35 / **5.01** / 8.99 | 4.18 / **4.59** / 10.37 | p95 ≤ 100 |
+| its answer as one command, `journal.run` p50 / p95 / max | 10.65 / 13.70 / 29.83 | 9.43 / 13.87 / 33.95 | -- |
+| (d) commit-to-pixels, p50 / p95 / max | 5.87 / 8.81 / 14.15 | 5.82 / 9.15 / 13.17 | read, not graded |
+
+**Every graded figure inside its bound of `go` again.** (c) through the host costs about four times the stand-in (p95 4.6–5.0 against
+1.1–1.5 ms: the host objects, the AF bridge, the snapshot and 201 format scripts are now inside it) and is still 20× inside its bound.
+200 fields calculated and 201 values in every answer, no step failed, none refused or cut, and every answer right -- the last field
+200 × the seed (`4200` at the last). **This run read the machine at its slower speed** (the control's p95 10.0 and 9.9 ms against 8.0–8.4
+at T5 and T7; `Runbook.md` → *Traps → Measuring*): (a) moved with its control, as it has at every stage.
+
+**What this does NOT claim.** (b) is one keystroke's script, not the overlay's live filtering -- whose declarations are answered on
+the UI thread with no round trip at all since T8. One rig; our own generated corpus (D2-11); the bench's request pattern, not the shipped overlay's -- that
 reading is T12's (the guide's A-84), through the product.
 
 **A6, measured on the build machine (2026-08-18), Stage 0 task T12.** A prebuilt PDFium DLL

@@ -283,6 +283,7 @@ public:
     // The form's message bar (D9-10): a form to fill, with *Highlight Fields*, or why it cannot be filled (D9-2).
     void showFormBar(DocumentWindow* document);
     void showScriptBar(DocumentWindow* document);   // S9 T7 (D9-14): what a form's script was refused
+    void showCalculationBar(DocumentWindow* document);   // S9 T8 (D9-18): what the form's calculations do wrong
     // EVERY TAG COMMAND A SURFACE RUNS GOES THROUGH HERE: what it did or why not on the status bar.
     core::Status runTagCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
     // The tag tree of `document` written to `path` (D7-25), and what was written or why not on the status bar.

@@ -736,7 +736,12 @@ def _evaluate(specs, values, order, present):
         if kind == "PRD":
             result = numbers[0] * numbers[1]
         elif kind == "SUM":
-            result = sum(numbers)
+            # Left to right, one IEEE addition at a time, as JavaScript adds -- NOT `sum()`, which since Python 3.12
+            # compensates its rounding and so computes what no reader does: 59.97 + 10.5 + 7.700000000000001 + 71.5 is
+            # 149.67000000000002 in Acrobat and 149.67 to `sum()` (Stage 9 guide I-04, found by A-58 at T8).
+            result = 0.0
+            for number in numbers:
+                result += number
         elif kind == "TAX":
             result = numbers[0] * 0.1
         else:

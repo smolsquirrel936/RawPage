@@ -19,7 +19,23 @@
 //
 // WHAT RUNS WHEN. At open: the document-level scripts, in name order, then a JavaScript /OpenAction (D9-16) -- posted
 // before any field event, and the thread runs in order. A push button pressed: its widget's /AA /U, then its /A
-// (`Mouse Up`). Keystroke, format, validate and calculate are T8's (D9-17 … D9-19).
+// (`Mouse Up`).
+//
+// A COMMIT (T8, D9-17): the overlay hands it here when a script is concerned (`takeCommit`) and draws it pending. Commits
+// go to the script thread ONE AT A TIME, in the order made, each over a snapshot taken when the one before it has been
+// applied -- two quick commits must not both calculate from the values before either. The answer is ONE
+// `SetFieldValuesCommand` of the committed field and every field its cascade changed, each with its format script's
+// text, so one undo takes it all back; or, refused, nothing, and the refusal's words in a box.
+//
+// A KEYSTROKE (T8): offered before the editor takes it. A keystroke script that is a DECLARATION -- one AF call with
+// literal arguments, `AFNumber_Keystroke(2, …)`, nine in ten -- is answered HERE, at once, natively (`FieldScript::native`,
+// D9-15's path, no engine), so a refused character never appears; this is not a script run on the UI thread, which
+// never happens (D9-13). Any other keystroke script is posted, the character taken meanwhile, and taken back if the
+// script refuses it.
+//
+// THE CALCULATIONS JUDGED (T8, D9-18) once, at open, from the graph of what each reads: a cycle, a name the form lacks,
+// a calculation /CO never runs -- and with `forms/warnCalcOrder` a field run before one it reads -- on the message bar
+// (`calculationReport`) and in the log.
 
 #include "ui/shell/DocumentWindow.h"
 
@@ -28,6 +44,7 @@
 #include "core/cmd/commands/FormCommands.h"
 #include "core/doc/Document.h"
 #include "core/doc/FormModel.h"
+#include "core/forms/Calculation.h"
 #include "core/forms/ScriptThread.h"
 #include "core/settings/Settings.h"
 #include "ui/shell/Catalog.h"
@@ -38,9 +55,13 @@
 #include <QMessageBox>
 #include <QPointer>
 
+#include <algorithm>
+#include <map>
+
 namespace rawpage::ui {
 
 using core::LogSubsystem;
+using core::forms::CommitAnswer;
 using core::forms::ScriptAlert;
 using core::forms::ScriptAnswer;
 using core::forms::ScriptEnd;
@@ -126,7 +147,8 @@ void DocumentWindow::pressButton(const core::WidgetRef& ref)
     }
 }
 
-void DocumentWindow::dispatchScript(ScriptEvent event, const QString& source, const QString& where)
+void DocumentWindow::dispatchScript(ScriptEvent event, const QString& source, const QString& where,
+                                    std::function<void(const ScriptAnswer&)> then)
 {
     if (scripts_ == nullptr || journal_ == nullptr) return;
     // Read as each script is about to run: a change in Preferences applies to the next event.
@@ -137,10 +159,12 @@ void DocumentWindow::dispatchScript(ScriptEvent event, const QString& source, co
     // The name the core logs a stop and a refusal under: the document, where, and the trigger.
     const QString name = title() + QStringLiteral(" / ") + where + QStringLiteral(" / ") + trigger;
     scripts_->dispatch(std::move(form), std::move(event), source, name,
-                       [self, where, trigger](const ScriptAnswer& answer) {
+                       [self, where, trigger, then = std::move(then)](const ScriptAnswer& answer) {
                            // ON THE SCRIPT THREAD: carried to this one, and taken only if the window is still there.
-                           QMetaObject::invokeMethod(QCoreApplication::instance(), [self, answer, where, trigger] {
-                               if (self) self->takeScriptAnswer(answer, where, trigger);
+                           QMetaObject::invokeMethod(QCoreApplication::instance(), [self, answer, where, trigger, then] {
+                               if (!self) return;
+                               self->takeScriptAnswer(answer, where, trigger);
+                               if (then) then(answer);
                            }, Qt::QueuedConnection);
                        });
 }
@@ -157,16 +181,24 @@ void DocumentWindow::takeScriptAnswer(const ScriptAnswer& answer, const QString&
             value.value = *change.value;
             values.push_back(std::move(value));
         }
+    }
+    if (!values.empty() && forms_ != nullptr) (void)forms_->commitScriptValues(std::move(values));
+    QStringList lines;
+    const bool stopped = reportAnswer(answer, where, trigger, lines);
+    sayReport(lines, stopped);
+    emit scriptAnswered();
+}
+
+bool DocumentWindow::reportAnswer(const ScriptAnswer& answer, const QString& where, const QString& trigger, QStringList& lines)
+{
+    for (const core::forms::FieldChange& change : answer.changes) {
         for (const auto& [property, text] : change.properties) {
             RAWPAGE_LOG_INFO(LogSubsystem::Script) << "a script set" << property << "of" << change.id.toString() << "to" << text
                                                    << "-- not written: a field's properties are not yet written by a script";
         }
     }
-    if (!values.empty() && forms_ != nullptr) (void)forms_->commitScriptValues(std::move(values));
-
     // WHAT WAS REFUSED, SAID. The newest report replaces the last; a stopped document's later events (NotRun, by the
     // script that stopped it) say nothing new.
-    QStringList lines;
     const QString document = title();
     const QString when = triggerWords(trigger);
     for (const core::forms::BlockedCall& call : answer.blocked)
@@ -181,12 +213,182 @@ void DocumentWindow::takeScriptAnswer(const ScriptAnswer& answer, const QString&
     for (const QString& line : answer.console) {
         RAWPAGE_LOG_INFO(LogSubsystem::Script) << "console:" << line;
     }
-    if (!lines.isEmpty()) {
-        scriptReport_ = lines.join(QLatin1Char('\n'));
-        scriptsStopped_ = scriptsStopped_ || stopped;
-        emit scriptReported(scriptReport_, scriptsStopped_);
+    return stopped;
+}
+
+void DocumentWindow::sayReport(const QStringList& lines, bool stopped)
+{
+    if (lines.isEmpty()) return;
+    scriptReport_ = lines.join(QLatin1Char('\n'));
+    scriptsStopped_ = scriptsStopped_ || stopped;
+    emit scriptReported(scriptReport_, scriptsStopped_);
+}
+
+// ---- T8: commits, keystrokes and the calculations judged ----------------------------------------------------------------
+
+void DocumentWindow::startCalculations()
+{
+    if (journal_ == nullptr || forms_ == nullptr) return;
+    const core::FormModel& forms = journal_->document().forms();
+    if (forms.fields().empty()) return;
+    forms_->setCommitter([this](std::size_t index, const core::FieldValue& value, const QString& text) {
+        return takeCommit(index, value, text);
+    });
+    forms_->setKeystroker([this](std::size_t index, const FormOverlay::Keystroke& keystroke, FormOverlay::Later later) {
+        const FormOverlay::KeystrokeVerdict accept{true, keystroke.change};
+        if (journal_ == nullptr) return accept;
+        const core::FormModel& model = journal_->document().forms();
+        if (index >= model.fields().size()) return accept;
+        const core::FormField& field = model.fields()[index];
+        const auto action = field.actions.find(QStringLiteral("K"));
+        if (action == field.actions.end() || action->second.type != QLatin1String("JavaScript")) return accept;
+        ScriptEvent event;
+        event.name = QStringLiteral("Keystroke");
+        event.trigger = QStringLiteral("K");
+        event.value = keystroke.value;
+        event.change = keystroke.change;
+        event.selStart = keystroke.selStart;
+        event.selEnd = keystroke.selEnd;
+        // A DECLARATION, answered here and now -- no engine, no form needed: the AF keystroke functions read the event.
+        if (const std::optional<ScriptAnswer> native = core::forms::FieldScript::native(core::forms::ScriptForm{}, event, action->second.script))
+            return FormOverlay::KeystrokeVerdict{native->rc, native->change};
+        // A PROGRAM: posted; the character taken meanwhile, and taken back -- or rewritten -- when it answers.
+        if (scripts_ == nullptr) return accept;
+        event.target = index;
+        event.source = index;
+        dispatchScript(std::move(event), action->second.script, field.name,
+                       [keystroke, later = std::move(later)](const ScriptAnswer& answer) {
+                           if (!answer.rc) later(keystroke.value);
+                           else if (answer.change != keystroke.change)
+                               later(keystroke.value.left(keystroke.selStart) + answer.change + keystroke.value.mid(keystroke.selEnd));
+                       });
+        return accept;
+    });
+
+    // THE CALCULATIONS JUDGED, once (D9-18).
+    const core::forms::ScriptForm form = core::forms::ScriptForm::of(forms, title());
+    const core::forms::CalculationGraph graph = core::forms::CalculationGraph::of(form);
+    calculates_ = !graph.order.empty();
+    const QString document = title();
+    QStringList lines;
+    if (!graph.cycle.empty()) {
+        QStringList names;
+        for (const std::size_t field : graph.cycle) names << form.fields[field].name;
+        lines << catalog::translate(catalog::key::FormsCalcCycle).arg(document, names.join(QStringLiteral(", ")));
     }
+    for (const auto& [field, name] : graph.missing)
+        lines << catalog::translate(catalog::key::FormsCalcMissing).arg(document, form.fields[field].name, name);
+    for (const std::size_t field : graph.unlisted)
+        lines << catalog::translate(catalog::key::FormsCalcUnlisted).arg(document, form.fields[field].name);
+    if (services_.settings.get(core::keys::forms::warnCalcOrder)) {
+        for (const auto& [run, read] : graph.early)
+            lines << catalog::translate(catalog::key::FormsCalcOrder).arg(document, form.fields[run].name, form.fields[read].name);
+    }
+    for (const QString& line : lines) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Script) << "calculation:" << line;
+    }
+    calculationReport_ = lines.join(QLatin1Char('\n'));
+    if (!calculationReport_.isEmpty()) emit calculationsReported();
+}
+
+bool DocumentWindow::takeCommit(std::size_t index, const core::FieldValue& value, const QString& text)
+{
+    if (journal_ == nullptr) return false;
+    const core::FormModel& forms = journal_->document().forms();
+    if (index >= forms.fields().size()) return false;
+    const core::FormField& field = forms.fields()[index];
+    bool own = false;
+    for (const QString& trigger : {QStringLiteral("K"), QStringLiteral("V"), QStringLiteral("F")}) {
+        const auto action = field.actions.find(trigger);
+        own = own || (action != field.actions.end() && action->second.type == QLatin1String("JavaScript"));
+    }
+    if (!own && !calculates_) return false;   // no script is concerned: the overlay commits it itself
+    commits_.push_back(QueuedCommit{field.id, value, text});
+    if (!committing_) postNextCommit();
+    return true;
+}
+
+void DocumentWindow::postNextCommit()
+{
+    while (!committing_ && !commits_.empty()) {
+        QueuedCommit next = std::move(commits_.front());
+        commits_.pop_front();
+        const std::optional<std::size_t> index = journal_ != nullptr ? journal_->document().forms().find(next.id) : std::nullopt;
+        if (!index) {
+            if (forms_ != nullptr) forms_->settle(next.id);
+            continue;
+        }
+        // The snapshot is taken NOW, after the commit before this one was applied.
+        auto form = std::make_shared<const core::forms::ScriptForm>(core::forms::ScriptForm::of(journal_->document().forms(), title()));
+        core::forms::CommitRequest request;
+        request.field = *index;
+        request.value = std::move(next.value);
+        request.text = std::move(next.text);
+        committing_ = true;
+        if (scripts_ != nullptr) {
+            scripts_->setEnabled(services_.settings.get(core::keys::javascript::enableFormScripts));
+            QPointer<DocumentWindow> self(this);
+            const core::FieldId id = next.id;
+            scripts_->commit(std::move(form), std::move(request), [self, id](const CommitAnswer& answer) {
+                QMetaObject::invokeMethod(QCoreApplication::instance(), [self, id, answer] {
+                    if (self) self->takeCommitAnswer(id, answer);
+                }, Qt::QueuedConnection);
+            });
+        } else {
+            // No script thread (a companion window): what needs no engine is still done -- D9-15's declarations.
+            takeCommitAnswer(next.id, core::forms::runCommit(*form, request, core::forms::nativeRunner(),
+                                                             core::forms::ScriptBudget{}.cascade, title()));
+        }
+    }
+}
+
+void DocumentWindow::takeCommitAnswer(const core::FieldId& id, const CommitAnswer& answer)
+{
+    committing_ = false;
+    ++scriptAnswersTaken_;
+    QStringList lines;
+    bool stopped = false;
+    const core::FormModel* forms = journal_ != nullptr ? &journal_->document().forms() : nullptr;
+    for (const core::forms::CommitStep& step : answer.steps) {
+        const QString where = forms != nullptr && step.field < forms->fields().size() ? forms->fields()[step.field].name : QString();
+        stopped = reportAnswer(step.answer, where, step.trigger, lines) || stopped;
+    }
+    if (answer.cut) {
+        RAWPAGE_LOG_WARNING(LogSubsystem::Script) << "a calculation cascade in" << title() << "was cut short by a budget";
+    }
+    if (answer.refused) {
+        RAWPAGE_LOG_INFO(LogSubsystem::Script) << "a commit of" << id.toString() << "was refused by its" << answer.refusedBy << "script";
+        if (!answer.messageKey.isEmpty()) {
+            QString text = catalog::translate(answer.messageKey);
+            for (const QString& argument : answer.messageArgs) text = text.arg(argument);
+            showCommitRefusal(text);
+        }
+    } else if (forms_ != nullptr) {
+        // ONE command: the committed field and all its cascade changed (D9-4) -- one undo step.
+        std::vector<core::FieldValueChange> values;
+        for (const core::forms::CommitValue& value : answer.values) {
+            core::FieldValueChange change;
+            change.id = value.id;
+            change.value = value.value;
+            change.display = value.display;
+            values.push_back(std::move(change));
+        }
+        (void)forms_->commitScriptValues(std::move(values));
+    }
+    if (forms_ != nullptr) forms_->settle(id);
+    sayReport(lines, stopped);
     emit scriptAnswered();
+    postNextCommit();
+}
+
+void DocumentWindow::showCommitRefusal(const QString& text)
+{
+    auto* box = new QMessageBox(QMessageBox::Warning, catalog::translate(catalog::key::FormsCalcRefusedTitle), text,
+                                QMessageBox::Ok, this);
+    box->setObjectName(QStringLiteral("scriptRefusal"));
+    box->setTextFormat(Qt::PlainText);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->open();
 }
 
 void DocumentWindow::runScriptsAgain()

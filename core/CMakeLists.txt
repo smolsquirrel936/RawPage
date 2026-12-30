@@ -468,6 +468,9 @@ add_library(rawpage_core STATIC
     # inside its budgets -- QuickJS-ng, below.
     forms/AcroForm.h
     forms/AcroForm.cpp
+    # Stage 9 T8 (D9-17, D9-18): one commit in Acrobat's order, and the calculation graph.
+    forms/Calculation.h
+    forms/Calculation.cpp
     forms/FieldScript.h
     forms/FieldScript.cpp
     forms/HostSurface.def

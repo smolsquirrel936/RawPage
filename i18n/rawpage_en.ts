@@ -5180,6 +5180,10 @@
         <translation>Auto-complete text fields from what was typed before</translation>
     </message>
     <message>
+        <source>prefs.setting.forms.warnCalcOrder</source>
+        <translation>Warn when a form calculates a field before one it reads</translation>
+    </message>
+    <message>
         <source>prefs.forms.clearHistory</source>
         <translation>Clear Auto-Complete History</translation>
     </message>
@@ -11130,6 +11134,26 @@
     <message>
         <source>forms.trigger.open</source>
         <translation>when the document opens</translation>
+    </message>
+    <message>
+        <source>forms.calc.cycle</source>
+        <translation>%1: the calculations of %2 depend on one another. Each is calculated once, in the form&apos;s order.</translation>
+    </message>
+    <message>
+        <source>forms.calc.missing</source>
+        <translation>%1: the calculation of %2 reads %3, which this form does not have. It counts as empty.</translation>
+    </message>
+    <message>
+        <source>forms.calc.unlisted</source>
+        <translation>%1: %2 has a calculation that the form&apos;s calculation order does not list, so it is never calculated.</translation>
+    </message>
+    <message>
+        <source>forms.calc.order</source>
+        <translation>%1: %2 is calculated before %3, which it reads, so it uses the value %3 had before.</translation>
+    </message>
+    <message>
+        <source>forms.calc.refusedTitle</source>
+        <translation>The value was not accepted</translation>
     </message>
 </context>
 <context>

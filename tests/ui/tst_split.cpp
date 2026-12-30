@@ -62,13 +62,16 @@
 #include <QEnterEvent>
 #include <QLayout>
 #include <QMouseEvent>
+#include <QPointer>
 #include <QScrollBar>
 #include <QSplitter>
 #include <QSplitterHandle>
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
+#include <vector>
 
 using namespace rawpage;
 using core::ActionId;
@@ -427,6 +430,45 @@ TEST_CASE("synchronized scrolling is refused in a spreadsheet split", "[split]")
 
     split.dispatch(ActionId::WindowSplit);
     CHECK(split.fixture.actions.isEnabled(ActionId::WindowSyncScroll));
+}
+
+// Stage 9 guide I-05 (`Stage9-Forms-Testing-Guide.md` §8). A retired pane is unparented and deleted
+// LATER, so it can outlive the window that owns the form overlay; the window's teardown lets go of the
+// panes still in the split only, and a retired pane that kept the pointer disconnected from freed
+// memory in its destructor -- the case above crashed in its fixture's teardown, 13 runs of 20 alone in
+// x64-debug, from T6 until T8 changed the heap enough to show it. A crash is the heap's verdict, not a
+// test's, so this asserts the POINTER, on every retired pane while it is still alive.
+TEST_CASE("a pane the split retires lets go of the window's form overlay", "[split]")
+{
+    Split split;
+    split.dispatch(ActionId::WindowSpreadsheetSplit);
+    REQUIRE(split.container()->views().size() == 4);
+
+    std::vector<QPointer<ui::PageView>> panes;
+    for (ui::PageView* pane : split.container()->views()) {
+        // THE CONTROL: every pane holds the window's overlay before it is retired, so the nulls below are
+        // the retirement's doing and not a pane that never had one.
+        REQUIRE(split.document->formOverlay() != nullptr);
+        CHECK(pane->formOverlay() == split.document->formOverlay());
+        panes.emplace_back(pane);
+    }
+
+    split.dispatch(ActionId::WindowSplit);
+    REQUIRE(split.container()->views().size() == 2);
+
+    int retired = 0;
+    for (const QPointer<ui::PageView>& pane : panes) {
+        REQUIRE(pane != nullptr);   // deleted later: still alive, which is the window of the defect
+        const auto& live = split.container()->views();
+        if (std::find(live.begin(), live.end(), pane.data()) != live.end()) {
+            CHECK(pane->formOverlay() == split.document->formOverlay());
+            continue;
+        }
+        ++retired;
+        CHECK(pane->formOverlay() == nullptr);
+    }
+    // Four panes to two retires at least two -- three, today: the split keeps one pane and makes a new one.
+    CHECK(retired >= 2);
 }
 
 // =============================================================================================

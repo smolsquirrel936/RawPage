@@ -756,7 +756,7 @@ RAWPAGE_SETTING(measuring, writeToComment, bool,
 // the `Forms` group, declared in `SettingsGroup` since Stage 1 with no keys, and one line in
 // `PreferencesDialog::shippedPages()` is the page (convention 17) -- with, below its rows, the button that empties the
 // auto-complete history, which is state and not a row. **Fourteen of 26 groups ship.** `forms/warnCalcOrder` is T8's
-// and `forms/printFields` T11's, each declared by the task that reads it (D8-33's rule).
+// (declared below) and `forms/printFields` T11's, each declared by the task that reads it (D8-33's rule).
 //
 // THE COLOURS ARE THE PAGE'S, NOT THE THEME'S (convention 20): a field is highlighted over paper, so the same colour is
 // drawn in both themes, as `units/gridColour` is. Text, `#RRGGBB`, read through `QColor`; a text that is no colour
@@ -790,6 +790,11 @@ RAWPAGE_SETTING(forms, tabAcrossPages, bool,
 // OFF (D9-11): it records what people type into forms -- names, addresses, numbers -- so a person turns it on.
 RAWPAGE_SETTING(forms, autoComplete, bool,
                 "forms/autoComplete", false, Forms, true)
+// S9 T8 (D9-18): ON, a form whose `/CO` calculates a field before one it reads says so at open, naming both. The form
+// still computes as `/CO` says -- as Acrobat and Firefox do -- so the warning is the only difference. A cycle, a name
+// the form lacks and a calculation `/CO` never runs are said whatever this says. Read when a document opens.
+RAWPAGE_SETTING(forms, warnCalcOrder, bool,
+                "forms/warnCalcOrder", true, Forms, true)
 
 // --- JavaScript (Stage 9 T7, D9-13 ... D9-15) ----------------------------------------------------------------------
 // ON: a form's scripts run, on the script thread, inside D9-13's budgets and D9-14's table. OFF: a script that is exactly

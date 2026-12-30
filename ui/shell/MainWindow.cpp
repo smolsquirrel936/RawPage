@@ -1179,6 +1179,10 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
     connect(document, &DocumentWindow::scriptReported, this, [this, document](const QString&, bool) {
         if (document == currentDocument()) showScriptBar(document);
     });
+    // S9 T8 (D9-18): the form's calculations judged at open (`showCalculationBar`).
+    connect(document, &DocumentWindow::calculationsReported, this, [this, document] {
+        if (document == currentDocument()) showCalculationBar(document);
+    });
     connect(document, &DocumentWindow::recoveryUnavailable, this, [this, document](const QString& reason) {
         const QString text = catalog::translate(catalog::key::MessageBarRecoveryUnavailable)
                                  .arg(document->title(), reason);
@@ -2894,6 +2898,7 @@ void MainWindow::showDocumentConditions(DocumentWindow* document)
     // why (`ui/shell/MainWindowForms.cpp`).
     showFormBar(document);
     showScriptBar(document);   // S9 T7
+    showCalculationBar(document);   // S9 T8
 
     // What the document itself keeps (Stage 3 T10): a failed save, a forced Save As's reason, recovery off.
     for (const auto& [kind, text] : document->conditions())

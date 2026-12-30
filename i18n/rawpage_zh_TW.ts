@@ -5180,6 +5180,10 @@
         <translation>依先前輸入的內容自動完成文字欄位</translation>
     </message>
     <message>
+        <source>prefs.setting.forms.warnCalcOrder</source>
+        <translation>表單在計算欄位之前未先計算其讀取的欄位時發出警告</translation>
+    </message>
+    <message>
         <source>prefs.forms.clearHistory</source>
         <translation>清除自動完成記錄</translation>
     </message>
@@ -11130,6 +11134,26 @@
     <message>
         <source>forms.trigger.open</source>
         <translation>開啟文件時</translation>
+    </message>
+    <message>
+        <source>forms.calc.cycle</source>
+        <translation>%1：%2 的計算彼此相依。每個欄位依表單的順序只計算一次。</translation>
+    </message>
+    <message>
+        <source>forms.calc.missing</source>
+        <translation>%1：%2 的計算讀取 %3，但此表單沒有該欄位，視為空白。</translation>
+    </message>
+    <message>
+        <source>forms.calc.unlisted</source>
+        <translation>%1：%2 有計算，但表單的計算順序未列出它，因此永遠不會計算。</translation>
+    </message>
+    <message>
+        <source>forms.calc.order</source>
+        <translation>%1：%2 在它讀取的 %3 之前計算，因此使用的是 %3 先前的值。</translation>
+    </message>
+    <message>
+        <source>forms.calc.refusedTitle</source>
+        <translation>未接受此值</translation>
     </message>
 </context>
 <context>

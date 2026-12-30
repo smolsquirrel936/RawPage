@@ -110,6 +110,22 @@ void MainWindow::showScriptBar(DocumentWindow* document)
     messageBar_->showMessage(std::move(message));
 }
 
+void MainWindow::showCalculationBar(DocumentWindow* document)
+{
+    // Stage 9 T8 (D9-18): WHAT THE FORM'S CALCULATIONS DO WRONG, judged at open -- a cycle, a name the form lacks, a
+    // calculation /CO never runs, a field run before one it reads (`forms/warnCalcOrder`, read by the window). Said
+    // whatever `javascript/warnBlockedScript` says: it is the form's arithmetic, not a script refused.
+    if (!messageBar_ || document == nullptr) return;
+    if (document->calculationReport().isEmpty()) {
+        messageBar_->dismiss(MessageBar::Kind::FormCalculation);
+        return;
+    }
+    MessageBar::Message message;
+    message.kind = MessageBar::Kind::FormCalculation;
+    message.text = document->calculationReport();
+    messageBar_->showMessage(std::move(message));
+}
+
 void MainWindow::registerFormActions()
 {
     const auto registerOne = [this](ActionId id, std::function<void(KeyContext)> handler, std::function<bool()> enable,

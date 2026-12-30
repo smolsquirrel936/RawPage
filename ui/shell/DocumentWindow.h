@@ -88,6 +88,7 @@
 #include "core/forms/ScriptThread.h"
 #include "core/text/SearchEngine.h"
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -399,6 +400,13 @@ public:
     void runScriptsAgain();
     // How many script answers this window has taken back, in this process -- a case waits on it.
     int scriptAnswersTaken() const noexcept { return scriptAnswersTaken_; }
+    // S9 T8 (D9-17, D9-18): a COMMIT that runs scripts -- the field's own keystroke, validate or format, or any
+    // calculation of the form -- goes to the script thread whole, one at a time in the order made, each over the model
+    // the one before it left; its answer is ONE command of everything it changed, or a refusal said. The form's
+    // calculations are judged at open: a cycle, a name it lacks, a field /CO never runs, and (`forms/warnCalcOrder`) a
+    // field run before one it reads -- `calculationReport`, shown on the message bar.
+    const QString& calculationReport() const noexcept { return calculationReport_; }
+    std::size_t commitsInFlight() const noexcept { return commits_.size() + (committing_ ? 1 : 0); }
     // The properties bar. Since Stage 7 D7-42 it SHOWS ITSELF -- while an annotation is selected, or an annotation
     // tool is armed with nothing selected -- and hides when neither holds; `Ctrl+E` no longer toggles it. It FLOATS
     // over the top of the page area, so showing it never moves the page under a press.
@@ -495,6 +503,8 @@ signals:
     void scriptReported(const QString& text, bool stopped);
     // S9 T7: a script's answer was taken back and applied (a case's wait).
     void scriptAnswered();
+    // S9 T8: the form's calculations were judged at open (`calculationReport`).
+    void calculationsReported();
 
     // S5 T5 -- the selection's copy, forwarded from `SelectionOverlay` so that the one
     // `disconnect(document, …)` `MainWindow` makes when a tab leaves it covers these too. The shell
@@ -676,8 +686,27 @@ private:
     void startScripts();
     void runDocumentScripts();
     void pressButton(const core::WidgetRef& ref);
-    void dispatchScript(core::forms::ScriptEvent event, const QString& source, const QString& where);
+    void dispatchScript(core::forms::ScriptEvent event, const QString& source, const QString& where,
+                        std::function<void(const core::forms::ScriptAnswer&)> then = {});
     void takeScriptAnswer(const core::forms::ScriptAnswer& answer, const QString& where, const QString& trigger);
+    // What one answer refused, into `lines`; true when it stopped the document's scripts. Its values are not taken.
+    bool reportAnswer(const core::forms::ScriptAnswer& answer, const QString& where, const QString& trigger, QStringList& lines);
+    void sayReport(const QStringList& lines, bool stopped);
+    // S9 T8.
+    struct QueuedCommit {
+        core::FieldId id;
+        core::FieldValue value;
+        QString text;
+    };
+    std::deque<QueuedCommit> commits_;
+    bool committing_ = false;
+    bool calculates_ = false;
+    QString calculationReport_;
+    void startCalculations();
+    bool takeCommit(std::size_t index, const core::FieldValue& value, const QString& text);
+    void postNextCommit();
+    void takeCommitAnswer(const core::FieldId& id, const core::forms::CommitAnswer& answer);
+    void showCommitRefusal(const QString& text);
     void showScriptAlert(const core::forms::ScriptAlert& alert, std::function<void(int)> answer);
     PropertiesBar* propertiesBar_ = nullptr;
     bool placingPropertiesBar_ = false;   // S7 D7-42: a placement's own resize does not place again

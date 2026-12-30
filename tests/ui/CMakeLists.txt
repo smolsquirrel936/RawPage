@@ -206,6 +206,9 @@ add_executable(rawpage_ui_tests
     # S9 T7 -- a form's scripts in the product (Stage 9 guide A-50, A-51's open, A-52's setting, A-53's dialog): a hostile
     # form's buttons pressed as a person presses them, each refusal on the bar by name, Run Scripts Again, an alert.
     tst_formscripts.cpp
+    # S9 T8 -- a form's format, keystroke, validate and calculate in the product (Stage 9 guide A-60, A-61, A-62): a commit
+    # and its cascade as one command, keystrokes filtered as typed, a refusal's box, the calculations judged at open.
+    tst_formcalc.cpp
     tst_annottools.cpp
     tst_drawtools.cpp
     tst_commentspane.cpp       # Stage 6 T9 -- the Comments pane: its table from key events (A-70), the list as
