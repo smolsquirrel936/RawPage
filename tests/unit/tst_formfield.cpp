@@ -42,6 +42,7 @@ TEST_CASE("a field kind is its FT and its button and choice flags", "[formfield]
 TEST_CASE("a field identity round-trips through its text", "[formfield][9][9-A-14]")
 {
     for (const FieldId& id : {FieldId::ofObject(12), FieldId::ofDirect(7, 2), FieldId::ofDirect(0, 0),
+                              FieldId::ofDirect(23, std::vector<int>{74, 24}), FieldId::ofDirect(0, std::vector<int>(FieldId::kMaxPath, 3)),
                               FieldId::ofCreated(QStringLiteral("rawpage-field-1"))}) {
         INFO(id.toString().toStdString());
         CHECK(id.isValid());
@@ -50,6 +51,21 @@ TEST_CASE("a field identity round-trips through its text", "[formfield][9][9-A-1
     CHECK_FALSE(FieldId{}.isValid());
     CHECK_FALSE(FieldId::fromString(QStringLiteral("obj:0")));
     CHECK_FALSE(FieldId::fromString(QStringLiteral("direct:-1:2")));
+    // A direct field's path (Stage 9 guide I-06): one step is the text it always was, and a deeper one tells apart what
+    // the single index could not; an empty step, a negative one or a path past the walk's depth is not an identity.
+    CHECK(FieldId::ofDirect(7, 2).toString() == QStringLiteral("direct:7:2"));
+    CHECK(FieldId::fromString(QStringLiteral("direct:23:74.24")) == FieldId::ofDirect(23, std::vector<int>{74, 24}));
+    CHECK(FieldId::ofDirect(23, std::vector<int>{74, 24}) != FieldId::ofDirect(23, 24));
+    CHECK(FieldId::ofDirect(23, 24) < FieldId::ofDirect(23, std::vector<int>{74, 24}));
+    for (const char* bad : {"direct:7:", "direct:7:2.", "direct:7:.2", "direct:7:2.-1", "direct:7:2:3"}) {
+        INFO(bad);
+        CHECK_FALSE(FieldId::fromString(QString::fromLatin1(bad)));
+    }
+    QStringList deep;
+    for (std::size_t step = 0; step <= FieldId::kMaxPath; ++step) deep.append(QStringLiteral("0"));
+    CHECK_FALSE(FieldId::fromString(QStringLiteral("direct:7:") + deep.join(QLatin1Char('.'))));
+    CHECK_FALSE(FieldId::ofDirect(7, std::vector<int>{}).isValid());
+    CHECK_FALSE(FieldId::ofDirect(7, std::vector<int>{1, -1}).isValid());
     CHECK_FALSE(FieldId::fromString(QStringLiteral("nm:")));
     CHECK_FALSE(FieldId::fromString(QStringLiteral("name")));
     CHECK(FieldId::ofObject(3) < FieldId::ofObject(4));

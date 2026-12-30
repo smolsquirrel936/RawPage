@@ -24,6 +24,7 @@
 
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -304,6 +305,31 @@ TEST_CASE("the reader resolves identity inheritance and the form defaults", "[fo
     CHECK(direct.widgets.empty());   // no /Subtype /Widget: a field nothing draws
     REQUIRE(reading.pages.size() == 1);
     CHECK(reading.pages.front().size() == 1);
+}
+
+TEST_CASE("a direct field inside a direct node takes an identity of its own", "[formmodel][formreader][9][9-A-16]")
+{
+    // Stage 9 guide I-06, the soak of 2026-12-30: 4 holds a direct node at its /Kids position 0, whose own direct kid
+    // sits at position 1 -- and 4's own direct field sits at position 1 too. With the holder and one index, both were
+    // `direct:4:1`; the path tells them apart, and a field of /Fields at that position besides.
+    const FormModel::Reading reading = readForm(
+        [](tests::TinyPdf& pdf) {
+            pdf.add("<< /T (top) /Kids [ << /T (inner) /Kids [ << /T (a) /FT /Tx >> << /T (b) /FT /Tx >> ] >> << /T (c) /FT /Tx >> ] >>");
+        },
+        "<< /Fields [ << /T (d) /FT /Tx >> 4 0 R ] >>");
+    REQUIRE(reading.fields.size() == 4);
+    CHECK(reading.fields[0].id == core::FieldId::ofDirect(0, 0));
+    CHECK(reading.fields[1].name == QStringLiteral("top.inner.a"));
+    CHECK(reading.fields[1].id == core::FieldId::ofDirect(4, std::vector<int>{0, 0}));
+    CHECK(reading.fields[2].name == QStringLiteral("top.inner.b"));
+    CHECK(reading.fields[2].id == core::FieldId::ofDirect(4, std::vector<int>{0, 1}));
+    CHECK(reading.fields[2].id.toString() == QStringLiteral("direct:4:0.1"));
+    CHECK(reading.fields[3].name == QStringLiteral("top.c"));
+    CHECK(reading.fields[3].id == core::FieldId::ofDirect(4, 1));
+    std::set<core::FieldId> ids;
+    for (const core::FormField& field : reading.fields) CHECK(ids.insert(field.id).second);
+    const FormModel model = FormModel::fromReading(reading);
+    for (std::size_t index = 0; index < model.fields().size(); ++index) CHECK(model.find(model.fields()[index].id) == index);
 }
 
 TEST_CASE("the reader takes a script from a stream and counts a Next chain", "[formmodel][formreader][9]")

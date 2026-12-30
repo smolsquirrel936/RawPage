@@ -52,10 +52,15 @@ FieldId FieldId::ofObject(long long number)
 
 FieldId FieldId::ofDirect(long long holder, int position)
 {
+    return ofDirect(holder, std::vector<int>{position});
+}
+
+FieldId FieldId::ofDirect(long long holder, std::vector<int> path)
+{
     FieldId id;
     id.kind = Kind::Direct;
     id.object = holder;
-    id.position = position;
+    id.path = std::move(path);
     return id;
 }
 
@@ -71,7 +76,9 @@ bool FieldId::isValid() const noexcept
 {
     switch (kind) {
     case Kind::Object: return object > 0;
-    case Kind::Direct: return object >= 0 && position >= 0;
+    case Kind::Direct:
+        return object >= 0 && !path.empty() && path.size() <= kMaxPath
+               && std::all_of(path.begin(), path.end(), [](int index) { return index >= 0; });
     case Kind::Created: return !nm.isEmpty();
     }
     return false;
@@ -82,7 +89,7 @@ bool FieldId::operator<(const FieldId& other) const
     if (kind != other.kind) return kind < other.kind;
     switch (kind) {
     case Kind::Object: return object < other.object;
-    case Kind::Direct: return object != other.object ? object < other.object : position < other.position;
+    case Kind::Direct: return object != other.object ? object < other.object : path < other.path;
     case Kind::Created: return nm < other.nm;
     }
     return false;
@@ -92,7 +99,11 @@ QString FieldId::toString() const
 {
     switch (kind) {
     case Kind::Object: return QStringLiteral("obj:%1").arg(object);
-    case Kind::Direct: return QStringLiteral("direct:%1:%2").arg(object).arg(position);
+    case Kind::Direct: {
+        QStringList steps;
+        for (const int index : path) steps.append(QString::number(index));
+        return QStringLiteral("direct:%1:%2").arg(object).arg(steps.join(QLatin1Char('.')));
+    }
     case Kind::Created: return QStringLiteral("nm:") + nm;
     }
     return QString();
@@ -106,12 +117,19 @@ std::optional<FieldId> FieldId::fromString(const QString& text)
         if (ok && number > 0) return ofObject(number);
     } else if (text.startsWith(QLatin1String("direct:"))) {
         const QStringList parts = text.mid(7).split(QLatin1Char(':'));
-        bool okHolder = false;
-        bool okPosition = false;
         if (parts.size() == 2) {
+            bool okHolder = false;
             const long long holder = parts[0].toLongLong(&okHolder);
-            const int position = parts[1].toInt(&okPosition);
-            if (okHolder && okPosition && holder >= 0 && position >= 0) return ofDirect(holder, position);
+            const QStringList steps = parts[1].split(QLatin1Char('.'));
+            if (!okHolder || holder < 0 || steps.size() > static_cast<qsizetype>(kMaxPath)) return std::nullopt;
+            std::vector<int> path;
+            for (const QString& step : steps) {
+                bool okStep = false;
+                const int index = step.toInt(&okStep);
+                if (!okStep || index < 0) return std::nullopt;
+                path.push_back(index);
+            }
+            return ofDirect(holder, std::move(path));
         }
     } else if (text.startsWith(QLatin1String("nm:")) && text.size() > 3) {
         return ofCreated(text.mid(3));

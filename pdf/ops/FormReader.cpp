@@ -560,8 +560,8 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
     // DEPTH FIRST, IN ORDER: a stack of pending nodes, pushed in reverse so the first kid is read first.
     struct Pending {
         CosObject value;          // a reference or a direct dictionary
-        long long holder = 0;     // the object whose /Kids holds it; 0 for /Fields
-        int position = 0;
+        long long holder = 0;     // the nearest indirect object whose /Kids holds it, through direct nodes; 0 for /Fields
+        std::vector<int> path;    // its index there, then in each direct node's /Kids below it (`FieldId::path`)
         int depth = 0;
         Inherited inherited;
         QStringList names;
@@ -569,7 +569,7 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
     std::vector<Pending> pending;
     const std::vector<CosObject>& roots = fields->object.items();
     for (std::size_t i = roots.size(); i-- > 0;)
-        pending.push_back(Pending{roots[i], 0, static_cast<int>(i), 0, Inherited{}, {}});
+        pending.push_back(Pending{roots[i], 0, {static_cast<int>(i)}, 0, Inherited{}, {}});
 
     std::set<long long> visited;
     int budget = 4 * core::FormModel::kMaxFields;   // every node and widget, so a tree of empty nodes is bounded too
@@ -616,9 +616,14 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
         }
         if (!terminal) {
             const std::vector<CosObject>& items = kids->object.items();
+            // A direct node has no number to hold its kids by: they keep its holder, and the path grows by their index
+            // (Stage 9 guide I-06 -- with the index alone, two fields took one identity).
             const long long holder = number >= 0 ? number : next.holder;
-            for (std::size_t i = items.size(); i-- > 0;)
-                pending.push_back(Pending{items[i], holder, static_cast<int>(i), next.depth + 1, inherited, names});
+            for (std::size_t i = items.size(); i-- > 0;) {
+                std::vector<int> path = number >= 0 ? std::vector<int>{} : next.path;
+                path.push_back(static_cast<int>(i));
+                pending.push_back(Pending{items[i], holder, std::move(path), next.depth + 1, inherited, names});
+            }
             continue;
         }
 
@@ -627,7 +632,7 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
             break;
         }
         core::FormField field;
-        field.id = number >= 0 ? core::FieldId::ofObject(number) : core::FieldId::ofDirect(next.holder, next.position);
+        field.id = number >= 0 ? core::FieldId::ofObject(number) : core::FieldId::ofDirect(next.holder, next.path);
         field.name = names.join(QLatin1Char('.'));
         field.partialName = partial;
         if (const auto& ft = inherited.get("FT"); ft && ft->object.isName()) field.ft = nameText(ft->object);

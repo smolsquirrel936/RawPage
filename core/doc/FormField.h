@@ -86,19 +86,28 @@ struct FieldId {
     enum class Kind : std::uint8_t { Object, Direct, Created };
 
     Kind kind = Kind::Object;
-    long long object = -1;   // Object: the field's own number. Direct: the object whose /Kids (or the /Fields array's
-                             // document, 0) holds it ...
-    int position = -1;       // ... Direct: and its index there
+    long long object = -1;   // Object: the field's own number. Direct: the nearest INDIRECT object above it whose
+                             // /Kids holds it, or a direct node that does (the /Fields array's document, 0) ...
+    std::vector<int> path;   // ... Direct: and the way down from there -- its index in that /Kids, then in each
+                             // direct node's /Kids below it. One index when the holder's own /Kids holds it.
     QString nm;              // Created
+
+    // A direct field's path is at most this long: `FormModel::kMaxDepth` levels, and the /Fields array above them.
+    static constexpr std::size_t kMaxPath = 33;
 
     static FieldId ofObject(long long number);
     static FieldId ofDirect(long long holder, int position);
+    static FieldId ofDirect(long long holder, std::vector<int> path);
     static FieldId ofCreated(const QString& nm);
 
     bool isValid() const noexcept;
     bool operator==(const FieldId&) const = default;
     bool operator<(const FieldId& other) const;
-    // `obj:12`, `direct:7:2`, `nm:<nm>` -- stable text for a journal line and a log.
+    // `obj:12`, `direct:7:2`, `direct:7:2.0.5`, `nm:<nm>` -- stable text for a journal line and a log.
+    //
+    // WHY A PATH (the soak of 2026-12-30, Stage 9 guide I-06): with the holder and ONE index, a field held directly in
+    // a direct node took its holder's number and its own index there -- so `direct:23:24` named both object 23's
+    // 25th kid and the 25th kid of a direct node inside it, two fields with one identity.
     QString toString() const;
     static std::optional<FieldId> fromString(const QString& text);
 };
