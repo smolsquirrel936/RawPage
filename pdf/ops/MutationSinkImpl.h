@@ -444,6 +444,8 @@ public:
     // --- Form fields' values (Stage 9 T5) -- see `setFieldValues` in `core/backend.h` and the header -------------------------
     core::Status setFieldValues(const std::vector<core::FormField>& fields) override;
     bool hasFieldChanges() const noexcept { return !fieldValues_.empty(); }
+    // Stage 9 T9 (D9-20): see `setFormClearsOnOpen` in `core/backend.h`. Held only where it differs from the disk.
+    core::Status setFormClearsOnOpen(bool clear) override;
     // THE CHECK `RevisionWriter::verify` AND `adopt()` SHARE: each field the last compose wrote reads back with its `/V`, and
     // each of its widgets with its `/AS`.
     core::Status reconcileFields(cos::XrefTable& written) const;
@@ -1089,6 +1091,8 @@ private:
     // --- Form fields' values (Stage 9 T5) -- see the header ---------------------------------------------------------------
     const core::FormModel::Reading& diskForms();
     core::Status composeFieldValues(cos::ObjectDelta& delta, std::map<long long, cos::CosObject>& pending);
+    // S9 T9 (D9-20): the catalog's `/OpenAction`, where clearing the form on open differs from the disk.
+    core::Status composeOpenAction(std::map<long long, cos::CosObject>& pending);
     // One request a field's appearance build made of the compose's objects, and what it was answered.
     struct FieldObjectCall {
         enum class Kind { Shared, Stream, Reserved } kind = Kind::Shared;
@@ -1109,6 +1113,7 @@ private:
     std::map<long long, cos::CosObject> fieldOriginals_;             // each dictionary before RawPage first wrote it
     std::map<core::FieldId, FieldBuild> fieldBuilds_;                // dropped by adopt, with the book
     std::vector<FormFieldOps::Expected> composedFields_;             // what the last compose wrote
+    std::optional<bool> clearOnOpen_;                                // S9 T9: desired, only where it differs from the disk
     long long fieldBuildsMade_ = 0;
     long long fieldBuildsReused_ = 0;
     std::optional<MetadataOps::Reading> diskMetadata_;  // read lazily, dropped by adopt

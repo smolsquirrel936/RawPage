@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace rawpage::ui {
 namespace {
@@ -350,6 +351,31 @@ core::Status FormOverlay::commitChoices(std::vector<int> indices)
     return run(focused_->field, value);
 }
 
+void FormOverlay::hover(const std::optional<WidgetRef>& ref)
+{
+    if (hovered_ == ref) return;
+    const std::optional<WidgetRef> left = std::exchange(hovered_, ref);
+    if (left) emit widgetTriggered(*left, QStringLiteral("X"));
+    if (ref) emit widgetTriggered(*ref, QStringLiteral("E"));
+}
+
+void FormOverlay::press(const WidgetRef& ref)
+{
+    pressed_ = ref;
+    emit widgetTriggered(ref, QStringLiteral("D"));
+}
+
+bool FormOverlay::release(const std::optional<WidgetRef>& ref)
+{
+    if (!pressed_) return false;
+    const WidgetRef down = *std::exchange(pressed_, std::nullopt);
+    if (ref && *ref == down) {
+        emit widgetTriggered(down, QStringLiteral("U"));
+        emit widgetTriggered(down, QStringLiteral("A"));
+    }
+    return true;
+}
+
 core::Status FormOverlay::toggle(const WidgetRef& ref)
 {
     if (forms_ == nullptr || ref.field >= forms_->fields().size() || !forms_->isTabStop(ref))
@@ -378,7 +404,12 @@ core::Status FormOverlay::commitScriptValues(std::vector<core::FieldValueChange>
         const std::optional<std::size_t> index = forms_->find(change.id);
         if (!index) continue;
         const FormField& field = forms_->fields()[*index];
-        if (field.value == change.value && (!change.display || field.display == change.display)) continue;
+        // A value it holds is no change -- and asks no `fits`, so a push button's or a read-only field's properties
+        // still go (T9); properties it holds are none either.
+        if (change.value && field.value == *change.value && !change.display) change.value.reset();
+        if (!change.properties.isEmpty() && core::withProperties(field, change.properties) == field) change.properties = {};
+        if (!change.value && change.properties.isEmpty() && (!change.display || field.display == change.display)) continue;
+        if (!change.value && change.properties.isEmpty()) change.value = field.value;   // a display alone: the value it draws
         kept.push_back(std::move(change));
     }
     if (kept.empty()) return core::Status{};

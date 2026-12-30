@@ -219,12 +219,14 @@ TEST_CASE("the window registers exactly the actions it can service", "[shell]")
     // T17** (D7-9, `MainWindowLayers.cpp`): `pane.layers`, `layer.show`, `.hide`, `.lock`, `.merge`, `.properties` and the
     // minted `.create`, `.delete` and `.rename` -- `layer.flatten` stays unregistered (Q2). **Six more at Stage 7 T18**
     // (D7-48, `MainWindowTags.cpp`): `pane.tags`, `tag.retype`, `.move`, `.setLanguage`, `.orderOverlay` and the minted
-    // `.export` -- `tag.autoTag` and `tag.markArtifact` stay unregistered (Q2). 401 ids are declared.
+    // `.export` -- `tag.autoTag` and `tag.markArtifact` stay unregistered (Q2). 405 ids are declared (re-counted from `core/cmd/ActionId.def` at Stage 9 T9; 401 was stale by then).
     //
     // The count is asserted as well as the names on purpose: a name-only check stays green when a
     // forty-ninth registration is added by accident, and "the window registers exactly what it can
     // service" is a claim about the whole set rather than about four members of it.
-    CHECK(fixture.actions.registeredCount() == 262);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 264);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+                                                       // +2 at S9 T9 (`MainWindowFormActions.cpp`: `form.reset`, declared since
+                                                       //   Stage 1, and the minted `form.clearOnOpen`, D9-20);
                                                        // +8 at S9 T6 (`MainWindowForms.cpp`: the six *Forms -- Fill*
                                                        //   commands, `form.highlightFields` and `pane.fields`, D9-9, D9-10);
                                                        // +1 at S8 T18 (`compare.showReport`, declared since Stage 1 -- the comparison's report, D8-30);

@@ -74,5 +74,6 @@ RAWPAGE_COMMAND(SetStructureLanguageCommand, "tag.setLanguage", "core/cmd/comman
 RAWPAGE_COMMAND(EditMetadataCommand, "metadata.edit", "core/cmd/commands/MetadataCommands.h")
 RAWPAGE_COMMAND(FlattenContentCommand, "content.flatten", "core/cmd/commands/FlattenCommands.h")
 RAWPAGE_COMMAND(SetFieldValuesCommand, "form.setValues", "core/cmd/commands/FormCommands.h")
+RAWPAGE_COMMAND(SetFormOpenActionCommand, "form.setOpenAction", "core/cmd/commands/FormCommands.h")
 
 #undef RAWPAGE_COMMAND

@@ -54,15 +54,37 @@ void addValue(QByteArray& out, const FieldValue& value)
     addList(out, value.items);
 }
 
-void addActions(QByteArray& out, const FieldActions& actions)
+void hashAction(QByteArray& out, const FieldAction& action)
+{
+    addText(out, action.type);
+    addText(out, action.script);
+    addInt(out, action.chained);
+    // T9 (D9-20): what it does.
+    addText(out, QLatin1String(outlineActionKindName(action.target.kind)));
+    addInt(out, action.target.destination.pageIndex);
+    addText(out, action.target.name);
+    addText(out, action.target.file);
+    addText(out, action.target.uri);
+    addInt(out, action.target.hide ? 1 : 0);
+    addList(out, action.fields);
+    addInt(out, action.flags);
+    addInt(out, static_cast<qint64>(action.next.size()));
+    for (const FieldAction& next : action.next) hashAction(out, next);
+}
+
+void hashActions(QByteArray& out, const FieldActions& actions)
 {
     addInt(out, static_cast<qint64>(actions.size()));
     for (const auto& [trigger, action] : actions) {
         addText(out, trigger);
-        addText(out, action.type);
-        addText(out, action.script);
-        addInt(out, action.chained);
+        hashAction(out, action);
     }
+}
+
+void addColour(QByteArray& out, const std::vector<double>& colour)
+{
+    addInt(out, static_cast<qint64>(colour.size()));
+    for (const double component : colour) addReal(out, component);
 }
 
 void addId(QByteArray& out, const FieldId& id)
@@ -85,6 +107,7 @@ FormModel FormModel::fromReading(Reading reading)
     model.fields_ = std::move(reading.fields);
     model.calculationOrder_ = std::move(reading.calculationOrder);
     model.documentScripts_ = std::move(reading.documentScripts);
+    model.openAction_ = std::move(reading.openAction);
     model.tabs_ = std::move(reading.tabs);
     model.pages_ = std::move(reading.pages);
     model.pages_.resize(model.tabs_.size());
@@ -531,9 +554,12 @@ QByteArray FormModel::digest() const
             addInt(buffer, widget.annotationFlags);
             addInt(buffer, widget.appearance ? 1 : 0);
             addText(buffer, widget.nm);
-            addActions(buffer, widget.actions);
+            hashActions(buffer, widget.actions);
+            // T9 (D9-4): what a script's colours change.
+            addColour(buffer, widget.look.border);
+            addColour(buffer, widget.look.background);
         }
-        addActions(buffer, field.actions);
+        hashActions(buffer, field.actions);
         addList(buffer, field.inherited);
         addInt(buffer, field.display ? 1 : 0);   // T5: what RawPage drew, or the file's own appearance
         if (field.display) addText(buffer, *field.display);
@@ -556,6 +582,8 @@ QByteArray FormModel::digest() const
     addText(buffer, da_);
     addInt(buffer, quadding_);
     addList(buffer, resourceFonts_);
+    addInt(buffer, openAction_ ? 1 : 0);   // T9 (D9-20)
+    if (openAction_) hashAction(buffer, *openAction_);
     return QCryptographicHash::hash(buffer, QCryptographicHash::Sha256);
 }
 

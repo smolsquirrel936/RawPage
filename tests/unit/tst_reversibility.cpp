@@ -725,10 +725,33 @@ const Generators& registeredGenerators()
                  default:
                      continue;
                  }
-                 if (!core::SetFieldValuesCommand::fits(field, change.value)) continue;
+                 if (!core::SetFieldValuesCommand::fits(field, *change.value)) continue;
                  changes.push_back(std::move(change));
              }
+             // Stage 9 T9 (D9-4): and the same fields' PROPERTIES alone -- hidden, read-only, a fill colour that has each
+             // drawn again -- in a second command: `/F`, `/Ff` and `/MK` written and put back.
+             std::vector<core::FieldValueChange> properties;
+             for (const core::FieldValueChange& change : changes) {
+                 core::FieldValueChange set;
+                 set.id = change.id;
+                 set.properties.visibility = 1;
+                 set.properties.readOnly = true;
+                 set.properties.fillColour = QStringLiteral("RGB 1 1 0.5");
+                 properties.push_back(std::move(set));
+             }
              if (!changes.empty()) out.push_back(std::make_unique<core::SetFieldValuesCommand>(std::move(changes)));
+             if (!properties.empty()) out.push_back(std::make_unique<core::SetFieldValuesCommand>(std::move(properties)));
+             return out;
+         }},
+        // Stage 9 T9 (D9-20): the form cleared when the document opens turned over -- on a document that does not, on; on
+        // one that does, off -- once per file, on its first page.
+        {"form.setOpenAction",
+         [](const core::Document& document, int page) {
+             std::vector<std::unique_ptr<Command>> out;
+             if (page != 0 || !document.forms().hasForm() || !document.forms().status()
+                 || !document.permissions().may(core::Operation::FillForm))
+                 return out;
+             out.push_back(std::make_unique<core::SetFormOpenActionCommand>(!document.forms().clearsOnOpen()));
              return out;
          }},
         {"bates.remove",
@@ -1439,7 +1462,8 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
                                                                           "watermark.remove", "layer.create", "layer.delete",
                                                                           "layer.merge", "layer.setProperties", "tag.retype",
                                                                           "tag.move", "tag.setLanguage", "metadata.edit",
-                                                                          "content.flatten", "form.setValues"});
+                                                                          "content.flatten", "form.setValues",
+                                                                          "form.setOpenAction"});
     }
 }
 
@@ -1447,7 +1471,7 @@ TEST_CASE("reversibility harness fails a command whose revert lies", "[cmd][reve
 // A-43 -- reversibility over the corpus
 // ==========================================================================================
 
-TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand][revert:EditMetadataCommand][revert:FlattenContentCommand][revert:SetFieldValuesCommand]")
+TEST_CASE("reversibility of every registered command over every editable corpus file", "[cmd][reversibility][revert:RotatePageCommand][revert:AddAnnotationCommand][revert:DeleteAnnotationCommand][revert:EditAnnotationCommand][revert:MoveAnnotationCommand][revert:SetAnnotationAppearanceCommand][revert:LockAnnotationCommand][revert:ReplyToAnnotationCommand][revert:SetAnnotationStatusCommand][revert:AddAttachmentCommand][revert:DeleteAttachmentCommand][revert:ImportAnnotationsCommand][revert:MovePagesCommand][revert:DeletePagesCommand][revert:DuplicatePagesCommand][revert:InsertPagesCommand][revert:ReplacePagesCommand][revert:CropPagesCommand][revert:ResizePagesCommand][revert:RenumberPagesCommand][revert:SetEmbeddedThumbnailsCommand][revert:CreateBookmarkCommand][revert:EditBookmarkCommand][revert:DeleteBookmarkCommand][revert:ReparentBookmarkCommand][revert:SetBookmarkTargetCommand][revert:GenerateBookmarksCommand][revert:CreateDestinationCommand][revert:RenameDestinationCommand][revert:DeleteDestinationCommand][revert:ApplyHeaderFooterCommand][revert:RemoveHeaderFooterCommand][revert:ApplyBatesCommand][revert:RemoveBatesCommand][revert:ApplyWatermarkCommand][revert:RemoveWatermarkCommand][revert:CreateLayerCommand][revert:DeleteLayerCommand][revert:MergeLayersCommand][revert:SetLayerPropertiesCommand][revert:RetagElementCommand][revert:MoveStructureElementCommand][revert:SetStructureLanguageCommand][revert:EditMetadataCommand][revert:FlattenContentCommand][revert:SetFieldValuesCommand][revert:SetFormOpenActionCommand]")
 {
     const std::vector<std::string> missing = missingGenerators(registeredGenerators());
     INFO("registered type ids with no generator: " << missing.size());

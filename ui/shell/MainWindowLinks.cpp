@@ -204,11 +204,17 @@ core::Status MainWindow::followLink(DocumentWindow* document, const core::Annota
     const core::AnnotationStore* store = overlay != nullptr ? overlay->store() : nullptr;
     const std::optional<std::size_t> index = store != nullptr ? store->find(id) : std::nullopt;
     if (!index) return notSaid("links.follow.noTarget");
+    return followAction(document, store->at(*index).action);
+}
+
+core::Status MainWindow::followAction(DocumentWindow* document, const core::OutlineAction& action)
+{
+    if (document == nullptr) return notSaid("error.command.noSink");
     // The table a name is looked up in NOW: the model's, where the tab has a journal.
     const core::Destinations* table = document->journal() != nullptr ? &document->journal()->document().destinations()
                                                                      : services_.backend.destinations(document->handle());
     const core::Destinations none;
-    const LinkFollow step = core::followLink(store->at(*index).action, table != nullptr ? *table : none, document->pageCount());
+    const LinkFollow step = core::followLink(action, table != nullptr ? *table : none, document->pageCount());
     lastLinkFollow_ = step;
     const auto say = [this](const QString& text) {
         if (status_) status_->setMessage(text);

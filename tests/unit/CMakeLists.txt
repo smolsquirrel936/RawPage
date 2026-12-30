@@ -301,6 +301,7 @@ add_executable(rawpage_tests
     tst_formmodel.cpp             # Stage 9 T3  -- Stage 9 guide A-12's doubles, A-13's bounds (D9-2): assess, and FormReader
     tst_formpipeline.cpp          # Stage 9 T3  -- Stage 9 guide A-16: fuzz_form_pipeline's body replayed, and its controls
     tst_formfill.cpp              # Stage 9 T5  -- Stage 9 guide A-28's COS half, A-29, A-31's walls, A-34's one step, A-36
+    tst_formactions.cpp           # Stage 9 T9  -- Stage 9 guide A-63's reader and planner halves, A-66, A-67, A-68; D9-4's properties
     tst_formentry.cpp             # Stage 9 T6  -- Stage 9 guide A-43's core half, A-46's values (D9-11): auto-complete, input
 
     # THE PARSER ITSELF, compiled in rather than linked from the executable.

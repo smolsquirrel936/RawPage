@@ -1360,6 +1360,10 @@
         <translation>Reset</translation>
     </message>
     <message>
+        <source>action.form.clearOnOpen</source>
+        <translation>Clear Form on Open</translation>
+    </message>
+    <message>
         <source>action.form.flatten</source>
         <translation>Flatten</translation>
     </message>
@@ -4022,6 +4026,14 @@
         <translation>The value of the password field %1 is never saved in the file.</translation>
     </message>
     <message>
+        <source>error.form.openActionUnchanged</source>
+        <translation>The document already does this when it opens.</translation>
+    </message>
+    <message>
+        <source>error.form.openActionUnreadable</source>
+        <translation>The document's open action could not be read (object %1).</translation>
+    </message>
+    <message>
         <source>error.form.badValue</source>
         <translation>This value cannot be filled in (%1).</translation>
     </message>
@@ -6201,6 +6213,14 @@
     <message>
         <source>command.form.setValues</source>
         <translation>Fill %1 fields</translation>
+    </message>
+    <message>
+        <source>command.form.clearOnOpen</source>
+        <translation>Clear the Form When It Opens</translation>
+    </message>
+    <message>
+        <source>command.form.keepOnOpen</source>
+        <translation>Keep the Form's Values When It Opens</translation>
     </message>
 </context>
 <context>
@@ -11154,6 +11174,75 @@
     <message>
         <source>forms.calc.refusedTitle</source>
         <translation>The value was not accepted</translation>
+    </message>
+    <message>
+        <source>forms.action.notRun</source>
+        <translation>%1: the %2 action of %3 was not run. RawPage does not carry it out.</translation>
+    </message>
+    <message>
+        <source>forms.action.namedUnmapped</source>
+        <translation>%1: %2 asked for the menu command “%3”, which RawPage does not run.</translation>
+    </message>
+    <message>
+        <source>forms.submit.title</source>
+        <translation>Submit Form</translation>
+    </message>
+    <message>
+        <source>forms.submit.missing</source>
+        <translation>The form was not submitted. These required fields are empty:
+%1</translation>
+    </message>
+    <message>
+        <source>forms.submit.offer</source>
+        <translation>This form would send its data to %1. RawPage sends nothing; you can save the data it would send, as %2, instead.</translation>
+    </message>
+    <message>
+        <source>forms.submit.offerPdf</source>
+        <translation>This form would send the whole document to %1. RawPage sends nothing; you can save a copy of the document instead.</translation>
+    </message>
+    <message>
+        <source>forms.submit.html</source>
+        <translation>The form asks for HTML form encoding, which has no file of its own: the data is saved as XFDF.</translation>
+    </message>
+    <message>
+        <source>forms.submit.noAddress</source>
+        <translation>an address the form does not give</translation>
+    </message>
+    <message>
+        <source>forms.submit.save</source>
+        <translation>Save Data…</translation>
+    </message>
+    <message>
+        <source>forms.submit.saveCopy</source>
+        <translation>Save a Copy…</translation>
+    </message>
+    <message>
+        <source>forms.submit.saved</source>
+        <translation>%1 field(s) saved to %2. Nothing was sent.</translation>
+    </message>
+    <message>
+        <source>forms.submit.filter</source>
+        <translation>Form data (*.fdf *.xfdf)</translation>
+    </message>
+    <message>
+        <source>forms.submit.notOffered</source>
+        <translation>The form's Submit sent nothing: there is no one to save its data.</translation>
+    </message>
+    <message>
+        <source>forms.reset.title</source>
+        <translation>Reset Form</translation>
+    </message>
+    <message>
+        <source>forms.reset.prompt</source>
+        <translation>The ticked fields go back to their default values.</translation>
+    </message>
+    <message>
+        <source>forms.reset.column</source>
+        <translation>Field</translation>
+    </message>
+    <message>
+        <source>forms.reset.done</source>
+        <translation>Reset %1 field(s).</translation>
     </message>
 </context>
 <context>

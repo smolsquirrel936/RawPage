@@ -40,7 +40,9 @@ add_library(rawpage_ui STATIC
     shell/MainWindowLayers.cpp      # Stage 7 T17 -- the Layers pane's commands and its eye (D7-9)
     shell/MainWindowTags.cpp        # Stage 7 T18 -- the Tags pane's commands, its order overlay and the export (D7-48)
     shell/MainWindowForms.cpp       # Stage 9 T6 -- the Forms -- Fill commands, the Fields pane, the form's message bar
+    shell/MainWindowFormActions.cpp # Stage 9 T9 -- a form's actions the shell takes, Reset, Clear Form on Open
     shell/DocumentWindowScripts.cpp # Stage 9 T7 -- a document's form scripts: at open, a button's press, the answers
+    shell/DocumentWindowActions.cpp # Stage 9 T9 -- a form's actions: each trigger's steps in order (D9-20)
     shell/MainWindowMetadata.cpp    # Stage 8 T5 -- Document Properties' command and Revert (D8-8, D8-10)
     shell/MainWindowOptimize.cpp    # Stage 8 T9 -- save.optimize and save.reduceSize: the copy, its run, its bar (D8-17)
     shell/MainWindowConformance.cpp # Stage 8 T10 -- save.checkConformance: the report, its check, a row to its page (D8-18)
@@ -389,6 +391,8 @@ add_library(rawpage_ui STATIC
     dialogs/DocumentPropertiesDialog.cpp
     dialogs/FlattenDialog.h            # S8 T6 (D8-11): what save.flatten asks
     dialogs/FlattenDialog.cpp
+    dialogs/ResetFormDialog.h       # Stage 9 T9: which fields a reset sets back (D9-20)
+    dialogs/ResetFormDialog.cpp
     dialogs/OptimizerDialog.h          # S8 T9 (D8-17): what save.optimize asks, the audit and the estimate
     dialogs/OptimizerDialog.cpp
     dialogs/DialogSizer.h              # S8 guide I-33: a dialog opens at its content's size, capped to its screen

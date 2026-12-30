@@ -609,6 +609,8 @@ core::Result<cos::ObjectDelta> MutationSinkImpl::delta()
     if (core::Status fields = composeFlattenedFields(pageDictionaries); !fields) return fields.error();
     // S9 T5 (D9-4, D9-7): the fields' values AFTER the flattened fields -- from what that step left in a dictionary both touch.
     if (core::Status values = composeFieldValues(delta, pageDictionaries); !values) return values.error();
+    // S9 T9 (D9-20): the open action, over whatever the repair left in the catalog.
+    if (core::Status open = composeOpenAction(pageDictionaries); !open) return open.error();
     composeMerges(delta, pageDictionaries);   // S8 guide I-02: last, so no step above writes a merged group back
 
     std::set<long long> reserved;   // S7 T2: a new page is DEFINED at the number its compose reserved
@@ -2144,6 +2146,7 @@ core::Status MutationSinkImpl::adopt(std::string_view bytes)
         else diskDisplay_.erase(id);
     }
     fieldValues_.clear();
+    clearOnOpen_.reset();   // S9 T9: what was asked for is the disk's now
     diskForms_.reset();
     fieldBuilds_.clear();
     composedFields_.clear();
@@ -6066,10 +6069,11 @@ core::Status MutationSinkImpl::setFieldValues(const std::vector<core::FormField>
     // EVERYTHING VALIDATED FIRST, so a refusal changes nothing.
     for (const core::FormField& field : fields) {
         if (field.id.kind != core::FieldId::Kind::Object) return refused("error.form.fieldNotWritable", field.name);
-        if (field.isPassword()) return refused("error.form.passwordNotStored", field.name);   // D9-5
         const auto found = std::find_if(disk.fields.begin(), disk.fields.end(),
                                         [&field](const core::FormField& read) { return read.id == field.id; });
         if (found == disk.fields.end()) return refused("error.form.noField", field.name);
+        // D9-5: a password field's value is never written, nor drawn; what a script sets of it besides (T9) is.
+        if (field.isPassword() && (field.value != found->value || field.display)) return refused("error.form.passwordNotStored", field.name);
         for (const core::FieldWidget& widget : field.widgets) {
             if (widget.object < 0) return refused("error.form.fieldNotWritable", field.name);
         }
@@ -6095,7 +6099,9 @@ core::Status MutationSinkImpl::setFieldValues(const std::vector<core::FormField>
         for (const core::FieldWidget& widget : field.widgets) keep(widget.object);
         const auto shown = diskDisplay_.find(field.id);
         const std::optional<QString> written = shown != diskDisplay_.end() ? std::optional<QString>(shown->second) : std::nullopt;
-        if (field.value == onDisk[i]->value && field.display == written) fieldValues_.erase(field.id);
+        // Back to the file's own when its value, its display and -- since T9 (D9-4) -- its properties are the file's.
+        if (field.value == onDisk[i]->value && field.display == written && FormFieldOps::sameProperties(field, *onDisk[i]))
+            fieldValues_.erase(field.id);
         else fieldValues_.insert_or_assign(field.id, field);
     }
     return core::Status{};
@@ -6184,6 +6190,21 @@ core::Status MutationSinkImpl::composeFieldValues(cos::ObjectDelta& delta, std::
         return withoutSpans(fetched.value().object);
     };
     const auto gone = [](long long number) { return sinkError(core::ErrorCode::Corrupted, "error.form.fieldGone", number); };
+    // T9 (D9-4): each of the field's objects with the properties it does not hold as the file does.
+    const core::FormModel::Reading& disk = diskForms();
+    const auto withProperties = [&](const core::FormField& field) -> core::Status {
+        const auto read = std::find_if(disk.fields.begin(), disk.fields.end(), [&field](const core::FormField& f) { return f.id == field.id; });
+        if (read == disk.fields.end()) return gone(field.id.object);
+        if (FormFieldOps::sameProperties(field, *read)) return core::Status{};
+        std::set<long long> objects{field.id.object};
+        for (const core::FieldWidget& widget : field.widgets) objects.insert(widget.object);
+        for (const long long n : objects) {
+            std::optional<cos::CosObject> now = current(n);
+            if (!now) return gone(n);
+            written.insert_or_assign(n, FormFieldOps::withProperties(*now, n, field, *read, current));
+        }
+        return core::Status{};
+    };
     std::vector<cos::CosObject::Entry> fonts;
     for (const auto& [id, field] : fieldValues_) {
         const long long number = id.object;
@@ -6212,6 +6233,7 @@ core::Status MutationSinkImpl::composeFieldValues(cos::ObjectDelta& delta, std::
                 const cos::CosObject* state = fieldOriginals_.at(widget.object).find("AS");
                 expected.states.emplace_back(widget.object, state != nullptr ? std::optional<cos::CosObject>(*state) : std::nullopt);
             }
+            if (core::Status properties = withProperties(field); !properties) return properties;
             composedFields_.push_back(std::move(expected));
             continue;
         }
@@ -6242,6 +6264,7 @@ core::Status MutationSinkImpl::composeFieldValues(cos::ObjectDelta& delta, std::
         auto valued = FormFieldOps::valued(*now, field, da);
         if (!valued) return valued.error();
         written.insert_or_assign(number, std::move(valued).value());
+        if (core::Status properties = withProperties(field); !properties) return properties;
         expected.value = FormFieldOps::valueObject(field.value);
         composedFields_.push_back(std::move(expected));
     }
@@ -6260,6 +6283,87 @@ core::Status MutationSinkImpl::composeFieldValues(cos::ObjectDelta& delta, std::
 core::Status MutationSinkImpl::reconcileFields(cos::XrefTable& written) const
 {
     return FormFieldOps::reconcile(written, composedFields_);
+}
+
+// ==========================================================================================
+// Clear the form when the document opens (Stage 9 T9, D9-20) -- see `setFormClearsOnOpen` in core/backend.h
+// ==========================================================================================
+
+core::Status MutationSinkImpl::setFormClearsOnOpen(bool clear)
+{
+    const core::FormModel::Reading& disk = diskForms();
+    if (!disk.present) return sinkError(core::ErrorCode::InvalidArgument, "error.form.noForm", -1);
+    const bool onDisk = disk.openAction && disk.openAction->type == QLatin1String("ResetForm");
+    if (clear == onDisk) clearOnOpen_.reset();
+    else clearOnOpen_ = clear;
+    return core::Status{};
+}
+
+core::Status MutationSinkImpl::composeOpenAction(std::map<long long, cos::CosObject>& pending)
+{
+    if (!clearOnOpen_) return core::Status{};
+    const cos::CosObject& root = table_.trailer().get("Root");
+    if (!root.isReference()) return sinkError(core::ErrorCode::Corrupted, "error.form.noForm", -1);
+    const long long number = root.reference().number;
+    cos::CosObject catalog;
+    if (const auto held = pending.find(number); held != pending.end()) {
+        catalog = held->second;
+    } else {
+        auto fetched = table_.fetch(number);
+        if (!fetched || !fetched.value().object.isDictionary()) return sinkError(core::ErrorCode::Corrupted, "error.form.noForm", number);
+        catalog = withoutSpans(fetched.value().object);
+    }
+    const cos::CosObject* old = catalog.find("OpenAction");
+    const auto resolved = [this](const cos::CosObject& value) -> std::optional<cos::CosObject> {
+        if (!value.isReference()) return value;
+        auto fetched = table_.fetch(value.reference().number);
+        if (!fetched) return std::nullopt;
+        return withoutSpans(fetched.value().object);
+    };
+    if (*clearOnOpen_) {
+        // A ResetForm of every field, then whatever the document opened with -- a destination array as a GoTo.
+        std::vector<cos::CosObject::Entry> reset{{"Type", cos::CosObject::makeName("Action")},
+                                                 {"S", cos::CosObject::makeName("ResetForm")}};
+        if (old != nullptr) {
+            const std::optional<cos::CosObject> value = resolved(*old);
+            if (value && value->isArray()) {
+                reset.push_back({"Next", cos::CosObject::makeDictionary({{"Type", cos::CosObject::makeName("Action")},
+                                                                        {"S", cos::CosObject::makeName("GoTo")},
+                                                                        {"D", *old}})});
+            } else if (value && value->isDictionary()) {
+                reset.push_back({"Next", *old});
+            }
+        }
+        catalog = AnnotationOps::withEntry(catalog, "OpenAction", cos::CosObject::makeDictionary(std::move(reset)));
+    } else {
+        // The ResetForm taken away: what followed it opens the document now.
+        const std::optional<cos::CosObject> action = old != nullptr ? resolved(*old) : std::nullopt;
+        const cos::CosObject* next = action && action->isDictionary() ? action->find("Next") : nullptr;
+        std::vector<cos::CosObject> chain;
+        if (next != nullptr) {
+            if (next->isArray()) chain = next->items();
+            else chain.push_back(*next);
+        }
+        if (chain.empty()) {
+            catalog = catalog.has("OpenAction") ? AnnotationOps::withoutEntry(catalog, "OpenAction") : catalog;
+        } else if (chain.size() == 1) {
+            catalog = AnnotationOps::withEntry(catalog, "OpenAction", chain.front());
+        } else {
+            // The first, with its own /Next and then the rest after it -- the order they ran in (ISO 32000-1 §12.6.2).
+            std::optional<cos::CosObject> first = resolved(chain.front());
+            if (!first || !first->isDictionary()) return sinkError(core::ErrorCode::Corrupted, "error.form.openActionUnreadable", number);
+            std::vector<cos::CosObject> rest;
+            if (const cos::CosObject* own = first->find("Next")) {
+                if (own->isArray()) rest = own->items();
+                else rest.push_back(*own);
+            }
+            rest.insert(rest.end(), chain.begin() + 1, chain.end());
+            catalog = AnnotationOps::withEntry(catalog, "OpenAction",
+                                               AnnotationOps::withEntry(*first, "Next", cos::CosObject::makeArray(std::move(rest))));
+        }
+    }
+    pending.insert_or_assign(number, std::move(catalog));
+    return core::Status{};
 }
 
 } // namespace rawpage::pdf::ops

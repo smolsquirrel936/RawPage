@@ -11,6 +11,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <set>
 #include <utility>
@@ -933,7 +934,25 @@ QByteArray XfdfCodec::write(const Fdf& exchange)
 {
     Writer w;
     w.out += QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xfdf xmlns=\"") + kXfdfNamespace
-             + QStringLiteral("\" xmlns:rp=\"") + QLatin1String(kRawPageNamespace) + QStringLiteral("\" xml:space=\"preserve\">\n<annots>\n");
+             + QStringLiteral("\" xmlns:rp=\"") + QLatin1String(kRawPageNamespace) + QStringLiteral("\" xml:space=\"preserve\">\n");
+    // Stage 9 T9 (D9-21): the form's data, nested by name part as Acrobat writes it -- and `<annots>` only where there are
+    // comments, or nothing else.
+    if (!exchange.fields.empty()) {
+        const std::function<void(const FdfFieldNode&)> node = [&node, &w](const FdfFieldNode& n) {
+            w.out += QStringLiteral("<field name=\"") + escapeAttribute(n.part) + QStringLiteral("\">\n");
+            for (const FdfFieldNode& kid : n.kids) node(kid);
+            if (n.value && !n.value->isAbsent()) {
+                for (const QString& item : n.value->items)
+                    w.out += QStringLiteral("<value>") + escapeText(item) + QStringLiteral("</value>\n");
+            }
+            w.out += QStringLiteral("</field>\n");
+        };
+        w.out += QStringLiteral("<fields>\n");
+        for (const FdfFieldNode& root : fdfFieldTree(exchange.fields)) node(root);
+        w.out += QStringLiteral("</fields>\n");
+    }
+    const bool annots = !exchange.annotations.empty() || exchange.fields.empty();
+    if (annots) w.out += QStringLiteral("<annots>\n");
     std::map<QString, const Annotation*> popupOf;
     for (const Annotation& a : exchange.annotations) {
         if (a.subtype == AnnotationSubtype::Popup && a.parent && a.parent->kind == AnnotationId::Kind::Created)
@@ -944,7 +963,7 @@ QByteArray XfdfCodec::write(const Fdf& exchange)
         const auto popup = a.popup ? popupOf.find(a.nm) : popupOf.end();
         w.annotation(a, popup == popupOf.end() ? nullptr : popup->second);
     }
-    w.out += QStringLiteral("</annots>\n");
+    if (annots) w.out += QStringLiteral("</annots>\n");
     if (!exchange.file.isEmpty()) w.out += QStringLiteral("<f href=\"") + escapeAttribute(exchange.file) + QStringLiteral("\"/>\n");
     if (!exchange.originalId.isEmpty() || !exchange.modifiedId.isEmpty()) {
         w.out += QStringLiteral("<ids original=\"") + escapeAttribute(exchange.originalId) + QStringLiteral("\" modified=\"")

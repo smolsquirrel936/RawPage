@@ -10,7 +10,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <set>
 #include <utility>
@@ -394,6 +396,30 @@ Fdf AnnotationStore::exportFdf(const std::vector<std::size_t>& items) const
         out.sources.push_back(a.id);
     }
     return out;
+}
+
+// ---- A form's data (Stage 9 T9, D9-21) -------------------------------------------------------------------------
+
+std::vector<FdfFieldNode> fdfFieldTree(const std::vector<Fdf::Field>& fields)
+{
+    std::vector<FdfFieldNode> roots;
+    for (const Fdf::Field& field : fields) {
+        const QStringList parts = field.name.split(QLatin1Char('.'));
+        std::vector<FdfFieldNode>* level = &roots;
+        for (qsizetype i = 0; i < parts.size(); ++i) {
+            auto found = std::find_if(level->begin(), level->end(), [&](const FdfFieldNode& n) { return n.part == parts[i]; });
+            if (found == level->end()) {
+                level->push_back(FdfFieldNode{parts[i], std::nullopt, {}});
+                found = std::prev(level->end());
+            }
+            if (i + 1 == parts.size()) {
+                found->value = field.value;
+            } else {
+                level = &found->kids;
+            }
+        }
+    }
+    return roots;
 }
 
 } // namespace rawpage::core

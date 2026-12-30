@@ -1180,6 +1180,11 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
         if (document == currentDocument()) showScriptBar(document);
     });
     // S9 T8 (D9-18): the form's calculations judged at open (`showCalculationBar`).
+    // S9 T9 (D9-20): an action step of a form's widget that is the shell's -- a destination, a web address, a submit, a
+    // menu command, or a kind only said.
+    connect(document, &DocumentWindow::formAction, this, [this, document](const core::FieldAction& action, const QString& where) {
+        takeFormAction(document, action, where);
+    });
     connect(document, &DocumentWindow::calculationsReported, this, [this, document] {
         if (document == currentDocument()) showCalculationBar(document);
     });
@@ -3554,6 +3559,7 @@ void MainWindow::registerActions()
     registerLayerActions();        // S7 T17
     registerTagActions();          // S7 T18
     registerFormActions();         // S9 T6
+    registerFormActionCommands();  // S9 T9
     registerOptimizeActions();     // S8 T9
     registerConformanceActions();  // S8 T10
     registerExportActions();       // S8 T12

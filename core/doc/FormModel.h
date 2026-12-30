@@ -114,6 +114,9 @@ public:
         // Stage 9 T7 (D9-16): the catalog's /Names /JavaScript, in name order, then a JavaScript /OpenAction (named
         // "OpenAction") -- what runs at open, before any field event. Read whether or not there is an /AcroForm.
         std::vector<DocumentScript> documentScripts;
+        // Stage 9 T9 (D9-20): the catalog's /OpenAction when it is an ACTION (a destination array is not), with its
+        // /Next chain -- what *clear the form when the document opens* is written as: a ResetForm first.
+        std::optional<FieldAction> openAction;
     };
 
     // Unread: refused as not assessed, like a default `Permissions`.
@@ -143,6 +146,11 @@ public:
 
     const std::vector<FieldId>& calculationOrder() const noexcept { return calculationOrder_; }
     const std::vector<DocumentScript>& documentScripts() const noexcept { return documentScripts_; }
+    // T9 (D9-20): the document's open action, and whether it clears the form -- a ResetForm first, of every field or
+    // of those it names. `setOpenAction` is `SetFormOpenActionCommand`'s, as `mutableField` is the value command's.
+    const std::optional<FieldAction>& openAction() const noexcept { return openAction_; }
+    bool clearsOnOpen() const noexcept { return openAction_ && openAction_->type == QLatin1String("ResetForm"); }
+    void setOpenAction(std::optional<FieldAction> action) { openAction_ = std::move(action); }
     int pageCount() const noexcept { return static_cast<int>(tabs_.size()); }
     QString tabs(int page) const;
     const std::vector<WidgetRef>& widgetsOn(int page) const;
@@ -199,6 +207,7 @@ private:
     std::vector<FormField> fields_;
     std::vector<FieldId> calculationOrder_;
     std::vector<DocumentScript> documentScripts_;
+    std::optional<FieldAction> openAction_;
     std::vector<QString> tabs_;
     std::vector<std::vector<WidgetRef>> pages_;
     bool needAppearances_ = false;

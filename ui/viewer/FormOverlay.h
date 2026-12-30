@@ -176,6 +176,16 @@ public:
     // Where the field's first widget Tab would stop at is (or its first widget), for the Fields pane: nullopt for none.
     std::optional<core::WidgetRef> firstWidgetOf(const core::FieldId& id) const;
 
+    // ---- S9 T9 (D9-20): THE MOUSE'S TRIGGERS, said as `widgetTriggered` -- run by the window -------------------------
+    // The pointer is over `ref` now, or over no widget: Mouse Exit (`X`) of the one it left, then Mouse Enter (`E`) of
+    // the one it entered, each once. Any pane may say it: one pointer, one widget under it.
+    void hover(const std::optional<core::WidgetRef>& ref);
+    const std::optional<core::WidgetRef>& hovered() const noexcept { return hovered_; }
+    // The button went down on `ref` (`D`); and came up -- over `ref`, or over nothing: Mouse Up (`U`) and the widget's
+    // activation (`A`), each once, only over the widget it went down on. True when a press was the overlay's.
+    void press(const core::WidgetRef& ref);
+    bool release(const std::optional<core::WidgetRef>& ref);
+
     // ---- Commits: each one SetFieldValuesCommand through the runner (D9-4) -------------------------------------------
     // Text into the focused text field or combo box; the choices of the focused list box; a press of a check box or
     // radio button widget. A value equal to the field's makes no command and succeeds. A PASSWORD is kept here for the
@@ -236,9 +246,11 @@ signals:
     void committedText(const core::FormField& field, const QString& text);   // D9-11: what auto-complete may record
     // S9 T8: a commit the window took was answered: an editor still on the field opens on what it now holds.
     void valueSettled(const core::FieldId& id);
-    // S9 T7: a push button was pressed -- a click or `Space` on it. What it runs (its Mouse Up and activation scripts) is
-    // the window's: the overlay neither holds nor runs a script.
+    // S9 T7: a push button was pressed with `Space`. What it runs (its Mouse Up and activation actions) is the window's:
+    // the overlay neither holds nor runs a script. A CLICK is `widgetTriggered`'s since T9.
     void buttonPressed(const core::WidgetRef& ref);
+    // S9 T9 (D9-20): a widget's trigger -- `E`, `X`, `D`, `U` or `A` -- for the window to run its actions.
+    void widgetTriggered(const core::WidgetRef& ref, const QString& trigger);
 
 private:
     core::Status run(std::size_t field, core::FieldValue value);
@@ -255,6 +267,8 @@ private:
     Keystroker keystroker_;
     Display display_;
     std::optional<core::WidgetRef> focused_;
+    std::optional<core::WidgetRef> hovered_;   // S9 T9
+    std::optional<core::WidgetRef> pressed_;   // S9 T9
     const void* host_ = nullptr;
     core::Revision revision_;
     std::map<core::FieldId, QString> passwords_;   // D9-5: this session's, never written

@@ -398,6 +398,20 @@ public:
     bool scriptsStopped() const noexcept { return scriptsStopped_; }
     // A fresh runtime, the report cleared, and the document-level scripts run again (D9-13, the bar's button).
     void runScriptsAgain();
+
+    // ---- THE FORM'S ACTIONS (S9 T9, D9-20; `ui/shell/DocumentWindowActions.cpp`) -------------------------------------
+    // `trigger` of the widget `ref` -- `E`, `X`, `D`, `U`, `A`, `Fo`, `Bl` -- runs its action and the action's `/Next`
+    // chain, queued behind any steps still running, ONE STEP AT A TIME: a script step's answer is taken before the next
+    // begins. ResetForm and Hide are one command each here; a destination, a web address, a submit, a menu command and
+    // the kinds only reported are `formAction`, `MainWindow`'s.
+    void runWidgetTrigger(const core::WidgetRef& ref, const QString& trigger);
+    // Reset every field, or those `names` names (`exclude`: all but them) -- ONE command; nothing to reset makes none.
+    core::Status resetForm(const QStringList& names = {}, bool exclude = false);
+    // What the steps were, in the order run, `<trigger>:<type>` -- what a case reads; and whether none is waiting.
+    const QStringList& actionsRun() const noexcept { return actionsRun_; }
+    // Lines about an action not run, said as a script's refusal is (`scriptReported`, `javascript/warnBlockedScript`).
+    void noteFormReport(const QStringList& lines) { sayReport(lines, false); }
+    bool actionsIdle() const noexcept { return actionQueue_.empty() && !actionRunning_; }
     // How many script answers this window has taken back, in this process -- a case waits on it.
     int scriptAnswersTaken() const noexcept { return scriptAnswersTaken_; }
     // S9 T8 (D9-17, D9-18): a COMMIT that runs scripts -- the field's own keystroke, validate or format, or any
@@ -505,6 +519,11 @@ signals:
     void scriptAnswered();
     // S9 T8: the form's calculations were judged at open (`calculationReport`).
     void calculationsReported();
+    // S9 T9 (D9-20): an action step that is `MainWindow`'s -- a destination, a web address, a submit, a menu command, or
+    // one only reported. `where`: the field it belongs to, or the document's title for its open action.
+    void formAction(const core::FieldAction& action, const QString& where);
+    // S9 T9: every queued action step has run.
+    void actionsDone();
 
     // S5 T5 -- the selection's copy, forwarded from `SelectionOverlay` so that the one
     // `disconnect(document, …)` `MainWindow` makes when a tab leaves it covers these too. The shell
@@ -686,6 +705,20 @@ private:
     void startScripts();
     void runDocumentScripts();
     void pressButton(const core::WidgetRef& ref);
+    // S9 T9 (`ui/shell/DocumentWindowActions.cpp`).
+    struct ActionStep {
+        core::FieldAction action;              // one step: its chain is in the queue after it
+        std::optional<core::WidgetRef> ref;    // none: the document's open action
+        QString trigger;
+        QString where;
+    };
+    std::deque<ActionStep> actionQueue_;
+    bool actionRunning_ = false;
+    QStringList actionsRun_;
+    std::optional<core::WidgetRef> lastFocused_;
+    void runNextAction();
+    void runOpenAction();
+    void trackFormFocus();
     void dispatchScript(core::forms::ScriptEvent event, const QString& source, const QString& where,
                         std::function<void(const core::forms::ScriptAnswer&)> then = {});
     void takeScriptAnswer(const core::forms::ScriptAnswer& answer, const QString& where, const QString& trigger);

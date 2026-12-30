@@ -1391,10 +1391,11 @@ void PageView::mousePressEvent(QMouseEvent* event)
             ref && forms_->isFillable() && forms_->forms()->isTabStop(*ref)) {
             if (focusFormField(*ref, false)) {
                 const core::FormField& field = forms_->forms()->fields()[ref->field];
-                // S9 T7: and presses a push button -- whose scripts the window runs (`FormOverlay::buttonPressed`).
-                if (field.type == core::FieldType::CheckBox || field.type == core::FieldType::RadioButton
-                    || field.type == core::FieldType::PushButton)
+                if (field.type == core::FieldType::CheckBox || field.type == core::FieldType::RadioButton)
                     (void)forms_->toggle(*ref);
+                // S9 T9 (D9-20): Mouse Down now, Mouse Up and the activation at the release over it -- a push button's
+                // actions run there, as in every reader, not at the press (T7's).
+                forms_->press(*ref);
                 event->accept();
                 return;
             }
@@ -1471,6 +1472,10 @@ void PageView::mouseMoveEvent(QMouseEvent* event)
         return;
     }
 
+    // S9 T9 (D9-20): the field widget under the pointer, for its Mouse Enter and Mouse Exit.
+    if (forms_ != nullptr && fillsForms() && event->buttons() == Qt::NoButton)
+        forms_->hover(forms_->widgetAt(annotationViewport(), event->pos()));
+
     // An annotation gesture in flight is the overlay's; with no button down, a hover over a note (D6-28).
     if (annotations_ != nullptr) {
         if (annotations_->move(annotationViewport(), event->pos(), event->modifiers())) {
@@ -1487,10 +1492,22 @@ void PageView::mouseMoveEvent(QMouseEvent* event)
     event->accept();
 }
 
+void PageView::leaveEvent(QEvent* event)
+{
+    if (forms_ != nullptr && forms_->hovered()) forms_->hover(std::nullopt);
+    QAbstractScrollArea::leaveEvent(event);
+}
+
 void PageView::mouseReleaseEvent(QMouseEvent* event)
 {
     if (guides_->dragging() && event->button() == Qt::LeftButton) {
         guides_->endDrag();
+        event->accept();
+        return;
+    }
+    // S9 T9 (D9-20): a press a field took -- its Mouse Up and activation when the release is over it.
+    if (forms_ != nullptr && event->button() == Qt::LeftButton
+        && forms_->release(forms_->widgetAt(annotationViewport(), event->pos()))) {
         event->accept();
         return;
     }

@@ -43,6 +43,15 @@
 // of its own (it would be shown that way anyway: D6-12). The result is ONE `ImportAnnotationsCommand` -- one undo step
 // -- and a `MergeResult` the shell shows.
 //
+// ===========================================================================================
+// A FORM'S DATA (Stage 9 T9, D9-21)
+// ===========================================================================================
+// Beside the annotations, `fields`: each field by its FULL name and its value -- what a SubmitForm action saves (D9-20)
+// and *Export Data…* writes (T10). FDF writes them as `/Fields`, nested by name part with `/T` and `/Kids`, a leaf's
+// `/V` a text string, a name or an array of them, as Acrobat writes them; XFDF as `<fields>`, each `<field name>`
+// nested the same way, each value a `<value>`. A file of fields alone writes no `/Annots` and no `<annots>`.
+// Writing only at T9; T10 reads them back.
+//
 // Pure: QtCore only, no engine, no display -- `tst_fdf` in `rawpage_tests`.
 
 #ifndef RAWPAGE_CORE_DOC_FDF_H
@@ -50,6 +59,7 @@
 
 #include "core/Result.h"
 #include "core/doc/Annotation.h"
+#include "core/doc/FormField.h"
 
 #include <QString>
 
@@ -113,7 +123,25 @@ struct Fdf {
     // attachment's bytes by (`IDocumentBackend::writeAnnotationExchange`). Empty, or parallel to `annotations`. Never
     // written to a file.
     std::vector<AnnotationId> sources;
+    // T9 (D9-21): the form's data, in the order given -- a field with no value carries an absent one, written with no
+    // `/V` (a SubmitForm's IncludeNoValueFields).
+    struct Field {
+        QString name;                     // full, its parts joined by `.`
+        FieldValue value;
+        bool operator==(const Field&) const = default;
+    };
+    std::vector<Field> fields;
 };
+
+// T9 (D9-21): a form's names as the tree both syntaxes nest them in: each node a name part, its value when it is a
+// field, its kids in the order first named. Built from `Fdf::fields`; a field whose name is also a node's prefix (`a`
+// and `a.b`) keeps both -- the node carries a value and kids, as a reader takes it.
+struct FdfFieldNode {
+    QString part;
+    std::optional<FieldValue> value;
+    std::vector<FdfFieldNode> kids;
+};
+std::vector<FdfFieldNode> fdfFieldTree(const std::vector<Fdf::Field>& fields);
 
 // The name a pop-up is given here: its parent's, and `-popup`.
 QString popupNameFor(const QString& parentName);

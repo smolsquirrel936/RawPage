@@ -490,6 +490,7 @@
             { "action": "form.importData", "size": "large" },
             { "action": "form.exportData", "size": "small" },
             { "action": "form.reset", "size": "small" },
+            { "action": "form.clearOnOpen", "size": "small" },
             { "action": "form.flatten", "size": "small" }
           ]
         }

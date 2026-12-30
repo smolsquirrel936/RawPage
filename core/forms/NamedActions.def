@@ -1,0 +1,22 @@
+// core/forms/NamedActions.def -- the Named actions a form's button may run, each the ActionId it runs. Stage 9 T9
+// (`Stage9-Forms-Plan.md` D9-20, Q3 (e)).
+//
+// A Named action (ISO 32000-1 §12.6.4.11) names a menu item: the four ISO names, and the names Acrobat's menu items
+// answer to that a page may reasonably ask for -- moving through the document, printing it, finding in it. A name NOT in
+// this table is reported, not run (`forms.action.namedUnmapped`): it may name anything Acrobat has a menu item for,
+// saving, closing, sending mail (`AcroSendMail:SendMail`). Matched exactly, as Acrobat matches it.
+//
+// RAWPAGE_NAMED_ACTION(Name as the file writes it, the ActionId enumerator)
+
+RAWPAGE_NAMED_ACTION("NextPage",    NavNextPage)
+RAWPAGE_NAMED_ACTION("PrevPage",    NavPrevPage)
+RAWPAGE_NAMED_ACTION("FirstPage",   NavFirstPage)
+RAWPAGE_NAMED_ACTION("LastPage",    NavLastPage)
+RAWPAGE_NAMED_ACTION("GoBack",      NavPrevView)
+RAWPAGE_NAMED_ACTION("GoForward",   NavNextView)
+RAWPAGE_NAMED_ACTION("Print",       FilePrint)
+RAWPAGE_NAMED_ACTION("Find",        FindFind)
+RAWPAGE_NAMED_ACTION("FindAgain",   FindNext)
+RAWPAGE_NAMED_ACTION("FullScreen",  ViewFullScreen)
+RAWPAGE_NAMED_ACTION("ZoomViewIn",  ViewZoomIn)
+RAWPAGE_NAMED_ACTION("ZoomViewOut", ViewZoomOut)

@@ -284,6 +284,22 @@ public:
     void showFormBar(DocumentWindow* document);
     void showScriptBar(DocumentWindow* document);   // S9 T7 (D9-14): what a form's script was refused
     void showCalculationBar(DocumentWindow* document);   // S9 T8 (D9-18): what the form's calculations do wrong
+    // S9 T9 (D9-20, `ui/shell/MainWindowFormActions.cpp`): an action step a form's widget ran that is the shell's -- a
+    // destination or a web address followed as a link's is (`followAction`), a menu command run by
+    // `core/forms/NamedActions.def`, a submit's data offered to save and NOTHING SENT (`submitForm`), every other kind
+    // said, not run. `where` names the field. What each did is `lastFormActions()`.
+    void takeFormAction(DocumentWindow* document, const core::FieldAction& action, const QString& where);
+    core::Status submitForm(DocumentWindow* document, const core::FieldAction& action);
+    // `form.reset` with a user: which fields (`ResetFormDialog`), every one ticked; else every field. One command.
+    core::Status resetFormFields(DocumentWindow* document);
+    struct FormActionTaken {
+        QString type;      // `/S`
+        QString outcome;   // followed, navigated, ran:<action>, saved:<path>, missing:<n>, declined, reported, refused:<key>
+        bool operator==(const FormActionTaken&) const = default;
+    };
+    const std::vector<FormActionTaken>& lastFormActions() const noexcept { return lastFormActions_; }
+    // A case's answer to a submit's save, in place of the box and the file dialog: the path to write, or none to cancel.
+    static void setSubmitAnswerForTesting(std::function<std::optional<QString>(const QString& proposed)> answer);
     // EVERY TAG COMMAND A SURFACE RUNS GOES THROUGH HERE: what it did or why not on the status bar.
     core::Status runTagCommand(DocumentWindow* document, std::unique_ptr<core::Command> command);
     // The tag tree of `document` written to `path` (D7-25), and what was written or why not on the status bar.
@@ -299,6 +315,8 @@ public:
     // A link clicked with the Hand tool, or `Enter` on a selected one: `core::followLink`'s step, asked where it opens
     // anything (`LinkOpenDialog`) and handed over. What it decided is `lastLinkFollow()`.
     core::Status followLink(DocumentWindow* document, const core::AnnotationId& id);
+    // What `followLink` does with a link's action -- and, since S9 T9, a form button's GoTo, GoToR and URI.
+    core::Status followAction(DocumentWindow* document, const core::OutlineAction& action);
     // `link.autoDetect`: every page's text read on the render thread, then ONE `AddAnnotationCommand` of the addresses no
     // link covers -- refused if a command ran meanwhile, or another page run is going.
     core::Status autoDetectLinks(DocumentWindow* document);
@@ -1008,6 +1026,7 @@ private:
     void registerLayerActions();        // S7 T17 -- `ui/shell/MainWindowLayers.cpp`
     void registerTagActions();          // S7 T18 -- `ui/shell/MainWindowTags.cpp`
     void registerFormActions();         // S9 T6 -- `ui/shell/MainWindowForms.cpp`
+    void registerFormActionCommands();  // S9 T9 -- `ui/shell/MainWindowFormActions.cpp`
     void registerOptimizeActions();     // S8 T9 -- `ui/shell/MainWindowOptimize.cpp`
     void registerConformanceActions();  // S8 T10 -- `ui/shell/MainWindowConformance.cpp`
     void registerExportActions();       // S8 T12 -- `ui/shell/MainWindowExport.cpp`
@@ -1081,6 +1100,7 @@ private:
     // S7 T9: a white-margin crop's or a thumbnail embedding's pages being read by the engine -- one at a time, per window.
     std::unique_ptr<core::PageWorkRunner> pageWork_;
     std::optional<core::LinkFollow> lastLinkFollow_;   // S7 T12
+    std::vector<FormActionTaken> lastFormActions_;      // S9 T9
     QStringList lastLinkReport_;                       // S7 T12
     // S7 T10: the merge in progress, if any, and the window that shows it -- one at a time, per window.
     std::unique_ptr<core::MergeRunner> mergeRunner_;

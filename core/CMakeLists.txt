@@ -471,9 +471,13 @@ add_library(rawpage_core STATIC
     # Stage 9 T8 (D9-17, D9-18): one commit in Acrobat's order, and the calculation graph.
     forms/Calculation.h
     forms/Calculation.cpp
+    # Stage 9 T9 (D9-20): what a form's action does, and the Named actions it may run.
+    forms/FormActions.h
+    forms/FormActions.cpp
     forms/FieldScript.h
     forms/FieldScript.cpp
     forms/HostSurface.def
+    forms/NamedActions.def
     forms/ScriptThread.h
     forms/ScriptThread.cpp
 )

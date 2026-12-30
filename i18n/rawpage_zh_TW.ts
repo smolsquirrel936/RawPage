@@ -1360,6 +1360,10 @@
         <translation>重設表單</translation>
     </message>
     <message>
+        <source>action.form.clearOnOpen</source>
+        <translation>開啟時清除表單</translation>
+    </message>
+    <message>
         <source>action.form.flatten</source>
         <translation>平面化表單</translation>
     </message>
@@ -4022,6 +4026,14 @@
         <translation>密碼欄位 %1 的值絕不會儲存到檔案中。</translation>
     </message>
     <message>
+        <source>error.form.openActionUnchanged</source>
+        <translation>文件開啟時已經這樣做。</translation>
+    </message>
+    <message>
+        <source>error.form.openActionUnreadable</source>
+        <translation>無法讀取文件的開啟動作（物件 %1）。</translation>
+    </message>
+    <message>
         <source>error.form.badValue</source>
         <translation>無法填入此值（%1）。</translation>
     </message>
@@ -6201,6 +6213,14 @@
     <message>
         <source>command.form.setValues</source>
         <translation>填寫 %1 個欄位</translation>
+    </message>
+    <message>
+        <source>command.form.clearOnOpen</source>
+        <translation>開啟時清除表單</translation>
+    </message>
+    <message>
+        <source>command.form.keepOnOpen</source>
+        <translation>開啟時保留表單的值</translation>
     </message>
 </context>
 <context>
@@ -11154,6 +11174,75 @@
     <message>
         <source>forms.calc.refusedTitle</source>
         <translation>未接受此值</translation>
+    </message>
+    <message>
+        <source>forms.action.notRun</source>
+        <translation>%1：%3 的 %2 動作未執行。RawPage 不執行此動作。</translation>
+    </message>
+    <message>
+        <source>forms.action.namedUnmapped</source>
+        <translation>%1：%2 要求執行選單命令「%3」，RawPage 不執行此命令。</translation>
+    </message>
+    <message>
+        <source>forms.submit.title</source>
+        <translation>提交表單</translation>
+    </message>
+    <message>
+        <source>forms.submit.missing</source>
+        <translation>表單未提交。下列必填欄位為空白：
+%1</translation>
+    </message>
+    <message>
+        <source>forms.submit.offer</source>
+        <translation>此表單會將資料傳送至 %1。RawPage 不傳送任何資料；您可以改為將其要傳送的資料儲存為 %2。</translation>
+    </message>
+    <message>
+        <source>forms.submit.offerPdf</source>
+        <translation>此表單會將整份文件傳送至 %1。RawPage 不傳送任何資料；您可以改為儲存文件的副本。</translation>
+    </message>
+    <message>
+        <source>forms.submit.html</source>
+        <translation>表單要求 HTML 表單編碼，此編碼沒有自己的檔案格式：資料會儲存為 XFDF。</translation>
+    </message>
+    <message>
+        <source>forms.submit.noAddress</source>
+        <translation>表單未提供的位址</translation>
+    </message>
+    <message>
+        <source>forms.submit.save</source>
+        <translation>儲存資料…</translation>
+    </message>
+    <message>
+        <source>forms.submit.saveCopy</source>
+        <translation>另存副本…</translation>
+    </message>
+    <message>
+        <source>forms.submit.saved</source>
+        <translation>已將 %1 個欄位儲存至 %2。未傳送任何資料。</translation>
+    </message>
+    <message>
+        <source>forms.submit.filter</source>
+        <translation>表單資料 (*.fdf *.xfdf)</translation>
+    </message>
+    <message>
+        <source>forms.submit.notOffered</source>
+        <translation>表單的提交未傳送任何資料：沒有人可以儲存其資料。</translation>
+    </message>
+    <message>
+        <source>forms.reset.title</source>
+        <translation>重設表單</translation>
+    </message>
+    <message>
+        <source>forms.reset.prompt</source>
+        <translation>勾選的欄位會回到預設值。</translation>
+    </message>
+    <message>
+        <source>forms.reset.column</source>
+        <translation>欄位</translation>
+    </message>
+    <message>
+        <source>forms.reset.done</source>
+        <translation>已重設 %1 個欄位。</translation>
     </message>
 </context>
 <context>

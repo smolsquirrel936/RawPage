@@ -97,6 +97,7 @@ public:
     core::Status setStructure(const core::TagTree&) override { return no(); }  // S7 T18
     core::Status setMetadata(const core::Metadata&) override { return no(); }  // S8 T5
     core::Status setFieldValues(const std::vector<core::FormField>&) override { return no(); }  // S9 T5
+    core::Status setFormClearsOnOpen(bool) override { return no(); }                           // S9 T9
 
 private:
     static core::Status no() { return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.test.unexpected"), QString()}; }

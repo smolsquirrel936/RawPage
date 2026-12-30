@@ -9,8 +9,8 @@
 //
 // WHAT IT DOES NOT COVER (convention 19): the core's table, budgets and every hostile row by itself
 // (`tests/unit/tst_fieldscript`, A-47 and A-49, whose plants are red); the alert dialog and scripts-off
-// (`tests/ui/tst_formscripts`, A-52 and A-53, over the fake backend). A click runs the button's scripts at the PRESS
-// (the pane's press path, `PageView`), not at the release Acrobat's *Mouse Up* names; this case presses and releases.
+// (`tests/ui/tst_formscripts`, A-52 and A-53, over the fake backend). Since T9 a click runs the button's actions at the
+// RELEASE over it, as Acrobat's *Mouse Up* names; this case presses and releases.
 
 #include <catch2/catch_test_macros.hpp>
 

@@ -6,9 +6,9 @@
 // each answer back on this thread through the application object -- the answer names this window by a QPointer, so an
 // answer that arrives after the window went is dropped, never applied to a journal that no longer exists.
 //
-// WHAT AN ANSWER DOES HERE. Its values -- every field the script set -- are ONE `SetFieldValuesCommand` through the
-// overlay (D9-4); its other settable members (a colour, `display`, `readonly` …) are LOGGED AND NOT WRITTEN: the command
-// carries values only, and a property written into the file is not built (T7's deviation, `Implementation-Plan.md` §4).
+// WHAT AN ANSWER DOES HERE. Its values -- every field the script set -- and its other settable members (a colour,
+// `display`, `readonly` …, `core::FieldProperties` since T9, closing T7's deviation) are ONE `SetFieldValuesCommand`
+// through the overlay (D9-4): recorded, written into the file, undone with the values.
 // What was BLOCKED (a member outside `core/forms/HostSurface.def`), STOPPED (past a budget: the document's scripts pause
 // until *Run Scripts Again*) or NOT RUN (`javascript/enableFormScripts` off, and the script no declaration, D9-15) is
 // said -- `scriptReported`, which `MainWindow` shows on the message bar under `javascript/warnBlockedScript`. The core
@@ -18,8 +18,8 @@
 // for the button, its budget paused, and this thread goes on painting. A window closed with one open answers Cancel.
 //
 // WHAT RUNS WHEN. At open: the document-level scripts, in name order, then a JavaScript /OpenAction (D9-16) -- posted
-// before any field event, and the thread runs in order. A push button pressed: its widget's /AA /U, then its /A
-// (`Mouse Up`).
+// before any field event, and the thread runs in order. A widget's triggers -- a push button's Mouse Up and activation
+// among them -- are its actions since T9 (`ui/shell/DocumentWindowActions.cpp`), a script one of their steps.
 //
 // A COMMIT (T8, D9-17): the overlay hands it here when a script is concerned (`takeCommit`) and draws it pending. Commits
 // go to the script thread ONE AT A TIME, in the order made, each over a snapshot taken when the one before it has been
@@ -126,27 +126,6 @@ void DocumentWindow::runDocumentScripts()
     }
 }
 
-void DocumentWindow::pressButton(const core::WidgetRef& ref)
-{
-    if (scripts_ == nullptr || journal_ == nullptr) return;
-    const core::FormModel& forms = journal_->document().forms();
-    if (ref.field >= forms.fields().size() || ref.widget >= forms.fields()[ref.field].widgets.size()) return;
-    const core::FormField& field = forms.fields()[ref.field];
-    const core::FieldWidget& widget = field.widgets[ref.widget];
-    // Mouse Up: the widget's /AA /U, then its activation /A -- each that is JavaScript.
-    for (const QString& trigger : {QStringLiteral("U"), QStringLiteral("A")}) {
-        const auto action = widget.actions.find(trigger);
-        if (action == widget.actions.end() || action->second.type != QLatin1String("JavaScript")) continue;
-        ScriptEvent event;
-        event.name = QStringLiteral("Mouse Up");
-        event.trigger = trigger;
-        event.target = ref.field;
-        event.source = ref.field;
-        event.value = field.value.first();
-        dispatchScript(std::move(event), action->second.script, field.name);
-    }
-}
-
 void DocumentWindow::dispatchScript(ScriptEvent event, const QString& source, const QString& where,
                                     std::function<void(const ScriptAnswer&)> then)
 {
@@ -172,15 +151,16 @@ void DocumentWindow::dispatchScript(ScriptEvent event, const QString& source, co
 void DocumentWindow::takeScriptAnswer(const ScriptAnswer& answer, const QString& where, const QString& trigger)
 {
     ++scriptAnswersTaken_;
-    // THE VALUES: one command (D9-4), mapped by id onto the model as it now stands.
+    // THE VALUES AND WHAT ELSE A SCRIPT SET (T9): one command (D9-4), mapped by id onto the model as it now stands.
     std::vector<core::FieldValueChange> values;
     for (const core::forms::FieldChange& change : answer.changes) {
-        if (change.value) {
-            core::FieldValueChange value;
-            value.id = change.id;
-            value.value = *change.value;
-            values.push_back(std::move(value));
-        }
+        const std::optional<core::FieldProperties> properties = core::FieldProperties::fromScript(change.properties);
+        if (!change.value && !properties) continue;
+        core::FieldValueChange value;
+        value.id = change.id;
+        value.value = change.value;
+        if (properties) value.properties = *properties;
+        values.push_back(std::move(value));
     }
     if (!values.empty() && forms_ != nullptr) (void)forms_->commitScriptValues(std::move(values));
     QStringList lines;
@@ -191,12 +171,6 @@ void DocumentWindow::takeScriptAnswer(const ScriptAnswer& answer, const QString&
 
 bool DocumentWindow::reportAnswer(const ScriptAnswer& answer, const QString& where, const QString& trigger, QStringList& lines)
 {
-    for (const core::forms::FieldChange& change : answer.changes) {
-        for (const auto& [property, text] : change.properties) {
-            RAWPAGE_LOG_INFO(LogSubsystem::Script) << "a script set" << property << "of" << change.id.toString() << "to" << text
-                                                   << "-- not written: a field's properties are not yet written by a script";
-        }
-    }
     // WHAT WAS REFUSED, SAID. The newest report replaces the last; a stopped document's later events (NotRun, by the
     // script that stopped it) say nothing new.
     const QString document = title();
@@ -369,8 +343,11 @@ void DocumentWindow::takeCommitAnswer(const core::FieldId& id, const CommitAnswe
         for (const core::forms::CommitValue& value : answer.values) {
             core::FieldValueChange change;
             change.id = value.id;
-            change.value = value.value;
+            if (value.valueChanged) change.value = value.value;
             change.display = value.display;
+            if (const std::optional<core::FieldProperties> properties = core::FieldProperties::fromScript(value.properties))
+                change.properties = *properties;
+            if (!change.value && change.properties.isEmpty()) continue;
             values.push_back(std::move(change));
         }
         (void)forms_->commitScriptValues(std::move(values));

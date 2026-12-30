@@ -66,7 +66,11 @@ core::FormModel calcForm(bool faulty)
         field.type = FieldType::Text;
         field.flags = flags;
         field.value = core::FieldValue{core::ValueForm::Text, QStringList{value}};
-        for (const auto& [trigger, script] : scripts) field.actions[trigger] = core::FieldAction{QStringLiteral("JavaScript"), script, 0};
+        for (const auto& [trigger, script] : scripts) {
+            core::FieldAction& action = field.actions[trigger];
+            action.type = QStringLiteral("JavaScript");
+            action.script = script;
+        }
         core::FieldWidget widget;
         widget.object = object;
         widget.page = 0;

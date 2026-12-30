@@ -20,6 +20,17 @@
 // one. An entry already there is left as it is.
 //
 // A PASSWORD FIELD's value is never written (D9-5): `valued` refuses to write a value onto one.
+//
+// ===========================================================================================
+// WHAT A PROPERTY OWNS (Stage 9 T9, D9-4)
+// ===========================================================================================
+// What a script or a Hide action sets of a field (`core::FieldProperties`) owns these keys: on the FIELD's dictionary
+// `/Ff`, `/MaxLen` and `/Opt`; on each WIDGET's `/F`, and `/MK`'s `/BG` and `/BC` (every other entry of `/MK` kept).
+// Its size and text colour are `/DA`'s, which a value already owns. A key is written only where the model's fact
+// DIFFERS from the file's as last read (`withProperties`): one the model holds as the file does is left as the
+// dictionary has it -- so an undo back to the file's own writes nothing of its own, and a save of the unchanged keeps
+// their bytes. `/Ff` and `/MaxLen` are written on the field itself; one inherited from a node above is not changed
+// there, so a removed `/MaxLen` an ancestor still holds is that ancestor's again.
 
 #ifndef RAWPAGE_PDF_OPS_FORMFIELDOPS_H
 #define RAWPAGE_PDF_OPS_FORMFIELDOPS_H
@@ -63,6 +74,14 @@ public:
     using Lookup = std::function<std::optional<cos::CosObject>(long long)>;
     static core::Result<std::map<long long, cos::CosObject>> withResourceFonts(const cos::CosObject& root, const Lookup& current,
                                                                               const std::vector<cos::CosObject::Entry>& fonts);
+
+    // T9 (D9-4): `dictionary`, the object `number` of `field` (the field's, a widget's, or both when merged), with each
+    // property key written where `field` differs from `disk`, the same field as the file was last read (the header).
+    // `current` resolves an indirect `/MK`, which is then written in place.
+    static cos::CosObject withProperties(const cos::CosObject& dictionary, long long number, const core::FormField& field,
+                                         const core::FormField& disk, const Lookup& current);
+    // Whether `field` holds every property `disk` does -- the keys above, read as the model reads them.
+    static bool sameProperties(const core::FormField& field, const core::FormField& disk);
 
     // What a written field must read back as -- `RevisionWriter`'s verify and `adopt`'s.
     struct Expected {

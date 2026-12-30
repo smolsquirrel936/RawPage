@@ -544,6 +544,14 @@ public:
     // field the disk does not hold as an object, a password field (D9-5: its value is never written), or an appearance
     // this build cannot draw -- a character no face covers, a widget with no rectangle.
     virtual Status setFieldValues(const std::vector<FormField>& fields) = 0;
+
+    // CLEAR THE FORM WHEN THE DOCUMENT OPENS -- Stage 9 T9 (`Stage9-Forms-Plan.md` D9-20). `clear`: the catalog's
+    // `/OpenAction` becomes a ResetForm action of every field, whatever it held before kept as that action's `/Next` (a
+    // destination array as a GoTo); not `clear`: a ResetForm the open action begins with is taken away and what followed
+    // it is the open action again (none: no `/OpenAction`). Compared with the disk: asked for what the file already
+    // holds, nothing is written -- so an undo before a save writes nothing. The revert hands the other. Refused, with
+    // nothing changed, for a document with no form.
+    virtual Status setFormClearsOnOpen(bool clear) = 0;
 };
 
 // =======================================================================================

@@ -156,6 +156,9 @@ add_executable(rawpage_composition_tests
     # Stage 9 T8 -- guide A-56 and A-58's product halves: invoice.pdf filled on the page, its cascade one command one
     # undo takes back; invoice-cycle.pdf's cycle named on the bar.
     tst_formcalcproduct.cpp
+    # Stage 9 T9 -- guide A-63, A-64, A-65 and A-67's open: actions.pdf's buttons clicked on the page, the chain in its
+    # order, the six triggers once each, a form cleared at open as one undoable command.
+    tst_formactionsproduct.cpp
     ${CMAKE_SOURCE_DIR}/tests/bench/HeapCensus.cpp
 
     ${CMAKE_SOURCE_DIR}/app/Application.cpp

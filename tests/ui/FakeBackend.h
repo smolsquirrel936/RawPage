@@ -383,6 +383,15 @@ public:
     std::vector<core::FormField> fieldsSet;
     int fieldCommands = 0;
     bool refuseFields = false;
+    // Stage 9 T9: the open action as last handed.
+    core::Status setFormClearsOnOpen(bool clear) override
+    {
+        ++calls;
+        if (refuseFields) return core::Error{core::ErrorCode::Corrupted, QLatin1String("error.form.notWritten"), QString()};
+        clearsOnOpen = clear;
+        return {};
+    }
+    std::optional<bool> clearsOnOpen;
     bool refuseLayers = false;
     std::map<int, core::PageBoxes> pageBoxes;
     std::map<QString, std::vector<std::pair<int, std::optional<core::PageBoxes>>>> boxStash;

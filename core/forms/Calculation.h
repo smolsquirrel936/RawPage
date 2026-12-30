@@ -90,6 +90,11 @@ struct CommitValue {
     FieldId id;
     FieldValue value;
     std::optional<QString> display;   // the format script's text; none: the value as it is
+    // T9 (D9-4): what the commit's scripts set of the field besides, by member (`FieldChange::properties`), the last
+    // set winning; and whether the value is the commit's -- false for a field whose properties alone a script changed,
+    // listed after every changed value.
+    std::map<QString, QString> properties;
+    bool valueChanged = true;
 };
 
 struct CommitAnswer {

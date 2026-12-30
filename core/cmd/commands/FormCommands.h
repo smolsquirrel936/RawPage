@@ -31,6 +31,13 @@
 //
 // A RICH-TEXT FIELD (D9-12) is filled as plain text: the sink removes `/RV`. `richTextDropped()` counts the fields of the
 // last apply that were, for the status bar to say so (T6).
+//
+// PROPERTIES (T9, D9-4): a change may carry, beside its value or instead of one, what a script or a Hide action set of
+// the field -- `FieldProperties`: its visibility, read-only and required flags, character limit, text size and colour,
+// fill and border colours, options. Recorded, replayed, reverted with the value, never recomputed. A change with no
+// value leaves the value as it is and asks no `fits` -- so a push button and a password field may be hidden -- and a
+// change with neither is refused (`error.form.badValue`). A property that changes how a widget LOOKS (a size, a colour,
+// the options) has the field drawn by RawPage from then on: its display is its own text where none was given.
 
 #ifndef RAWPAGE_CORE_CMD_COMMANDS_FORMCOMMANDS_H
 #define RAWPAGE_CORE_CMD_COMMANDS_FORMCOMMANDS_H
@@ -50,8 +57,9 @@ namespace rawpage::core {
 // One field's change: what it holds after, and -- once the command has run, or as a journal line says -- before.
 struct FieldValueChange {
     FieldId id;
-    FieldValue value;
+    std::optional<FieldValue> value;  // none: the value is left as it is -- a change of properties alone (T9)
     std::optional<QString> display;   // the text drawn; none: the field's own `displayText()` of `value`
+    FieldProperties properties;       // T9 (D9-4): what else was set; empty for none
 
     struct Before {
         FieldValue value;
@@ -79,7 +87,9 @@ public:
     QLatin1String typeId() const override { return kTypeId; }
     // command.form.setValue (one field, %1 its full name, once applied) or command.form.setValues (%1 fields)
     CatalogText name() const override;
-    // {"type", "fields": [{"id", "value": {"form", "items"}, "display"?, "before"?: {"value", "display"?}}]}
+    // {"type", "fields": [{"id", "value"?: {"form", "items"}, "display"?, "properties"?: {...}, "before"?: {"value",
+    // "display"?}}]} -- `properties` holds only what is set: "visibility", "readOnly", "required", "charLimit", "textSize",
+    // "textColour", "fillColour", "strokeColour", "items" ([[export, display], ...]).
     QJsonObject serialize() const override;
     static Result<std::unique_ptr<Command>> deserialize(const QJsonObject& json);
 
@@ -101,6 +111,45 @@ private:
     std::optional<Error> refusal_;
     int richTextDropped_ = 0;
     QString firstName_;   // the first field's full name, once applied: the undo menu's word for one field
+};
+
+// CLEAR THE FORM WHEN THE DOCUMENT OPENS (Stage 9 T9, D9-1, D9-20): on, the catalog's `/OpenAction` becomes a ResetForm
+// of every field, whatever it held before kept after it (`MutationSink::setFormClearsOnOpen`); off, that ResetForm is
+// taken away. Opening such a document runs the reset as a `SetFieldValuesCommand` the person can undo (the window's).
+// Asked for what the document already does, it is refused (`error.form.openActionUnchanged`): a command that changes
+// nothing is not an undo step. Needs a form, and the right to fill it (`Operation::FillForm`): what it changes is what
+// the form holds when it is opened.
+class SetFormOpenActionCommand final : public Command {
+public:
+    static constexpr QLatin1String kTypeId{"form.setOpenAction"};
+
+    explicit SetFormOpenActionCommand(bool clear);
+    bool clears() const noexcept { return clear_; }
+
+    QLatin1String typeId() const override { return kTypeId; }
+    // command.form.clearOnOpen or command.form.keepOnOpen
+    CatalogText name() const override;
+    // {"type", "clear": bool}
+    QJsonObject serialize() const override;
+    static Result<std::unique_ptr<Command>> deserialize(const QJsonObject& json);
+
+    Scope scope() const override { return Scope::nothing(); }   // no page draws differently
+    Operation operation() const override { return Operation::FillForm; }
+    Status permitted(const Document& document) const override;
+    std::optional<Error> refusal() const override { return refusal_; }
+    bool apply(Document& document, MutationSink& sink) override;
+    bool revert(Document& document, MutationSink& sink) override;
+
+    // The open action a document clearing on open is read with: a ResetForm of every field, then `before` and its chain.
+    static FieldAction clearingAction(const std::optional<FieldAction>& before);
+    // What follows the ResetForm `clearing` begins with: its chain, as an action again; none when nothing follows.
+    static std::optional<FieldAction> withoutClearing(const FieldAction& clearing);
+
+private:
+    bool clear_ = true;
+    std::optional<FieldAction> before_;   // the model's open action before the apply
+    bool applied_ = false;
+    std::optional<Error> refusal_;
 };
 
 } // namespace rawpage::core

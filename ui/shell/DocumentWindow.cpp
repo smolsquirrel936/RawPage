@@ -303,9 +303,15 @@ void DocumentWindow::build(const Recovery* recovery)
     connect(forms_, &FormOverlay::committedText, this, [this](const core::FormField& field, const QString& text) {
         (void)core::AutoCompleteHistory::note(services_.settings, field, text);
     });
-    connect(forms_, &FormOverlay::focusChanged, this, [this] { emit formFocusChanged(); });
-    // S9 T7: a push button pressed -- its scripts are this window's to run (ui/shell/DocumentWindowScripts.cpp).
+    connect(forms_, &FormOverlay::focusChanged, this, [this] {
+        emit formFocusChanged();
+        trackFormFocus();   // S9 T9: the widget left has its Blur, the one arrived at its Focus
+    });
+    // S9 T7: a push button pressed with `Space` -- and since T9 every widget's mouse triggers: their actions are this
+    // window's to run (ui/shell/DocumentWindowActions.cpp).
     connect(forms_, &FormOverlay::buttonPressed, this, [this](const core::WidgetRef& ref) { pressButton(ref); });
+    connect(forms_, &FormOverlay::widgetTriggered, this,
+            [this](const core::WidgetRef& ref, const QString& trigger) { runWidgetTrigger(ref, trigger); });
     horizontalRuler_ = new RulerWidget(Qt::Horizontal, surface);
     verticalRuler_ = new RulerWidget(Qt::Vertical, surface);
 
@@ -593,6 +599,8 @@ void DocumentWindow::build(const Recovery* recovery)
             startScripts();
             // S9 T8 (D9-17, D9-18): commits and keystrokes through the scripts, and the calculations judged.
             startCalculations();
+            // S9 T9 (D9-20): a form that clears itself on open, cleared -- one command the person can undo.
+            runOpenAction();
             // A THREAD'S POP-UP ANSWERS FROM ITS FOOT (S6 guide I-29): its button says what `comment.reply` says.
             annotations_->setReplyLabel(catalog::translateAction(core::ActionId::CommentReply));
             // S6 guide I-34: and a comment only its replies wrote in says so at its head.

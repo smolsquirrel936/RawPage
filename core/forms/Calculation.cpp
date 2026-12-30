@@ -237,13 +237,24 @@ CommitAnswer runCommit(ScriptForm form, const CommitRequest& request, const Scri
     const auto nameOf = [&form, &document](std::size_t field, const QString& trigger) {
         return document + QStringLiteral(" / ") + form.fields[field].name + QStringLiteral(" / ") + trigger;
     };
-    // A script's own changes to other fields (`getField("x").value = …`), into the snapshot the next script reads.
-    const auto take = [&form](const ScriptAnswer& answer) {
+    // A script's own changes to other fields (`getField("x").value = …`), into the snapshot the next script reads; and
+    // what each sets of a field besides, for the command (T9, D9-4).
+    std::map<std::size_t, std::map<QString, QString>> setProperties;
+    const auto takeProperties = [&form, &setProperties](const ScriptAnswer& answer) {
+        for (const FieldChange& change : answer.changes) {
+            if (change.field >= form.fields.size()) continue;
+            for (const auto& [property, text] : change.properties) {
+                form.fields[change.field].properties[property] = text;
+                setProperties[change.field][property] = text;
+            }
+        }
+    };
+    const auto take = [&form, &takeProperties](const ScriptAnswer& answer) {
         for (const FieldChange& change : answer.changes) {
             if (change.field >= form.fields.size()) continue;
             if (change.value) form.fields[change.field].value = *change.value;
-            for (const auto& [property, text] : change.properties) form.fields[change.field].properties[property] = text;
         }
+        takeProperties(answer);
     };
     const auto event = [&request](const QString& name, const QString& trigger, std::size_t target, const QString& value) {
         ScriptEvent e;
@@ -331,8 +342,25 @@ CommitAnswer runCommit(ScriptForm form, const CommitRequest& request, const Scri
             ScriptAnswer answer = run(form, event(QStringLiteral("Format"), QStringLiteral("F"), field, result.value.first()),
                                       *script, nameOf(field, QStringLiteral("F")), Clock::time_point::max());
             if (answer.result.end == ScriptEnd::Completed && answer.rc) result.display = answer.value;
+            takeProperties(answer);   // a format script colours a negative red: `event.target.textColor = color.red`
             out.steps.push_back({QStringLiteral("F"), field, std::move(answer)});
         }
+        out.values.push_back(std::move(result));
+    }
+    // Each field's properties, onto its value; then each field whose properties alone changed.
+    for (CommitValue& committed : out.values) {
+        if (const auto set = setProperties.find(committed.field); set != setProperties.end()) {
+            committed.properties = std::move(set->second);
+            setProperties.erase(set);
+        }
+    }
+    for (auto& [field, properties] : setProperties) {
+        CommitValue result;
+        result.field = field;
+        result.id = form.fields[field].id;
+        result.value = form.fields[field].value;
+        result.properties = std::move(properties);
+        result.valueChanged = false;
         out.values.push_back(std::move(result));
     }
     return out;

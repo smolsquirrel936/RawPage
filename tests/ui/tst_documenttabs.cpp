@@ -429,7 +429,9 @@ TEST_CASE("a Global command acts on the window that is active", "[tabs]")
     // D7-10, D7-11), and by 8 at Stage 7 T12 (links and named destinations, D7-12, D7-35), and the
     // point of asserting it here is unchanged: this case is about registration happening once per
     // REGISTRY rather than once per window, and a count is how "once" is stated.
-    CHECK(fixture.actions.registeredCount() == 262);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+    CHECK(fixture.actions.registeredCount() == 264);   // 214 until S7 D7-42 unregistered the two `Ctrl+E` toggles;
+                                                       // +2 at S9 T9 (`MainWindowFormActions.cpp`: `form.reset`, declared since
+                                                       //   Stage 1, and the minted `form.clearOnOpen`, D9-20);
                                                        // +8 at S9 T6 (`MainWindowForms.cpp`: the six *Forms -- Fill*
                                                        //   commands, `form.highlightFields` and `pane.fields`, D9-9, D9-10);
                                                        // +1 at S8 T18 (`compare.showReport`, declared since Stage 1 -- the comparison's report, D8-30);

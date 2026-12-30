@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonValue>
 
+#include <cmath>
 #include <set>
 #include <utility>
 
@@ -89,13 +90,77 @@ bool isOption(const FormField& field, const QString& value)
     return false;
 }
 
-// The display a change draws: the one it gives, else the field's own text of the new value.
-QString displayOf(const FormField& field, const FieldValueChange& change)
+// The display a change draws: the one it gives; else, with a value, the field's own text of it; else -- properties alone
+// -- what the field drew, unless they change its look, when RawPage draws it from then on (the header).
+std::optional<QString> displayOf(const FormField& before, const FormField& after, const FieldValueChange& change)
 {
     if (change.display) return *change.display;
-    FormField with = field;
-    with.value = change.value;
-    return with.displayText();
+    if (change.value) return after.displayText();
+    if (change.properties.changesAppearance()) return before.display.value_or(after.displayText());
+    return before.display;
+}
+
+// ---- Properties as JSON (T9) -----------------------------------------------------------------------------------
+
+QJsonObject propertiesJson(const FieldProperties& p)
+{
+    QJsonObject out;
+    if (p.visibility) out.insert(QStringLiteral("visibility"), *p.visibility);
+    if (p.readOnly) out.insert(QStringLiteral("readOnly"), *p.readOnly);
+    if (p.required) out.insert(QStringLiteral("required"), *p.required);
+    if (p.charLimit) out.insert(QStringLiteral("charLimit"), *p.charLimit);
+    if (p.textSize) out.insert(QStringLiteral("textSize"), *p.textSize);
+    if (p.textColour) out.insert(QStringLiteral("textColour"), *p.textColour);
+    if (p.fillColour) out.insert(QStringLiteral("fillColour"), *p.fillColour);
+    if (p.strokeColour) out.insert(QStringLiteral("strokeColour"), *p.strokeColour);
+    if (p.items) {
+        QJsonArray items;
+        for (const FieldOption& option : *p.items) items.append(QJsonArray{option.exportValue, option.display});
+        out.insert(QStringLiteral("items"), items);
+    }
+    return out;
+}
+
+std::optional<FieldProperties> propertiesFrom(const QJsonValue& json)
+{
+    if (!json.isObject()) return std::nullopt;
+    const QJsonObject object = json.toObject();
+    FieldProperties p;
+    for (const QString& key : object.keys()) {
+        const QJsonValue v = object.value(key);
+        if (key == QLatin1String("visibility")) {
+            if (!v.isDouble() || v.toDouble() != std::floor(v.toDouble()) || v.toInt() < 0 || v.toInt() > 3) return std::nullopt;
+            p.visibility = v.toInt();
+        } else if (key == QLatin1String("readOnly") || key == QLatin1String("required")) {
+            if (!v.isBool()) return std::nullopt;
+            (key == QLatin1String("readOnly") ? p.readOnly : p.required) = v.toBool();
+        } else if (key == QLatin1String("charLimit")) {
+            if (!v.isDouble() || v.toDouble() != std::floor(v.toDouble()) || v.toDouble() < 0 || v.toDouble() > (1 << 30)) return std::nullopt;
+            p.charLimit = v.toInt();
+        } else if (key == QLatin1String("textSize")) {
+            if (!v.isDouble() || !std::isfinite(v.toDouble()) || v.toDouble() < 0 || v.toDouble() > 10000) return std::nullopt;
+            p.textSize = v.toDouble();
+        } else if (key == QLatin1String("textColour") || key == QLatin1String("fillColour") || key == QLatin1String("strokeColour")) {
+            if (!v.isString() || !colourComponents(v.toString())) return std::nullopt;
+            (key == QLatin1String("textColour") ? p.textColour : key == QLatin1String("fillColour") ? p.fillColour : p.strokeColour) = v.toString();
+        } else if (key == QLatin1String("items")) {
+            if (!v.isArray() || v.toArray().size() > 10000) return std::nullopt;
+            std::vector<FieldOption> items;
+            qsizetype characters = 0;
+            for (const QJsonValue& entry : v.toArray()) {
+                const QJsonArray pair = entry.toArray();
+                if (!entry.isArray() || pair.size() != 2 || !pair[0].isString() || !pair[1].isString()) return std::nullopt;
+                characters += pair[0].toString().size() + pair[1].toString().size();
+                if (characters > SetFieldValuesCommand::kMaxText) return std::nullopt;
+                items.push_back(FieldOption{pair[0].toString(), pair[1].toString()});
+            }
+            p.items = std::move(items);
+        } else {
+            return std::nullopt;   // a property this build does not know: a line it cannot replay faithfully
+        }
+    }
+    if (p.isEmpty()) return std::nullopt;
+    return p;
 }
 
 } // namespace
@@ -191,14 +256,20 @@ bool SetFieldValuesCommand::apply(Document& document, MutationSink& sink)
         const FormField* field = forms.mutableField(change.id);
         if (field == nullptr) return refuse(refused("error.form.noField", change.id.toString()));
         if (!seen.insert(change.id).second) return refuse(refused("error.form.fieldTwice", field->name));
-        if (Status fit = fits(*field, change.value); !fit) return refuse(fit.error());
+        if (!change.value && change.properties.isEmpty()) return refuse(badValue(*field, "nothing to change"));
+        if (change.value) {
+            if (Status fit = fits(*field, *change.value); !fit) return refuse(fit.error());
+        }
+        // A password field is never drawn by RawPage (D9-5), so nothing that would draw it is carried.
+        if (field->isPassword() && change.properties.changesAppearance()) return refuse(badValue(*field, "password"));
         if (change.display && change.display->size() > kMaxText) return refuse(badValue(*field, "too long"));
         // A journal line's before, on a form that does not hold it: not this form, or not this moment of it.
         if (change.before && (change.before->value != field->value || change.before->display != field->display))
             return refuse(refused("error.form.valueMoved", field->name));
         before.push_back(*field);
-        FormField changed = withValue(*field, change.value);
-        changed.display = displayOf(*field, change);
+        FormField changed = change.value ? withValue(*field, *change.value) : *field;
+        changed = withProperties(std::move(changed), change.properties);   // T9 (D9-4)
+        changed.display = displayOf(*field, changed, change);
         if (field->type == FieldType::Text && (field->flags & FieldFlag::RichText) != 0) ++rich;
         for (const FieldWidget& widget : changed.widgets) {
             if (widget.page >= 0 && widget.hasRect) regions.emplace_back(widget.page, widget.rect);
@@ -235,8 +306,10 @@ QJsonObject SetFieldValuesCommand::serialize() const
 {
     QJsonArray fields;
     for (const FieldValueChange& change : changes_) {
-        QJsonObject entry{{QStringLiteral("id"), change.id.toString()}, {QStringLiteral("value"), valueJson(change.value)}};
+        QJsonObject entry{{QStringLiteral("id"), change.id.toString()}};
+        if (change.value) entry.insert(QStringLiteral("value"), valueJson(*change.value));
         if (change.display) entry.insert(QStringLiteral("display"), *change.display);
+        if (!change.properties.isEmpty()) entry.insert(QStringLiteral("properties"), propertiesJson(change.properties));
         if (change.before) {
             QJsonObject before{{QStringLiteral("value"), valueJson(change.before->value)}};
             if (change.before->display) before.insert(QStringLiteral("display"), *change.before->display);
@@ -260,7 +333,7 @@ Result<std::unique_ptr<Command>> SetFieldValuesCommand::deserialize(const QJsonO
         // A key this build does not know is a line it cannot replay faithfully (AnnotationCommands' rule for a property).
         for (const QString& key : entry.keys()) {
             if (key != QLatin1String("id") && key != QLatin1String("value") && key != QLatin1String("display")
-                && key != QLatin1String("before"))
+                && key != QLatin1String("properties") && key != QLatin1String("before"))
                 return badCommand("fields");
         }
         FieldValueChange change;
@@ -269,9 +342,17 @@ Result<std::unique_ptr<Command>> SetFieldValuesCommand::deserialize(const QJsonO
         const std::optional<FieldId> parsed = FieldId::fromString(id.toString());
         if (!parsed || !parsed->isValid()) return badCommand("id");
         change.id = *parsed;
-        const std::optional<FieldValue> after = valueFrom(entry.value(QStringLiteral("value")));
-        if (!after) return badCommand("value");
-        change.value = *after;
+        if (entry.contains(QStringLiteral("value"))) {
+            const std::optional<FieldValue> after = valueFrom(entry.value(QStringLiteral("value")));
+            if (!after) return badCommand("value");
+            change.value = *after;
+        }
+        if (entry.contains(QStringLiteral("properties"))) {
+            const std::optional<FieldProperties> properties = propertiesFrom(entry.value(QStringLiteral("properties")));
+            if (!properties) return badCommand("properties");
+            change.properties = *properties;
+        }
+        if (!change.value && change.properties.isEmpty()) return badCommand("value");
         if (entry.contains(QStringLiteral("display"))) {
             const QJsonValue display = entry.value(QStringLiteral("display"));
             if (!display.isString() || display.toString().size() > kMaxText) return badCommand("display");
@@ -294,6 +375,99 @@ Result<std::unique_ptr<Command>> SetFieldValuesCommand::deserialize(const QJsonO
         changes.push_back(std::move(change));
     }
     return std::unique_ptr<Command>(new SetFieldValuesCommand(std::move(changes)));
+}
+
+// ---- SetFormOpenActionCommand (T9, D9-20) ------------------------------------------------------------------------
+
+SetFormOpenActionCommand::SetFormOpenActionCommand(bool clear)
+    : clear_(clear)
+{
+}
+
+CatalogText SetFormOpenActionCommand::name() const
+{
+    return CatalogText{QLatin1String(clear_ ? "command.form.clearOnOpen" : "command.form.keepOnOpen"), {}};
+}
+
+QJsonObject SetFormOpenActionCommand::serialize() const
+{
+    return QJsonObject{{QStringLiteral("type"), QLatin1String(kTypeId)}, {QStringLiteral("clear"), clear_}};
+}
+
+Result<std::unique_ptr<Command>> SetFormOpenActionCommand::deserialize(const QJsonObject& json)
+{
+    const QJsonValue type = json.value(QStringLiteral("type"));
+    if (!type.isString() || type.toString() != kTypeId) return badCommand("type");
+    for (const QString& key : json.keys()) {
+        if (key != QLatin1String("type") && key != QLatin1String("clear")) return badCommand("clear");
+    }
+    const QJsonValue clear = json.value(QStringLiteral("clear"));
+    if (!clear.isBool()) return badCommand("clear");
+    return std::unique_ptr<Command>(std::make_unique<SetFormOpenActionCommand>(clear.toBool()));
+}
+
+Status SetFormOpenActionCommand::permitted(const Document& document) const
+{
+    if (Status status = document.permissions().may(Operation::FillForm); !status) return status;
+    if (!document.forms().hasForm()) return refused("error.form.noForm", QString());
+    return document.forms().status();
+}
+
+FieldAction SetFormOpenActionCommand::clearingAction(const std::optional<FieldAction>& before)
+{
+    FieldAction reset;
+    reset.type = QStringLiteral("ResetForm");
+    reset.target.kind = OutlineAction::Kind::ResetForm;
+    if (before) {
+        FieldAction head = *before;
+        std::vector<FieldAction> chain = std::move(head.next);
+        head.next.clear();
+        head.chained = 0;
+        reset.next.push_back(std::move(head));
+        for (FieldAction& next : chain) reset.next.push_back(std::move(next));
+    }
+    reset.chained = static_cast<int>(reset.next.size());
+    return reset;
+}
+
+std::optional<FieldAction> SetFormOpenActionCommand::withoutClearing(const FieldAction& clearing)
+{
+    if (clearing.next.empty()) return std::nullopt;
+    FieldAction head = clearing.next.front();
+    head.next.assign(clearing.next.begin() + 1, clearing.next.end());
+    head.chained = static_cast<int>(head.next.size());
+    return head;
+}
+
+bool SetFormOpenActionCommand::apply(Document& document, MutationSink& sink)
+{
+    refusal_.reset();
+    FormModel& forms = document.forms();
+    if (Status status = forms.status(); !status) {
+        refusal_ = status.error();
+        return false;
+    }
+    if (forms.clearsOnOpen() == clear_) {
+        refusal_ = refused("error.form.openActionUnchanged", QString());
+        return false;
+    }
+    if (Status written = sink.setFormClearsOnOpen(clear_); !written) {
+        refusal_ = written.error();
+        return false;
+    }
+    before_ = forms.openAction();
+    forms.setOpenAction(clear_ ? std::optional<FieldAction>(clearingAction(before_)) : withoutClearing(*before_));
+    applied_ = true;
+    return true;
+}
+
+bool SetFormOpenActionCommand::revert(Document& document, MutationSink& sink)
+{
+    if (!applied_) return false;
+    if (!sink.setFormClearsOnOpen(!clear_)) return false;
+    document.forms().setOpenAction(before_);
+    applied_ = false;
+    return true;
 }
 
 } // namespace rawpage::core

@@ -25,6 +25,7 @@
 #define RAWPAGE_CORE_DOC_FORMFIELD_H
 
 #include "core/Geometry.h"
+#include "core/doc/Outline.h"
 
 #include <QLatin1String>
 #include <QString>
@@ -103,12 +104,29 @@ struct FieldId {
 };
 
 // One action a trigger runs. `type` is `/S` as written (`JavaScript`, `GoTo`, `ResetForm` ...); `script` is a
-// JavaScript action's `/JS`, decoded from a text string or a stream; `chained` counts the `/Next` actions after it
-// (what each does is D9-20's, at T9). Which trigger runs it is the key it is held under.
+// JavaScript action's `/JS`, decoded from a text string or a stream; `chained` counts the `/Next` actions after it.
+// Which trigger runs it is the key it is held under.
+//
+// WHAT IT DOES (Stage 9 T9, D9-20), read so the window can carry it out:
+//   * `target` -- what a link's action of the same kind says, read the way Stage 7 reads a link's
+//     (`pdf/ops/OutlineReader::readTarget`): a GoTo's destination, its page an INDEX; a named destination's name; a
+//     URI's address; a Launch's or an ImportData's file; a Named action's name; a SubmitForm's URL; a Hide's `/H`
+//     (`target.hide`). So a button and a link go where `core::followLink` says, alike;
+//   * `fields` -- the FULL NAMES a ResetForm's or a SubmitForm's `/Fields`, or a Hide's `/T`, names: a text string as
+//     written, a field's dictionary by the name the walk gave it (a node above fields names all of them,
+//     `FormModel::fieldsUnder`); one the walk never read is left out;
+//   * `flags` -- a ResetForm's or a SubmitForm's `/Flags` (ISO 32000-1 Tables 237 and 238);
+//   * `next` -- the `/Next` chain IN THE ORDER IT RUNS: each action, then its own `/Next`, depth first (§12.6.2), each
+//     action once and at most `FormReader::kMaxChain` deep. Its entries carry no `next` of their own; `chained` is its
+//     length.
 struct FieldAction {
     QString type;
     QString script;
     int chained = 0;
+    OutlineAction target;
+    QStringList fields;
+    int flags = 0;
+    std::vector<FieldAction> next;
     bool operator==(const FieldAction&) const = default;
 };
 // Keyed by the trigger's `/AA` key as written -- `K`, `F`, `V`, `C` on a field; `E`, `X`, `D`, `U`, `Fo`, `Bl`,
@@ -247,6 +265,48 @@ struct FormField {
 // states RawPage draws for it (`onState`, then `Off`). Every widget is marked as carrying an appearance. Nothing else
 // changes, and `display` is the caller's.
 FormField withValue(FormField field, FieldValue value);
+
+// ---- WHAT A SCRIPT OR AN ACTION SETS BESIDES A VALUE (Stage 9 T9, D9-4) ------------------------------------------------
+// D9-14's settable members other than `value`, each none unless it is set -- what `SetFieldValuesCommand` carries beside
+// a value since T9, recorded and replayed, never recomputed:
+//   * `visibility` -- the field's `display`: 0 visible, 1 hidden, 2 shown but not printed, 3 printed but not shown; each
+//     widget's `/F` Invisible, Hidden, Print and NoView bits (ISO 32000-1 Table 165) as PDFium's `CJS_Field::SetDisplay`
+//     sets them, which is what Acrobat's display constants mean. A Hide action is this, 1 or 0;
+//   * `readOnly`, `required` -- `/Ff` bits 1 and 2;
+//   * `charLimit` -- `/MaxLen`; 0 is no limit;
+//   * `textSize` (0 is auto) and `textColour` -- the size and the colour operator of `/DA`, the field's and any widget's
+//     own;
+//   * `fillColour`, `strokeColour` -- each widget's `/MK /BG` and `/MK /BC`;
+//   * `items` -- `/Opt`, as `setItems` gives it.
+// A colour is JavaScript's colour array as text: `T` (none), `G g`, `RGB r g b`, `CMYK c m y k`, each component 0 … 1.
+struct FieldProperties {
+    std::optional<int> visibility;
+    std::optional<bool> readOnly;
+    std::optional<bool> required;
+    std::optional<int> charLimit;
+    std::optional<double> textSize;
+    std::optional<QString> textColour;
+    std::optional<QString> fillColour;
+    std::optional<QString> strokeColour;
+    std::optional<std::vector<FieldOption>> items;
+
+    bool operator==(const FieldProperties&) const = default;
+    bool isEmpty() const noexcept { return *this == FieldProperties{}; }
+    // Whether the widgets must be DRAWN AGAIN for it -- a size, a colour, the options. `/F` and `/Ff` change no pixel of
+    // an appearance, so a hidden or a read-only field keeps the file's own.
+    bool changesAppearance() const noexcept;
+
+    // From a script's answer (`core::forms::FieldChange::properties`: `display`, `readonly`, `required`, `charLimit`,
+    // `textSize`, `textColor`, `fillColor`, `strokeColor`, `items`). A member it cannot read -- a display past 3, a colour
+    // that is not one -- is left out; nullopt when nothing is left.
+    static std::optional<FieldProperties> fromScript(const std::map<QString, QString>& members);
+};
+
+// A colour's components as the text above says it: empty for `T`; nullopt for anything that is not a colour.
+std::optional<std::vector<double>> colourComponents(const QString& colour);
+
+// `field` with `properties` applied, every other fact as it was. `display` -- the text drawn -- is the caller's.
+FormField withProperties(FormField field, const FieldProperties& properties);
 
 // ---- WHAT A PERSON'S FILL MEANS (Stage 9 T6) -------------------------------------------------------------------------
 // One rule for the overlay and for any caller with no widget -- the batch path (flow K) builds the same

@@ -66,7 +66,11 @@ core::FormModel scriptedForm()
         widget.rect = rect;
         widget.hasRect = true;
         widget.appearance = true;
-        if (!script.isEmpty()) widget.actions[QStringLiteral("A")] = core::FieldAction{QStringLiteral("JavaScript"), script, 0};
+        if (!script.isEmpty()) {
+            core::FieldAction& action = widget.actions[QStringLiteral("A")];
+            action.type = QStringLiteral("JavaScript");
+            action.script = script;
+        }
         field.widgets = {widget};
         reading.pages[0].push_back(core::WidgetRef{reading.fields.size(), 0});
         reading.fields.push_back(std::move(field));
@@ -77,6 +81,9 @@ core::FormModel scriptedForm()
     add(QStringLiteral("ask"), FieldType::PushButton, box(100, 580, 200, 610),
         QStringLiteral("var r = app.alert({cMsg: \"Proceed?\", nIcon: 2, nType: 2}); this.getField(\"out\").value = \"answer \" + r;"));
     add(QStringLiteral("bad"), FieldType::PushButton, box(100, 520, 200, 550), QStringLiteral("app.launchURL(\"https://example.com/\");"));
+    // Stage 9 T9 (D9-4): what a script sets of a field besides its value -- written, not logged as T7 left it.
+    add(QStringLiteral("paint"), FieldType::PushButton, box(100, 460, 200, 490),
+        QStringLiteral("var f = this.getField(\"out\"); f.display = display.hidden; f.fillColor = color.red; f.readonly = true;"));
     return core::FormModel::fromReading(std::move(reading));
 }
 
@@ -278,4 +285,23 @@ TEST_CASE("a window closed with a script's alert open answers it and leaves noth
     s.fixture.scriptThread.post([&ran] { ran = true; });
     s.fixture.scriptThread.drain();
     CHECK(ran);
+}
+
+TEST_CASE("what a script sets of a field besides its value is one command, and an undo takes it back", "[formscripts][9][9-A-51][D9-4]")
+{
+    Scripted s;
+    const std::size_t position = s.document->journal()->position();
+    const auto out = [&s]() -> const core::FormField& { return s.model().fields()[s.ref(QStringLiteral("out")).field]; };
+    REQUIRE((out().widgets[0].annotationFlags & 2u) == 0);
+    REQUIRE_FALSE(out().isReadOnly());
+    s.press(QStringLiteral("paint"));
+    CHECK((out().widgets[0].annotationFlags & 2u) != 0);   // display.hidden: /F Hidden
+    CHECK(out().widgets[0].look.background == std::vector<double>{1.0, 0.0, 0.0});
+    CHECK(out().isReadOnly());
+    CHECK(out().value.first().isEmpty());   // the value as it was
+    CHECK(s.document->journal()->position() == position + 1);
+    REQUIRE(s.document->journal()->undo());
+    CHECK((out().widgets[0].annotationFlags & 2u) == 0);
+    CHECK(out().widgets[0].look.background.empty());
+    CHECK_FALSE(out().isReadOnly());
 }

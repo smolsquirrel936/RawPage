@@ -11,11 +11,13 @@
 #include "pdf/ops/AnnotationReader.h"
 #include "pdf/ops/AttachmentFiles.h"
 #include "pdf/ops/EmbeddedFileReader.h"
+#include "pdf/ops/FormFieldOps.h"
 
 #include <QFile>
 #include <QFileInfo>
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -363,7 +365,27 @@ std::string FdfCodec::write(const core::Fdf& exchange)
         listed.push_back(CosObject::makeReference(at, 0));
     }
 
-    std::vector<CosObject::Entry> fdf{{"Annots", CosObject::makeArray(std::move(listed))}};
+    // Stage 9 T9 (D9-21): the form's data, nested by name part as Acrobat writes it -- and `/Annots` only where there are
+    // comments, or nothing else.
+    std::vector<CosObject::Entry> fdf;
+    if (!exchange.annotations.empty() || exchange.fields.empty()) fdf.push_back({"Annots", CosObject::makeArray(std::move(listed))});
+    if (!exchange.fields.empty()) {
+        const std::function<CosObject(const core::FdfFieldNode&)> node = [&node](const core::FdfFieldNode& n) {
+            std::vector<CosObject::Entry> entries{{"T", AnnotationOps::textString(n.part)}};
+            if (!n.kids.empty()) {
+                std::vector<CosObject> kids;
+                for (const core::FdfFieldNode& kid : n.kids) kids.push_back(node(kid));
+                entries.push_back({"Kids", CosObject::makeArray(std::move(kids))});
+            }
+            if (n.value) {
+                if (std::optional<CosObject> value = FormFieldOps::valueObject(*n.value)) entries.push_back({"V", std::move(*value)});
+            }
+            return CosObject::makeDictionary(std::move(entries));
+        };
+        std::vector<CosObject> fields;
+        for (const core::FdfFieldNode& root : core::fdfFieldTree(exchange.fields)) fields.push_back(node(root));
+        fdf.push_back({"Fields", CosObject::makeArray(std::move(fields))});
+    }
     if (!exchange.file.isEmpty()) fdf.push_back({"F", AnnotationOps::textString(exchange.file)});
     if (!exchange.originalId.isEmpty() || !exchange.modifiedId.isEmpty()) {
         const auto idString = [](const QString& hex) {

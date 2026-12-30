@@ -562,6 +562,7 @@ RAWPAGE_ACTION(FormHighlightFields,    "form.highlightFields",    FormsFill,   "
 RAWPAGE_ACTION(FormImportData,         "form.importData",         FormsFill,   "action.form.importData")
 RAWPAGE_ACTION(FormExportData,         "form.exportData",         FormsFill,   "action.form.exportData")
 RAWPAGE_ACTION(FormReset,              "form.reset",              FormsFill,   "action.form.reset")
+RAWPAGE_ACTION(FormClearOnOpen,        "form.clearOnOpen",        FormsFill,   "action.form.clearOnOpen")   // S9 T9 (D9-20)
 RAWPAGE_ACTION(FormFlatten,            "form.flatten",            Global,      "action.form.flatten")
 RAWPAGE_ACTION(FormDeleteField,        "form.deleteField",        FormsDesign, "action.form.deleteField")
 RAWPAGE_ACTION(FormSelectAllFields,    "form.selectAllFields",    FormsDesign, "action.form.selectAllFields")
