@@ -1391,7 +1391,9 @@ void PageView::mousePressEvent(QMouseEvent* event)
             ref && forms_->isFillable() && forms_->forms()->isTabStop(*ref)) {
             if (focusFormField(*ref, false)) {
                 const core::FormField& field = forms_->forms()->fields()[ref->field];
-                if (field.type == core::FieldType::CheckBox || field.type == core::FieldType::RadioButton)
+                // S9 T7: and presses a push button -- whose scripts the window runs (`FormOverlay::buttonPressed`).
+                if (field.type == core::FieldType::CheckBox || field.type == core::FieldType::RadioButton
+                    || field.type == core::FieldType::PushButton)
                     (void)forms_->toggle(*ref);
                 event->accept();
                 return;
@@ -2131,7 +2133,9 @@ bool PageView::formToggleFocused()
     if (formEditor_ != nullptr) return formEditor_->pressSpace();
     const core::FormField* field = forms_->focusedField();
     if (field == nullptr) return false;
-    if (field->type != core::FieldType::CheckBox && field->type != core::FieldType::RadioButton) return false;   // T9
+    if (field->type != core::FieldType::CheckBox && field->type != core::FieldType::RadioButton
+        && field->type != core::FieldType::PushButton)
+        return false;
     return static_cast<bool>(forms_->toggle(*forms_->focused()));
 }
 

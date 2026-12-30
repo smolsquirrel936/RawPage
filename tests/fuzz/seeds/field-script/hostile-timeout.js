@@ -1,0 +1,1 @@
+0app.setTimeOut("app.alert(1);", 10);

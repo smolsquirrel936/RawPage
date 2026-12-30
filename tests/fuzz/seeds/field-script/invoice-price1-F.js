@@ -1,0 +1,1 @@
+1AFNumber_Format(2, 0, 0, 0, "$", true);

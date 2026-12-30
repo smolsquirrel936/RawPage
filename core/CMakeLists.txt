@@ -466,8 +466,13 @@ add_library(rawpage_core STATIC
     text/TextShaper.cpp
     # Stage 9 T2 (Stage9-Forms-Plan.md Q1, D9-13): the engine a form's JavaScript runs in, one runtime per document,
     # inside its budgets -- QuickJS-ng, below.
+    forms/AcroForm.h
+    forms/AcroForm.cpp
     forms/FieldScript.h
     forms/FieldScript.cpp
+    forms/HostSurface.def
+    forms/ScriptThread.h
+    forms/ScriptThread.cpp
 )
 
 # The .def files are header-shaped includes, not translation units. Without this the generator

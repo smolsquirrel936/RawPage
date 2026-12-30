@@ -1,0 +1,1 @@
+0var s = util.readFileIntoStream("C:/Windows/win.ini");

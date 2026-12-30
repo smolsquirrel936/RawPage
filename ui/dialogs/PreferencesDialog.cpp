@@ -95,6 +95,11 @@ const std::vector<SettingsGroup>& PreferencesDialog::shippedPages()
         // After Search and before Performance & Cache, where `SettingsGroup` and `Features.md` §9.1 put it.
         SettingsGroup::ConvertFromPdf,
 
+        // S9 T7 (D9-13 ... D9-15). The `JavaScript` group, empty in `SettingsGroup` since Stage 1, filled by
+        // `javascript/enableFormScripts` and `javascript/warnBlockedScript`. **Fifteen of 26 groups ship.** After Convert
+        // from PDF and before Performance & Cache, where `SettingsGroup` and `Features.md` §9.1 put it.
+        SettingsGroup::JavaScript,
+
         SettingsGroup::PerformanceAndCache,
 
         SettingsGroup::Logging,

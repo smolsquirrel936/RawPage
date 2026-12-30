@@ -1175,6 +1175,10 @@ void MainWindow::adoptDocument(DocumentWindow* document, int index)
         updateDocumentTitles();
         updateViewChrome();
     });
+    // S9 T7 (D9-14): a script blocked, stopped or not run -- said while the tab is in front (`showScriptBar`).
+    connect(document, &DocumentWindow::scriptReported, this, [this, document](const QString&, bool) {
+        if (document == currentDocument()) showScriptBar(document);
+    });
     connect(document, &DocumentWindow::recoveryUnavailable, this, [this, document](const QString& reason) {
         const QString text = catalog::translate(catalog::key::MessageBarRecoveryUnavailable)
                                  .arg(document->title(), reason);
@@ -2889,6 +2893,7 @@ void MainWindow::showDocumentConditions(DocumentWindow* document)
     // Stage 9 T3 (D9-2), T6 (D9-10): A FORM SAYS SO -- with *Highlight Fields* -- and a form that cannot be filled says
     // why (`ui/shell/MainWindowForms.cpp`).
     showFormBar(document);
+    showScriptBar(document);   // S9 T7
 
     // What the document itself keeps (Stage 3 T10): a failed save, a forced Save As's reason, recovery off.
     for (const auto& [kind, text] : document->conditions())

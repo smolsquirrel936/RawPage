@@ -1,6 +1,13 @@
 // core/forms/FieldScript.h -- the engine a form's JavaScript runs in: ONE QuickJS-ng runtime per document, inside budgets.
-// Stage 9 T2 (Stage9-Forms-Plan.md Q1, D9-13); its host surface -- `event`, the fields, `app`, the AF library -- is T7's
-// (D9-14, core/forms/HostSurface.def), so a script here reaches the LANGUAGE and nothing else.
+// Stage 9 T2 (Stage9-Forms-Plan.md Q1, D9-13); its host surface -- `this`, the fields, `event`, `app`, `util`, `color`,
+// `display`, `console` and the AF library -- is T7's (D9-14, D9-15), built from `core/forms/HostSurface.def` and from
+// nothing else: a member the table does not name is a BLOCKED CALL, refused to the script and reported by name.
+//
+// EVENTS IN, FIELD CHANGES OUT (T7). `dispatch` runs one action's script for one event over a SNAPSHOT of the form
+// (`ScriptForm`) -- never the document itself, which lives on the UI thread -- and answers with what the script decided:
+// `event.rc`, `event.value`, every field it changed (D9-14's settable members, collected for ONE `SetFieldValuesCommand`,
+// D9-4), every blocked call, what it printed and what it asked the person. A calculation written in simplified field
+// notation is evaluated natively (`core/forms/AcroForm`, D9-15) and runs no script at all.
 //
 // WHY AN ENGINE AND WHY THESE WALLS. A real form computes its totals, formats its numbers and checks its dates in
 // JavaScript, with loops, functions and regular expressions, so the sandbox is drawn around the host objects and not
@@ -18,21 +25,35 @@
 // person asks for them again (`runAgain()`, the message bar's *Run scripts again*). Another document's runtime is
 // another object and is not touched. A script that merely throws is an ordinary failure and stops nothing.
 //
-// THREADS. A runtime is single-threaded by design; D9-13 puts every document's runtime on ONE script thread, which is
-// T7's to start. Nothing here is locked: call one FieldScript from one thread at a time. `run()` re-reads the stack top
-// on entry, so the runtime may be created on one thread and run on another.
+// THREADS. A runtime is single-threaded by design; D9-13 puts every document's runtime on ONE script thread
+// (`core/forms/ScriptThread`, T7). Nothing here is locked: call one FieldScript from one thread at a time. `run()`
+// re-reads the stack top on entry, so the runtime may be created on one thread and run on another. ONCE BOUND
+// (`bindToCurrentThread`, which the script thread does), A CALL FROM ANY OTHER THREAD IS REFUSED -- NotRun, logged and
+// counted (`wrongThreadCalls`, guide A-55): the UI thread never runs a script.
 //
 // The engine is PRIVATE to rawpage_core: no header names QuickJS, and nothing above this file reaches it.
 
 #ifndef RAWPAGE_CORE_FORMS_FIELDSCRIPT_H
 #define RAWPAGE_CORE_FORMS_FIELDSCRIPT_H
 
+#include "core/Geometry.h"
+#include "core/doc/FormField.h"
+
 #include <QString>
+#include <QStringList>
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
+#include <optional>
+#include <vector>
+
+namespace rawpage::core {
+class FormModel;
+}
 
 namespace rawpage::core::forms {
 
@@ -65,6 +86,108 @@ struct ScriptResult {
     std::chrono::nanoseconds elapsed{0};
 };
 
+// ---- The host's view of a form (T7) ---------------------------------------------------------------------------------
+// One field as a script sees it: a copy, made on the UI thread and read on the script thread.
+struct ScriptField {
+    FieldId id;
+    QString name;
+    FieldType type = FieldType::Unknown;
+    std::uint32_t flags = 0;
+    FieldValue value;
+    FieldValue defaultValue;
+    std::vector<FieldOption> options;
+    std::optional<int> maxLen;
+    int page = -1;                     // its first widget's
+    PdfRect rect;                      // its first widget's
+    std::uint32_t annotationFlags = 0; // its first widget's /F
+    QStringList states;                // a check box's or radio button's on state, widget by widget
+    QString tooltip;
+    // D9-14's settable members other than `value` that a script set, as text -- `hidden` "true", `textColor`
+    // "RGB 1 0 0" -- read back by the next script of the same run.
+    std::map<QString, QString> properties;
+
+    static ScriptField of(const FormField& field);
+};
+
+struct ScriptForm {
+    QString document;   // its name in a report: the file's name
+    int pageCount = 0;
+    std::vector<ScriptField> fields;
+
+    static ScriptForm of(const FormModel& model, const QString& document);
+    std::optional<std::size_t> find(const QString& name) const;
+    // Every field at or under `name` (`address` covers `address.city`, never `addressee`).
+    std::vector<std::size_t> under(const QString& name) const;
+};
+
+// One event (Adobe's "event properties"; its type and name together say what happened: Field/Keystroke, Doc/Open).
+struct ScriptEvent {
+    QString type = QStringLiteral("Field");
+    QString name;                        // Keystroke, Validate, Calculate, Format, Mouse Up, Open, Exec ...
+    QString trigger;                     // what ran it, for a report: the /AA key (K F V C U D E X Fo Bl), A, or the
+                                         // document-level script's own name
+    std::optional<std::size_t> target;   // into ScriptForm::fields; none: the document
+    std::optional<std::size_t> source;
+    QString value;
+    QString change;
+    QString changeEx;
+    int selStart = -1;
+    int selEnd = -1;
+    bool willCommit = false;
+    int commitKey = 0;
+    bool fieldFull = false;
+    bool keyDown = false;
+    bool modifier = false;
+    bool shift = false;
+};
+
+// A member a script asked for that `HostSurface.def` does not name (D9-14).
+struct BlockedCall {
+    QString member;     // `app.launchURL`, `Doc.submitForm`, `Net.HTTP`
+    QString document;
+    QString field;      // the event's target's full name; empty for a document's own script
+    QString trigger;
+    bool operator==(const BlockedCall&) const = default;
+};
+
+// What a script set of one field: its value, and D9-14's other settable members as text.
+struct FieldChange {
+    std::size_t field = 0;   // into ScriptForm::fields
+    FieldId id;
+    std::optional<FieldValue> value;
+    std::map<QString, QString> properties;
+};
+
+// `app.alert`'s question (Adobe's "app methods > alert": nIcon 0 Error … 3 Status; nType 0 OK … 3 Yes No Cancel).
+struct ScriptAlert {
+    QString message;
+    QString title;
+    int icon = 0;
+    int buttons = 0;
+    int answer = 1;   // what came back: 1 OK, 2 Cancel, 3 No, 4 Yes
+};
+
+struct ScriptAnswer {
+    ScriptResult result;
+    bool rc = true;              // event.rc
+    QString value;               // event.value after the script
+    QString change;              // event.change after the script
+    int selStart = -1;
+    int selEnd = -1;
+    // A refusal's words from the AF library, as a catalog key and its arguments (convention 5).
+    QString messageKey;
+    QStringList messageArgs;
+    std::vector<FieldChange> changes;
+    std::vector<BlockedCall> blocked;
+    QStringList console;         // console.println, each line
+    std::vector<ScriptAlert> alerts;
+    QStringList missing;         // names a calculation read that the form lacks (D9-18)
+    bool calculateAsked = false; // this.calculateNow() -- the cascade is T8's
+    bool native = false;         // answered by core/forms/AcroForm with no engine: simplified field notation, or one AF
+                                 // call with scripts off (D9-15)
+    bool notRun = false;         // scripts are off and the script is no declaration: not run, reported (D9-15)
+};
+
 class FieldScript {
 public:
     explicit FieldScript(ScriptBudget budget = {});
@@ -74,6 +197,27 @@ public:
 
     // False if the runtime could not be made (no memory); every run is then NotRun.
     bool isValid() const;
+
+    // ---- T7: the host ----------------------------------------------------------------------------------------------
+    // Runs `source` for `event` over `form`, inside one event's budget (or what is left of `cascadeDeadline`), with
+    // `this` the document. A calculation in simplified field notation is answered natively.
+    ScriptAnswer dispatch(const ScriptForm& form, const ScriptEvent& event, const QString& source, const QString& name);
+    ScriptAnswer dispatch(const ScriptForm& form, const ScriptEvent& event, const QString& source, const QString& name,
+                          std::chrono::steady_clock::time_point cascadeDeadline);
+
+    // D9-15, with no engine: the answer `source` gives for `event` if it is a declaration -- simplified field notation,
+    // or EXACTLY one AF call with literal arguments; nullopt for anything else. What a form with scripts off still does.
+    static std::optional<ScriptAnswer> native(const ScriptForm& form, const ScriptEvent& event, const QString& source);
+
+    // `app.alert`: called on the script thread while the script waits; returns the button pressed. THE BUDGET IS PAUSED
+    // while it waits (D9-13). Unset -- headless, flow K -- the alert is logged and answered OK (convention 16).
+    using AlertHandler = std::function<int(const ScriptAlert&)>;
+    void setAlertHandler(AlertHandler handler);
+
+    // From now on only the calling thread may run this runtime's scripts (the script thread, D9-13).
+    void bindToCurrentThread();
+    // Calls refused because they came from another thread than the bound one, in this process (guide A-55).
+    static std::uint64_t wrongThreadCalls() noexcept;
 
     // Runs `source` as global code, named `name` in its stack traces and in the stop it may cause, and then every job it
     // queued (a promise's reactions) -- inside one event's budget, or inside what is left of `cascadeDeadline` if that is

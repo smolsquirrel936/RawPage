@@ -1,0 +1,1 @@
+?AFSimple_Calculate("MIN", new Array ("a", "b"));

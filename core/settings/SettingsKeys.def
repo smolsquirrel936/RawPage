@@ -92,7 +92,7 @@ RAWPAGE_SETTING(language, uiLocale, QString,
 RAWPAGE_SETTING(logging, level, LogLevel,
                 "logging/level", LogLevel::Info, Logging, true)
 
-// A mask over core/Log.h's seven subsystems. Default is all of them: a log that omits a subsystem
+// A mask over core/Log.h's eight subsystems (`script` since Stage 9 T7). Default is all of them: a log that omits a subsystem
 // by default is a log that omits exactly the subsystem the support case is about.
 RAWPAGE_SETTING(logging, subsystems, LogSubsystemMask,
                 "logging/subsystems", LogSubsystemMask::all(), Logging, true)
@@ -790,6 +790,18 @@ RAWPAGE_SETTING(forms, tabAcrossPages, bool,
 // OFF (D9-11): it records what people type into forms -- names, addresses, numbers -- so a person turns it on.
 RAWPAGE_SETTING(forms, autoComplete, bool,
                 "forms/autoComplete", false, Forms, true)
+
+// --- JavaScript (Stage 9 T7, D9-13 ... D9-15) ----------------------------------------------------------------------
+// ON: a form's scripts run, on the script thread, inside D9-13's budgets and D9-14's table. OFF: a script that is exactly
+// one AF call with literal arguments, and simplified field notation, are still honoured -- they are declarations, run
+// natively -- and every other script is not run and is said (D9-15). Read when a script is about to run, so a change
+// applies to the next event; a document's own scripts ran at its open, so turning this on runs them at the next open.
+RAWPAGE_SETTING(javascript, enableFormScripts, bool,
+                "javascript/enableFormScripts", true, JavaScript, true)
+// ON: a blocked call, a script stopped at a budget, and a script not run because scripts are off are said on the message
+// bar (D9-14). Logged whatever this says.
+RAWPAGE_SETTING(javascript, warnBlockedScript, bool,
+                "javascript/warnBlockedScript", true, JavaScript, true)
 
 // =============================================================================================
 // Internal state -- same file, same versioning, no Preferences row (rule 4).

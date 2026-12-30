@@ -48,6 +48,7 @@
 #include "core/LogBuffer.h"
 #include "core/cmd/ActionRegistry.h"
 #include "core/cmd/KeyBindingStore.h"
+#include "core/forms/ScriptThread.h"
 #include "core/render/RenderCache.h"
 #include "core/render/RenderRequest.h"
 #include "core/render/RenderScheduler.h"
@@ -291,6 +292,10 @@ struct FakeTopology final : platform::IDisplayTopology {
 struct ShellFixture {
     ShellFixture() = default;
 
+    // S9 T7 (D9-13): the one script thread, as `app/CompositionRoot` makes it -- declared FIRST, so it is destroyed LAST,
+    // after every window a case built and every tab this fixture's destructor deletes has posted its runtime's end.
+    core::forms::ScriptThread scriptThread;
+
     // EVERY WIDGET DELETED LATER IS DELETED HERE, while this fixture's members still exist. A closed
     // tab is a `deleteLater()` (`MainWindow::closeDocument`), and its destructor cancels, drains and
     // closes its handle on THIS scheduler and backend. Left pending, it runs in whichever later case
@@ -362,9 +367,11 @@ struct ShellFixture {
 
     app::Services services()
     {
-        return app::Services{settings,    recentFiles,     actions,     keyBindings,   logBuffer,
-                             backend,     renderScheduler, renderCache, documentIndex, searchEngine,
-                             platform,    recoveryRoot,    loginName};
+        app::Services out{settings,    recentFiles,     actions,     keyBindings,   logBuffer,
+                          backend,     renderScheduler, renderCache, documentIndex, searchEngine,
+                          platform,    recoveryRoot,    loginName};
+        out.scripts = &scriptThread;   // S9 T7
+        return out;
     }
 
     // S6 T6: who a comment is by when `identity/author` is empty -- fixed, so a case never writes the name

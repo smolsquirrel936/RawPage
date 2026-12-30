@@ -695,9 +695,10 @@ jobs:
       # EIGHT from Stage 8 T4 (D8-32): fuzz_rewrite, the copy pipeline and its writers.
       # NINE from Stage 8c T3 (D8c-4): fuzz_text_shaper, ICU's bidi and breaks and HarfBuzz's shaping.
       # TEN from Stage 9 T3 (D9-2): fuzz_form_pipeline, the form reader and model.
+      # ELEVEN from Stage 9 T7 (D9-13, D9-14): fuzz_field_script, a form's script through the host.
       - name: A-25 / A-26 / A-83 / S5 A-40 / S6 A-23 / S7 A-46 / S8 A-23 / S8 A-31 / S8c A-13 / S9 A-16 -- all ten targets linked
         run: |
-          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly fuzz_content_stream fuzz_rewrite fuzz_text_shaper fuzz_form_pipeline; do
+          for target in fuzz_cos_lexer fuzz_cos_parser fuzz_cos_roundtrip fuzz_text_pipeline fuzz_annot_pipeline fuzz_assembly fuzz_content_stream fuzz_rewrite fuzz_text_shaper fuzz_form_pipeline fuzz_field_script; do
             path="build/portable-fuzz/bin/$target"
             if [ ! -x "$path" ]; then
               echo "::error::$path was not built -- a preset that has never linked anything has not been proven to link anything"
@@ -816,6 +817,12 @@ jobs:
         run: |
           mkdir -p fuzz-work/form fuzz-artifacts
           ./build/portable-fuzz/bin/fuzz_form_pipeline fuzz-work/form corpus/forms corpus/malformed \
+              -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
+
+      - name: S9 A-54 -- fuzz_field_script
+        run: |
+          mkdir -p fuzz-work/script fuzz-artifacts
+          ./build/portable-fuzz/bin/fuzz_field_script fuzz-work/script tests/fuzz/seeds/field-script \
               -max_total_time=60 -error_exitcode=1 -artifact_prefix=fuzz-artifacts/
 
       # A crashing input is what a red fuzz step delivers, and the runner is gone once the job ends: 41758087362's

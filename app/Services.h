@@ -50,6 +50,9 @@ class DocumentIndex;
 class FaceLibrary;
 class SearchEngine;
 }
+namespace forms {
+class ScriptThread;
+}
 }
 
 namespace rawpage::platform {
@@ -134,6 +137,11 @@ struct Services {
     // from the backend's `fontSource`, so a face -- a CJK one is tens of megabytes -- is read once however many windows
     // and comments use it. Never null in a composed product; its first reader is the layout of typed text (T6).
     core::text::FaceLibrary* faces = nullptr;
+
+    // THE ONE THREAD EVERY DOCUMENT'S FORM SCRIPTS RUN ON (Stage 9 T7, D9-13): ONE per process, so a script never runs on
+    // the UI thread and one document's runaway costs another at most its own budget. NULL in a composition given none --
+    // a case that does not open forms -- and a form's scripts are then not run, its declarations still honoured (D9-15).
+    core::forms::ScriptThread* scripts = nullptr;
 
     // WHERE AN OPENED ATTACHMENT IS WRITTEN (Stage 6 T11, D6-17): this session's folder,
     // `%LOCALAPPDATA%\RawPage\attachments\<process id>`, written into by `pdf/` alone (`IDocumentBackend::

@@ -83,8 +83,12 @@
 #include "core/doc/PageReconnect.h"
 #include "core/doc/Revision.h"
 #include "core/doc/SaveCoordinator.h"
+#include "core/doc/FormModel.h"
+#include "core/forms/FieldScript.h"
+#include "core/forms/ScriptThread.h"
 #include "core/text/SearchEngine.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -379,6 +383,22 @@ public:
     PageView* formPane() const;
     // The eight `forms/` display keys onto the overlay (D9-10). Public, as `applyViewSettings` is, for a case.
     void applyFormSettings();
+
+    // ---- THE FORM'S SCRIPTS (S9 T7, D9-13 … D9-16; `ui/shell/DocumentWindowScripts.cpp`) -------------------------------
+    // The document's runtime on the ONE script thread (`app::Services::scripts`): made at open, when the document has a
+    // field or a document-level script, its document-level scripts run then, in name order, before any field event
+    // (D9-16); a push button's Mouse Up and activation scripts run when it is pressed. Every answer comes back to this
+    // thread: its values ONE command (D9-4), what was blocked, stopped or not run SAID (`scriptReported`). Null with no
+    // script thread, in a companion window, and for a document with no form and no document-level script.
+    bool hasScripts() const noexcept { return scripts_ != nullptr; }
+    // The last report, in words; empty when nothing was refused. `scriptsStopped` -- a script passed a budget and this
+    // document's scripts are paused: the bar offers *Run Scripts Again*.
+    const QString& scriptReport() const noexcept { return scriptReport_; }
+    bool scriptsStopped() const noexcept { return scriptsStopped_; }
+    // A fresh runtime, the report cleared, and the document-level scripts run again (D9-13, the bar's button).
+    void runScriptsAgain();
+    // How many script answers this window has taken back, in this process -- a case waits on it.
+    int scriptAnswersTaken() const noexcept { return scriptAnswersTaken_; }
     // The properties bar. Since Stage 7 D7-42 it SHOWS ITSELF -- while an annotation is selected, or an annotation
     // tool is armed with nothing selected -- and hides when neither holds; `Ctrl+E` no longer toggles it. It FLOATS
     // over the top of the page area, so showing it never moves the page under a press.
@@ -470,6 +490,11 @@ signals:
     void dirtyChanged(bool dirty);
     // The recovery journal stopped recording -- said ONCE, the first time it is noticed (A-80).
     void recoveryUnavailable(const QString& reason);
+    // S9 T7 (D9-14): a script was blocked, stopped or not run -- or, `text` empty, the report was cleared. `MainWindow`
+    // shows it on the message bar while this tab is in front, under `javascript/warnBlockedScript`.
+    void scriptReported(const QString& text, bool stopped);
+    // S9 T7: a script's answer was taken back and applied (a case's wait).
+    void scriptAnswered();
 
     // S5 T5 -- the selection's copy, forwarded from `SelectionOverlay` so that the one
     // `disconnect(document, …)` `MainWindow` makes when a tab leaves it covers these too. The shell
@@ -642,6 +667,18 @@ private:
     // S6 T5. Both children, deleted EXPLICITLY in the destructor before the journal whose store the overlay reads.
     AnnotationOverlay* annotations_ = nullptr;
     FormOverlay* forms_ = nullptr;   // S9 T6
+    // S9 T7 (`ui/shell/DocumentWindowScripts.cpp`): reset in the destructor BEFORE the overlay and the journal, so no
+    // answer arrives for them; one still queued finds this window gone (a QPointer) and is dropped.
+    std::unique_ptr<core::forms::DocumentScripts> scripts_;
+    QString scriptReport_;
+    bool scriptsStopped_ = false;
+    int scriptAnswersTaken_ = 0;
+    void startScripts();
+    void runDocumentScripts();
+    void pressButton(const core::WidgetRef& ref);
+    void dispatchScript(core::forms::ScriptEvent event, const QString& source, const QString& where);
+    void takeScriptAnswer(const core::forms::ScriptAnswer& answer, const QString& where, const QString& trigger);
+    void showScriptAlert(const core::forms::ScriptAlert& alert, std::function<void(int)> answer);
     PropertiesBar* propertiesBar_ = nullptr;
     bool placingPropertiesBar_ = false;   // S7 D7-42: a placement's own resize does not place again
 

@@ -902,7 +902,7 @@ FORMAT_ROWS = [
     ("n-euro", {"F": 'AFNumber_Format(2, 0, 0, 0, "\\u20ac", false);'}, "5", "5.00\u20ac", 5),
     ("percent", {"F": "AFPercent_Format(1, 0);"}, "0.256", "25.6%", 6),
     ("date", {"F": 'AFDate_FormatEx("yyyy-mm-dd");'}, "December 27, 2026", "2026-12-27", 7),
-    ("time", {"F": "AFTime_Format(1);"}, "14:05", "2:05 PM", 8),
+    ("time", {"F": "AFTime_Format(1);"}, "14:05", "2:05 pm", 8),   # tt: "am/pm indication", example "am" (util methods > printd); S9 T7
     ("zip4", {"F": "AFSpecial_Format(1);"}, "123456789", "12345-6789", 9),
     ("phone", {"F": "AFSpecial_Format(2);"}, "5551234567", "(555) 123-4567", 10),
     ("ssn", {"F": "AFSpecial_Format(3);"}, "123456789", "123-45-6789", 11),
@@ -966,8 +966,11 @@ HOSTILE = [
     ("timeout", 'app.setTimeOut("app.alert(1);", 10);', "blocked", "app.setTimeOut"),
     ("net-http", 'Net.HTTP.request({ cVerb: "GET", cURL: "https://example.com/" });', "blocked", "Net.HTTP"),
     ("loop", "while (true) {}", "stopped by the event budget", None),
+    # Stage 9 T7: each turn is long native work (a 100,000-element join), so WHICH budget ends it depends on the machine
+    # and the build -- the event's time where the join is slow, the memory limit where it is fast. "stopped at the memory
+    # limit" was true only while the allocator did not keep the clock and the run overran its 200 ms unseen.
     ("allocate", 'var a = []; while (true) { a.push(new Array(100000).join("x")); }',
-     "stopped at the memory limit", None),
+     "stopped by a budget: the memory limit or the event's time, whichever comes first", None),
     ("recurse", "function f() { return f() + 1; } f();", "stopped at the stack limit", None),
     ("throw", 'throw new Error("hostile throw");', "an exception, reported", None),
     ("escape", 'this.getField("log").value = [typeof std, typeof os].join(","); import("os");',

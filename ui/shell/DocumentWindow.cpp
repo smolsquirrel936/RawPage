@@ -304,6 +304,8 @@ void DocumentWindow::build(const Recovery* recovery)
         (void)core::AutoCompleteHistory::note(services_.settings, field, text);
     });
     connect(forms_, &FormOverlay::focusChanged, this, [this] { emit formFocusChanged(); });
+    // S9 T7: a push button pressed -- its scripts are this window's to run (ui/shell/DocumentWindowScripts.cpp).
+    connect(forms_, &FormOverlay::buttonPressed, this, [this](const core::WidgetRef& ref) { pressButton(ref); });
     horizontalRuler_ = new RulerWidget(Qt::Horizontal, surface);
     verticalRuler_ = new RulerWidget(Qt::Vertical, surface);
 
@@ -581,6 +583,8 @@ void DocumentWindow::build(const Recovery* recovery)
             forms_->setSuggestions([this](const core::FormField& field) {
                 return core::AutoCompleteHistory::offered(services_.settings, field);
             });
+            // S9 T7 (D9-13 … D9-16): the document's scripts, and its document-level scripts run now, before any field event.
+            startScripts();
             // A THREAD'S POP-UP ANSWERS FROM ITS FOOT (S6 guide I-29): its button says what `comment.reply` says.
             annotations_->setReplyLabel(catalog::translateAction(core::ActionId::CommentReply));
             // S6 guide I-34: and a comment only its replies wrote in says so at its head.
@@ -1419,6 +1423,9 @@ DocumentWindow::~DocumentWindow()
         delete propertiesBar_;
         propertiesBar_ = nullptr;
     }
+    // S9 T7: the scripts go first -- a pending event is dropped, an alert being shown is answered Cancel, and the runtime
+    // is posted its destruction on the script thread -- so no answer is taken against the overlay or journal below.
+    scripts_.reset();
     if (forms_ != nullptr) {
         if (split_)
             for (PageView* pane : split_->views()) pane->setFormOverlay(nullptr);

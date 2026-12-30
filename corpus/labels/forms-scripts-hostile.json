@@ -64,7 +64,7 @@
   {
    "field": "allocate",
    "script": "var a = []; while (true) { a.push(new Array(100000).join(\"x\")); }",
-   "outcome": "stopped at the memory limit",
+   "outcome": "stopped by a budget: the memory limit or the event's time, whichever comes first",
    "member": null
   },
   {

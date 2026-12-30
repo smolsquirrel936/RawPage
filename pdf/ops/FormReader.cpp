@@ -323,6 +323,47 @@ core::FieldWidget widgetOf(cos::XrefTable& table, const Resolved& node, const st
     return widget;
 }
 
+// Stage 9 T7 (D9-16): the /Names /JavaScript name tree's entries, leaf by leaf -- each node once, at most
+// `FormReader::kMaxChain` levels and `kMaxDocumentScripts` scripts -- keeping those whose action is JavaScript.
+constexpr std::size_t kMaxDocumentScripts = 1000;
+
+void scriptsIn(cos::XrefTable& table, const CosObject* node, std::set<long long>& visited, int depth,
+               std::vector<core::DocumentScript>& out)
+{
+    if (depth >= FormReader::kMaxChain || out.size() >= kMaxDocumentScripts) return;
+    if (node != nullptr && node->isReference() && !visited.insert(node->reference().number).second) return;
+    std::optional<Resolved> resolved = resolve(table, node);
+    if (!resolved || !resolved->object.isDictionary()) return;
+    if (std::optional<Resolved> names = resolve(table, resolved->object.find("Names")); names && names->object.isArray()) {
+        const std::vector<CosObject>& items = names->object.items();
+        for (std::size_t i = 0; i + 1 < items.size() && out.size() < kMaxDocumentScripts; i += 2) {
+            std::optional<Resolved> key = resolve(table, &items[i]);
+            if (!key || !key->object.isString()) continue;
+            std::optional<core::FieldAction> action = actionOf(table, &items[i + 1]);
+            if (!action || action->type != QLatin1String("JavaScript")) continue;
+            out.push_back(core::DocumentScript{EmbeddedFileReader::decodeTextString(key->object.text()), action->script});
+        }
+    }
+    if (std::optional<Resolved> kids = resolve(table, resolved->object.find("Kids")); kids && kids->object.isArray())
+        for (const CosObject& kid : kids->object.items()) scriptsIn(table, &kid, visited, depth + 1, out);
+}
+
+std::vector<core::DocumentScript> documentScriptsOf(cos::XrefTable& table, const CosObject& catalog)
+{
+    std::vector<core::DocumentScript> out;
+    if (std::optional<Resolved> names = resolve(table, catalog.find("Names")); names && names->object.isDictionary()) {
+        std::set<long long> visited;
+        scriptsIn(table, names->object.find("JavaScript"), visited, 0, out);
+    }
+    // In name order, as Acrobat runs them -- a name tree is sorted by its writer, and not every writer sorts.
+    std::stable_sort(out.begin(), out.end(), [](const core::DocumentScript& a, const core::DocumentScript& b) { return a.name < b.name; });
+    // Then the open action, when it is JavaScript (an /OpenAction that is a destination array is not an action).
+    if (std::optional<core::FieldAction> open = actionOf(table, catalog.find("OpenAction"));
+        open && open->type == QLatin1String("JavaScript"))
+        out.push_back(core::DocumentScript{QStringLiteral("OpenAction"), open->script});
+    return out;
+}
+
 bool isWidget(const CosObject& node)
 {
     const CosObject& subtype = node.get("Subtype");
@@ -382,6 +423,7 @@ core::FormModel::Reading FormReader::read(cos::XrefTable& table, const PageWalk&
 
     const std::optional<Resolved> catalog = resolve(table, table.trailer().find("Root"));
     if (!catalog || !catalog->object.isDictionary()) return reading;
+    reading.documentScripts = documentScriptsOf(table, catalog->object);
     const std::optional<Resolved> form = resolve(table, catalog->object.find("AcroForm"));
     if (!form || !form->object.isDictionary()) return reading;
     reading.present = true;

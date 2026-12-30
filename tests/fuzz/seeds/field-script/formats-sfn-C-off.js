@@ -1,0 +1,1 @@
+?/** BVCALC a * (b + 1) EVCALC **/ event.value = AFMakeNumber(getField("a").value) * (AFMakeNumber(getField("b").value) + 1)

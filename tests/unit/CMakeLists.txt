@@ -295,6 +295,7 @@ add_executable(rawpage_tests
     tst_facelibrary.cpp           # Stage 8c T2 -- Stage 8c guide A-06, A-07, A-08 (D8c-3, D8c-3a): faces read and walked
     tst_textshaper.cpp            # Stage 8c T3 -- Stage 8c guide A-09 ... A-12 (D8c-4): order, runs, shapes, lines
     tst_fieldscript.cpp           # Stage 9 T2  -- Stage 9 guide A-08, A-09 (Q1, D9-13): the budgets and the walls
+    tst_acroform.cpp              # Stage 9 T7  -- Stage 9 guide A-47 rows 1-17, A-48 (D9-15): the AF library, native
     tst_formfield.cpp             # Stage 9 T3  -- Stage 9 guide A-12, A-14 (D9-2): a field's kind, identity and comparable value
     tst_formmodel.cpp             # Stage 9 T3  -- Stage 9 guide A-12's doubles, A-13's bounds (D9-2): assess, and FormReader
     tst_formpipeline.cpp          # Stage 9 T3  -- Stage 9 guide A-16: fuzz_form_pipeline's body replayed, and its controls
@@ -357,7 +358,9 @@ target_compile_definitions(rawpage_tests PRIVATE
     # Stage 8c T2 (Q1): the OFL faces the stand-in lends under the table's family names (tests/support/TestFaces.h).
     RAWPAGE_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/tests/fonts"
     # Stage 8c T3: UAX #9's conformance file as ICU ships it (tests/unicode/README.md).
-    RAWPAGE_UNICODE_DIR="${CMAKE_SOURCE_DIR}/tests/unicode")
+    RAWPAGE_UNICODE_DIR="${CMAKE_SOURCE_DIR}/tests/unicode"
+    # Stage 9 T7: fuzz_field_script's seeds, replayed by tst_fieldscript (guide A-54).
+    RAWPAGE_FUZZ_SEEDS_DIR="${CMAKE_SOURCE_DIR}/tests/fuzz/seeds")
 
 target_include_directories(rawpage_tests PRIVATE "${CMAKE_SOURCE_DIR}")
 

@@ -145,6 +145,7 @@
 #include "core/doc/DrawnShapes.h"
 #include "core/doc/FormModel.h"
 #include "core/forms/FieldScript.h"
+#include "core/forms/ScriptThread.h"
 #include "core/doc/HeaderFooter.h"
 #include "core/doc/PageMap.h"
 #include "core/doc/PageTree.h"
@@ -2880,9 +2881,10 @@ int runStage8cWorkload(core::IDocumentBackend& backend)
 // After each commit the tile showing the committed field is asked for at the new revision, as the form's pane asks.
 //
 //   (a) THE OTHER PANE'S VIEWPORT -- enqueue to delivery, D2-1's quantity; the CONTROL column (the scroll alone) first.
-//   (b) A KEYSTROKE'S SCRIPT ROUND TRIP -- posted from this (the UI) thread every 100 ms to one `core::forms::FieldScript`
-//       owned by a `core::WorkerThread` (D9-13's shape), its answer taken back here. A STAND-IN until T7's host: the
-//       script is what `AFNumber_Keystroke` decides, written as JavaScript, because the AF library is T7's.
+//   (b) A KEYSTROKE'S SCRIPT ROUND TRIP -- posted from this (the UI) thread every 100 ms to the product's own script
+//       thread (`core::forms::ScriptThread`, `DocumentScripts`, D9-13), its answer taken back here. SINCE T7 THE REAL
+//       HOST: the field's own `AFNumber_Keystroke(2, 0, 0, 0, "", true);` through `core/forms/HostSurface.def` and the
+//       AF library, over a snapshot of the filled form taken on this thread for each keystroke, as the overlay takes it.
 //   (c) A CASCADE'S TIME -- over `forms/calc-200.pdf`, its 200 fields' own calculate scripts run on the script thread in
 //       `/CO` order, the posting to the last answer taken back. A STAND-IN until T8: `AFSimple_Calculate` is a few lines
 //       of JavaScript over a table of values, and `event` an object -- T8's cascade is the host's. Then those 200
@@ -2901,8 +2903,9 @@ constexpr int kStage9AloneSeconds = 10;
 constexpr int kStage9Cascades = 20;
 constexpr double kStage9MaxMs = 100.0;    // the guide's §3.1: (a)'s maximum, (c)'s p95
 
-// D9-13's script thread, in miniature: one runtime, one thread, a queue in and a queue out.
-class ScriptThread {
+// (c)'s script thread, in miniature: one runtime, one thread, a queue in and a queue out -- a stand-in for T8's cascade,
+// named apart from the product's own `core::forms::ScriptThread`, which (b) uses since T7.
+class MiniScriptThread {
 public:
     struct Job {
         std::vector<QString> sources;   // run one after another, as one event or one cascade
@@ -2915,7 +2918,7 @@ public:
         QString last;
     };
 
-    explicit ScriptThread(const QString& prelude)
+    explicit MiniScriptThread(const QString& prelude)
     {
         worker_ = core::WorkerThread([this, prelude] {
             core::forms::FieldScript script;
@@ -2942,7 +2945,7 @@ public:
             }
         });
     }
-    ~ScriptThread()
+    ~MiniScriptThread()
     {
         {
             const std::lock_guard<std::mutex> lock(mutex_);
@@ -2951,8 +2954,8 @@ public:
         wake_.notify_all();
         worker_.join();
     }
-    ScriptThread(const ScriptThread&) = delete;
-    ScriptThread& operator=(const ScriptThread&) = delete;
+    MiniScriptThread(const MiniScriptThread&) = delete;
+    MiniScriptThread& operator=(const MiniScriptThread&) = delete;
     void post(std::vector<QString> sources)
     {
         {
@@ -2979,10 +2982,15 @@ private:
     core::WorkerThread worker_;
 };
 
-// What AFNumber_Keystroke decides for a typed character, as JavaScript (the stand-in, (b)).
-const QString kStage9Keystroke = QStringLiteral(
-    "(function(){ var value = '1234'; var change = '5'; var proposed = value + change;"
-    " return /^[+-]?[0-9]*[.,]?[0-9]*$/.test(proposed) ? 'accept' : 'refuse'; })()");
+// (b)'s keystroke: the AF call a number field carries, typed into "1234" -- through the host since T7.
+const QString kStage9Keystroke = QStringLiteral("AFNumber_Keystroke(2, 0, 0, 0, \"\", true);");
+
+// (b)'s answers, taken back on this thread as the overlay takes them.
+struct KeystrokeAnswers {
+    std::mutex mutex;
+    std::vector<std::pair<Clock::time_point, Clock::time_point>> answered;   // posted, answered
+    int failures = 0;
+};
 
 // The stand-in's `AFSimple_Calculate` and `event`, over a table of values (c).
 const QString kStage9CascadePrelude = QStringLiteral(
@@ -3150,7 +3158,9 @@ Stage9Outcome runStage9Column(const Resolution& view, bool filling, int seconds)
             scheduler.deliverReady();
         }
 
-        ScriptThread scripts{QString()};
+        core::forms::ScriptThread scriptThread;
+        core::forms::DocumentScripts scripts(scriptThread, QStringLiteral("fields-200.pdf"));
+        const auto keystrokes = std::make_shared<KeystrokeAnswers>();
         const Clock::time_point start = Clock::now();
         Clock::time_point nextCommit = start;
         Clock::time_point nextScroll = start + std::chrono::milliseconds(kStage9ScrollMs / 2);
@@ -3179,7 +3189,23 @@ Stage9Outcome runStage9Column(const Resolution& view, bool filling, int seconds)
                 nextScroll += std::chrono::milliseconds(kStage9ScrollMs);
             }
             if (filling && Clock::now() >= nextKeystroke) {
-                scripts.post({kStage9Keystroke});
+                // The snapshot is taken HERE, on the UI thread, per keystroke -- part of what (b) measures.
+                const Clock::time_point posted = Clock::now();
+                auto snapshot = std::make_shared<const core::forms::ScriptForm>(
+                    core::forms::ScriptForm::of(journal.document().forms(), QStringLiteral("fields-200.pdf")));
+                core::forms::ScriptEvent event;
+                event.name = QStringLiteral("Keystroke");
+                event.trigger = QStringLiteral("K");
+                event.target = 0;
+                event.value = QStringLiteral("1234");
+                event.change = QStringLiteral("5");
+                event.selStart = event.selEnd = 4;
+                scripts.dispatch(std::move(snapshot), std::move(event), kStage9Keystroke, QStringLiteral("K"),
+                                 [keystrokes, posted](const core::forms::ScriptAnswer& answer) {
+                                     const std::lock_guard<std::mutex> lock(keystrokes->mutex);
+                                     keystrokes->answered.emplace_back(posted, Clock::now());
+                                     if (answer.result.end != core::forms::ScriptEnd::Completed || !answer.rc) ++keystrokes->failures;
+                                 });
                 nextKeystroke += std::chrono::milliseconds(kStage9KeystrokeMs);
             }
             if (filling && Clock::now() >= nextCommit && next < order.size()) {
@@ -3218,9 +3244,12 @@ Stage9Outcome runStage9Column(const Resolution& view, bool filling, int seconds)
                 }
                 nextCommit += std::chrono::milliseconds(kStage9CommitMs);
             }
-            for (const ScriptThread::Answer& answer : scripts.take()) {
-                outcome.keystroke.push_back(millisSince(answer.posted));
-                outcome.scriptFailures += answer.failures;
+            {
+                const std::lock_guard<std::mutex> lock(keystrokes->mutex);
+                for (const auto& [posted, answered] : keystrokes->answered) outcome.keystroke.push_back(millisSince(posted));
+                keystrokes->answered.clear();
+                outcome.scriptFailures += keystrokes->failures;
+                keystrokes->failures = 0;
             }
             scheduler.deliverReady();
             std::this_thread::yield();
@@ -3284,12 +3313,12 @@ Stage9Cascade runStage9Cascade()
     QString seed;
     for (const core::FormField& field : forms.fields()) seed += QStringLiteral("V['%1'] = '%2';").arg(field.name, field.value.first());
     {
-        ScriptThread scripts(kStage9CascadePrelude + seed);
+        MiniScriptThread scripts(kStage9CascadePrelude + seed);
         for (int run = 0; run < kStage9Cascades; ++run) {
             std::vector<QString> sources{QStringLiteral("V['seed'] = '%1';").arg(run + 2)};
             sources.insert(sources.end(), cascade.begin(), cascade.end());
             scripts.post(std::move(sources));
-            std::vector<ScriptThread::Answer> answers;
+            std::vector<MiniScriptThread::Answer> answers;
             while (answers.empty()) {
                 answers = scripts.take();
                 std::this_thread::yield();
@@ -3326,8 +3355,9 @@ int runStage9Workload(const Resolution& a2)
                 " %dx%d, at Visible\n", kStage9ScrollMs, view.dpi, view.rasterScale(), kViewportWidth, kViewportHeight);
     std::printf("    filling       forms/fields-200.pdf, one SetFieldValuesCommand every %d ms in tab order for %d s, on the"
                 " same backend; the committed field's tile asked for after each\n", kStage9CommitMs, g_stage9Seconds);
-    std::printf("    scripts       one FieldScript on one WorkerThread: a keystroke posted every %d ms (b); calc-200's cascade"
-                " %d times (c) -- STAND-INS until T7's host and T8's cascade\n", kStage9KeystrokeMs, kStage9Cascades);
+    std::printf("    scripts       the product's script thread: AFNumber_Keystroke through the host every %d ms (b, T7's);"
+                " calc-200's cascade %d times on a miniature thread (c) -- a STAND-IN until T8's cascade\n", kStage9KeystrokeMs,
+                kStage9Cascades);
 
     const Stage9Outcome alone = runStage9Column(view, false, std::min(kStage9AloneSeconds, g_stage9Seconds));
     const Stage9Outcome filled = runStage9Column(view, true, g_stage9Seconds);
@@ -3367,8 +3397,8 @@ int runStage9Workload(const Resolution& a2)
                 " (not graded)%s\n", b95, b95 <= kFrameBudgetMs ? "inside" : "OUTSIDE", c95, c95 <= kStage9MaxMs ? "inside" : "OUTSIDE",
                 percentile(filled.commitToPixels, 0.95), percentile(filled.commitToPixels, 1.00),
                 filled.wrong > 0 ? "   -- A COMMITTED FIELD'S TILE CAME BACK UNCHANGED" : "");
-    std::printf("\n    Grade on the guide's 3.1 and record it in Tech-Stack-Plan.md 3.3, LABELLED as Stage 9's workload. (b) and"
-                " (c) are stand-ins until T7 and T8. This bench never fails on speed: its exit code is about whether the"
+    std::printf("\n    Grade on the guide's 3.1 and record it in Tech-Stack-Plan.md 3.3, LABELLED as Stage 9's workload. (b) runs"
+                " through the product's script host since T7; (c) is a stand-in until T8's cascade. This bench never fails on speed: its exit code is about whether the"
                 " measurement was possible.\n\n");
     return 0;
 }

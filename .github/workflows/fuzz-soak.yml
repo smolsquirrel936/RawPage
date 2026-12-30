@@ -97,6 +97,9 @@ jobs:
           # Stage 9 T3 (D9-2, S9 guide A-16): the form reader and model -- the reading half.
           - target: fuzz_form_pipeline
             seeds: corpus/forms corpus/malformed
+          # Stage 9 T7 (D9-13, D9-14, S9 guide A-54): a form's script through the host, inside its budgets.
+          - target: fuzz_field_script
+            seeds: tests/fuzz/seeds/field-script
     env:
       SOAK_SECONDS: ${{ github.event.inputs.seconds || '600' }}
     steps:

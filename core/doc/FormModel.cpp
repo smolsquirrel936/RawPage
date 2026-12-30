@@ -84,6 +84,7 @@ FormModel FormModel::fromReading(Reading reading)
     model.present_ = reading.present;
     model.fields_ = std::move(reading.fields);
     model.calculationOrder_ = std::move(reading.calculationOrder);
+    model.documentScripts_ = std::move(reading.documentScripts);
     model.tabs_ = std::move(reading.tabs);
     model.pages_ = std::move(reading.pages);
     model.pages_.resize(model.tabs_.size());

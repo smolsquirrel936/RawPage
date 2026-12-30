@@ -40,6 +40,7 @@ add_library(rawpage_ui STATIC
     shell/MainWindowLayers.cpp      # Stage 7 T17 -- the Layers pane's commands and its eye (D7-9)
     shell/MainWindowTags.cpp        # Stage 7 T18 -- the Tags pane's commands, its order overlay and the export (D7-48)
     shell/MainWindowForms.cpp       # Stage 9 T6 -- the Forms -- Fill commands, the Fields pane, the form's message bar
+    shell/DocumentWindowScripts.cpp # Stage 9 T7 -- a document's form scripts: at open, a button's press, the answers
     shell/MainWindowMetadata.cpp    # Stage 8 T5 -- Document Properties' command and Revert (D8-8, D8-10)
     shell/MainWindowOptimize.cpp    # Stage 8 T9 -- save.optimize and save.reduceSize: the copy, its run, its bar (D8-17)
     shell/MainWindowConformance.cpp # Stage 8 T10 -- save.checkConformance: the report, its check, a row to its page (D8-18)

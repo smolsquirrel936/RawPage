@@ -5588,6 +5588,10 @@
         <translation>介面</translation>
     </message>
     <message>
+        <source>prefs.choice.logSubsystem.script</source>
+        <translation>表單指令碼</translation>
+    </message>
+    <message>
         <source>prefs.context.Global</source>
         <translation>全域</translation>
     </message>
@@ -5894,6 +5898,18 @@
     <message>
         <source>prefs.choice.imageColour.bw</source>
         <translation>黑白</translation>
+    </message>
+    <message>
+        <source>prefs.group.javaScript</source>
+        <translation>JavaScript</translation>
+    </message>
+    <message>
+        <source>prefs.setting.javascript.enableFormScripts</source>
+        <translation>執行表單中的指令碼</translation>
+    </message>
+    <message>
+        <source>prefs.setting.javascript.warnBlockedScript</source>
+        <translation>表單指令碼遭封鎖、停止或未執行時提示</translation>
     </message>
 </context>
 <context>
@@ -11006,6 +11022,114 @@
     <message>
         <source>forms.tooltip.needsField</source>
         <translation>請先點選一個表單欄位。</translation>
+    </message>
+    <message>
+        <source>forms.script.blocked</source>
+        <translation>%1：%2（%3）的指令碼嘗試使用 %4，RawPage 不允許此操作，已將其封鎖。</translation>
+    </message>
+    <message>
+        <source>forms.script.stopped</source>
+        <translation>%1：%2（%3）的指令碼超出%4上限，已被停止。此文件的指令碼將暫停，直到您重新執行。</translation>
+    </message>
+    <message>
+        <source>forms.script.notRun</source>
+        <translation>%1：指令碼已關閉，因此未執行 %2（%3）的指令碼。</translation>
+    </message>
+    <message>
+        <source>forms.script.document</source>
+        <translation>文件指令碼 %1</translation>
+    </message>
+    <message>
+        <source>forms.script.limit.time</source>
+        <translation>時間</translation>
+    </message>
+    <message>
+        <source>forms.script.limit.memory</source>
+        <translation>記憶體</translation>
+    </message>
+    <message>
+        <source>forms.script.limit.stack</source>
+        <translation>堆疊</translation>
+    </message>
+    <message>
+        <source>forms.script.runAgain</source>
+        <translation>重新執行指令碼</translation>
+    </message>
+    <message>
+        <source>forms.script.alertTitle</source>
+        <translation>表單訊息</translation>
+    </message>
+    <message>
+        <source>forms.script.notNumber</source>
+        <translation>輸入的值與欄位的格式不符。</translation>
+    </message>
+    <message>
+        <source>forms.script.invalidDate</source>
+        <translation>輸入的日期不符合格式 %1。</translation>
+    </message>
+    <message>
+        <source>forms.script.mask</source>
+        <translation>輸入的值不符合樣式 %1。</translation>
+    </message>
+    <message>
+        <source>forms.script.rangeBetween</source>
+        <translation>值必須介於 %1 與 %2 之間。</translation>
+    </message>
+    <message>
+        <source>forms.script.rangeAtLeast</source>
+        <translation>值必須至少為 %1。</translation>
+    </message>
+    <message>
+        <source>forms.script.rangeAtMost</source>
+        <translation>值必須最多為 %1。</translation>
+    </message>
+    <message>
+        <source>forms.trigger.activate</source>
+        <translation>按下時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.mouseUp</source>
+        <translation>放開滑鼠按鈕時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.mouseDown</source>
+        <translation>按下滑鼠按鈕時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.enter</source>
+        <translation>指標進入時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.exit</source>
+        <translation>指標離開時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.focus</source>
+        <translation>取得鍵盤焦點時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.blur</source>
+        <translation>失去鍵盤焦點時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.keystroke</source>
+        <translation>輸入時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.format</source>
+        <translation>格式化時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.validate</source>
+        <translation>檢查值時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.calculate</source>
+        <translation>計算時</translation>
+    </message>
+    <message>
+        <source>forms.trigger.open</source>
+        <translation>開啟文件時</translation>
     </message>
 </context>
 <context>

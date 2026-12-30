@@ -1,0 +1,1 @@
+3AFSimple_Calculate("PRD", new Array ("qty3", "price3"));

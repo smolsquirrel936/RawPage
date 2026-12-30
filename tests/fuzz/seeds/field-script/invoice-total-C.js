@@ -1,0 +1,1 @@
+3/** BVCALC subtotal + tax EVCALC **/ event.value = AFMakeNumber(getField("subtotal").value) + AFMakeNumber(getField("tax").value)

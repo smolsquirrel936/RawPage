@@ -964,7 +964,7 @@ not an encoder or a printer -- that reading is T13's and T20's (the guide's A-10
 and searching `pages-900.pdf` while all of `text-900.pdf` exported to PNG at 600 dpi; the guide's M-08).
 
 **A2 AT STAGE 9 — STAGE 9's WORKLOAD: a form filled four commits a second while the other pane is read (D9-40). Read ON THE BENCH
-2026-12-28, Stage 9 task T5, `rawpage_bench_pipeline --stage9`. No verdict yet**: the bench half of `Stage9-Forms-Testing-Guide.md` §3.1,
+2026-12-28, Stage 9 task T5, `rawpage_bench_pipeline --stage9`; its (b) again through the host at T7, 2026-12-30. No verdict yet**: the bench half of `Stage9-Forms-Testing-Guide.md` §3.1,
 whose product half is T12's (the guide's A-84) and whose verdict is the user's. The scale was fixed before the run.
 
 The workload (the guide's §3.1): ONE backend -- one engine, one render thread -- with `forms/fields-200.pdf` filled, one
@@ -991,11 +991,25 @@ none refused, every committed field's tile delivered showing a change (rule 7: n
 compose after each commit re-composes every unsaved field (D6-2), and of 20,100 builds asked for, 200 were made and 19,900 replayed
 (`MutationSinkImpl::fieldAppearances`) -- the reason (d) does not grow with the form.
 
-**What this does NOT claim.** **(b) and (c) are STAND-INS** until Stage 9 T7 (the script host, `core/forms/HostSurface.def`) and T8 (the
-cascade): (b) is a script deciding what `AFNumber_Keystroke` decides, written as JavaScript, posted from the bench's thread to one
-`core::forms::FieldScript` on one `core::WorkerThread` and its answer taken back; (c) runs `calc-200.pdf`'s own 200 calculate scripts in
-`/CO` order over a few lines of JavaScript standing in for `AFSimple_Calculate` and `event`. Neither crosses a host object, so the host's
-cost is T7's and T8's to read. One rig; our own generated corpus (D2-11); the bench's request pattern, not the shipped overlay's -- that
+**(b) RE-READ AT STAGE 9 T7 (2026-12-30), through the host** -- two runs, alone, to a file, the control live on its first attempt
+(12 tiles at 2.02 ms): the keystroke is now `AFNumber_Keystroke(2, 0, 0, 0, "", true);` dispatched by the PRODUCT's
+`core::forms::ScriptThread` and `DocumentScripts` over a `ScriptForm` snapshot taken on the UI thread per keystroke -- the host
+objects, the AF bridge and the snapshot all inside the figure -- and its answer carried back as the window carries it.
+
+| | Run 1 | Run 2 | Bound |
+|---|---|---|---|
+| CONTROL: scroll alone, p95 / max (ms) | 8.07 / 8.81 | 8.02 / 9.00 | -- |
+| **(a) the other pane while the form is filled**, p95 / max | **7.60 / 11.93** | **7.46 / 12.26** | p95 < 16.667, max ≤ 100 |
+| **(b) a keystroke through the host**, p50 / p95 / max (500 keystrokes) | 0.219 / **0.290** / 0.584 | 0.228 / **0.316** / 0.544 | p95 ≤ 16.667 |
+| **(c) a 200-field cascade** (still the stand-in), p95 / max | **1.14 / 2.31** | **1.15 / 2.10** | p95 ≤ 100 |
+| (d) commit-to-pixels, p50 / p95 / max | 4.86 / 7.00 / 9.39 | 5.08 / 8.12 / 9.48 | read, not graded |
+
+**Every graded figure inside its bound of `go` again**; (b) through the host costs about twice T5's stand-in (p95 0.29–0.32 against
+0.14–0.15 ms) and is still 53× inside a frame. 200 commits, none refused, no tile unchanged, no script failure.
+
+**What this does NOT claim.** **(c) is still a STAND-IN** until Stage 9 T8 (the cascade): it runs `calc-200.pdf`'s own 200 calculate
+scripts in `/CO` order over a few lines of JavaScript standing in for `AFSimple_Calculate` and `event`, on the bench's miniature thread,
+and crosses no host object. (b) is one keystroke's script, not T8's live filtering through the overlay. One rig; our own generated corpus (D2-11); the bench's request pattern, not the shipped overlay's -- that
 reading is T12's (the guide's A-84), through the product.
 
 **A6, measured on the build machine (2026-08-18), Stage 0 task T12.** A prebuilt PDFium DLL

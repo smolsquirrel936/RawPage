@@ -180,6 +180,9 @@ CompositionRoot::CompositionRoot(Options options)
     // Stage 8c T2 (D8c-3): the faces drawn text is set in, lent by the backend as bytes. Nothing is read here: a face
     // is loaded the first time a character asks for it.
     faces_ = std::make_unique<core::text::FaceLibrary>(backend_->fontSource());
+    // S9 T7 (D9-13): the one script thread. Every window is gone before this object is, so every document's runtime has
+    // been posted its destruction before the thread drains and joins.
+    scripts_ = std::make_unique<core::forms::ScriptThread>();
     // Stage 8c T6 (D8c-4): the same library is what a typed comment's layout draws from, so the editor's refusal, the
     // box's fitting and the appearance all see one set of faces. Uninstalled in the destructor, before `faces_` goes.
     core::setTypedTextFaces(faces_.get());
@@ -400,6 +403,7 @@ Services CompositionRoot::services()
     // S6 T11 (D6-17): the session folder an opened attachment is written into, and how it reaches the shell.
     services.attachmentRoot = options_.attachmentRoot;
     services.faces = faces_.get();   // S8c T2 (D8c-3)
+    services.scripts = scripts_.get();   // S9 T7 (D9-13)
     // S7 T12 (D7-12): and a link's web address -- one `core::followableUri` passed, `http`, `https`, `ftp` or `mailto` --
     // as the address it is; anything else is a file. A drive letter is a one-letter scheme to `QUrl`, so it stays a file.
     services.openExternally = options_.openExternally ? options_.openExternally : [](const QString& path) {

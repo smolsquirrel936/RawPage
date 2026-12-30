@@ -1,0 +1,1 @@
+3AFSimple_Calculate("SUM", new Array ("line1", "line2", "line3"));

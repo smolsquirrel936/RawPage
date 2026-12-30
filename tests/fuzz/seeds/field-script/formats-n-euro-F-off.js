@@ -1,0 +1,1 @@
+=AFNumber_Format(2, 0, 0, 0, "\u20ac", false);

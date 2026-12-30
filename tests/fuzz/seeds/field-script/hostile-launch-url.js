@@ -1,0 +1,1 @@
+0app.launchURL("https://example.com/", true);

@@ -82,7 +82,7 @@ LogPane::LogPane(core::LogBuffer& buffer, QWidget* parent)
 
     subsystemBox_ = new QComboBox(body);
     subsystemBox_->setObjectName(QStringLiteral("logSubsystemFilter"));
-    // -1 is "all of them", which is not a subsystem and must not be spelled as one. The seven real
+    // -1 is "all of them", which is not a subsystem and must not be spelled as one. The eight real
     // values carry their own enum value; the item that means everything carries a value no
     // subsystem can have.
     subsystemBox_->addItem(catalog::translate(catalog::key::PrefsLogAllSubsystems), -1);

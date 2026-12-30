@@ -155,7 +155,11 @@ constexpr std::optional<LogLevel> logLevelFromName(std::string_view name)
     return std::nullopt;
 }
 
-inline constexpr std::size_t kLogSubsystemCount = 7;   // core/Log.h's LogSubsystem, all of it
+inline constexpr std::size_t kLogSubsystemCount = 8;   // core/Log.h's LogSubsystem, all of it
+// Stage 9 T7 added `script` and this count stayed 7 -- the mask's default then left the new subsystem OUT of the
+// product's log, its pane and Preferences (found by tst_formscriptsproduct, A-50). The LAST enumerator holds it now.
+static_assert(static_cast<std::size_t>(LogSubsystem::Script) + 1 == kLogSubsystemCount,
+              "a LogSubsystem was added: raise kLogSubsystemCount and name it in logSubsystemFromName");
 
 constexpr std::optional<LogSubsystem> logSubsystemFromName(std::string_view name)
 {
@@ -166,10 +170,11 @@ constexpr std::optional<LogSubsystem> logSubsystemFromName(std::string_view name
     if (name == "ocr")    return LogSubsystem::Ocr;
     if (name == "batch")  return LogSubsystem::Batch;
     if (name == "ui")     return LogSubsystem::Ui;
+    if (name == "script") return LogSubsystem::Script;   // Stage 9 T7
     return std::nullopt;
 }
 
-// A set over those seven, persisted as a comma-separated list of their names. A bitmask rather than
+// A set over those eight, persisted as a comma-separated list of their names. A bitmask rather than
 // a QStringList so the filtering decision at every log site is one AND, and so an unknown name in a
 // hand-edited file is something we can drop and report rather than a string that silently disables
 // nothing.

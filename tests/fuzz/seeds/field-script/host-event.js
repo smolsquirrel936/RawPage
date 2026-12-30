@@ -1,0 +1,1 @@
+0event.rc = AFMergeChange(event).length < 10; event.change = event.change.toUpperCase(); event.selStart = 0;

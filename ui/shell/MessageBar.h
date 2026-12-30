@@ -90,6 +90,10 @@ public:
         // rather than placed by consequence, because a document keeps its conditions by this enum's VALUE
         // (`DocumentWindow::setCondition`): the order shown is `displayRank`'s, not the declaration's.
         CopyFailed,
+        // Stage 9 T7 (D9-14) -- a form's script was BLOCKED (a member outside the host's table), STOPPED (past a budget:
+        // the document's scripts are off, and the bar offers *Run Scripts Again*), or NOT RUN (scripts off). A condition
+        // of the document, kept by `DocumentWindow` and shown again on a tab switch. Appended, for `CopyFailed`'s reason.
+        ScriptBlocked,
     };
 
     static const char* kindName(Kind kind) noexcept;

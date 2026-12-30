@@ -1,0 +1,1 @@
+0AFNumber_Keystroke(0, 0, 0, 0, "", true);

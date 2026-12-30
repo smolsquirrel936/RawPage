@@ -322,11 +322,38 @@ core::Status FormOverlay::toggle(const WidgetRef& ref)
     if (forms_ == nullptr || ref.field >= forms_->fields().size() || !forms_->isTabStop(ref))
         return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.form.fieldNotFillable"), QString()};
     const FormField& field = forms_->fields()[ref.field];
+    // S9 T7: a push button holds no value -- its press is what its scripts are for, and the window runs them.
+    if (field.type == FieldType::PushButton) {
+        emit buttonPressed(ref);
+        return core::Status{};
+    }
     if (field.type != FieldType::CheckBox && field.type != FieldType::RadioButton)
         return core::Error{core::ErrorCode::Unavailable, QLatin1String("error.form.fieldNotFillable"), field.name};
     const core::FieldValue value = core::toggledValue(field, static_cast<int>(ref.widget));
     if (value == field.value) return core::Status{};
     return run(ref.field, value);
+}
+
+core::Status FormOverlay::commitScriptValues(std::vector<core::FieldValueChange> changes)
+{
+    if (forms_ == nullptr) return core::Status{};
+    // A field the model no longer has -- the answer was computed over a snapshot, and a command ran since -- is left out,
+    // as is a value it already holds: the command says what changed, and nothing else (D9-4).
+    std::vector<core::FieldValueChange> kept;
+    for (core::FieldValueChange& change : changes) {
+        const std::optional<std::size_t> index = forms_->find(change.id);
+        if (!index || forms_->fields()[*index].value == change.value) continue;
+        kept.push_back(std::move(change));
+    }
+    if (kept.empty()) return core::Status{};
+    if (!runner_) {
+        const core::Error why{core::ErrorCode::Unavailable, QLatin1String("error.command.noSink"), QString()};
+        emit refused(why);
+        return why;
+    }
+    const core::Status status = runner_(std::make_unique<core::SetFieldValuesCommand>(std::move(kept)));
+    if (!status) emit refused(status.error());
+    return status;
 }
 
 QString FormOverlay::shownKey(const FormField& field) const

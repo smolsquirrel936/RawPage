@@ -88,6 +88,28 @@ void MainWindow::showFormBar(DocumentWindow* document)
     messageBar_->showMessage(std::move(message));
 }
 
+void MainWindow::showScriptBar(DocumentWindow* document)
+{
+    // Stage 9 T7 (D9-14): WHAT A FORM'S SCRIPT WAS REFUSED -- blocked, stopped, or not run -- with *Run Scripts Again*
+    // while the document's scripts are paused. `javascript/warnBlockedScript` off, nothing is shown: the log has it.
+    if (!messageBar_ || document == nullptr) return;
+    if (document->scriptReport().isEmpty() || !services_.settings.get(core::keys::javascript::warnBlockedScript)) {
+        messageBar_->dismiss(MessageBar::Kind::ScriptBlocked);
+        return;
+    }
+    MessageBar::Message message;
+    message.kind = MessageBar::Kind::ScriptBlocked;
+    message.text = document->scriptReport();
+    if (document->scriptsStopped()) {
+        message.actionLabel = catalog::translate(catalog::key::FormsScriptRunAgain);
+        // The window is resolved when the button is pressed, never captured (convention 14).
+        message.action = [this] {
+            if (DocumentWindow* front = currentDocument()) front->runScriptsAgain();
+        };
+    }
+    messageBar_->showMessage(std::move(message));
+}
+
 void MainWindow::registerFormActions()
 {
     const auto registerOne = [this](ActionId id, std::function<void(KeyContext)> handler, std::function<bool()> enable,

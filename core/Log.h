@@ -28,7 +28,7 @@ enum class LogLevel { Error = 0, Warning = 1, Info = 2, Debug = 3, Trace = 4 };
 
 // Exactly the seven of Features.md 9.5. Per-subsystem filtering is what makes a render
 // investigation readable without turning off everything else.
-enum class LogSubsystem { Render, Parse, Save, Sign, Ocr, Batch, Ui };
+enum class LogSubsystem { Render, Parse, Save, Sign, Ocr, Batch, Ui, Script };
 
 constexpr const char* logLevelName(LogLevel level) {
     switch (level) {
@@ -50,6 +50,7 @@ constexpr const char* logSubsystemName(LogSubsystem subsystem) {
     case LogSubsystem::Ocr:    return "ocr";
     case LogSubsystem::Batch:  return "batch";
     case LogSubsystem::Ui:     return "ui";
+    case LogSubsystem::Script: return "script";   // a form's scripts: blocked calls, budgets, console (Stage 9 T7)
     }
     return "?";
 }

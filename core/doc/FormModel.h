@@ -79,6 +79,13 @@ struct FormNote {
     bool operator==(const FormNote&) const = default;
 };
 
+// A document-level script (Stage 9 T7, D9-16): a /Names /JavaScript entry by its name, or the JavaScript /OpenAction.
+struct DocumentScript {
+    QString name;
+    QString script;
+    bool operator==(const DocumentScript&) const = default;
+};
+
 // A widget by its field's index in `fields()` and its own in that field's `widgets`.
 struct WidgetRef {
     std::size_t field = 0;
@@ -104,6 +111,9 @@ public:
         int quadding = 0;                           // the form's /Q
         QStringList resourceFonts;                  // /DR /Font's resource names, as written
         std::vector<FormNote> notes;
+        // Stage 9 T7 (D9-16): the catalog's /Names /JavaScript, in name order, then a JavaScript /OpenAction (named
+        // "OpenAction") -- what runs at open, before any field event. Read whether or not there is an /AcroForm.
+        std::vector<DocumentScript> documentScripts;
     };
 
     // Unread: refused as not assessed, like a default `Permissions`.
@@ -132,6 +142,7 @@ public:
     std::vector<std::size_t> requiredFields() const;
 
     const std::vector<FieldId>& calculationOrder() const noexcept { return calculationOrder_; }
+    const std::vector<DocumentScript>& documentScripts() const noexcept { return documentScripts_; }
     int pageCount() const noexcept { return static_cast<int>(tabs_.size()); }
     QString tabs(int page) const;
     const std::vector<WidgetRef>& widgetsOn(int page) const;
@@ -187,6 +198,7 @@ private:
     bool present_ = false;
     std::vector<FormField> fields_;
     std::vector<FieldId> calculationOrder_;
+    std::vector<DocumentScript> documentScripts_;
     std::vector<QString> tabs_;
     std::vector<std::vector<WidgetRef>> pages_;
     bool needAppearances_ = false;

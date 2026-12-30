@@ -1,0 +1,1 @@
+1event.value = util.printd('dddd, mmmm d, yyyy h:MM tt', util.scand('yyyy-mm-dd', '2026-12-30')) + util.printf('%,2+08.3f %x %s', -1234.5, 255, 'z') + util.printx('>?<* 9-9', 'hello 12');

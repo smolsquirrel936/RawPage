@@ -80,14 +80,18 @@ target_compile_definitions(fuzz_text_shaper PRIVATE RAWPAGE_TEST_FONTS_DIR="${CM
 # The reading half: T4 and T5 add the appearances and the fill commands to the same body.
 rawpage_add_fuzz_target(fuzz_form_pipeline fuzz_form_pipeline.cpp rawpage_ops)
 
+# Stage 9 T7 (D9-13, D9-14, D9-15, Stage 9 guide A-54): bytes as a form's script -> core/forms/FieldScript's host over a
+# fixed form, or with scripts off the native path alone, under FieldScriptFuzzBody.h's invariants.
+rawpage_add_fuzz_target(fuzz_field_script fuzz_field_script.cpp)
+
 # Guide case A-27 (Stage 2) and A-83(a) (Stage 3): "Expect exactly N fuzz targets. ZERO IS A FAILURE,
 # NOT A PASS." That case exists because A-25 and A-26 -- "no crashes in ten minutes" -- are passed
 # trivially by a target that builds nothing. The count is asserted here, at configure time, so the
 # build graph cannot quietly become empty between now and the Linux run.
 #
 # It was 1 at Stage 2 T5, 2 from T6, 3 from Stage 3 T13 with fuzz_cos_roundtrip, 4 from Stage 5 T4
-# with fuzz_text_pipeline, 5 from Stage 6 T2 with fuzz_annot_pipeline, 6 from Stage 7 T5 with fuzz_assembly, 7 from Stage 8 T3 with fuzz_content_stream, 8 from Stage 8 T4 with fuzz_rewrite, 9 from Stage 8c T3 with fuzz_text_shaper, and 10 from Stage 9 T3 with fuzz_form_pipeline. The next task to add or remove a target changes this number in the same commit. The assertion itself is
+# with fuzz_text_pipeline, 5 from Stage 6 T2 with fuzz_annot_pipeline, 6 from Stage 7 T5 with fuzz_assembly, 7 from Stage 8 T3 with fuzz_content_stream, 8 from Stage 8 T4 with fuzz_rewrite, 9 from Stage 8c T3 with fuzz_text_shaper, 10 from Stage 9 T3 with fuzz_form_pipeline, and 11 from Stage 9 T7 with fuzz_field_script. The next task to add or remove a target changes this number in the same commit. The assertion itself is
 # cmake/RawPageFuzzTargets.cmake, where the gates.fuzz_count.* cases can prove it fires.
-set(RAWPAGE_EXPECTED_FUZZ_TARGETS 10)
+set(RAWPAGE_EXPECTED_FUZZ_TARGETS 11)
 include("${CMAKE_SOURCE_DIR}/cmake/RawPageFuzzTargets.cmake")
 rawpage_assert_fuzz_target_count(${RAWPAGE_EXPECTED_FUZZ_TARGETS})

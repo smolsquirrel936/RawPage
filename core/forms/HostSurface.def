@@ -1,0 +1,199 @@
+// core/forms/HostSurface.def -- EVERY object and member a form's script can reach. Stage 9 T7 (`Stage9-Forms-Plan.md`
+// D9-14). Read by `core/forms/FieldScript.cpp`, which builds the host from these rows and from nothing else, and by
+// `tests/unit/tst_fieldscript.cpp`, which exercises every row (guide A-49).
+//
+// ===========================================================================================
+// THE RULE
+// ===========================================================================================
+// A host object -- `this` (the document), a field, `event`, `app`, `util`, `color`, `display`, `console` -- has NO
+// properties of its own: every read, write, `in`, `delete` and definition on it is answered by the host from these rows.
+// A member a row names behaves as the row says; ANY OTHER member is a BLOCKED CALL -- the script receives a TypeError,
+// and the document, the field, the trigger and the member are reported (`ScriptAnswer::blocked`, the log, and the
+// message bar under `javascript/warnBlockedScript`). So the table is not a description of the host: it IS the host, and
+// a member that is not here cannot be reached, however the script spells it. A plant that answers a member the table
+// does not name is what A-49 turns red.
+//
+// Objects Acrobat has and RawPage refuses whole -- `Net`, `SOAP`, `ADBC`, `search`, `identity`, `security`, `spell`, `TTS`,
+// `Collab`, `global` -- are objects with NO member, so `Net.HTTP` is reported as `Net.HTTP`, by name, rather than as a
+// ReferenceError that says nothing (`corpus/labels/forms-scripts-hostile.json`).
+//
+// ===========================================================================================
+// THE COLUMNS
+// ===========================================================================================
+// RAWPAGE_HOST_OBJECT(Id, "report name", "global name", "reference")
+//     Id          -- `HostObject::Id`
+//     report name -- what a blocked call is reported as: `Doc.submitForm`, `app.launchURL`, `Net.HTTP`
+//     global name -- what the global object binds it to; empty: reached otherwise (`this`, `getField`, `event.target`)
+//     reference   -- its section in Adobe's *JavaScript for Acrobat API Reference*
+// RAWPAGE_HOST_MEMBER(Id, "member", Kind, Effect, "reference")
+//     Kind   -- Read (a property read), Write (read and written), Method
+//     Effect -- None: it reads, or changes only the run's own `event`; Field: it CHANGES A FIELD, and the change is in
+//               the answer (D9-14's script-settable members, collected into ONE `SetFieldValuesCommand`, D9-4);
+//               Shows: it shows the person something (`app.alert`); Logs: it writes the log (`console.println`)
+//     reference -- the section of Adobe's reference it follows. The AF functions are NOT in that reference (searched
+//               2026-12-30): they are Acrobat's AForm.js, and their rows say so; `tst_acroform` holds them to guide
+//               §3.3's rows.
+// `Global` rows are functions on the global object; `Any` rows answer on every host object.
+
+#ifndef RAWPAGE_HOST_OBJECT
+#define RAWPAGE_HOST_OBJECT(Id, Report, GlobalName, Reference)
+#endif
+#ifndef RAWPAGE_HOST_MEMBER
+#define RAWPAGE_HOST_MEMBER(Id, Member, Kind, Effect, Reference)
+#endif
+
+// ---- The objects ------------------------------------------------------------------------------------------------------
+RAWPAGE_HOST_OBJECT(Doc,      "Doc",      "",         "Doc")
+RAWPAGE_HOST_OBJECT(Field,    "Field",    "",         "Field")
+RAWPAGE_HOST_OBJECT(Event,    "event",    "event",    "event")
+RAWPAGE_HOST_OBJECT(App,      "app",      "app",      "app")
+RAWPAGE_HOST_OBJECT(Util,     "util",     "util",     "util")
+RAWPAGE_HOST_OBJECT(Color,    "color",    "color",    "color")
+RAWPAGE_HOST_OBJECT(Display,  "display",  "display",  "Field properties > display")
+RAWPAGE_HOST_OBJECT(Console,  "console",  "console",  "console")
+// Refused whole: no member.
+RAWPAGE_HOST_OBJECT(Net,      "Net",      "Net",      "Net")
+RAWPAGE_HOST_OBJECT(Soap,     "SOAP",     "SOAP",     "SOAP")
+RAWPAGE_HOST_OBJECT(Adbc,     "ADBC",     "ADBC",     "ADBC")
+RAWPAGE_HOST_OBJECT(Search,   "search",   "search",   "search")
+RAWPAGE_HOST_OBJECT(Identity, "identity", "identity", "identity")
+RAWPAGE_HOST_OBJECT(Security, "security", "security", "security")
+RAWPAGE_HOST_OBJECT(Spell,    "spell",    "spell",    "spell")
+RAWPAGE_HOST_OBJECT(Tts,      "TTS",      "TTS",      "TTS")
+RAWPAGE_HOST_OBJECT(Collab,   "Collab",   "Collab",   "Collab")
+RAWPAGE_HOST_OBJECT(Store,    "global",   "global",   "global")
+
+// ---- On every host object --------------------------------------------------------------------------------------------
+// What JavaScript itself asks of an object it turns into text (`'' + app`): `[object App]`.
+RAWPAGE_HOST_MEMBER(Any, "toString", Method, None, "-- (JavaScript's own conversion; `[object Name]`)")
+RAWPAGE_HOST_MEMBER(Any, "valueOf",  Method, None, "-- (JavaScript's own conversion; the object itself)")
+
+// ---- The global object: the AF library (core/forms/AcroForm) and getField ---------------------------------------------
+RAWPAGE_HOST_MEMBER(Global, "getField",              Method, None, "Doc methods > getField (unqualified, as Acrobat's own generated scripts call it)")
+RAWPAGE_HOST_MEMBER(Global, "AFNumber_Format",       Method, None, "-- (AForm.js; guide §3.3 rows 1-5)")
+RAWPAGE_HOST_MEMBER(Global, "AFNumber_Keystroke",    Method, None, "-- (AForm.js; guide §3.3 row 16)")
+RAWPAGE_HOST_MEMBER(Global, "AFPercent_Format",      Method, None, "-- (AForm.js; guide §3.3 row 6)")
+RAWPAGE_HOST_MEMBER(Global, "AFPercent_Keystroke",   Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFDate_Format",         Method, None, "-- (AForm.js, the indexed formats)")
+RAWPAGE_HOST_MEMBER(Global, "AFDate_FormatEx",       Method, None, "-- (AForm.js; guide §3.3 row 7; util methods > printd)")
+RAWPAGE_HOST_MEMBER(Global, "AFDate_Keystroke",      Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFDate_KeystrokeEx",    Method, None, "-- (AForm.js; util methods > scand)")
+RAWPAGE_HOST_MEMBER(Global, "AFTime_Format",         Method, None, "-- (AForm.js; guide §3.3 row 8)")
+RAWPAGE_HOST_MEMBER(Global, "AFTime_FormatEx",       Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFTime_Keystroke",      Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFTime_KeystrokeEx",    Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFSpecial_Format",      Method, None, "-- (AForm.js; guide §3.3 rows 9-11; util methods > printx)")
+RAWPAGE_HOST_MEMBER(Global, "AFSpecial_Keystroke",   Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFSpecial_KeystrokeEx", Method, None, "-- (AForm.js; guide §3.3 row 17)")
+RAWPAGE_HOST_MEMBER(Global, "AFRange_Validate",      Method, None, "-- (AForm.js; guide §3.3 row 12)")
+RAWPAGE_HOST_MEMBER(Global, "AFSimple_Calculate",    Method, None, "-- (AForm.js; guide §3.3 row 13)")
+RAWPAGE_HOST_MEMBER(Global, "AFMakeNumber",          Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFExtractNums",         Method, None, "-- (AForm.js)")
+RAWPAGE_HOST_MEMBER(Global, "AFParseDateEx",         Method, None, "-- (AForm.js; util methods > scand)")
+RAWPAGE_HOST_MEMBER(Global, "AFMergeChange",         Method, None, "event properties > selEnd (Adobe's own AFMergeChange, quoted there)")
+
+// ---- this: the document ----------------------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(Doc, "getField",         Method, None,  "Doc methods > getField")
+RAWPAGE_HOST_MEMBER(Doc, "getNthFieldName",  Method, None,  "Doc methods > getNthFieldName")
+RAWPAGE_HOST_MEMBER(Doc, "numFields",        Read,   None,  "Doc properties > numFields")
+RAWPAGE_HOST_MEMBER(Doc, "numPages",         Read,   None,  "Doc properties > numPages")
+RAWPAGE_HOST_MEMBER(Doc, "documentFileName", Read,   None,  "Doc properties > documentFileName")
+RAWPAGE_HOST_MEMBER(Doc, "calculate",        Write,  None,  "Doc properties > calculate")
+RAWPAGE_HOST_MEMBER(Doc, "calculateNow",     Method, None,  "Doc methods > calculateNow (asked for; the cascade is Stage 9 T8's)")
+RAWPAGE_HOST_MEMBER(Doc, "resetForm",        Method, Field, "Doc methods > resetForm")
+
+// ---- A field (this.getField(name)) -----------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(Field, "name",                Read,   None,  "Field properties > name")
+RAWPAGE_HOST_MEMBER(Field, "type",                Read,   None,  "Field properties > type")
+RAWPAGE_HOST_MEMBER(Field, "value",               Write,  Field, "Field properties > value")
+RAWPAGE_HOST_MEMBER(Field, "valueAsString",       Read,   None,  "Field properties > valueAsString")
+RAWPAGE_HOST_MEMBER(Field, "defaultValue",        Read,   None,  "Field properties > defaultValue")
+RAWPAGE_HOST_MEMBER(Field, "display",             Write,  Field, "Field properties > display")
+RAWPAGE_HOST_MEMBER(Field, "hidden",              Write,  Field, "Field properties > hidden")
+RAWPAGE_HOST_MEMBER(Field, "readonly",            Write,  Field, "Field properties > readonly")
+RAWPAGE_HOST_MEMBER(Field, "required",            Write,  Field, "Field properties > required")
+RAWPAGE_HOST_MEMBER(Field, "textColor",           Write,  Field, "Field properties > textColor")
+RAWPAGE_HOST_MEMBER(Field, "fillColor",           Write,  Field, "Field properties > fillColor")
+RAWPAGE_HOST_MEMBER(Field, "strokeColor",         Write,  Field, "Field properties > strokeColor")
+RAWPAGE_HOST_MEMBER(Field, "textSize",            Write,  Field, "Field properties > textSize")
+RAWPAGE_HOST_MEMBER(Field, "charLimit",           Write,  Field, "Field properties > charLimit")
+RAWPAGE_HOST_MEMBER(Field, "currentValueIndices", Write,  Field, "Field properties > currentValueIndices")
+RAWPAGE_HOST_MEMBER(Field, "editable",            Read,   None,  "Field properties > editable")
+RAWPAGE_HOST_MEMBER(Field, "multipleSelection",   Read,   None,  "Field properties > multipleSelection")
+RAWPAGE_HOST_MEMBER(Field, "numItems",            Read,   None,  "Field properties > numItems")
+RAWPAGE_HOST_MEMBER(Field, "exportValues",        Read,   None,  "Field properties > exportValues")
+RAWPAGE_HOST_MEMBER(Field, "page",                Read,   None,  "Field properties > page")
+RAWPAGE_HOST_MEMBER(Field, "rect",                Read,   None,  "Field properties > rect")
+RAWPAGE_HOST_MEMBER(Field, "userName",            Read,   None,  "Field properties > userName")
+RAWPAGE_HOST_MEMBER(Field, "setItems",            Method, Field, "Field methods > setItems")
+RAWPAGE_HOST_MEMBER(Field, "checkThisBox",        Method, Field, "Field methods > checkThisBox")
+RAWPAGE_HOST_MEMBER(Field, "isBoxChecked",        Method, None,  "Field methods > isBoxChecked")
+RAWPAGE_HOST_MEMBER(Field, "getItemAt",           Method, None,  "Field methods > getItemAt")
+RAWPAGE_HOST_MEMBER(Field, "getArray",            Method, None,  "Field methods > getArray")
+
+// ---- event ---------------------------------------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(Event, "change",     Write, None, "event properties > change")
+RAWPAGE_HOST_MEMBER(Event, "changeEx",   Read,  None, "event properties > changeEx")
+RAWPAGE_HOST_MEMBER(Event, "commitKey",  Read,  None, "event properties > commitKey")
+RAWPAGE_HOST_MEMBER(Event, "fieldFull",  Read,  None, "event properties > fieldFull")
+RAWPAGE_HOST_MEMBER(Event, "keyDown",    Read,  None, "event properties > keyDown")
+RAWPAGE_HOST_MEMBER(Event, "modifier",   Read,  None, "event properties > modifier")
+RAWPAGE_HOST_MEMBER(Event, "name",       Read,  None, "event properties > name")
+RAWPAGE_HOST_MEMBER(Event, "rc",         Write, None, "event properties > rc")
+RAWPAGE_HOST_MEMBER(Event, "selEnd",     Write, None, "event properties > selEnd")
+RAWPAGE_HOST_MEMBER(Event, "selStart",   Write, None, "event properties > selStart")
+RAWPAGE_HOST_MEMBER(Event, "shift",      Read,  None, "event properties > shift")
+RAWPAGE_HOST_MEMBER(Event, "source",     Read,  None, "event properties > source")
+RAWPAGE_HOST_MEMBER(Event, "target",     Read,  None, "event properties > target")
+RAWPAGE_HOST_MEMBER(Event, "targetName", Read,  None, "event properties > targetName")
+RAWPAGE_HOST_MEMBER(Event, "type",       Read,  None, "event properties > type")
+RAWPAGE_HOST_MEMBER(Event, "value",      Write, None, "event properties > value")
+RAWPAGE_HOST_MEMBER(Event, "willCommit", Read,  None, "event properties > willCommit")
+
+// ---- app ------------------------------------------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(App, "alert",           Method, Shows, "app methods > alert")
+RAWPAGE_HOST_MEMBER(App, "beep",            Method, None,  "app methods > beep (no sound: a form's beep is not played)")
+RAWPAGE_HOST_MEMBER(App, "calculate",       Write,  None,  "app properties > calculate")
+RAWPAGE_HOST_MEMBER(App, "formsVersion",    Read,   None,  "app properties > formsVersion")
+RAWPAGE_HOST_MEMBER(App, "language",        Read,   None,  "app properties > language")
+RAWPAGE_HOST_MEMBER(App, "platform",        Read,   None,  "app properties > platform")
+RAWPAGE_HOST_MEMBER(App, "viewerType",      Read,   None,  "app properties > viewerType")
+RAWPAGE_HOST_MEMBER(App, "viewerVariation", Read,   None,  "app properties > viewerVariation")
+RAWPAGE_HOST_MEMBER(App, "viewerVersion",   Read,   None,  "app properties > viewerVersion")
+
+// ---- util ------------------------------------------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(Util, "printd", Method, None, "util methods > printd")
+RAWPAGE_HOST_MEMBER(Util, "printf", Method, None, "util methods > printf")
+RAWPAGE_HOST_MEMBER(Util, "printx", Method, None, "util methods > printx")
+RAWPAGE_HOST_MEMBER(Util, "scand",  Method, None, "util methods > scand")
+
+// ---- color -----------------------------------------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(Color, "transparent", Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "black",       Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "white",       Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "red",         Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "green",       Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "blue",        Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "cyan",        Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "magenta",     Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "yellow",      Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "dkGray",      Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "gray",        Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "ltGray",      Read,   None, "color properties")
+RAWPAGE_HOST_MEMBER(Color, "convert",     Method, None, "color methods > convert")
+RAWPAGE_HOST_MEMBER(Color, "equal",       Method, None, "color methods > equal")
+
+// ---- display ---------------------------------------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(Display, "visible", Read, None, "Field properties > display")
+RAWPAGE_HOST_MEMBER(Display, "hidden",  Read, None, "Field properties > display")
+RAWPAGE_HOST_MEMBER(Display, "noPrint", Read, None, "Field properties > display")
+RAWPAGE_HOST_MEMBER(Display, "noView",  Read, None, "Field properties > display")
+
+// ---- console (no window: println is the log) -------------------------------------------------------------------------------
+RAWPAGE_HOST_MEMBER(Console, "println", Method, Logs, "console methods > println")
+RAWPAGE_HOST_MEMBER(Console, "show",    Method, None, "console methods > show (no console window)")
+RAWPAGE_HOST_MEMBER(Console, "hide",    Method, None, "console methods > hide (no console window)")
+RAWPAGE_HOST_MEMBER(Console, "clear",   Method, None, "console methods > clear (no console window)")
+
+#undef RAWPAGE_HOST_OBJECT
+#undef RAWPAGE_HOST_MEMBER

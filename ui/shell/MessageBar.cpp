@@ -40,6 +40,7 @@ const char* MessageBar::kindName(Kind kind) noexcept
     case Kind::Recovered: return "Recovered";
     case Kind::CopyWritten: return "CopyWritten";
     case Kind::CopyFailed: return "CopyFailed";
+    case Kind::ScriptBlocked: return "ScriptBlocked";
     }
     return "Unknown";
 }

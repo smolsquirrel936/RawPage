@@ -1,0 +1,1 @@
+0throw new Error("hostile throw");

@@ -1,0 +1,1 @@
+;AFSimple_Calculate("MAX", new Array ("a", "b"));

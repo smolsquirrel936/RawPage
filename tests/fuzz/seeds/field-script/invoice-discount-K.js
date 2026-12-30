@@ -1,0 +1,1 @@
+0AFPercent_Keystroke(1, 0);

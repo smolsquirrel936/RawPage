@@ -150,6 +150,9 @@ add_executable(rawpage_composition_tests
     # Stage 9 T6 -- guide A-15's typed half: a value typed into a field on the page through the overlay's editor,
     # committed with Enter and not saved, found by the REAL find bar from the form model (D9-26).
     tst_formfind.cpp
+    # Stage 9 T7 -- guide A-50 and A-51's open: scripts-hostile.pdf through the composition root's script thread, each
+    # button clicked on the page, each refusal and stop on the bar and in the log, Run Scripts Again, the loop turning.
+    tst_formscriptsproduct.cpp
     ${CMAKE_SOURCE_DIR}/tests/bench/HeapCensus.cpp
 
     ${CMAKE_SOURCE_DIR}/app/Application.cpp

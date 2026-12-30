@@ -355,3 +355,43 @@ TEST_CASE("a document with no AcroForm reads as no form and each page tabs", "[f
     CHECK(model.tabs(0) == QStringLiteral("S"));
     CHECK(model.assess({}));
 }
+
+TEST_CASE("the reader takes the document-level scripts by name and then the open action", "[formmodel][formreader][9][9-A-51]")
+{
+    // Stage 9 T7 (D9-16): /Names /JavaScript is a NAME TREE -- read through its /Kids, each node once (a loop ends), an
+    // entry whose action is not JavaScript left out, the scripts sorted by name whatever order the writer kept; then a
+    // JavaScript /OpenAction, named "OpenAction". A destination-array /OpenAction is no script.
+    tests::TinyPdf pdf;
+    const int catalog = pdf.reserve();   // 1
+    const int pages = pdf.reserve();     // 2
+    const int page = pdf.reserve();      // 3
+    const int leaf = pdf.add("<< /Names [ (zeta) << /S /JavaScript /JS (var z = 1;) >> (alpha) << /S /JavaScript /JS (var a = 1;) >>"
+                             " (uri) << /S /URI /URI (https://example.com/) >> ] /Kids [ 5 0 R ] >>");   // 4, its kid a loop back
+    const int root = pdf.add("<< /Kids [ 4 0 R 4 0 R ] >>");                                               // 5
+    pdf.set(page, "<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 612 792 ] >>");
+    pdf.set(pages, "<< /Type /Pages /Kids [ 3 0 R ] /Count 1 >>");
+    pdf.set(catalog, "<< /Type /Catalog /Pages 2 0 R /Names << /JavaScript " + std::to_string(root)
+                         + " 0 R >> /OpenAction << /S /JavaScript /JS (var opened = 1;) >> >>");
+    (void)leaf;
+    const std::string bytes = pdf.bytes(catalog);
+    auto sink = pdf::ops::MutationSinkImpl::open(std::string_view(bytes));
+    REQUIRE(sink);
+    const FormModel model = FormModel::fromReading(pdf::ops::FormReader::read(sink.value()->table(), sink.value()->pages()));
+    CHECK_FALSE(model.hasForm());   // no /AcroForm -- and the scripts are read all the same
+    REQUIRE(model.documentScripts().size() == 3);
+    CHECK(model.documentScripts()[0] == core::DocumentScript{QStringLiteral("alpha"), QStringLiteral("var a = 1;")});
+    CHECK(model.documentScripts()[1] == core::DocumentScript{QStringLiteral("zeta"), QStringLiteral("var z = 1;")});
+    CHECK(model.documentScripts()[2] == core::DocumentScript{QStringLiteral("OpenAction"), QStringLiteral("var opened = 1;")});
+
+    // THE CONTROL (convention 7): a destination /OpenAction and no /Names -- nothing.
+    tests::TinyPdf plain;
+    plain.add("<< /Type /Catalog /Pages 2 0 R /OpenAction [ 3 0 R /Fit ] >>");
+    plain.add("<< /Type /Pages /Kids [ 3 0 R ] /Count 1 >>");
+    plain.add("<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 612 792 ] >>");
+    const std::string plainBytes = plain.bytes(1);
+    auto plainSink = pdf::ops::MutationSinkImpl::open(std::string_view(plainBytes));
+    REQUIRE(plainSink);
+    CHECK(FormModel::fromReading(pdf::ops::FormReader::read(plainSink.value()->table(), plainSink.value()->pages()))
+              .documentScripts()
+              .empty());
+}

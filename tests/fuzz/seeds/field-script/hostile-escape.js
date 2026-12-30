@@ -1,0 +1,1 @@
+0this.getField("log").value = [typeof std, typeof os].join(","); import("os");

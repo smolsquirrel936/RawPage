@@ -1,0 +1,1 @@
+;AFSimple_Calculate("AVG", new Array ("a", "b"));

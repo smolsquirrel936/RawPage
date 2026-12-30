@@ -71,6 +71,7 @@ class QPainter;
 
 namespace rawpage::core {
 class Command;
+struct FieldValueChange;
 }
 
 namespace rawpage::ui {
@@ -151,6 +152,9 @@ public:
     core::Status commitText(const QString& text);
     core::Status commitChoices(std::vector<int> indices);
     core::Status toggle(const core::WidgetRef& ref);
+    // S9 T7 (D9-4, D9-14): a SCRIPT's values -- every field it changed -- as ONE command; a field no longer in the model
+    // is left out. Nothing to change makes no command and succeeds.
+    core::Status commitScriptValues(std::vector<core::FieldValueChange> changes);
     // What the focused field holds for its editor: a password's session text, else its own text of its value.
     QString editorText() const;
     QString passwordText(const core::FieldId& id) const;
@@ -193,6 +197,9 @@ signals:
     void refused(const core::Error& why);
     void richTextDropped(const QString& fieldName);   // D9-12: a rich-text field filled as plain text
     void committedText(const core::FormField& field, const QString& text);   // D9-11: what auto-complete may record
+    // S9 T7: a push button was pressed -- a click or `Space` on it. What it runs (its Mouse Up and activation scripts) is
+    // the window's: the overlay neither holds nor runs a script.
+    void buttonPressed(const core::WidgetRef& ref);
 
 private:
     core::Status run(std::size_t field, core::FieldValue value);

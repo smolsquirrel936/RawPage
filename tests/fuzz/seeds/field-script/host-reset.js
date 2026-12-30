@@ -1,0 +1,1 @@
+3this.resetForm(['a', 'b']); event.value = this.getField('a').value + this.numFields;

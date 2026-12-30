@@ -1,0 +1,1 @@
+0this.submitForm("https://example.com/submit");

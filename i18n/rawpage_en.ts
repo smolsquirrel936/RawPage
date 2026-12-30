@@ -5588,6 +5588,10 @@
         <translation>Interface</translation>
     </message>
     <message>
+        <source>prefs.choice.logSubsystem.script</source>
+        <translation>Form scripts</translation>
+    </message>
+    <message>
         <source>prefs.context.Global</source>
         <translation>Global</translation>
     </message>
@@ -5894,6 +5898,18 @@
     <message>
         <source>prefs.choice.imageColour.bw</source>
         <translation>Black and white</translation>
+    </message>
+    <message>
+        <source>prefs.group.javaScript</source>
+        <translation>JavaScript</translation>
+    </message>
+    <message>
+        <source>prefs.setting.javascript.enableFormScripts</source>
+        <translation>Run the scripts in forms</translation>
+    </message>
+    <message>
+        <source>prefs.setting.javascript.warnBlockedScript</source>
+        <translation>Say when a form&apos;s script is blocked, stopped or not run</translation>
     </message>
 </context>
 <context>
@@ -11006,6 +11022,114 @@
     <message>
         <source>forms.tooltip.needsField</source>
         <translation>Click a form field first.</translation>
+    </message>
+    <message>
+        <source>forms.script.blocked</source>
+        <translation>%1: the script for %2 (%3) tried to use %4, which RawPage does not allow. It was blocked.</translation>
+    </message>
+    <message>
+        <source>forms.script.stopped</source>
+        <translation>%1: the script for %2 (%3) went past its %4 limit and was stopped. This document&apos;s scripts are paused until you run them again.</translation>
+    </message>
+    <message>
+        <source>forms.script.notRun</source>
+        <translation>%1: scripts are turned off, so the script for %2 (%3) was not run.</translation>
+    </message>
+    <message>
+        <source>forms.script.document</source>
+        <translation>the document script %1</translation>
+    </message>
+    <message>
+        <source>forms.script.limit.time</source>
+        <translation>time</translation>
+    </message>
+    <message>
+        <source>forms.script.limit.memory</source>
+        <translation>memory</translation>
+    </message>
+    <message>
+        <source>forms.script.limit.stack</source>
+        <translation>stack</translation>
+    </message>
+    <message>
+        <source>forms.script.runAgain</source>
+        <translation>Run Scripts Again</translation>
+    </message>
+    <message>
+        <source>forms.script.alertTitle</source>
+        <translation>Message from the form</translation>
+    </message>
+    <message>
+        <source>forms.script.notNumber</source>
+        <translation>The value entered does not match the format of the field.</translation>
+    </message>
+    <message>
+        <source>forms.script.invalidDate</source>
+        <translation>The date entered does not match the format %1.</translation>
+    </message>
+    <message>
+        <source>forms.script.mask</source>
+        <translation>The value entered does not match the pattern %1.</translation>
+    </message>
+    <message>
+        <source>forms.script.rangeBetween</source>
+        <translation>The value must be at least %1 and at most %2.</translation>
+    </message>
+    <message>
+        <source>forms.script.rangeAtLeast</source>
+        <translation>The value must be at least %1.</translation>
+    </message>
+    <message>
+        <source>forms.script.rangeAtMost</source>
+        <translation>The value must be at most %1.</translation>
+    </message>
+    <message>
+        <source>forms.trigger.activate</source>
+        <translation>when pressed</translation>
+    </message>
+    <message>
+        <source>forms.trigger.mouseUp</source>
+        <translation>when the mouse button is released</translation>
+    </message>
+    <message>
+        <source>forms.trigger.mouseDown</source>
+        <translation>when the mouse button is pressed</translation>
+    </message>
+    <message>
+        <source>forms.trigger.enter</source>
+        <translation>when the pointer enters</translation>
+    </message>
+    <message>
+        <source>forms.trigger.exit</source>
+        <translation>when the pointer leaves</translation>
+    </message>
+    <message>
+        <source>forms.trigger.focus</source>
+        <translation>when it gets the keyboard</translation>
+    </message>
+    <message>
+        <source>forms.trigger.blur</source>
+        <translation>when it loses the keyboard</translation>
+    </message>
+    <message>
+        <source>forms.trigger.keystroke</source>
+        <translation>while typing</translation>
+    </message>
+    <message>
+        <source>forms.trigger.format</source>
+        <translation>when formatting</translation>
+    </message>
+    <message>
+        <source>forms.trigger.validate</source>
+        <translation>when checking a value</translation>
+    </message>
+    <message>
+        <source>forms.trigger.calculate</source>
+        <translation>when calculating</translation>
+    </message>
+    <message>
+        <source>forms.trigger.open</source>
+        <translation>when the document opens</translation>
     </message>
 </context>
 <context>
