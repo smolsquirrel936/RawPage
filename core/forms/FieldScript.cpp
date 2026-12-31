@@ -1033,9 +1033,11 @@ struct FieldScript::Impl {
         }
         if (is(m, "currentValueIndices")) {
             QStringList chosen;
+            // Range-checked as a double BEFORE the cast: a script's 1e20 or NaN cast to an integer is undefined (Stage 9
+            // guide I-10). (-1, size) keeps what truncation chose before: -0.5 is option 0.
             const auto add = [&](double n) {
-                const int k = static_cast<int>(n);
-                if (k >= 0 && k < static_cast<int>(f->options.size())) chosen.push_back(f->options[static_cast<std::size_t>(k)].exportValue);
+                if (!(n > -1.0 && n < static_cast<double>(f->options.size()))) return;
+                chosen.push_back(f->options[static_cast<std::size_t>(n)].exportValue);
             };
             if (JS_IsArray(v)) {
                 const std::optional<QStringList> items = list(v);

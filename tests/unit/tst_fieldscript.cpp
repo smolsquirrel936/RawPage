@@ -747,6 +747,15 @@ TEST_CASE("fieldscript fields read and write through the host", "[9][fieldscript
               .result.value
           == QStringLiteral("2,Alpha,b,1"));
     CHECK(run("var c = this.getField('choice'); c.currentValueIndices = 0; c.value").result.value == QStringLiteral("a"));
+    // Stage 9 guide I-10: an index no option has, however far out, chooses nothing -- range-checked before any cast
+    // (UBSan's float-cast-overflow is the Linux half; here, that the answer stays defined); -0.5 truncates to option 0.
+    CHECK(run("var c = this.getField('choice'); c.currentValueIndices = 1e20; c.currentValueIndices").result.value
+          == QStringLiteral("-1"));
+    CHECK(run("var c = this.getField('choice'); c.currentValueIndices = NaN; c.currentValueIndices").result.value
+          == QStringLiteral("-1"));
+    CHECK(run("var c = this.getField('choice'); c.currentValueIndices = [1e300, -1e300, 0]; c.value").result.value
+          == QStringLiteral("a"));
+    CHECK(run("var c = this.getField('choice'); c.currentValueIndices = -0.5; c.value").result.value == QStringLiteral("a"));
     a = run("var c = this.getField('choice'); c.setItems([['One', '1'], 'Two']); [c.numItems, c.getItemAt(0, false), c.getItemAt(1)].join(',')");
     CHECK(a.result.value == QStringLiteral("2,One,Two"));
     CHECK(changedProperty(a, QStringLiteral("choice"), form, QStringLiteral("items"))

@@ -1,0 +1,1 @@
++event.value = util.printf('%x %x %x %x', 3.999999999999999e35, 1e19, -Infinity, -1);

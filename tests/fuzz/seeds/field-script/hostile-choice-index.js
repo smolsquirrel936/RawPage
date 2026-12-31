@@ -1,0 +1,1 @@
+0var c = this.getField('choice'); c.currentValueIndices = 1e20; c.currentValueIndices = [NaN, -1e300, 1]; event.value = c.value;

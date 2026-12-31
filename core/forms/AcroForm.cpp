@@ -526,15 +526,25 @@ QString printf(const QString& format, const std::vector<PrintfArg>& args)
                     v = std::trunc(v);
                     body = groupedNumber(v, 0, sepStyle);
                 } else if (conv == QLatin1Char('x')) {
+                    // The whole part modulo 2^64, a negative one in two's complement (-1 is FFFFFFFFFFFFFFFF): casting a
+                    // double past long long's range is undefined, and a script passes any number (Stage 9 guide I-10).
+                    // fmod is exact, so the remainder's magnitude is an integer below 2^64 and converts. An infinity
+                    // has no whole part to reduce and is written as %d writes it.
                     v = std::trunc(v);
-                    body = QString::number(static_cast<qulonglong>(static_cast<long long>(v)), 16).toUpper();
+                    if (!std::isfinite(v)) {
+                        body = groupedNumber(v, 0, sepStyle);
+                    } else {
+                        const double remainder = std::fmod(v, 18446744073709551616.0);
+                        const auto magnitude = static_cast<qulonglong>(std::fabs(remainder));
+                        body = QString::number(remainder < 0 ? qulonglong{0} - magnitude : magnitude, 16).toUpper();
+                    }
                 } else {
                     const int precision = m.captured(4).isEmpty() ? 6 : m.captured(4).toInt();
                     body = groupedNumber(v, precision, sepStyle);
                     if (precision == 0 && flags.contains(QLatin1Char('#'))) body += separatorsOf(sepStyle).decimal;
                 }
                 QString sign;
-                if (v < 0 && conv != QLatin1Char('x')) sign = QStringLiteral("-");
+                if (v < 0 && (conv != QLatin1Char('x') || std::isinf(v))) sign = QStringLiteral("-");
                 else if (flags.contains(QLatin1Char('+'))) sign = QStringLiteral("+");
                 else if (flags.contains(QLatin1Char(' '))) sign = QStringLiteral(" ");
                 if (flags.contains(QLatin1Char('0')) && width > sign.size() + body.size())

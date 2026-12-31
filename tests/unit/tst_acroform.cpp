@@ -22,6 +22,7 @@
 #include <QTime>
 
 #include <cmath>
+#include <limits>
 #include <map>
 #include <optional>
 #include <vector>
@@ -258,6 +259,13 @@ TEST_CASE("acroform util - guide 3.3 row 15 and the reference's examples", "[9][
     CHECK(af::printf("%,2.2f", {1234567.891}) == "1.234.567,89");
     CHECK(af::printf("%,3.2f", {1234567.891}) == "1234567,89");
     CHECK(af::printf("%+d and %05d and 100%%", {5.0, 42.0}) == "+5 and 00042 and 100%");
+    // Stage 9 guide I-10: %x writes the whole part modulo 2^64, a negative one in two's complement, past long long's
+    // range as within it (the soak's 3.99e35 reached an undefined cast); an infinity as %d writes it.
+    CHECK(af::printf("%x %x %x", {-1.0, 1e19, -1e19}) == "FFFFFFFFFFFFFFFF 8AC7230489E80000 7538DCFB76180000");
+    CHECK(af::printf("%x %x", {18446744073709551616.0, 3.999999999999999e35}) == "0 0");
+    CHECK(af::printf("%x %x %d", {std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(),
+                                  -std::numeric_limits<double>::infinity()})
+          == "inf -inf -inf");
     // "util methods > printx", the reference's example.
     CHECK(af::printx("9 (999) 999-9999", "aaa14159697489zzz") == "1 (415) 969-7489");
     CHECK(af::printx(">?<*", "fred") == "Fred");
