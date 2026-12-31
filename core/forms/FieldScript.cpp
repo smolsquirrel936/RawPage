@@ -1244,9 +1244,9 @@ struct FieldScript::Impl {
             std::vector<af::PrintfArg> args;
             for (int k = 1; k < argc; ++k) {
                 if (JS_IsNumber(arguments[k])) {
-                    double d = 0.0;
-                    JS_ToFloat64(context, &d, arguments[k]);
-                    args.emplace_back(d);
+                    double numeric = 0.0;   // not `d`: that is FieldScript's own Impl pointer, and clang's -Wshadow says so
+                    JS_ToFloat64(context, &numeric, arguments[k]);
+                    args.emplace_back(numeric);
                 } else {
                     const std::optional<QString> t = textOrThrow(arguments[k]);
                     if (!t) return JS_EXCEPTION;
@@ -1324,9 +1324,9 @@ struct FieldScript::Impl {
         if (JS_IsUndefined(v) || JS_IsNull(v)) return AfArg();
         if (JS_IsBool(v)) return AfArg(JS_ToBool(context, v) > 0);
         if (JS_IsNumber(v)) {
-            double d = 0.0;
-            JS_ToFloat64(context, &d, v);
-            return AfArg(d);
+            double numeric = 0.0;
+            JS_ToFloat64(context, &numeric, v);
+            return AfArg(numeric);
         }
         if (JS_IsArray(v)) {
             const std::optional<QStringList> items = list(v);
@@ -1472,7 +1472,8 @@ struct FieldScript::Impl {
             stoppedBy = name;
             stoppedHow = result.end;
             RAWPAGE_LOG_WARNING(LogSubsystem::Script) << "stopped" << name << scriptEndName(result.end) << "after"
-                                                      << std::chrono::duration_cast<std::chrono::milliseconds>(result.elapsed).count()
+                                                      // qint64, not rep: rep is `long` on Linux (LP64), which LogRecord has no overload for
+                                                      << static_cast<qint64>(std::chrono::duration_cast<std::chrono::milliseconds>(result.elapsed).count())
                                                       << "ms; this document's scripts stop";
         }
         return result;

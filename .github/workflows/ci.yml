@@ -556,6 +556,9 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: |
+          # Its own install: this step runs when the build failed, and then A-31's install of qpdf was skipped
+          # (CI run 52856553558: "No such file or directory: 'qpdf'" under a compile error).
+          sudo apt-get install -y qpdf
           python3 -m venv "$RUNNER_TEMP/pypdf"
           "$RUNNER_TEMP/pypdf/bin/python" -m pip install --quiet pypdf==6.16.1
           "$RUNNER_TEMP/pypdf/bin/python" tests/gates/check-forms-pypdf.py --self-test
