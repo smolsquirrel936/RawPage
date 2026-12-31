@@ -149,12 +149,19 @@ struct ScriptEvent {
     bool shift = false;
 };
 
-// A member a script asked for that `HostSurface.def` does not name (D9-14).
+// How a script reached a member it was refused (D9-14; `Stage9-Forms-Testing-Guide.md` A-49). A READ is refused only
+// of a member the table does not name; a WRITE of any member but a `Write` row; a DELETE or a DEFINE of every member,
+// since nothing is added to or taken from a host object. So a member the table names CAN be refused -- `this.getField
+// = 1`, `delete app.alert` -- and only ever by a write, a delete or a define (Stage 9 guide I-09).
+enum class BlockedAccess { Read, Write, Delete, Define };
+
+// A member a script was refused: one `HostSurface.def` does not name, or one it names that the script tried to change.
 struct BlockedCall {
     QString member;     // `app.launchURL`, `Doc.submitForm`, `Net.HTTP`
     QString document;
     QString field;      // the event's target's full name; empty for a document's own script
     QString trigger;
+    BlockedAccess access = BlockedAccess::Read;
     bool operator==(const BlockedCall&) const = default;
 };
 

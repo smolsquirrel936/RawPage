@@ -969,19 +969,23 @@ TEST_CASE("rewriter fuzz_rewrite's object bound skips the corpus's densest file 
         std::cout << "A-126: " << admitted << " corpus files admitted, the slowest " << slowestFile << " at " << slowest << " ms\n";
         CHECK(admitted > 100);
         CHECK(textAdmitted);
-        // THE BUDGET IS THE SHIPPED BUILD'S, ON CI'S RUNNER (Stage 8 guide I-22): 2 s in `x64-release`. The soak runs on
-        // a CI runner, and its instrumentation costs about 12 times THIS machine's release build (`annots-900.pdf`, 2.2 s
+        // THE BUDGET IS THE SHIPPED BUILD'S, ON CI'S RUNNER (Stage 8 guide I-22, I-67): 3 s in `x64-release`. The soak
+        // runs on a CI runner, and its instrumentation costs about 12 times THIS machine's release build (`annots-900.pdf`, 2.2 s
         // here and 26 s there) -- about 5.4 times CI's own, which runs 2.2 times slower than this machine (`text-900.pdf`
         // through this body after T7's two profile ways: 482 ms here, 1,060 ms in run 48301787466). So 2 s on CI is
         // about 11 s in the soak, inside its 30 s `-timeout`, and 2 s here would be about 24 s -- this machine reads
         // the case leniently, CI's runner closely. `text-900.pdf` measured 123 ms at I-18's fix, with five ways.
+        // RE-DERIVED AT 3 s (Stage 8 guide I-67, 2026-12-31, the user's decision): the body on `text-900.pdf` reads
+        // 468-722 ms here (482 at I-22), about 1.0-1.6 s on CI's runner by I-22's ratio, and run 52908482558's runner,
+        // twice as slow as the two runs before it on the same code, read 2,311 ms. 3 s there is about 16 s in the soak,
+        // still inside its 30 s `-timeout`, which is the bound this budget stands for.
         // Unoptimized and under ASan it proves the run ENDS. Since Stage 8 T11 the eighth way, a conforming copy, runs
         // only on inputs of at most `kFuzzMaxConformingObjects`: on `text-900.pdf` it cost about 400 ms here, and the
         // debug build read 11.9 s against its 10 s with it (T11's first full run) -- its own bound, not a looser budget.
 #if defined(RAWPAGE_TEST_UNDER_ASAN)
         CHECK(slowest < 30000);
 #elif defined(NDEBUG)
-        CHECK(slowest < 2000);
+        CHECK(slowest < 3000);
 #else
         CHECK(slowest < 10000);
 #endif

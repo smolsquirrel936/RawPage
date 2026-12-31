@@ -635,20 +635,30 @@ TEST_CASE("fieldscript a host object can be neither extended nor emptied", "[9][
     const ScriptForm form = formOf({fieldOf(QStringLiteral("t"), FieldType::Text)});
     FieldScript script;
     const ScriptEvent event = eventFor(form, QStringLiteral("t"), QStringLiteral("Keystroke"), QStringLiteral("K"));
-    // A new member, a member deleted, a member defined, a read-only member written: each blocked and named.
-    const std::vector<std::pair<QString, QString>> attempts = {
-        {"app.launchURL = function () {};", "app.launchURL"},
-        {"delete app.alert;", "app.alert"},
-        {"Object.defineProperty(util, 'printd', {value: 1});", "util.printd"},
-        {"app.viewerType = 'Reader';", "app.viewerType"},
-        {"this.getField('t').name = 'u';", "Field.name"},
+    // A new member, a member deleted, a member defined, a read-only member written, a method assigned: each blocked
+    // and named, WITH HOW (Stage 9 guide I-09: the fuzz body's TABLE invariant reads the access to tell a named member
+    // refused a change from one refused a read, and the last row is the input that found it).
+    using rawpage::core::forms::BlockedAccess;
+    struct Attempt {
+        QString source, member;
+        BlockedAccess access;
     };
-    for (const auto& [source, member] : attempts) {
+    const std::vector<Attempt> attempts = {
+        {"app.launchURL = function () {};", "app.launchURL", BlockedAccess::Write},
+        {"delete app.alert;", "app.alert", BlockedAccess::Delete},
+        {"Object.defineProperty(util, 'printd', {value: 1});", "util.printd", BlockedAccess::Define},
+        {"app.viewerType = 'Reader';", "app.viewerType", BlockedAccess::Write},
+        {"this.getField('t').name = 'u';", "Field.name", BlockedAccess::Write},
+        {"app.launchURL('https://example.invalid');", "app.launchURL", BlockedAccess::Read},
+        {"var f = this.getField = display.hidden; this.getField('box');", "Doc.getField", BlockedAccess::Write},
+    };
+    for (const auto& [source, member, access] : attempts) {
         const ScriptAnswer a = dispatchGuarded(script, form, event, source);
         INFO(source.toStdString() << ": " << describe(a).toStdString());
         CHECK(a.result.end == ScriptEnd::Threw);
-        REQUIRE_FALSE(a.blocked.empty());
+        REQUIRE(a.blocked.size() == 1);
         CHECK(a.blocked.front().member == member);
+        CHECK(a.blocked.front().access == access);
     }
     // What JavaScript asks of any object answers without a report: `in`, a symbol, enumeration (nothing to list).
     const ScriptAnswer quiet = dispatchGuarded(script, form, event,

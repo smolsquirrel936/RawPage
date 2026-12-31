@@ -640,17 +640,23 @@ struct FieldScript::Impl {
         return run->form.fields[*run->event.target].name;
     }
 
-    // A member the table does not name: reported, logged, and refused to the script.
-    JSValue blocked(HostObject object, const QByteArray& member)
+    // A member the table does not name, or a change the table does not allow: reported, logged, and refused to the
+    // script. `access` says which, so a refusal of a named member is never mistaken for a missing one (I-09).
+    JSValue blocked(HostObject object, const QByteArray& member, BlockedAccess access)
     {
         BlockedCall call;
         call.member = QString::fromLatin1(reportName(object)) + QLatin1Char('.') + QString::fromUtf8(member);
+        call.access = access;
         if (run != nullptr) {
             call.document = run->form.document;
             call.field = targetName();
             call.trigger = run->event.trigger;
-            if (std::find(run->answer->blocked.begin(), run->answer->blocked.end(), call) == run->answer->blocked.end())
-                run->answer->blocked.push_back(call);
+            // One report per member, field and trigger, however it was reached: the person reads the member, not how.
+            const auto same = [&call](const BlockedCall& other) {
+                return other.member == call.member && other.document == call.document && other.field == call.field
+                       && other.trigger == call.trigger;
+            };
+            if (std::none_of(run->answer->blocked.begin(), run->answer->blocked.end(), same)) run->answer->blocked.push_back(call);
         }
         RAWPAGE_LOG_WARNING(LogSubsystem::Script) << "blocked" << call.member << "in" << call.document << "field" << call.field
                                                   << "trigger" << call.trigger;
@@ -691,17 +697,22 @@ struct FieldScript::Impl {
         return name && findMember(self.refOf(object).object, *name) >= 0 ? 1 : 0;
     }
 
-    static int deleteProperty(JSContext* ctx, JSValueConst object, JSAtom atom)
+    static int refuseChange(JSContext* ctx, JSValueConst object, JSAtom atom, BlockedAccess access)
     {
         Impl& self = of(ctx);
         const std::optional<QByteArray> name = memberName(ctx, atom);
-        (void)self.blocked(self.refOf(object).object, name.value_or(QByteArrayLiteral("[symbol]")));
+        (void)self.blocked(self.refOf(object).object, name.value_or(QByteArrayLiteral("[symbol]")), access);
         return -1;
+    }
+
+    static int deleteProperty(JSContext* ctx, JSValueConst object, JSAtom atom)
+    {
+        return refuseChange(ctx, object, atom, BlockedAccess::Delete);
     }
 
     static int defineOwnProperty(JSContext* ctx, JSValueConst object, JSAtom atom, JSValueConst, JSValueConst, JSValueConst, int)
     {
-        return deleteProperty(ctx, object, atom);   // the same refusal: nothing is added to a host object
+        return refuseChange(ctx, object, atom, BlockedAccess::Define);   // nothing is added to a host object
     }
 
     static JSValue getProperty(JSContext* ctx, JSValueConst object, JSAtom atom, JSValueConst)
@@ -711,7 +722,7 @@ struct FieldScript::Impl {
         const std::optional<QByteArray> name = memberName(ctx, atom);
         if (!name) return JS_UNDEFINED;   // a symbol: what JavaScript asks of any object, and not a member
         const int row = findMember(ref.object, *name);
-        if (row < 0) return self.blocked(ref.object, *name);
+        if (row < 0) return self.blocked(ref.object, *name, BlockedAccess::Read);
         if (kMembers[row].kind == MemberKind::Method) return self.method(row);
         return self.read(ref, kMembers[row].member);
     }
@@ -723,7 +734,7 @@ struct FieldScript::Impl {
         const std::optional<QByteArray> name = memberName(ctx, atom);
         const int row = name ? findMember(ref.object, *name) : -1;
         if (row < 0 || kMembers[row].kind != MemberKind::Write) {
-            (void)self.blocked(ref.object, name.value_or(QByteArrayLiteral("[symbol]")));
+            (void)self.blocked(ref.object, name.value_or(QByteArrayLiteral("[symbol]")), BlockedAccess::Write);
             return -1;
         }
         return self.write(ref, kMembers[row].member, value) ? 1 : -1;

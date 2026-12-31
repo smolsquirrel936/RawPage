@@ -21,9 +21,11 @@
 // THE INVARIANTS, each a defect the host could plausibly have:
 //   * BUDGET   -- the run ends inside the event budget plus a second; the runtime's heap is inside its limit; an end
 //                 past a budget stops the document's scripts, and no other end does;
-//   * TABLE    -- every blocked call names an object the table has and a member the table does NOT give that object,
-//                 with the document and the trigger it was dispatched with: a member the table names is never
-//                 refused, and a refusal never names nothing;
+//   * TABLE    -- every blocked call names an object the table has, with the document and the trigger it was
+//                 dispatched with, and a refusal never names nothing; a member the table names is never refused a
+//                 READ, and a `Write` row never a WRITE -- a named member refused at all is a write of one the table
+//                 does not let a script set, a delete or a define (A-49; until I-09 this read "never refused", which
+//                 A-49 contradicts: `this.getField = 1` is refused, and was reported as a missing member);
 //   * CHANGES  -- every change names a field of the form, by its own id, once;
 //   * OFF      -- with scripts off the engine is never started.
 //
@@ -42,6 +44,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -100,22 +103,29 @@ inline const ScriptForm& form()
     return f;
 }
 
-// The table's (report name, member) pairs, as the compiler reads them.
-inline const std::set<std::pair<std::string, std::string>>& tableMembers()
+// The table's (report name, member) pairs, each with its row's kind (`Read`, `Write`, `Method`), as the compiler reads
+// them. An object's own row is taken before an `Any` row, as the host's `findMember` takes it.
+inline const std::map<std::pair<std::string, std::string>, std::string>& tableMembers()
 {
-    static const std::set<std::pair<std::string, std::string>> members = [] {
+    static const std::map<std::pair<std::string, std::string>, std::string> members = [] {
         std::vector<std::pair<std::string, std::string>> objects = {
 #define RAWPAGE_HOST_OBJECT(Id, Report, GlobalName, Reference) {#Id, Report},
 #include "core/forms/HostSurface.def"
         };
-        std::set<std::pair<std::string, std::string>> out;
-        const std::vector<std::pair<std::string, std::string>> rows = {
-#define RAWPAGE_HOST_MEMBER(Id, Member, Kind, Effect, Reference) {#Id, Member},
+        std::map<std::pair<std::string, std::string>, std::string> out;
+        struct Row {
+            std::string id, member, kind;
+        };
+        const std::vector<Row> rows = {
+#define RAWPAGE_HOST_MEMBER(Id, Member, Kind, Effect, Reference) {#Id, Member, #Kind},
 #include "core/forms/HostSurface.def"
         };
-        for (const auto& [id, member] : rows) {
-            for (const auto& [objectId, report] : objects)
-                if (objectId == id || id == "Any") out.emplace(report, member);
+        for (const bool own : {true, false}) {
+            for (const Row& row : rows) {
+                if ((row.id == "Any") == own) continue;
+                for (const auto& [objectId, report] : objects)
+                    if (objectId == row.id || row.id == "Any") out.emplace(std::pair{report, row.member}, row.kind);
+            }
         }
         return out;
     }();
@@ -187,7 +197,12 @@ inline FieldScriptVerdict fieldScriptFuzzOnce(const std::uint8_t* data, std::siz
         if (dot == std::string::npos) return fail("a blocked call names no object: " + member);
         const std::string object = member.substr(0, dot);
         if (!scriptdetail::reportNames().contains(object)) return fail("a blocked call names an object the table lacks: " + member);
-        if (scriptdetail::tableMembers().contains({object, member.substr(dot + 1)})) return fail("a member the table names was refused: " + member);
+        const auto row = scriptdetail::tableMembers().find({object, member.substr(dot + 1)});
+        if (row != scriptdetail::tableMembers().end()) {
+            if (call.access == BlockedAccess::Read) return fail("a member the table names was refused a read: " + member);
+            if (call.access == BlockedAccess::Write && row->second == "Write")
+                return fail("a member the table lets a script set was refused a write: " + member);
+        }
         if (call.document != form.document || call.trigger != event.trigger) return fail("a blocked call misnames its document or trigger");
         ++verdict.blocked;
     }

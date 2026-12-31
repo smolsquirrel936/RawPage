@@ -1,0 +1,1 @@
+0var f = this.getField = display.hidden; this.getField('box').checkThisBox(0, true); this.getField('choice').setItems([['A', 'a'], 'b']);
