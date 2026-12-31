@@ -129,7 +129,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/vcpkg/archives
-          key: vcpkg-linux-fuzz-${{ steps.image.outputs.id }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          key: vcpkg-linux-fuzz-${{ steps.image.outputs.id }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'tools/ports/**') }}
 
       # tests/fuzz/CMakeLists.txt fails configure on the wrong target count (A-27), so an empty fuzz
       # graph stops here rather than soaking nothing for ten minutes.

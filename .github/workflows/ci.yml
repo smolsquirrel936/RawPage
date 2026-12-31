@@ -481,7 +481,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/vcpkg/archives
-          key: vcpkg-linux-${{ steps.image.outputs.id }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          key: vcpkg-linux-${{ steps.image.outputs.id }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'tools/ports/**') }}
 
       - name: Configure
         id: configure
@@ -667,7 +667,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/vcpkg/archives
-          key: vcpkg-linux-fuzz-${{ steps.image.outputs.id }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          key: vcpkg-linux-fuzz-${{ steps.image.outputs.id }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'tools/ports/**') }}
 
       # A-27 has teeth HERE: the target-count assertion is at configure time, so a fuzz graph that
       # had quietly become empty stops this step instead of producing two green "no crashes" runs

@@ -1,0 +1,1 @@
+0while (true) { new Array(100000).join(""); }

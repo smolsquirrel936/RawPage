@@ -10,7 +10,9 @@
     "overlay-ports is where a dependency goes when vcpkg lacks a serviceable port ON THE",
     "x64-mingw-dynamic TRIPLET -- which is a community triplet, and is exactly the question",
     "risk A5 asks. A port that builds only under MSVC becomes an overlay here, never a reason",
-    "to change the triplet."
+    "to change the triplet. Since 2026-12-31 also where a port goes when the product needs a",
+    "version or a patch the registry lacks: quickjs-ng 0.19.0 and its interrupt patch (Stage 9",
+    "guide I-08). tools/ports/README.md owns the rule."
   ],
   "default-registry": {
     "kind": "git",

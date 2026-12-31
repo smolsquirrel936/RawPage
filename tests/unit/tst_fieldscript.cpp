@@ -165,6 +165,32 @@ TEST_CASE("fieldscript a runaway loop is stopped inside the event budget", "[9][
     }
 }
 
+TEST_CASE("fieldscript a native walk over a sparse array is stopped inside the event budget", "[9][fieldscript][9-A-08][run-serial]")
+{
+    // Stage 9 guide I-08 (fuzz_field_script on CI run 52880938685): an Array method walking a sparse array or an
+    // array-like runs no bytecode between two element reads, and the first two shapes ALLOCATE NOTHING, so neither the
+    // engine's own polls nor the allocator's clock (`kLateFloor`) saw them -- the join loop ran past a second in
+    // x64-release, and the reverse never ends. They are ended by tools/ports/quickjs-ng's patch, which polls at each
+    // indexed read; the indexOf is upstream's own check since 0.17, held here so an engine bump that loses it is red.
+    // A plant (the overlay built without its patch) ends this case at the watchdog, exit 124, on the reverse.
+    // NOT covered (convention 19): every native the patch reaches -- these are the two reads it adds a poll to, through
+    // join (JS_GetPropertyInt64) and reverse and sort (JS_TryGetPropertyInt64); the fuzz body's seeds carry the rest.
+    const QStringList walks{QStringLiteral("while (true) { new Array(100000).join(''); }"),
+                            QStringLiteral("Array.prototype.reverse.call({length: 1e15})"),
+                            QStringLiteral("Array.prototype.sort.call({length: 1e9})"),
+                            QStringLiteral("for (;;) { try { Array.prototype.join.call({length: 1e9}, ''); } catch (e) {} }"),
+                            QStringLiteral("Array.prototype.indexOf.call({length: 1e15}, 0)")};
+    for (const QString& walk : walks) {
+        FieldScript script;
+        const ScriptResult r = runGuarded(script, walk, QStringLiteral("walk"));
+        INFO(walk.toStdString() << " -> " << describe(r).toStdString());
+        CHECK(r.end == ScriptEnd::OverTime);
+        CHECK(r.elapsed >= script.budget().event);
+        CHECK(r.elapsed <= script.budget().event + 100ms);
+        requireStoppedBy(script, QStringLiteral("walk"), ScriptEnd::OverTime);
+    }
+}
+
 TEST_CASE("fieldscript a cascade's deadline ends an event before its own", "[9][fieldscript][9-A-08][run-serial]")
 {
     FieldScript script;
@@ -180,8 +206,10 @@ TEST_CASE("fieldscript a cascade's deadline ends an event before its own", "[9][
 
 TEST_CASE("fieldscript an allocation bomb is stopped at the memory limit", "[9][fieldscript][9-A-08][run-serial]")
 {
-    // §3.3 row 20, its first half. The second and third bombs CATCH the engine's out-of-memory exception and carry on:
-    // the allocator's refusal is recorded where the script cannot reach it, and the next interrupt poll ends the run.
+    // §3.3 row 20, its first half. The second and third bombs TRY to catch the engine's out-of-memory exception and carry
+    // on. Since QuickJS-ng 0.18 (upstream #1810, #1814) that error is uncatchable and ends the run at once; under 0.16 it
+    // was caught, and the next interrupt poll ended the run. Either way the allocator's refusal is recorded where the
+    // script cannot reach it, and that -- not the error -- is what reads the end as OverMemory.
     const QStringList bombs{QStringLiteral("var a = []; for (;;) a.push(new Array(100000).fill(1));"),
                             QStringLiteral("var t = []; for (;;) { try { t.push(new Uint8Array(1 << 22)); } catch (e) {} }"),
                             QStringLiteral("var k = []; for (;;) { try { k.push('y'.repeat(1 << 20) + k.length); } catch (e) {} }")};
@@ -198,14 +226,19 @@ TEST_CASE("fieldscript an allocation bomb is stopped at the memory limit", "[9][
     }
 
     // MEASURED, not chosen: a string doubled without bound is NOT a memory bomb in QuickJS-ng. `s += s` builds a rope,
-    // so the string reaches the engine's length limit (a RangeError, caught here) holding about 165 KB, and the clock
-    // ends it. It is stopped all the same -- by the other budget.
+    // so the string reaches the engine's length limit holding under 200 KB. Under 0.16 that limit was a RangeError the
+    // `catch` swallowed, and the CLOCK ended the run (OverTime, the document's scripts stopped). Since 0.18 it is an
+    // InternalError, which no script can catch (upstream #1814): the run ends at once as the script's own exception --
+    // no budget was passed, so nothing is stopped (D9-13), and the next event runs. Read at the upgrade to 0.19.0, Stage
+    // 9 guide I-08: 0 ms, 179,041 bytes held.
     FieldScript rope;
     const ScriptResult r = runGuarded(rope, QStringLiteral("var s = 'x'; for (;;) { try { s += s; } catch (e) {} }"), QStringLiteral("rope"));
     INFO(describe(r).toStdString() << "; " << rope.bytesInUse() << " bytes held");
-    CHECK(r.end == ScriptEnd::OverTime);
+    CHECK(r.end == ScriptEnd::Threw);
+    CHECK(r.message.contains(QStringLiteral("string too long")));
+    CHECK(r.elapsed < rope.budget().event);
     CHECK(rope.bytesInUse() < rope.budget().memoryBytes / 16);
-    CHECK(rope.stopped());
+    CHECK_FALSE(rope.stopped());
 }
 
 TEST_CASE("fieldscript unbounded recursion is stopped at the stack limit", "[9][fieldscript][9-A-08][run-serial]")

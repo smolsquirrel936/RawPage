@@ -1,0 +1,1 @@
+0var a = []; while (true) { a.push(new Array(050000).join("x")); }

@@ -7,10 +7,15 @@
 // ended at the next poll and reported as OverMemory, not as the time it went on to waste. The engine's own
 // JS_SetMemoryLimit is not used: it would refuse just the same, but say so only through that catchable exception.
 //
-// THE CLOCK. The interrupt handler runs every 10,000 bytecode operations and inside the regular-expression matcher's
-// backtracking (lre_check_timeout); it compares the steady clock with the run's deadline. Its "interrupted" error is
-// uncatchable by design, so `try {} catch {}` around a loop does not save it. `app.alert` MOVES the deadline by the time
-// the person took to answer (D9-13: the budget is paused while they read).
+// THE CLOCK. The interrupt handler runs once every 10,000 of the engine's polls, and inside the regular-expression
+// matcher's backtracking (lre_check_timeout); it compares the steady clock with the run's deadline. Its "interrupted"
+// error is uncatchable by design, so `try {} catch {}` around a loop does not save it. `app.alert` MOVES the deadline by
+// the time the person took to answer (D9-13: the budget is paused while they read).
+// WHERE THE ENGINE POLLS: at each bytecode branch and call, in a few loops of its own (six Array methods since 0.17),
+// and -- by OUR patch to the engine (tools/ports/quickjs-ng, Stage 9 guide I-08) -- at each indexed read of a sparse
+// array or an array-like past the fast-array path, which is where every element-walking native spends its time.
+// Without the patch `new Array(1e5).join("")` in a loop allocates nothing and runs no bytecode between two reads, and
+// held the thread for seconds with the clock never read; `Array.prototype.reverse.call({length: 1e15})`, for ever.
 // AND THE ALLOCATOR KEEPS THE CLOCK TOO (T7, found by guide A-54's replay in x64-debug): a loop of few operations whose
 // each one is long native work -- `a.push(new Array(100000).join("x"))` -- reached the MEMORY limit after 640 turns
 // without the interrupt handler being asked once, 1,050 ms and more past a 50 ms budget in the unoptimized engine. Native
@@ -20,6 +25,8 @@
 // every allocation past the deadline, and the engine then could not build its own errors -- the uncatchable
 // "interrupted" one included, which became a catchable out-of-memory error that a `try {} catch {}` loop outlived
 // (x64-debug, T2's third bomb, intermittently past the 10 s watchdog). A small request is never refused for time.
+// The floor is the allocator's half only: native work whose blocks stay under it is the engine patch's to end (I-08,
+// whose input pushed 20 KB strings).
 // `ended` disarms the allocator's copy before reading the exception's text, so an ended run keeps its message; the
 // interrupt handler's deadline still stands over a getter that loops.
 //
@@ -412,7 +419,7 @@ struct FieldScript::Impl {
 
     static Impl& of(JSContext* ctx) { return *static_cast<Impl*>(JS_GetContextOpaque(ctx)); }
 
-    static int onInterrupt(JSRuntime*, void* opaque)
+    static int onInterrupt(JSContext*, void* opaque)   // QuickJS-ng 0.19 passes the context, 0.16 passed the runtime
     {
         auto& self = *static_cast<Impl*>(opaque);
         if (self.accounts.refused) return 1;

@@ -1,0 +1,30 @@
+--- a/quickjs.c
++++ b/quickjs.c
+@@ -10517,6 +10517,14 @@ static int JS_TryGetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx,
+     }
+     val = JS_EXCEPTION;
+     present = -1;
++    /* RawPage (tools/ports/quickjs-ng): a native loop over a sparse array or
++       an array-like -- join, reverse, slice, sort, with, from and the rest --
++       reads each index through here, and no bytecode runs between two reads,
++       so count this read toward the interrupt poll. */
++    if (js_poll_interrupts(ctx)) {
++        *pval = val;
++        return present;
++    }
+     prop = JS_NewAtomInt64(ctx, idx);
+     if (likely(prop != JS_ATOM_NULL)) {
+         present = JS_HasProperty(ctx, obj, prop);
+@@ -10545,6 +10553,12 @@ JSValue JS_GetPropertyInt64(JSContext *ctx, JSValueConst obj, int64_t idx)
+         if (js_get_fast_array_element(ctx, p, idx, &val))
+             return val;
+     }
++    /* RawPage (tools/ports/quickjs-ng): a native loop over a sparse array or
++       an array-like -- join, reverse, slice, sort, with, from and the rest --
++       reads each index through here, and no bytecode runs between two reads,
++       so count this read toward the interrupt poll. */
++    if (js_poll_interrupts(ctx))
++        return JS_EXCEPTION;
+     prop = JS_NewAtomInt64(ctx, idx);
+     if (prop == JS_ATOM_NULL)
+         return JS_EXCEPTION;

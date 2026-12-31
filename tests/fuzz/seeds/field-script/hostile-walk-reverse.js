@@ -1,0 +1,1 @@
+0Array.prototype.reverse.call({length: 1e15});
