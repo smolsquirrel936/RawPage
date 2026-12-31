@@ -57,7 +57,8 @@ class FormModel;
 
 namespace rawpage::core::forms {
 
-// D9-13's budgets. The defaults ARE the decision; a test narrows them, the product does not.
+// D9-13's budgets. The defaults ARE the decision; a test moves them, the product does not. (A-08's bombs WIDEN the clock
+// alone, so the memory limit is what stops them in any build -- Stage 9 guide I-11.)
 struct ScriptBudget {
     std::size_t memoryBytes = std::size_t{64} * 1024 * 1024;   // the whole runtime, the engine's own structures included
     std::chrono::milliseconds event{200};                        // one event: a keystroke, a commit, a calculation, a click

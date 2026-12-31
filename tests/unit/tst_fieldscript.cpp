@@ -210,17 +210,38 @@ TEST_CASE("fieldscript an allocation bomb is stopped at the memory limit", "[9][
     // on. Since QuickJS-ng 0.18 (upstream #1810, #1814) that error is uncatchable and ends the run at once; under 0.16 it
     // was caught, and the next interrupt poll ended the run. Either way the allocator's refusal is recorded where the
     // script cannot reach it, and that -- not the error -- is what reads the end as OverMemory.
+    // TWO PASSES, because since Stage 9 guide I-03's fix the allocator keeps the clock too and a bomb is stopped by
+    // WHICHEVER BUDGET COMES FIRST. Under the decided budgets a slow build reaches the clock first: the ASan job on CI's
+    // runner held 63,103,692 bytes of the third bomb at 202 ms and the run was OverTime (Stage 9 guide I-11). So the
+    // first pass holds only what D9-13 promises there -- stopped by one of the two, inside every run's bound -- and the
+    // second widens the CLOCK alone (never the memory limit, which is what it tests) so that 64 MiB is reached first in
+    // any build: 2 s is ten times the slowest reading (202 ms, ASan; 217 ms, x64-debug at T2).
     const QStringList bombs{QStringLiteral("var a = []; for (;;) a.push(new Array(100000).fill(1));"),
                             QStringLiteral("var t = []; for (;;) { try { t.push(new Uint8Array(1 << 22)); } catch (e) {} }"),
                             QStringLiteral("var k = []; for (;;) { try { k.push('y'.repeat(1 << 20) + k.length); } catch (e) {} }")};
     for (const QString& bomb : bombs) {
         FieldScript script;
         const ScriptResult r = runGuarded(script, bomb, QStringLiteral("bomb"));
-        INFO(bomb.toStdString() << " -> " << describe(r).toStdString() << "; " << script.bytesInUse() << " bytes held");
-        CHECK(r.end == ScriptEnd::OverMemory);   // the allocator refused: the limit stopped it, whatever the clock read
+        INFO("decided budgets: " << bomb.toStdString() << " -> " << describe(r).toStdString() << "; " << script.bytesInUse()
+                                 << " bytes held");
+        const bool budgetEnded = r.end == ScriptEnd::OverMemory || r.end == ScriptEnd::OverTime;
+        CHECK(budgetEnded);
         // Every run's bound (§3.3 row 19), not a tighter one: in x64-debug the engine is vcpkg's UNOPTIMIZED libqjs and the
         // third bomb reached the limit at 217 ms (85 ms in release, 2026-12-28).
         CHECK(r.elapsed <= script.budget().event + 100ms);
+        CHECK(script.bytesInUse() <= script.budget().memoryBytes);
+        if (budgetEnded) requireStoppedBy(script, QStringLiteral("bomb"), r.end);
+    }
+    ScriptBudget slowClock;
+    slowClock.event = 2000ms;
+    for (const QString& bomb : bombs) {
+        FieldScript script(slowClock);
+        REQUIRE(script.budget().memoryBytes == ScriptBudget{}.memoryBytes);   // the decided limit, not a narrowed one
+        const ScriptResult r = runGuarded(script, bomb, QStringLiteral("bomb"));
+        INFO("a 2 s clock: " << bomb.toStdString() << " -> " << describe(r).toStdString() << "; " << script.bytesInUse()
+                             << " bytes held");
+        CHECK(r.end == ScriptEnd::OverMemory);   // the allocator refused: the memory limit stopped it, not the clock
+        CHECK(r.elapsed < slowClock.event);
         CHECK(script.bytesInUse() <= script.budget().memoryBytes);
         requireStoppedBy(script, QStringLiteral("bomb"), ScriptEnd::OverMemory);
     }
